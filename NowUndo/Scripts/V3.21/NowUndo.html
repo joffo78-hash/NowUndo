@@ -220,6 +220,54 @@ html, body {
 .dash-card h3 { font-size: 13px; font-weight: 700; }
 .dash-card .meta { font-size: 11px; opacity: 0.8; }
 
+
+/* ── Dashboard (29 nov.) : surface libre, objets places sur une grille aimantee de 24 colonnes ── */
+body.dash-wide #app { max-width: none; }
+body.dash-wide #nav2 { display: none; }
+#db-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0 8px; flex-shrink: 0; }
+#db-bar select { background: #252530; color: var(--text); border: 1px solid #333; border-radius: 6px; padding: 7px 8px; font-size: 12px; font-weight: 700; max-width: 180px; }
+#db-sel { display: flex; gap: 3px; }
+#db-sel button { width: 34px; padding: 6px 0; border: 2px solid transparent; border-radius: 6px; font-size: 11px; font-weight: 800; color: #fff; opacity: .45; cursor: pointer; }
+#db-sel button.sel { opacity: 1; border-color: #fff; }
+#db-sel button.dead { opacity: .15; }
+#db-mode.on { background: #f39c12; color: #111; }
+#db-edtools { display: none; gap: 6px; flex-wrap: wrap; width: 100%; }
+#view-dash.db-editing #db-edtools { display: flex; }
+#db-edtools .btn { padding: 7px 10px; }
+#db-edtools .sep { width: 10px; }
+#db-surf { position: relative; width: 100%; flex-shrink: 0; }
+#view-dash.db-editing #db-surf { background-image: radial-gradient(circle, #3a3a44 1.2px, transparent 1.6px); background-size: var(--u) var(--u); }
+.db-obj { position: absolute; padding: 3px; touch-action: none; }
+.db-in { width: 100%; height: 100%; border-radius: 10px; background: var(--panel); border: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+.db-l { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 2px 4px 0; flex-shrink: 0; }
+.db-v { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; padding-bottom: 2px; flex-shrink: 0; }
+.db-knob svg { flex: 1; min-height: 0; width: 100%; display: block; }
+.db-hs .db-in { justify-content: space-between; }
+.db-hs .db-row { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: 0 6px; }
+.db-hs .db-tr { position: relative; width: calc(100% - 12px); flex: 1; margin: 4px 0 6px; border-radius: 6px; background: #0a0a0c; border: 1px solid #333; min-height: 14px; }
+.db-hs .db-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; opacity: .85; }
+.db-vs .db-tr { position: relative; width: 46%; flex: 1; margin: 4px 0; border-radius: 6px; background: #0a0a0c; border: 1px solid #333; min-height: 20px; }
+.db-vs .db-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px; opacity: .85; }
+.db-btn .db-in { font-size: 13px; font-weight: 800; letter-spacing: .3px; text-align: center; cursor: pointer; }
+.db-btn .db-l { white-space: normal; font-size: 12px; }
+.db-btn .db-in.on { color: #111; }
+.db-obj.dim .db-in { opacity: .35; }
+.db-obj.ed .db-in { outline: 1px dashed #777; outline-offset: -1px; cursor: move; }
+.db-obj.ed.pick .db-in { outline: 2px solid var(--accent); }
+.db-rs { display: none; position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px; border-radius: 4px;
+  background: var(--accent); cursor: nwse-resize; touch-action: none; }
+.db-obj.ed .db-rs { display: block; }
+#db-props { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 120; align-items: center; justify-content: center; }
+#db-props.show { display: flex; }
+#db-props .box { background: #1c1c22; border: 1px solid #444; border-radius: 12px; padding: 14px; width: min(92vw, 380px); display: flex; flex-direction: column; gap: 10px; }
+#db-props label { font-size: 11px; color: var(--muted); font-weight: 700; display: flex; flex-direction: column; gap: 4px; }
+#db-props select, #db-props input { background: #252530; color: var(--text); border: 1px solid #3a3a44; border-radius: 6px; padding: 9px 8px; font-size: 14px; }
+#db-props .row { display: flex; gap: 8px; }
+#db-props .row .btn { flex: 1; padding: 10px; }
+#db-props .del { background: #5a2020; color: #fcc; }
+#db-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 10px; }
+
 #offline {
   display: none; position: absolute; inset: 0; background: rgba(0,0,0,.75); z-index: 50;
   align-items: center; justify-content: center; flex-direction: column; gap: 12px;
@@ -234,7 +282,8 @@ html, body {
     <button class="tab active" data-view="launchpad">Launchpad</button>
     <button class="tab" data-view="twister">Twister</button>
     <button class="tab" data-view="loopers">Loopers</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.0</span>
+    <button class="tab" data-view="dash">Dashboard</button>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.1</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -291,9 +340,39 @@ html, body {
       <div class="lv-grp">SORTIE</div>
       <div id="lv-sls"></div>
     </section>
+
+    <!-- DASHBOARD (29 nov.) -->
+    <section class="view" id="view-dash">
+      <div id="db-bar">
+        <select id="db-page" title="Page de cet appareil"></select>
+        <div id="db-sel"></div>
+        <button class="btn" id="db-mode" style="margin-left:auto">ÉDITION</button>
+        <div id="db-edtools">
+          <button class="btn" data-add="btn">+ Bouton</button>
+          <button class="btn" data-add="knob">+ Knob</button>
+          <button class="btn" data-add="hs">+ Slider H</button>
+          <button class="btn" data-add="vs">+ Slider V</button>
+          <span class="sep"></span>
+          <button class="btn" id="db-pnew">+ Page</button>
+          <button class="btn" id="db-pren">Renommer</button>
+          <button class="btn" id="db-pdel">Suppr. page</button>
+          <button class="btn" id="db-model">Modèle</button>
+        </div>
+      </div>
+      <div id="db-surf"></div>
+      <div id="db-empty" style="display:none">Page vide : passe en ÉDITION et ajoute un bouton, un knob ou un slider.</div>
+    </section>
   </div>
 </div>
 <div id="layer-menu"></div>
+<div id="db-props"><div class="box">
+  <div id="dbp-title" style="font-weight:800;font-size:14px"></div>
+  <label>Fonction<select id="dbp-f"></select></label>
+  <label>Cible<select id="dbp-s"></select></label>
+  <label id="dbp-mrow">Mode<select id="dbp-m"><option value="">Normal (un appui)</option><option value="g">Gate (actif tant qu'on appuie)</option></select></label>
+  <label>Nom (vide = nom de la fonction)<input id="dbp-lab" maxlength="24"></label>
+  <div class="row"><button class="btn del" id="dbp-del">Supprimer</button><button class="btn" id="dbp-dup">Dupliquer</button><button class="btn" id="dbp-ok">OK</button></div>
+</div></div>
 
 <script>
 (function () {
@@ -319,6 +398,7 @@ html, body {
   function showView(id) {
     tabs.forEach(t => t.classList.toggle("active", t.dataset.view === id));
     views.forEach(v => v.classList.toggle("active", v.id === "view-" + id));
+    document.body.classList.toggle("dash-wide", id === "dash");
     if (navReady) navRender();
   }
   tabs.forEach(t => t.addEventListener("click", () => showView(t.dataset.view)));
@@ -1129,6 +1209,395 @@ html, body {
   tabs.forEach(t => t.addEventListener("click", function () { if (t.dataset.view === "loopers") setTimeout(function () { lvRender(true); }, 0); }));
 
   // ═══════════════════════════════════════════
+  // DASHBOARD (29 nov.) : surface libre composee d'objets (bouton, knob, slider H / V) places sur une grille aimantee
+  // de 24 colonnes. Disposition gardee dans le PROJET REAPER par le pont NowUndo_Twister_Web.lua (db_layout / db_save) ;
+  // chaque appareil choisit sa page (memorisee dans le navigateur). Mode JEU / mode EDITION separes.
+  // ═══════════════════════════════════════════
+  const DB_COLS = 24;
+  const DB_DEF = { btn: [4, 3, "rec"], knob: [4, 5, "out_vol"], hs: [8, 2, "in"], vs: [2, 8, "out_vol"] };
+  const DB_BCOL = { rec: "#FF3030", rerec: "#FF3333", stop_play: "#2ecc71", clear: "#CCCCCC", clear_full: "#FF8040", undo: "#CCCCCC",
+    redo: "#CCCCCC", restart: "#CCCCCC", replace: "#FF6040", multiply: "#a55eea", full_loop: "#DDDDDD", reverse: "#FFD320",
+    pingpong: "#FFD320", slicer: "#FFB020", cloud: "#66CCFF", beat_rep: "#52C78C", mute: "#FF4060", auto: "#9999FF" };
+  const DB_KCOL = { pct: "#e74c3c", x: "#ff9f43", st: "#ff6bcb", ms: "#c56cf0", n: "#48dbfb", f2: "#feca57" };
+  const dbView = document.getElementById("view-dash");
+  const dbSurf = document.getElementById("db-surf");
+  const dbPageSel = document.getElementById("db-page");
+  const dbSelEl = document.getElementById("db-sel");
+  const dbModeBtn = document.getElementById("db-mode");
+  const dbProps = document.getElementById("db-props");
+  let dbCat = { K: {}, B: {}, kl: [], bl: [] }, dbCatRaw = "";
+  let dbVals = { sel: 1, grp: 0, L: [] };
+  for (let i = 0; i < 8; i++) dbVals.L.push({ alive: false, st: 0, fl: 0, g: 0, v: {} });
+  let dbPages = [{ name: "Page 1", objs: [] }], dbPg = 0, dbEdit = false, dbRev = "", dbSavedAt = 0, dbUid = 0, dbPick = null;
+  const dbEls = {};
+  function dbClean(t) { return String(t || "").replace(/[|~;,\t\r\n]/g, " ").trim(); }
+  function dbParse(str) {
+    const pages = [];
+    (str || "").split("|").forEach(function (pp) {
+      if (!pp) return;
+      const k = pp.indexOf("~"), name = k >= 0 ? pp.slice(0, k) : pp, rest = k >= 0 ? pp.slice(k + 1) : "";
+      const objs = [];
+      rest.split(";").forEach(function (o) {
+        const f = o.split(","); if (f.length < 7 || !DB_DEF[f[0]]) return;
+        objs.push({ uid: ++dbUid, t: f[0], x: +f[1] || 0, y: +f[2] || 0, w: Math.max(2, +f[3] || 2), h: Math.max(2, +f[4] || 2),
+                    f: f[5], s: f[6] || "s", m: f[7] || "", lab: f[8] || "", n: null, hold: 0 });
+      });
+      pages.push({ name: dbClean(name) || ("Page " + (pages.length + 1)), objs: objs });
+    });
+    return pages.length ? pages : [{ name: "Page 1", objs: [] }];
+  }
+  function dbSer() {
+    return dbPages.map(function (p) {
+      return dbClean(p.name) + "~" + p.objs.map(function (o) {
+        return [o.t, o.x, o.y, o.w, o.h, o.f, o.s, o.m, dbClean(o.lab)].join(",");
+      }).join(";");
+    }).join("|");
+  }
+  let dbSaveT = null;
+  function dbSave() {
+    dbSavedAt = Date.now();
+    if (dbSaveT) clearTimeout(dbSaveT);
+    dbSaveT = setTimeout(function () { dbSaveT = null; dbSavedAt = Date.now(); wwr_req("SET/EXTSTATE/" + TW_SECTION + "/db_save/" + encodeURIComponent(dbSer())); }, 250);
+  }
+  function dbFlushSave() { if (dbSaveT) { clearTimeout(dbSaveT); dbSaveT = null; } dbSavedAt = Date.now(); wwr_req("SET/EXTSTATE/" + TW_SECTION + "/db_save/" + encodeURIComponent(dbSer())); }
+  // page de CET appareil
+  function dbPageName() { try { return localStorage.getItem("dripsody_db_page") || ""; } catch (e) { return ""; } }
+  function dbSetPage(i) {
+    dbPg = Math.max(0, Math.min(dbPages.length - 1, i));
+    try { localStorage.setItem("dripsody_db_page", dbPages[dbPg].name); } catch (e) {}
+    dbRender();
+  }
+  // commandes numerotees vers le pont (db_cmd) + accuse (db_ack) : un appui n'est jamais perdu, une valeur recente remplace l'ancienne
+  const DB_SID = Math.random().toString(36).slice(2, 8);
+  let dbSeq = 0, dbQ = [], dbSentAt = 0, dbDirty = false;
+  function dbSend(key, cmd) {
+    if (key) dbQ = dbQ.filter(function (e) { return e[1] !== key; });
+    dbQ.push([++dbSeq, key, cmd]); dbDirty = true;
+  }
+  setInterval(function () {
+    if (!dbQ.length) return;
+    const now = Date.now();
+    if (!dbDirty && now - dbSentAt < 150) return;
+    if (now - dbSentAt < 35) return;
+    dbDirty = false; dbSentAt = now;
+    wwr_req("SET/EXTSTATE/" + TW_SECTION + "/db_cmd/" + encodeURIComponent("@" + DB_SID + ";" + dbQ.slice(-40).map(function (e) { return "#" + e[0] + ":" + e[2]; }).join(";")));
+  }, 20);
+  function dbAck(val) {
+    const m = (val || "").match(new RegExp("(?:^|,)" + DB_SID + ":(\\d+)"));
+    if (!m) return;
+    const n = parseInt(m[1], 10);
+    dbQ = dbQ.filter(function (e) { return e[0] > n; });
+  }
+  // catalogue (publie par le pont)
+  function dbParseCat(str) {
+    if (!str || str === dbCatRaw) return;
+    dbCatRaw = str;
+    const c = { K: {}, B: {}, kl: [], bl: [] };
+    str.split("|").forEach(function (e) {
+      const f = e.split(",");
+      if (f[0] === "K") { const k = { id: f[1], lab: f[2], lo: +f[3], hi: +f[4], def: +f[5], cur: f[6], fmt: f[7] }; c.K[k.id] = k; c.kl.push(k); }
+      else if (f[0] === "B") { const b = { id: f[1], lab: f[2], gate: f[3] === "1" }; c.B[b.id] = b; c.bl.push(b); }
+    });
+    dbCat = c; dbRender();
+  }
+  function dbNorm(k, v) {
+    if (k.cur === "log") return Math.max(0, Math.min(1, Math.log(Math.max(v, k.lo) / k.lo) / Math.log(k.hi / k.lo)));
+    return Math.max(0, Math.min(1, (v - k.lo) / (k.hi - k.lo)));
+  }
+  function dbReal(k, n) { return k.cur === "log" ? k.lo * Math.pow(k.hi / k.lo, n) : k.lo + n * (k.hi - k.lo); }
+  function dbFmt(k, v) {
+    if (k.fmt === "pct") return Math.round(v * 100) + "%";
+    if (k.fmt === "x") return "x" + v.toFixed(2);
+    if (k.fmt === "st") return (v > 0 ? "+" : "") + v.toFixed(1) + " st";
+    if (k.fmt === "ms") return Math.round(v) + " ms";
+    if (k.fmt === "f2") return v.toFixed(2);
+    return String(Math.round(v));
+  }
+  function dbTgt(o) { const n = parseInt(o.s, 10); return (n >= 1 && n <= 8) ? n : dbVals.sel; }
+  function dbLabel(o) {
+    const c = o.t === "btn" ? dbCat.B[o.f] : dbCat.K[o.f];
+    const base = o.lab || (c ? c.lab : o.f);
+    const n = parseInt(o.s, 10);
+    return base + ((n >= 1 && n <= 8) ? " L" + n : (o.s === "a" ? " ALL" : ""));
+  }
+  function dbValues(str) {
+    if (!str) return;
+    const parts = str.split(";"), h = parts[0].split(",");
+    dbVals.sel = parseInt(h[0], 10) || 1; dbVals.grp = parseInt(h[1], 10) || 0;
+    for (let j = 1; j < parts.length; j++) {
+      const f = parts[j].split(","), i = parseInt(f[0], 10) - 1;
+      if (!(i >= 0 && i < 8)) continue;
+      const L = dbVals.L[i];
+      L.alive = f[1] === "1"; L.st = parseInt(f[2], 10) || 0; L.fl = parseInt(f[3], 10) || 0; L.g = parseInt(f[4], 10) || 0;
+      dbCat.kl.forEach(function (k, n) { const v = parseFloat(f[5 + n]); if (!isNaN(v)) L.v[k.id] = v; });
+    }
+    if (dbView.classList.contains("active")) dbUpdate();
+  }
+  function dbLit(o, L) {
+    const st = L.st, b = { reverse: 1, pingpong: 2, slicer: 4, cloud: 8, beat_rep: 16, mute: 32, auto: 64 }[o.f];
+    if (b) return (L.fl & b) !== 0;
+    if (o.f === "rec") return st === 1 || st === 3 || st === 8;
+    if (o.f === "stop_play") return st >= 2 && st <= 6;
+    if (o.f === "replace") return st === 4 || st === 5;
+    if (o.f === "multiply") return st === 6;
+    return false;
+  }
+  // ── rendu ──
+  function dbUnit() { return dbSurf.clientWidth / DB_COLS; }
+  function dbPlace(o) {
+    const e = dbEls[o.uid]; if (!e) return;
+    const u = dbUnit();
+    e.el.style.left = (o.x * u) + "px"; e.el.style.top = (o.y * u) + "px";
+    e.el.style.width = (o.w * u) + "px"; e.el.style.height = (o.h * u) + "px";
+  }
+  function dbHeight() {
+    const u = dbUnit(), objs = dbPages[dbPg] ? dbPages[dbPg].objs : [];
+    let bot = 0; objs.forEach(function (o) { bot = Math.max(bot, o.y + o.h); });
+    const rows = Math.max(dbEdit ? bot + 6 : bot + 1, dbEdit ? Math.ceil((window.innerHeight - 160) / Math.max(u, 1)) : 0);
+    dbSurf.style.height = (rows * u) + "px";
+    dbSurf.style.setProperty("--u", u + "px");
+  }
+  function dbRender() {
+    Object.keys(dbEls).forEach(function (k) { delete dbEls[k]; });
+    dbSurf.innerHTML = "";
+    dbPageSel.innerHTML = "";
+    dbPages.forEach(function (p, i) { const op = document.createElement("option"); op.value = i; op.textContent = p.name; dbPageSel.appendChild(op); });
+    dbPageSel.value = dbPg;
+    dbView.classList.toggle("db-editing", dbEdit);
+    dbModeBtn.classList.toggle("on", dbEdit);
+    dbModeBtn.textContent = dbEdit ? "JOUER" : "ÉDITION";
+    const page = dbPages[dbPg]; if (!page) return;
+    document.getElementById("db-empty").style.display = (!page.objs.length && !dbEdit) ? "" : "none";
+    page.objs.forEach(function (o) { dbMake(o); });
+    dbHeight();
+    page.objs.forEach(dbPlace);
+    dbUpdate();
+  }
+  function dbMake(o) {
+    const el = document.createElement("div");
+    el.className = "db-obj db-" + o.t + (dbEdit ? " ed" : "") + (dbPick === o ? " pick" : "");
+    let inner = "";
+    if (o.t === "knob") {
+      inner = '<div class="db-l"></div><svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><path d="' + TRACK + '" fill="none" stroke="#2c2c34" stroke-width="9" stroke-linecap="round"/>' +
+        '<path class="arc" d="" fill="none" stroke="#888" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="50" r="26" fill="#1c1c22" stroke="#333" stroke-width="1.5"/>' +
+        '<line class="ptr" x1="50" y1="50" x2="50" y2="28" stroke="#ddd" stroke-width="3" stroke-linecap="round"/></svg><div class="db-v"></div>';
+    } else if (o.t === "hs") {
+      inner = '<div class="db-row"><span class="db-l"></span><span class="db-v"></span></div><div class="db-tr"><div class="db-fill"></div></div>';
+    } else if (o.t === "vs") {
+      inner = '<div class="db-l"></div><div class="db-tr"><div class="db-fill"></div></div><div class="db-v"></div>';
+    } else {
+      inner = '<div class="db-l"></div>';
+    }
+    el.innerHTML = '<div class="db-in">' + inner + '</div><div class="db-rs"></div>';
+    dbSurf.appendChild(el);
+    const e = { el: el, inn: el.querySelector(".db-in"), lab: el.querySelector(".db-l"), val: el.querySelector(".db-v"),
+                arc: el.querySelector(".arc"), ptr: el.querySelector(".ptr"), tr: el.querySelector(".db-tr"), fill: el.querySelector(".db-fill") };
+    dbEls[o.uid] = e;
+    e.lab.textContent = dbLabel(o);
+    dbWire(o, e);
+  }
+  function dbUpdate() {
+    const page = dbPages[dbPg]; if (!page) return;
+    const now = Date.now();
+    dbSelEl.querySelectorAll("button").forEach(function (b, i) {
+      b.classList.toggle("sel", i + 1 === dbVals.sel); b.classList.toggle("dead", !dbVals.L[i].alive);
+    });
+    page.objs.forEach(function (o) {
+      const e = dbEls[o.uid]; if (!e) return;
+      const L = dbVals.L[dbTgt(o) - 1];
+      e.el.classList.toggle("dim", o.s !== "a" && !L.alive);
+      e.lab.textContent = dbLabel(o);
+      if (o.t === "btn") {
+        const col = DB_BCOL[o.f] || "#CCCCCC", on = !!o.down || dbLit(o, L);
+        e.inn.classList.toggle("on", on);
+        e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
+        return;
+      }
+      const k = dbCat.K[o.f]; if (!k) { if (e.val) e.val.textContent = "?"; return; }
+      if (!o.drag && now - o.hold > 400) {
+        const v = L.v[o.f]; o.n = (v === undefined) ? dbNorm(k, k.def) : dbNorm(k, v);
+      }
+      if (o.n === null) o.n = dbNorm(k, k.def);
+      dbDrawVal(o, e, k);
+    });
+  }
+  function dbDrawVal(o, e, k) {
+    const col = DB_KCOL[k.fmt] || "#888";
+    e.val.textContent = dbFmt(k, dbReal(k, o.n));
+    if (o.t === "knob") {
+      e.arc.setAttribute("d", o.n > 0.002 ? arcPath(o.n) : ""); e.arc.setAttribute("stroke", col);
+      e.ptr.setAttribute("transform", "rotate(" + (-135 + o.n * 270).toFixed(1) + " 50 50)");
+    } else {
+      e.fill.style.background = col;
+      if (o.t === "hs") e.fill.style.width = (o.n * 100) + "%"; else e.fill.style.height = (o.n * 100) + "%";
+    }
+  }
+  function dbSetN(o, n) {
+    const k = dbCat.K[o.f]; if (!k) return;
+    o.n = Math.max(0, Math.min(1, n)); o.hold = Date.now();
+    const e = dbEls[o.uid]; if (e) dbDrawVal(o, e, k);
+    const v = dbReal(k, o.n);
+    dbSend("v" + o.uid, "V," + o.s + "," + o.f + "," + (Math.abs(v) < 1e-4 ? 0 : +v.toPrecision(5)));
+  }
+  // ── gestes ──
+  const dbTap = {};
+  function dbWire(o, e) {
+    let g = null;
+    e.el.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault();
+      try { e.el.setPointerCapture(ev.pointerId); } catch (x) {}
+      const u = dbUnit();
+      if (dbEdit) {
+        const rs = ev.target.classList.contains("db-rs");
+        g = { ed: rs ? "size" : "move", px: ev.clientX, py: ev.clientY, x: o.x, y: o.y, w: o.w, h: o.h, u: u, moved: false };
+        o.drag = true;
+        return;
+      }
+      if (o.t === "btn") { o.down = true; dbSend(null, "B," + o.s + "," + o.f + ",1," + (o.m || "n")); dbUpdate(); return; }
+      const now = Date.now();
+      if (now - (dbTap[o.uid] || 0) < 320) {        // double appui = valeur d'origine
+        dbTap[o.uid] = 0; const k = dbCat.K[o.f]; if (k) dbSetN(o, dbNorm(k, k.def));
+        g = null; return;
+      }
+      dbTap[o.uid] = now;
+      o.drag = true;
+      g = { py: ev.clientY, n0: o.n === null ? 0 : o.n };
+      if (o.t !== "knob") dbSlide(o, e, ev);
+    });
+    e.el.addEventListener("pointermove", function (ev) {
+      if (!g) return;
+      if (g.ed) {
+        const dx = Math.round((ev.clientX - g.px) / g.u), dy = Math.round((ev.clientY - g.py) / g.u);
+        if (Math.abs(ev.clientX - g.px) > 4 || Math.abs(ev.clientY - g.py) > 4) g.moved = true;
+        if (g.ed === "move") { o.x = Math.max(0, Math.min(DB_COLS - o.w, g.x + dx)); o.y = Math.max(0, g.y + dy); }
+        else { o.w = Math.max(2, Math.min(DB_COLS - o.x, g.w + dx)); o.h = Math.max(2, g.h + dy); }
+        dbPlace(o); dbHeight();
+        return;
+      }
+      if (o.t === "knob") { if (Math.abs(g.py - ev.clientY) > 2) dbSetN(o, g.n0 + (g.py - ev.clientY) / 180); }
+      else if (o.t !== "btn") dbSlide(o, e, ev);
+    });
+    function up() {
+      if (!g) { if (o.t === "btn" && o.down) { o.down = false; dbSend(null, "B," + o.s + "," + o.f + ",0," + (o.m || "n")); dbUpdate(); } return; }
+      const gg = g; g = null; o.drag = false; o.hold = Date.now();
+      if (gg.ed) { if (gg.moved) dbSave(); else dbOpenProps(o); return; }
+      if (o.t === "btn" && o.down) { o.down = false; dbSend(null, "B," + o.s + "," + o.f + ",0," + (o.m || "n")); dbUpdate(); }
+    }
+    e.el.addEventListener("pointerup", up);
+    e.el.addEventListener("pointercancel", up);
+  }
+  function dbSlide(o, e, ev) {
+    if (!e.tr) return;
+    const r = e.tr.getBoundingClientRect();
+    const n = o.t === "hs" ? (ev.clientX - r.left) / Math.max(1, r.width) : 1 - (ev.clientY - r.top) / Math.max(1, r.height);
+    dbSetN(o, n);
+  }
+  // ── edition ──
+  function dbFree(w, h) {
+    const objs = dbPages[dbPg].objs;
+    for (let y = 0; y < 400; y++) for (let x = 0; x + w <= DB_COLS; x++) {
+      if (!objs.some(function (o) { return x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h; })) return [x, y];
+    }
+    return [0, 0];
+  }
+  document.querySelectorAll("#db-edtools [data-add]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      const t = b.dataset.add, d = DB_DEF[t], p = dbFree(d[0], d[1]);
+      const o = { uid: ++dbUid, t: t, x: p[0], y: p[1], w: d[0], h: d[1], f: d[2], s: "s", m: "", lab: "", n: null, hold: 0 };
+      dbPages[dbPg].objs.push(o); dbSave(); dbRender(); dbOpenProps(o);
+    });
+  });
+  dbModeBtn.addEventListener("click", function () { dbEdit = !dbEdit; dbPick = null; if (!dbEdit) dbFlushSave(); dbRender(); });
+  dbPageSel.addEventListener("change", function () { dbSetPage(parseInt(dbPageSel.value, 10) || 0); });
+  document.getElementById("db-pnew").addEventListener("click", function () {
+    const nm = dbClean(prompt("Nom de la nouvelle page :", "Page " + (dbPages.length + 1)));
+    if (!nm) return;
+    dbPages.push({ name: nm, objs: [] }); dbSave(); dbSetPage(dbPages.length - 1);
+  });
+  document.getElementById("db-pren").addEventListener("click", function () {
+    const nm = dbClean(prompt("Nom de la page :", dbPages[dbPg].name));
+    if (!nm) return;
+    dbPages[dbPg].name = nm; dbSave(); dbSetPage(dbPg);
+  });
+  document.getElementById("db-pdel").addEventListener("click", function () {
+    if (dbPages.length < 2) { alert("C'est la seule page : renomme-la ou vide-la."); return; }
+    if (!confirm("Supprimer la page « " + dbPages[dbPg].name + " » ?")) return;
+    dbPages.splice(dbPg, 1); dbSave(); dbSetPage(Math.min(dbPg, dbPages.length - 1));
+  });
+  document.getElementById("db-model").addEventListener("click", function () {
+    if (!confirm("Enregistrer ce dashboard (toutes ses pages) comme modèle pour les projets neufs ?")) return;
+    dbFlushSave(); setTimeout(function () { dbSend(null, "M"); }, 300);
+  });
+  // proprietes d'un objet
+  const dbpF = document.getElementById("dbp-f"), dbpS = document.getElementById("dbp-s"), dbpM = document.getElementById("dbp-m");
+  const dbpLab = document.getElementById("dbp-lab"), dbpMrow = document.getElementById("dbp-mrow");
+  [["s", "Sélection (looper / groupe sélectionné)"], ["1", "L1"], ["2", "L2"], ["3", "L3"], ["4", "L4"], ["5", "L5"], ["6", "L6"], ["7", "L7"], ["8", "L8"], ["a", "Tous les loopers"]]
+    .forEach(function (c) { const op = document.createElement("option"); op.value = c[0]; op.textContent = c[1]; dbpS.appendChild(op); });
+  function dbOpenProps(o) {
+    dbPick = o;
+    const TN = { btn: "Bouton", knob: "Knob", hs: "Slider horizontal", vs: "Slider vertical" };
+    document.getElementById("dbp-title").textContent = TN[o.t];
+    dbpF.innerHTML = "";
+    (o.t === "btn" ? dbCat.bl : dbCat.kl).forEach(function (c) { const op = document.createElement("option"); op.value = c.id; op.textContent = c.lab; dbpF.appendChild(op); });
+    dbpF.value = o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || "";
+    dbPropsMode(o);
+    dbProps.classList.add("show");
+    Object.keys(dbEls).forEach(function (k) { dbEls[k].el.classList.toggle("pick", +k === o.uid); });
+  }
+  function dbPropsMode(o) {
+    const b = dbCat.B[o.f];
+    dbpMrow.style.display = (o.t === "btn" && b && b.gate) ? "" : "none";
+    if (!(o.t === "btn" && b && b.gate)) o.m = "";
+  }
+  function dbPropChange() {
+    const o = dbPick; if (!o) return;
+    o.f = dbpF.value; o.s = dbpS.value; o.m = dbpM.value; o.lab = dbClean(dbpLab.value); o.n = null; o.hold = 0;
+    dbPropsMode(o); dbSave();
+    const e = dbEls[o.uid]; if (e) e.lab.textContent = dbLabel(o);
+    dbUpdate();
+  }
+  [dbpF, dbpS, dbpM].forEach(function (x) { x.addEventListener("change", dbPropChange); });
+  dbpLab.addEventListener("input", dbPropChange);
+  function dbCloseProps() { dbProps.classList.remove("show"); dbPick = null; dbRender(); }
+  document.getElementById("dbp-ok").addEventListener("click", dbCloseProps);
+  dbProps.addEventListener("click", function (ev) { if (ev.target === dbProps) dbCloseProps(); });
+  document.getElementById("dbp-del").addEventListener("click", function () {
+    const o = dbPick; if (!o) return;
+    dbPages[dbPg].objs = dbPages[dbPg].objs.filter(function (x) { return x !== o; }); dbSave(); dbCloseProps();
+  });
+  document.getElementById("dbp-dup").addEventListener("click", function () {
+    const o = dbPick; if (!o) return;
+    const p = dbFree(o.w, o.h);
+    const c = Object.assign({}, o, { uid: ++dbUid, x: p[0], y: p[1], n: null, hold: 0, down: false, drag: false });
+    dbPages[dbPg].objs.push(c); dbSave(); dbRender(); dbOpenProps(c);
+  });
+  // selection des loopers (sans quitter le dashboard)
+  for (let i = 0; i < 8; i++) {
+    const b = document.createElement("button");
+    b.textContent = "L" + (i + 1); b.style.background = LOOPER_COL[i];
+    b.addEventListener("click", function () { queueCmd("SEL," + (i + 1)); dbVals.sel = i + 1; dbUpdate(); });
+    dbSelEl.appendChild(b);
+  }
+  // disposition recue du pont
+  function dbLayoutIn(str) {                                   // vrai = disposition prise en compte (ou deja la notre)
+    if (!str) return false;
+    if (str === dbSer()) return true;
+    if (dbSaveT || Date.now() - dbSavedAt < 1500) return false;   // nos propres modifications partent : on reessaiera
+    if ((dbPages[dbPg] ? dbPages[dbPg].objs : []).some(function (o) { return o.drag || o.down; })) return false;
+    if (dbProps.classList.contains("show")) return false;
+    const pages = dbParse(str);
+    const want = dbPageName();
+    dbPages = pages;
+    const i = pages.findIndex(function (p) { return p.name === want; });
+    dbPg = i >= 0 ? i : Math.min(dbPg, pages.length - 1);
+    dbRender();
+    return true;
+  }
+  window.addEventListener("resize", function () { if (dbView.classList.contains("active")) { dbHeight(); (dbPages[dbPg] ? dbPages[dbPg].objs : []).forEach(dbPlace); } });
+  tabs.forEach(t => t.addEventListener("click", function () { if (t.dataset.view === "dash") setTimeout(dbRender, 0); }));
+  let dbLayRaw = "";
+
+  // ═══════════════════════════════════════════
   // WWR
   // ═══════════════════════════════════════════
   // Une exception ici bloquerait definitivement la boucle d'envoi de main.js (REAPER) : chaque ligne est protegee.
@@ -1155,7 +1624,12 @@ html, body {
           if (!backendOk) { backendOk = true; connEl.className = "ok"; }
         }
       }
-      if (key === "tw_state") parseTwState(val);
+      if (key === "db_vals") dbValues(val);
+      else if (key === "db_ack") dbAck(val);
+      else if (key === "db_cat") dbParseCat(val);
+      else if (key === "db_layout") { dbLayRaw = val; }
+      else if (key === "db_rev") { if (val && val !== dbRev && dbLayoutIn(dbLayRaw)) dbRev = val; }
+      else if (key === "tw_state") parseTwState(val);
       else if (key === "tw_knobs") parseTwKnobs(val);
       else if (key === "lv_fast") parseLvFast(val);
       else if (key === "lv_wave") parseLvWave(val);
@@ -1201,6 +1675,8 @@ html, body {
   );
   wwr_req_recur("GET/EXTSTATE/" + SECTION + "/web_labels", 300);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/lv_wave", 500);
+  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_vals;GET/EXTSTATE/" + TW_SECTION + "/db_ack", 70);
+  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev", 600);
 })();
 </script>
 </body>

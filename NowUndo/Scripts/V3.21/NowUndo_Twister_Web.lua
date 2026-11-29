@@ -265,11 +265,265 @@ local function tick_pending()
   end
 end
 
+-- ===== DASHBOARD (onglet Dashboard de NowUndo.html, 29 nov.) =====
+-- La page web compose sa surface (objets bouton / knob / slider places sur une grille) ; ce pont :
+--  * garde la disposition DANS LE PROJET (ExtState projet Dripsody_Dash/layout), modele par defaut = fichier Data/NowUndo_Dashboard_model.txt ;
+--  * publie le catalogue (db_cat), les valeurs des 8 loopers (db_vals), la disposition (db_layout + db_rev) ;
+--  * applique les commandes de la page (db_cmd = "@sid;#n:cmd;..." + accuse db_ack) : V = reglage, B = bouton, M = modele.
+-- Cible d'un objet : s = selection (looper / groupe selectionne), 1..8 = looper n (+ son groupe, regle de groupe), a = tous.
+local DB = { sids = {}, vt = 0, ct = 0, pt = 0, proj = "", lay = "", rev = 0, PQ = {} }
+DB.SEC = "Dripsody_Dash"
+-- knobs / sliders : id, libelle, id d'ecriture (+180), offset de lecture, min, max, defaut, courbe, format, fenetre (In / Out / Width)
+DB.K = {
+  { "out_vol", "Volume", 22, 22, 0, 2, 1, nil, "pct" },
+  { "feedback", "Feedback", 19, 19, 0, 2, 1, nil, "pct" },
+  { "speed", "Speed", 3, 3, 0.25, 4, 1, "log", "x" },
+  { "pitch", "Pitch", 4, 4, -24, 24, 0, nil, "st" },
+  { "mix", "Mix", 5, 5, 0, 1, 1, nil, "pct" },
+  { "stereo", "Stereo", 21, 21, 0, 1, 0, nil, "pct" },
+  { "degrad", "Degradation", 20, 20, 0, 1, 1, nil, "pct" },
+  { "grain", "Grain", 6, 6, 20, 200, 80, nil, "ms" },
+  { "grain_fade", "Grain Fade", 13, 13, 5, 50, 25, nil, "n" },
+  { "in", "In", 0, 0, 0, 1, 0, nil, "pct", "in" },
+  { "out", "Out", 0, 0, 0, 1, 1, nil, "pct", "out" },
+  { "width", "Width", 0, 0, 0, 1, 1, nil, "pct", "width" },
+  { "fade", "Fade", 7, 7, 0, 500, 10, nil, "ms" },
+  { "br_mix", "BR Dry/Wet", 60, 194, 0, 1, 1, nil, "pct" },
+  { "sl_mix", "Slicer Dry/Wet", 61, 193, 0, 1, 1, nil, "pct" },
+  { "cl_mix", "Cloud Dry/Wet", 36, 36, 0, 1, 1, nil, "pct" },
+  { "cl_dens", "Cloud Density", 26, 26, 0, 1, 0.5, nil, "pct" },
+  { "cl_size", "Cloud Size", 62, 190, 1, 1000, 80, "log", "ms" },
+  { "cl_pos", "Cloud Pos", 38, 38, 0, 100, 50, nil, "n" },
+  { "cl_spread", "Cloud Spread", 28, 28, 0, 1, 0.1, nil, "pct" },
+  { "rec_dens", "Rec Density", 29, 29, 0, 100, 100, nil, "n" },
+  { "auto_thr", "Auto Seuil", 11, 11, 0.01, 0.8, 0.15, "log", "f2" },
+}
+-- boutons : id, libelle, commande (+48), bit d'etat dans les drapeaux (bouton a etat : mode GATE possible)
+DB.B = {
+  { "rec", "REC / DUB", 1 }, { "stop_play", "STOP / PLAY", 3 }, { "clear", "CLEAR", 2 }, { "clear_full", "CLEAR FULL", 11 },
+  { "undo", "UNDO", 14 }, { "redo", "REDO", 15 }, { "restart", "RESTART", 16 }, { "rerec", "RE-REC", 17 },
+  { "replace", "REPLACE", 9 }, { "multiply", "MULTIPLY", 13 }, { "full_loop", "FULL LOOP", 22 },
+  { "reverse", "REVERSE", 4, 1 }, { "pingpong", "PING-PONG", 5, 2 }, { "slicer", "SLICER", 6, 4 }, { "cloud", "CLOUD", 7, 8 },
+  { "beat_rep", "BEAT REPEAT", 33, 16 }, { "mute", "MUTE", 37, 32 }, { "auto", "AUTO REC", 19, 64 },
+}
+DB.KI, DB.BI = {}, {}
+for _, k in ipairs(DB.K) do DB.KI[k[1]] = k end
+for _, b in ipairs(DB.B) do DB.BI[b[1]] = b end
+-- disposition par defaut (projet neuf sans modele) : pages "nom~objets", objets "type,x,y,l,h,fonction,cible,mode,nom"
+DB.DEFAULT = "Page 1~knob,0,0,4,5,out_vol,s,,;knob,4,0,4,5,feedback,s,,;knob,8,0,4,5,speed,s,,;knob,12,0,4,5,pitch,s,,;"
+  .. "hs,0,5,8,2,in,s,,;hs,8,5,8,2,out,s,,;btn,0,7,4,3,rec,s,,;btn,4,7,4,3,stop_play,s,,;btn,8,7,4,3,clear,s,,;btn,12,7,4,3,undo,s,,"
+
+function DB.alive(i)
+  local b0 = 1000 + (i - 1) * 600
+  return (reaper.gmem_read(b0) or 0) > 0 and (reaper.time_precise() - (reaper.gmem_read(130 + i - 1) or 0)) <= 3.0
+end
+function DB.gb(i) return (lv_base(i - 1)) end
+function DB.group_of(i)
+  local g = math.floor((reaper.gmem_read(6000 + i) or 0) + 0.5)
+  return (g >= 1 and g <= 4) and g or 0
+end
+function DB.sel() return math.max(1, math.min(8, tonumber(reaper.GetExtState("nowundo_vl", "sel_looper")) or 1)) end
+function DB.members(i)
+  local g = DB.group_of(i)
+  if g == 0 or reaper.GetExtState("nowundo_vl", "group_inhibit") == "1" then return { i } end
+  local t = {}
+  for k = 1, 8 do if DB.group_of(k) == g then t[#t + 1] = k end end
+  return #t > 0 and t or { i }
+end
+-- cible d'un objet -> liste de loopers (1..8) vivants
+function DB.targets(sc)
+  local t
+  if sc == "a" then
+    t = {}
+    for i = 1, 8 do t[#t + 1] = i end
+  elseif tonumber(sc) then
+    t = DB.members(math.max(1, math.min(8, math.floor(tonumber(sc)))))
+  else                                                -- selection : le groupe selectionne au Launchpad, sinon le looper selectionne
+    local g = tonumber(reaper.GetExtState("nowundo_vl", "sel_group")) or 0
+    if g >= 1 and g <= 4 and reaper.GetExtState("nowundo_vl", "group_inhibit") ~= "1" then
+      t = {}
+      for i = 1, 8 do if DB.group_of(i) == g then t[#t + 1] = i end end
+    end
+    if not t or #t == 0 then t = DB.members(DB.sel()) end
+  end
+  local out = {}
+  for _, i in ipairs(t) do if DB.alive(i) then out[#out + 1] = i end end
+  return out
+end
+
+-- 3 boites a parametres par looper (+180/+195/+197) et file d'attente, comme le MIDI Learn
+function DB.ptry(b, id, v)
+  for _, o in ipairs({ 180, 195, 197 }) do
+    local cur = reaper.gmem_read(b + o) or 0
+    if cur == 0 or cur == id then
+      reaper.gmem_write(b + o + 1, v); reaper.gmem_write(b + o, id)
+      return true
+    end
+  end
+  return false
+end
+function DB.pflush()
+  if not next(DB.PQ) then return end
+  local keep = {}
+  for _, e in ipairs(DB.PQ) do if not DB.ptry(e.b, e.id, e.v) then keep[#keep + 1] = e end end
+  DB.PQ = keep
+end
+function DB.param(i, id, v)
+  local b = DB.gb(i)
+  for _, e in ipairs(DB.PQ) do if e.b == b and e.id == id then e.v = v return end end
+  if not DB.ptry(b, id, v) then DB.PQ[#DB.PQ + 1] = { b = b, id = id, v = v } end
+end
+-- In / Out / Width : AUTONOMES (regle absolue : In = commande 1, Out = commande 2, Width = commande 3)
+function DB.io(i, which, n)
+  local b = DB.gb(i)
+  local len = NU_IO(b, 46)
+  if len <= 0 then return end
+  local in_s, w_s = NU_IO(b, 44), NU_IO(b, 45)
+  if which == "in" then
+    reaper.gmem_write(b + 161, math.max(0, math.min(math.min(len, in_s + w_s), n * len))); reaper.gmem_write(b + 160, 1)
+  elseif which == "out" then
+    reaper.gmem_write(b + 162, math.max(in_s, math.min(len, n * len))); reaper.gmem_write(b + 160, 2)
+  else
+    reaper.gmem_write(b + 162, math.max(0, math.min(len - in_s, n * len))); reaper.gmem_write(b + 160, 3)
+  end
+end
+function DB.cmd(i, c, arg)
+  local b = DB.gb(i)
+  if arg then reaper.gmem_write(b + 49, arg) end
+  reaper.gmem_write(950, reaper.time_precise()); reaper.gmem_write(951, b + 48)   -- REC cale sur l'appui
+  reaper.gmem_write(b + 48, c)
+end
+function DB.flags(i)
+  local b = DB.gb(i)
+  local function g(o) return reaper.gmem_read(b + o) or 0 end
+  return (g(17) > 0.5 and 1 or 0) + (g(18) > 0.5 and 2 or 0) + (math.floor(g(8) + 0.5) == 1 and 4 or 0) + (g(24) > 0.5 and 8 or 0)
+       + (g(189) > 0.5 and 16 or 0) + (g(199) > 0.5 and 32 or 0) + (g(43) > 0.5 and 64 or 0)
+end
+function DB.kval(i, k)
+  local b = DB.gb(i)
+  if k[10] then
+    local len = NU_IO(b, 46)
+    if len <= 0 then return k[7] end
+    local s, w = NU_IO(b, 44), NU_IO(b, 45)
+    if k[10] == "in" then return clamp(s / len, 0, 1) elseif k[10] == "out" then return clamp((s + w) / len, 0, 1) end
+    return clamp(w / len, 0, 1)
+  end
+  return reaper.gmem_read(b + k[4]) or 0
+end
+-- une commande de la page : V,cible,id,valeur | B,cible,id,1|0,mode (n|g) | M (enregistrer le modele)
+function DB.run(c)
+  local op, sc, id, v, md = c:match("^(%a),?([^,]*),?([^,]*),?([^,]*),?([^,]*)$")
+  if op == "V" then
+    local k, x = DB.KI[id], tonumber(v)
+    if not k or not x then return end
+    x = clamp(x, math.min(k[5], k[6]), math.max(k[5], k[6]))
+    for _, i in ipairs(DB.targets(sc)) do
+      if k[10] then DB.io(i, k[10], x) else DB.param(i, k[3], x) end
+    end
+  elseif op == "B" then
+    local b, down = DB.BI[id], v == "1"
+    if not b then return end
+    for _, i in ipairs(DB.targets(sc)) do
+      if md == "g" and b[4] then                     -- GATE : allume a l'appui, eteint au relachement (si l'etat differe)
+        local on = (DB.flags(i) & b[4]) ~= 0
+        if on ~= down then
+          if b[1] == "mute" then DB.cmd(i, 37, down and 1 or 2) else DB.cmd(i, b[3]) end
+        end
+      elseif down then
+        DB.cmd(i, b[3], b[1] == "mute" and 0 or nil)
+      end
+    end
+  elseif op == "M" then
+    local f = io.open(reaper.GetResourcePath() .. "/Data/NowUndo_Dashboard_model.txt", "w")
+    if f then f:write(DB.lay); f:close() end
+  end
+end
+function DB.poll_cmd()
+  local raw = reaper.GetExtState(SECTION, "db_cmd")
+  if raw == "" then return end
+  local sid = raw:match("^@([%w]+);")
+  if not sid then return end
+  local last = DB.sids[sid] or 0
+  local top = last
+  for n, c in raw:gmatch("#(%d+):([^;]+)") do
+    n = tonumber(n)
+    if n > last then
+      local ok = pcall(DB.run, c)
+      if not ok then reaper.SetExtState(SECTION, "db_err", c, false) end
+      if n > top then top = n end
+    end
+  end
+  if top ~= last then
+    DB.sids[sid] = top
+    local acks = {}
+    for s, n2 in pairs(DB.sids) do acks[#acks + 1] = s .. ":" .. n2 end
+    reaper.SetExtState(SECTION, "db_ack", table.concat(acks, ","), false)
+  end
+end
+-- disposition : projet courant ; projet change -> relue (projet sans disposition = modele, sinon disposition d'usine)
+function DB.clean(s) return ((s or ""):gsub("[\t\r\n]", " ")) end
+function DB.load()
+  local _, s = reaper.GetProjExtState(0, DB.SEC, "layout")
+  if not s or s == "" then
+    local f = io.open(reaper.GetResourcePath() .. "/Data/NowUndo_Dashboard_model.txt", "r")
+    if f then s = f:read("a") or ""; f:close() end
+    if not s or s == "" then s = DB.DEFAULT end
+  end
+  DB.lay = DB.clean(s)
+  DB.rev = DB.rev + 1
+  reaper.SetExtState(SECTION, "db_layout", DB.lay, false)
+  reaper.SetExtState(SECTION, "db_rev", tostring(DB.rev) .. "." .. math.floor(reaper.time_precise() * 1000 % 100000), false)
+end
+function DB.poll_save()
+  local s = reaper.GetExtState(SECTION, "db_save")
+  if s == "" then return end
+  reaper.SetExtState(SECTION, "db_save", "", false)
+  s = DB.clean(s)
+  if s == DB.lay then return end
+  reaper.SetProjExtState(0, DB.SEC, "layout", s)
+  DB.lay = s
+  DB.rev = DB.rev + 1
+  reaper.SetExtState(SECTION, "db_layout", DB.lay, false)
+  reaper.SetExtState(SECTION, "db_rev", tostring(DB.rev) .. "." .. math.floor(reaper.time_precise() * 1000 % 100000), false)
+end
+function DB.cat()
+  local p = {}
+  for _, k in ipairs(DB.K) do
+    p[#p + 1] = table.concat({ "K", k[1], k[2], k[5], k[6], k[7], k[8] or "lin", k[9] }, ",")
+  end
+  for _, b in ipairs(DB.B) do p[#p + 1] = table.concat({ "B", b[1], b[2], b[4] and 1 or 0 }, ",") end
+  return table.concat(p, "|")
+end
+function DB.tick(t)
+  DB.poll_save()                                     -- avant les commandes : « enregistrer comme modele » prend la derniere disposition
+  DB.poll_cmd()
+  DB.pflush()
+  if t - DB.pt > 1 then                                -- projet change (onglet / ouverture) : disposition relue
+    DB.pt = t
+    local pj = reaper.EnumProjects(-1)
+    local key = tostring(pj) .. "|" .. (reaper.GetProjectName and reaper.GetProjectName(pj) or "")
+    if key ~= DB.proj then DB.proj = key; DB.load() end
+  end
+  if t - DB.ct > 2 then DB.ct = t; reaper.SetExtState(SECTION, "db_cat", DB.cat(), false) end
+  if t - DB.vt < 0.066 then return end
+  DB.vt = t
+  local p = { DB.sel() .. "," .. (tonumber(reaper.GetExtState("nowundo_vl", "sel_group")) or 0) }
+  for i = 1, 8 do
+    local b = DB.gb(i)
+    local r = { i, DB.alive(i) and 1 or 0, math.floor((reaper.gmem_read(b + 2) or 0) + 0.5), DB.flags(i), DB.group_of(i) }
+    for _, k in ipairs(DB.K) do r[#r + 1] = string.format("%.4g", DB.kval(i, k)) end
+    p[#p + 1] = table.concat(r, ",")
+  end
+  reaper.SetExtState(SECTION, "db_vals", table.concat(p, ";"), false)
+end
+if DB_TEST then DB_TEST.DB = DB end
+
 local function loop()
   tick_pending()
   poll_commands()
   publish(false)
   lv_publish(reaper.time_precise())
+  DB.tick(reaper.time_precise())
   reaper.defer(loop)
 end
 

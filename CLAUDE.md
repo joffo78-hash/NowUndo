@@ -310,6 +310,22 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   enregistrer un geste sur un knob / slider et le rejouer en boucle **calé sur le cycle du looper** (ou un LFO dessiné), avec bouton marche / arrêt ; **deux formes (29 nov., confirmé)** : **courbe** (dessinée ou geste enregistré, lissée) et **steps** (valeurs par pas, en escalier) ;
   (2) **page step séquenceur pour le Slicer** : une colonne par pas (8..32, = `slicer_steps`), par pas : slice jouée, pitch, reverse, gate / longueur,
   volume, probabilité ; à envoyer au JSFX (le Slicer a déjà des tables de pas `slicer_preset` : à étendre avec une table écrite par le web).
+- **29 nov. soir : v1 FAITE (objets simples, non testée dans REAPER)** : onglet **Dashboard** de `NowUndo.html` (web v4.1) + pont dans
+  **`NowUndo_Twister_Web.lua`** (table `DB`, pas de nouveau script à lancer). Objets **bouton / knob / slider H / slider V** sur une grille aimantée de
+  **24 colonnes** (cases carrées, taille mini 2 × 2), surface pleine largeur qui s'agrandit (6 rangées vides en édition) ; **ÉDITION / JOUER** :
+  en édition glisser = déplacer, poignée bleue = redimensionner, toucher = propriétés (Fonction, Cible = Sélection / L1..L8 / Tous, Mode Normal / **Gate**
+  pour les boutons à état, Nom, Supprimer, Dupliquer) ; barre : + Bouton / + Knob / + Slider H / + Slider V, + Page, Renommer, Suppr. page,
+  **Modèle** ; sélecteur L1..L8 dans la barre (sans quitter l'onglet). Jeu : knob = glisser vertical (180 px = course), slider = position du doigt,
+  **double appui = valeur d'origine**, plusieurs doigts en même temps, bouton = appui / relâchement. **Page de chaque appareil** : `localStorage`
+  `dripsody_db_page` (nom de page). Protocole (section `nowundo_tw`) : `db_cat` (catalogue `K,id,libellé,min,max,défaut,courbe,format` / `B,id,libellé,gate`),
+  `db_vals` (`sel,groupe;i,vivant,état,drapeaux,groupe,valeurs…`, 15 Hz ; drapeaux 1 rev 2 pp 4 slicer 8 cloud 16 BR 32 mute 64 auto), `db_layout` + `db_rev`,
+  `db_save` (la page écrit toute la disposition → `SetProjExtState(0, "Dripsody_Dash", "layout")`), `db_cmd` = `@sid;#n:cmd;…` + `db_ack` (renvoi
+  jusqu'à l'accusé ; une valeur récente remplace l'ancienne) ; commandes `V,cible,id,valeur` (3 boîtes +180/+195/+197 + file, In / Out / Width =
+  commandes d'édition 1 / 2 / 3 **autonomes**), `B,cible,id,1|0,n|g` (gate : agit seulement si l'état diffère ; mute = arg 1 / 2), `M` (modèle =
+  `Data/NowUndo_Dashboard_model.txt`, projet sans disposition = modèle, sinon disposition d'usine `DB.DEFAULT`). Cible : `s` = groupe sélectionné
+  (`sel_group`) sinon looper sélectionné + son groupe, `1..8` = looper + son groupe, `a` = tous les vivants. Format de la disposition : pages
+  `nom~objets` séparées par `|`, objets `type,x,y,l,h,fonction,cible,mode,nom` séparés par `;`. Tests `tools/tdash_bridge.lua` (27, lupa) et
+  `tools/tdash.js` (23, Playwright ; catalogue lu dans `/tmp/dbcat.txt`, généré depuis le banc Lua).
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 
