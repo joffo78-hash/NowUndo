@@ -20,7 +20,7 @@
 --   effet d'insert active -> sa page FX, sinon LOOPER. Shift + bouton n = page choisie a la main (jusqu'au prochain changement).
 -- 8 KNOBS = volume des pistes d'entree 1..8 (pistes 2..9, courbe du fader de REAPER)
 -- 8 FADERS = volume de sortie des loopers 1..8 (un fader = un looper, sans groupe)
--- BOUTON CC 0x55 = BEAT REPEAT on / off (looper selectionne + groupe) ; tant que le Beat Repeat est actif, l'ENCODEUR 8
+-- BOUTON CC 0x55 = BEAT REPEAT en GATE (appui = on, relachement = off ; looper selectionne + groupe) ; tant que le Beat Repeat est actif, l'ENCODEUR 8
 --   regle sa frequence (fraction 1/2 .. 1/64, Free), quelle que soit la page
 -- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
 --   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
@@ -549,7 +549,10 @@ local function poll_midi()
       elseif d1 >= CFG.cc_sel and d1 < CFG.cc_sel + 8 then select_btn(d1 - CFG.cc_sel + 1, d2 > 0)
       elseif d1 >= CFG.cc_enc and d1 < CFG.cc_enc + 8 then encoder(d1 - CFG.cc_enc + 1, d2)
       elseif d1 == CFG.cc_inst then inst_btn(d2 > 0)
-      elseif d1 == CFG.cc_br then if d2 > 0 then all_cmd(33) end      -- Beat Repeat on / off
+      elseif d1 == CFG.cc_br then                                       -- Beat Repeat en gate
+        for _, i in ipairs(targets()) do
+          if alive(i, now) and br_on(i) ~= (d2 > 0) then write_cmd(i, 33) end
+        end
       elseif d1 == CFG.cc_x or d1 == CFG.cc_y then xy(d1 == CFG.cc_x and 1 or 2, d2)
       elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then   -- volume de l'entree n (courbe du fader de REAPER)
         local n = d1 - CFG.cc_knob + 1

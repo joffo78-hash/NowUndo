@@ -77,8 +77,10 @@ G[sb + 48] = 0; send(0xB0, 0x31, 1); send(0xB0, 0x37, 0); tick()
 check(G[sb + 48] == 7, "Shift+Forward = Cloud")
 -- bouton 0x55 = Beat Repeat ; BR actif -> encodeur 8 = frequence (param 59, pas de 1)
 local bb = 1000 + ((tonumber(ES["nowundo_vl/sel_looper"] or "1") or 1) - 1) * 600
-G[bb + 48] = 0; send(0xB0, 0x55, 1); send(0xB0, 0x55, 0); tick()
-check(G[bb + 48] == 33, "bouton 0x55 = Beat Repeat")
+G[bb + 48] = 0; send(0xB0, 0x55, 1); tick()
+check(G[bb + 48] == 33, "appui 0x55 = Beat Repeat on")
+G[bb + 48] = 0; G[bb + 189] = 1; send(0xB0, 0x55, 0); tick()
+check(G[bb + 48] == 33, "relachement 0x55 = Beat Repeat off")
 G[bb + 189] = 1; G[bb + 25] = 3; G[bb + 180] = 0
 send(0xB0, 0x3F, 2); tick()
 check(G[bb + 180] == 59 and G[bb + 181] == 4, "BR actif : encodeur 8 = BR Freq 1/4 -> 1/6")
@@ -86,7 +88,7 @@ G[bb + 189] = 0
 -- ecran : un message SysEx Ableton envoye
 local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
 check(sx > 4, "ecran mis a jour")
-print("OK " .. ok .. "/16")
+print("OK " .. ok .. "/17")
 -- knob 3 = volume de l'entree 3 (piste 4)
 send(0xB0, 0x0A, 127); tick()
 check(TR[4].D_VOL and TR[4].D_VOL > 1, "knob 3 -> volume piste 4 (" .. tostring(TR[4].D_VOL) .. ")")
@@ -102,4 +104,4 @@ G[1000+3*600+180] = 0
 ES["nowundo_vl/sel_looper"] = "4"
 send(0xB0, 0x44, 127); tick()
 check(G[1000+3*600+180] == 15 and G[1000+3*600+181] == 5, "XY : X = Slicer Rate max sur L4")
-print("OK " .. ok .. "/19")
+print("OK " .. ok .. "/20")
