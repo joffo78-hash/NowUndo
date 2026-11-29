@@ -55,7 +55,8 @@ du passage, +5 durée entendue), `380` signal final (jeton+0.5 bascule / +0.75 a
 9 replace, 10 auto-replace, 11 clear full, 12 part, 13 multiply, 14 undo, 15 redo, 16 restart, 17 re-rec, 18 one-shot,
 19 auto, 20 speed step, 21 pitch step, 22 full loop, 23 quantise, 24 reset, 30 exclu, 31/32 import (copie / requête longueur), 33 beat repeat,
 34/35/36 drop (horloge du passage sur la cible / source en attente d'effacement / copie de l'enregistrement ; arg = jeton),
-37 mute (arg 0 bascule / 1 on / 2 off ; état publié en `+199`), 38 warp, **39 dub A / D** (V3.27 : arg 0 bascule / 1 = D / 2 = A).
+37 mute (arg 0 bascule / 1 on / 2 off ; état publié en `+199`), 38 warp, **39 dub A / D** (V3.27 : arg 0 bascule / 1 = D / 2 = A),
+**41 copie du preset Slicer** (29 nov. : arg = looper source ; échange en gmem `116000 + (src-1)·1000`, `+998` réponse, `+999` demande).
 **Paramètres (+180)** : 3 speed, 4 pitch, 5 mix, 7 fade, 19 fdbk, 20 dégradation, 21 stéréo, 22 out vol, 26-28/35/36/38-41 cloud,
 29/30 rec density, 59 loop quant, 60 BR mix, 61 slicer mix, 62-64 cloud v2, 65/66 warp grille / force, **67 dub A (0) / D (1)** (V3.27), **68 lissage du LFO Random** (V3.27, slider69 ; **69 pitch absolu**, **70 gamme du Scaler** ; 39 forme du LFO = 0..3, 3 = Random).
 
@@ -1100,6 +1101,18 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   `Data/NowUndo_Slicer/` + mot de rush ; (3) éditeur web = la page **step séquenceur** du Dashboard ; (4) **format de pas commun** : par pas
   une ou plusieurs slices (polyphonie), vélocité, pitch, durée, reverse, probabilité ; ce qu'on joue au MIDI à l'arrêt peut être capturé
   (calé sur les pas) en pattern rejoué en lecture.
+
+- **Étape 1 FAITE (29 nov., JSFX V3.27 + rush, non testée dans REAPER)** : case de preset agrandie (`pslot = 4 + 2·MT + 24`) : [4..] **numéro de slice**
+  de chaque pas (plus la position : le motif suit une autre boucle / un autre looper, `sp_idx`), [4+MT..] pitch par pas, [4+2MT..] **réglages** : rate (14),
+  decay (15), source (31), grille (32), pitch spread (33), horloge (46), max slices (48), detect (50), hold (51), attack (55), auto source (56), link (57),
+  strict (58), dry/wet (60), root (42), release (44) ; + mode (13) et steps (47). `preset_load` : si un réglage qui change les slices diffère → nouvelle
+  analyse et motif posé après (`pp_pend`, appliqué dans `@block` quand `!analysing && !grid_pending && !an_after_wp && trans_count > 0`) ; pas encore
+  de boucle → motif posé à la 1re analyse. **@serialize** : après `wp_cfg_ok`, `sp_ver = 3` + `file_mem(preset_mem, pslot·4)` ; relecture → `sp_ser`
+  → le preset courant est rechargé. **Copie** : commande **41** (arg = looper source 1..8) : la cible incrémente `gmem[116000 + (src-1)·1000 + 999]`,
+  la source range son preset courant en `116000 + (src-1)·1000 + 0..pslot-1` et répond en `+998` (≥ demande) ; la cible recopie dans **son preset
+  courant** (timeout 1,5 s) ; plusieurs cibles à la fois OK. Rush **`slcopy n`** (`l3 slcopy 1`, `g1 slcopy 3`, palette Slicer + `spreset`).
+  Tests `tools/tslpreset.py` (18 OK : réglages + motif rendus, ré-analyse, copie A → B, preset 3 de B, projet relu) et `tools/tslcopy_rush.lua`.
+  **Reste** : copie depuis le Launchpad / web / MIDI Learn ; étapes 2 à 4.
 
 ## Idées en suspens (proposées, pas faites)
 

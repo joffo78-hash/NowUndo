@@ -211,7 +211,7 @@ wow_phase = 0.0; flutter_phase = 0.0;
 smp_nv = 16; smp_vs = 16; smp_voice = dens_bag + 16 + 100;
 smp_evmax = 512; smp_ev_off = smp_voice + smp_nv * smp_vs + 100; smp_ev_note = smp_ev_off + smp_evmax; smp_ev_vel = smp_ev_note + smp_evmax;
 memset(smp_voice, 0, smp_nv * smp_vs); memset(smp_ev_off, 0, smp_evmax * 3);
-trans_str = smp_ev_vel + smp_evmax + 100; pslot = 4 + max_transients * 2; preset_mem = trans_str + max_transients + 100;
+trans_str = smp_ev_vel + smp_evmax + 100; pslot = 4 + max_transients * 2 + 24; preset_mem = trans_str + max_transients + 100;
 memset(trans_str, 0, max_transients); memset(preset_mem, 0, pslot * 4);
 // Spectral-flux multi-bandes : buffers de travail placés après les presets.
 odf_hop = max(32, floor(srate * 0.003));
@@ -289,7 +289,7 @@ dt_rl = exp(-1 / (srate * 0.030)); dt_rm = exp(-1 / (srate * 0.015)); dt_rh = ex
 dt_kb = 1 - exp(-odf_hop / (srate * 0.25)); dt_kd = 1 - exp(-odf_hop / (srate * 0.06)); dt_rg = odf_mem; dt_ri = 0; dt_th = 6; dt_mask = floor(srate * 0.06); dt_cap = 30;
 dt_b1 = 0; dt_b2 = 0; dt_el = 0; dt_em = 0; dt_eh = 0; dt_gl = -1; dt_gm = 0; dt_gh = 0; dt_hc = 0; dt_tr = 0; dt_bs = 0; dt_on = 0; dt_pk = 0; an_gapm = 1;
 an_exit_pending = 0; an_wrap_pending = 0; an_prev_state = -1; an_prev_hist = 0;
-preset_cur = -1; last_preset = -1; last_steps = slicer_steps; last_max_sl = max_slices; steps_f = slicer_steps; maxsl_f = max_slices;
+preset_cur = -1; pp_pend = -1; sp_ser = 0; sp_wsrc = 0; sp_wtok = 0; sp_wt = 0; sp_req_seen = 0; last_preset = -1; last_steps = slicer_steps; last_max_sl = max_slices; steps_f = slicer_steps; maxsl_f = max_slices;
 smp_att = 1.0 / (srate * 0.002); smp_tail = max(1, srate * 0.003); smp_choke_rel = 1.0 / (srate * 0.004); smp_quick_rel = 1.0 / (srate * 0.005);
 smp_l = 0; smp_r = 0; smp_rl = 0; smp_rr = 0; smp_age = 0; smp_armed = 0; smp_kmode = 0; smp_mode = 0; smp_prev_mode = 0; smp_G = 4096; smp_Gh = 2048; smp_ev_n = 0; smp_ev_i = 0; smp_blk = 0; smp_alloff = 0; smp_nact = 0;
 sampler_root_f = sampler_root; sampler_rel_u = sqrt(sampler_release / 3000);
@@ -1422,17 +1422,47 @@ function slicer_resize(old_n, new_n) local(i) (
     slicer_pitch_spread > 0.0001 ? update_slicer_pitches(new_n) : ( i = old_n; while (i < new_n) ( slice_pitch_mem[i] = 0; i += 1; ); );
   );
 );
-function preset_store(k) local(pm, n) (
+// 29 nov. : PRESETS DU SLICER COMPLETS. Case k (pslot valeurs) : [0] rempli, [1] nb de pas, [2] mode, [3] steps,
+// [4..] numero de slice de chaque pas (pas la position : le motif suit la boucle / un autre looper), [4+MT..] pitch de chaque pas,
+// [4+2MT..] reglages du Slicer (rate, decay, source, grille, pitch spread, horloge, max slices, detection, attack, auto source, link,
+// strict, dry/wet, root, release ; [16] = 1 : reglages presents). Sauves avec le projet (@serialize) ; copie entre loopers (commande 41).
+function sp_idx(p) local(j, b, d, bd) ( b = 0; bd = 1e12; j = 0; loop(trans_count, d = abs(trans_mem[j] - p); d < bd ? ( bd = d; b = j; ); j += 1; ); b; );
+function preset_store(k) local(pm, n, i, st) (
   pm = preset_mem + k * pslot; n = min(get_slicer_len(), max_transients);
   pm[0] = 1; pm[1] = n; pm[2] = slicer_mode; pm[3] = slicer_steps;
-  memcpy(pm + 4, seq_mem, n); memcpy(pm + 4 + max_transients, slice_pitch_mem, n);
+  i = 0; loop(n, pm[4 + i] = trans_count > 0 ? sp_idx(seq_mem[i]) : 0; i += 1; );
+  memcpy(pm + 4 + max_transients, slice_pitch_mem, n);
+  st = pm + 4 + max_transients * 2;
+  st[0] = slicer_sub; st[1] = slice_decay_pos; st[2] = slicer_src; st[3] = grid_sub; st[4] = slicer_pitch_spread; st[5] = clk_src;
+  st[6] = max_slices; st[7] = det_thresh; st[8] = det_hold_ms; st[9] = slice_attack_ms; st[10] = src_auto; st[11] = slicer_link;
+  st[12] = det_strict; st[13] = slx_mix; st[14] = sampler_root; st[15] = sampler_release; st[16] = 1;
 );
-function preset_load(k) local(pm, n, ln) (
+function preset_apply_pat(k) local(pm, n, i, ln) (
   pm = preset_mem + k * pslot; n = pm[1];
-  slicer_mode = pm[2]; slider13 = slicer_mode; slicer_steps = pm[3]; slider47 = slicer_steps;
-  memcpy(seq_mem, pm + 4, n); memcpy(slice_pitch_mem, pm + 4 + max_transients, n);
+  trans_count > 0 ? ( i = 0; loop(n, seq_mem[i] = trans_mem[floor(pm[4 + i] + 0.5) % trans_count]; i += 1; ); );
+  memcpy(slice_pitch_mem, pm + 4 + max_transients, n);
   ln = get_slicer_len(); ln > n ? slicer_resize(n, ln);
+  slicer_current_step = 0;
+);
+function preset_load(k) local(pm, st, re) (
+  pm = preset_mem + k * pslot; st = pm + 4 + max_transients * 2; re = 0;
+  slicer_mode = pm[2]; slider13 = slicer_mode; slicer_steps = pm[3]; slider47 = slicer_steps;
   last_slicer_mode = slicer_mode; last_steps = slicer_steps;
+  st[16] > 0.5 ? (
+    re = st[2] != slicer_src || st[3] != grid_sub || st[6] != max_slices || st[7] != det_thresh || st[8] != det_hold_ms
+      || st[10] != src_auto || st[11] != slicer_link || st[12] != det_strict;
+    slicer_sub = st[0]; slider14 = slicer_sub; slice_decay_pos = st[1]; slider15 = slice_decay_pos;
+    slicer_src = st[2]; slider31 = slicer_src; grid_sub = st[3]; slider32 = grid_sub;
+    slicer_pitch_spread = st[4]; slider33 = slicer_pitch_spread; clk_src = st[5]; slider46 = clk_src;
+    max_slices = st[6]; slider48 = max_slices; det_thresh = st[7]; slider50 = det_thresh; det_hold_ms = st[8]; slider51 = det_hold_ms;
+    slice_attack_ms = st[9]; slider55 = slice_attack_ms; src_auto = st[10]; slider56 = src_auto; slicer_link = st[11]; slider57 = slicer_link;
+    det_strict = st[12]; slider58 = det_strict; slx_mix = st[13]; slider60 = slx_mix;
+    sampler_root = st[14]; slider42 = sampler_root; sampler_release = st[15]; slider44 = sampler_release;
+    last_slicer_src = slicer_src; last_grid_sub = grid_sub; last_pitch_spread = slicer_pitch_spread; last_max_sl = max_slices;
+    last_det_t = det_thresh; last_det_h = det_hold_ms; last_link = slicer_link;
+  );
+  // reglages qui changent les slices : nouvelle analyse, le motif est pose quand elle est finie (pp_pend, @block)
+  (re && length > 0) ? ( start_analysis_ex(1); pp_pend = k; ) : ( trans_count > 0 ? preset_apply_pat(k) : pp_pend = k; );
 );
 function preset_switch(k) local(pm) (
   preset_cur >= 0 ? preset_store(preset_cur);
@@ -2226,6 +2256,9 @@ file_avail(0) >= 0 ? (
   // V3.26 : un projet d'avant le warp n'a pas ses reglages -> grille 1/16 et force 100 % (sinon 1/4 et 0 % = rien ne bouge)
   wp_cfg_ok = 0; file_avail(0) > 0 ? file_var(0, wp_cfg_ok);
   wp_cfg_ok < 0.5 ? ( warp_grid = 3; slider66 = 3; warp_force = 100; slider67 = 100; warp_on = 0; slider65 = 0; );
+  // 29 nov. : presets du Slicer (4 cases completes) sauves avec le projet
+  sp_ver = 0; file_avail(0) > 0 ? file_var(0, sp_ver);
+  (sp_ver == 3 && file_avail(0) >= pslot * 4) ? ( file_mem(0, preset_mem, pslot * 4); preset_cur = -1; sp_ser = 1; );
   saved_manual_id = floor(saved_manual_id + 0.5);
   saved_manual_id < 0 ? saved_manual_id = 0 : saved_manual_id > 8 ? saved_manual_id = 8;
   manual_id = saved_manual_id;
@@ -2238,6 +2271,8 @@ file_avail(0) >= 0 ? (
   saved_manual_id = floor(manual_id + 0.5);
   saved_manual_id < 0 ? saved_manual_id = 0 : saved_manual_id > 8 ? saved_manual_id = 8;
   wp_cfg_ok = 1; file_var(0, wp_cfg_ok);   // V3.26
+  preset_cur >= 0 ? preset_store(preset_cur);
+  sp_ver = 3; file_var(0, sp_ver); file_mem(0, preset_mem, pslot * 4);   // 29 nov. : presets du Slicer
 );
 
 @block
@@ -2345,8 +2380,26 @@ slicer_steps != last_steps ? (
 );
 preset_cur < 0 ? (
   preset_cur = max(0, min(3, floor(slicer_preset + 0.5) - 1)); last_preset = slicer_preset;
+  sp_ser ? ( sp_ser = 0; (preset_mem + preset_cur * pslot)[0] ? preset_load(preset_cur); );   // projet relu : preset courant remis
 ) : (
   slicer_preset != last_preset ? ( last_preset = slicer_preset; preset_switch(max(0, min(3, floor(slicer_preset + 0.5) - 1))); );
+);
+// 29 nov. : motif d'un preset en attente (nouvelle analyse, ou pas encore de boucle) : pose quand les slices sont pretes
+(pp_pend >= 0 && !analysing && !grid_pending && !an_after_wp && trans_count > 0) ? ( preset_apply_pat(pp_pend); pp_pend = -1; );
+// 29 nov. : copie du preset Slicer entre loopers. Source : une demande en gmem[SPX + 999] -> elle range son preset courant en SPX..
+// et repond en gmem[SPX + 998]. Cible (commande 41, arg = looper source) : attend la reponse puis recopie dans SON preset courant.
+sp_x = 116000 + inst_idx * 1000;
+gmem[sp_x + 999] != sp_req_seen ? (
+  sp_req_seen = gmem[sp_x + 999];
+  sp_req_seen != 0 ? ( preset_cur >= 0 ? preset_store(preset_cur); sp_i = 0; loop(pslot, gmem[sp_x + sp_i] = (preset_mem + max(0, preset_cur) * pslot)[sp_i]; sp_i += 1; ); gmem[sp_x + 998] = sp_req_seen; );
+);
+sp_wsrc > 0 ? (
+  sp_y = 116000 + (sp_wsrc - 1) * 1000;
+  gmem[sp_y + 998] >= sp_wtok ? (
+    preset_cur < 0 ? preset_cur = max(0, min(3, floor(slicer_preset + 0.5) - 1));
+    sp_i = 0; loop(pslot, (preset_mem + preset_cur * pslot)[sp_i] = gmem[sp_y + sp_i]; sp_i += 1; );
+    (preset_mem + preset_cur * pslot)[0] = 1; preset_load(preset_cur); sp_wsrc = 0;
+  ) : time_precise() - sp_wt > 1.5 ? sp_wsrc = 0;
 );
 (max_slices != last_max_sl && active_control != 48) ? ( last_max_sl = max_slices; length > 0 ? start_analysis_ex(1); );   // V3.16 : garde les slices actuelles pendant le re-scan (pas de coupure)
 // V3.8 : re-analyse automatique a chaque overdub : a chaque tour de boucle pendant Dub/Replace/Auto-Rep
@@ -2618,6 +2671,9 @@ loop(3,
     cmd == 33 ? do_beat_repeat(!br_on) :
     cmd == 37 ? ( lp_mute = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : !lp_mute); ) :   // V3.25 : mute (0 bascule, 1 on, 2 off)
     cmd == 38 ? ( warp_on = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : (warp_on >= 0.5 ? 0 : 1)); slider65 = warp_on; ) :   // V3.26 : warp (0 bascule, 1 on, 2 off)
+    cmd == 41 ? ( (cmd_arg >= 1 && cmd_arg <= 8 && floor(cmd_arg + 0.5) != inst_idx + 1) ? (   // 29 nov. : copie le preset Slicer courant du looper arg
+        sp_wsrc = floor(cmd_arg + 0.5); sp_y = 116000 + (sp_wsrc - 1) * 1000;
+        sp_wtok = gmem[sp_y + 999] + 1; gmem[sp_y + 999] = sp_wtok; sp_wt = time_precise(); ); ) :
     cmd == 39 ? ( dub_raw = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : (dub_raw > 0.5 ? 0 : 1)); slider68 = dub_raw; ) :   // V3.27 : dub A / D (0 bascule, 1 = D brut, 2 = A compense)
     cmd == 34 ? dr_arm_target(cmd_arg) :
     cmd == 35 ? dr_arm_source(cmd_arg) :
