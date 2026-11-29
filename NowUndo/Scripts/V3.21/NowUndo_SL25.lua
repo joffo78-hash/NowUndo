@@ -3,8 +3,8 @@
 -- Modele Ableton (port 2, canal 1) : protocole d'affichage repris du script de l'utilisateur (sl_volumes.lua).
 --
 -- TRANSPORT (looper selectionne + son groupe)   | avec SHIFT (bouton 8 du transport, maintenu)
---   Rewind  = Undo                              |   looper precedent
---   Forward = Redo                              |   looper suivant
+--   Rewind  = Undo                              |   Slicer on / off
+--   Forward = Redo                              |   Cloud on / off
 --   Stop    = Stop / Play                       |   Mute
 --   Play    = Restart                           |   Reverse
 --   Loop    = Replace (Auto-Replace si Auto)    |   Multiply
@@ -448,7 +448,7 @@ local function transport(n, down)
   end
   if SL.inst_held and (n == 1 or n == 2) then SL.inst_used = true; pick_instrument(SL.inst + (n == 1 and -1 or 1)) return end
   if SL.shift then
-    if n == 1 then step_looper(-1) elseif n == 2 then step_looper(1)
+    if n == 1 then all_cmd(6) elseif n == 2 then all_cmd(7)       -- Slicer / Cloud (les 8 boutons choisissent le looper)
     elseif n == 3 then all_cmd(37, 0) elseif n == 4 then all_cmd(4)
     elseif n == 5 then all_cmd(13) elseif n == 6 then all_cmd(17) end
     return

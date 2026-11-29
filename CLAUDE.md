@@ -1127,7 +1127,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   (haut / bas : noms / valeurs), 2 / 4 = écran montré après un fader / bouton (état de L1..L8 / Out Vol) ; clavier = **SL25 MkII** ; `01 01` = en ligne). Anneaux : CC 0x70+e (0..11), mode CC 0x78+e.
 - CC relevés par l'utilisateur : transport 0x30..0x37 (Rewind, Forward, Stop, Play, Loop, Rec, bouton 7, bouton 8 ; 1 / 0), sélection 0x28..0x2F,
   faders 0x10..0x17 (absolus), encodeurs 0x38..0x3F (relatifs, bit 0x40 = négatif), knobs 0x08..0x0F (absolus).
-- Transport (sélection + groupe) : Undo / Redo / Stop-Play / Restart / Replace / Rec-Dub ; **bouton 8 = SHIFT** (looper préc. / suiv., Mute, Reverse,
+- Transport (sélection + groupe) : Undo / Redo / Stop-Play / Restart / Replace / Rec-Dub ; **bouton 8 = SHIFT** (Rewind = Slicer, Forward = Cloud (29 nov., à la place de looper préc. / suiv.), Mute, Reverse,
   Multiply, Re-Rec, Clear Full) ; **bouton 7 = CLEAR** (demandé le 29 nov. ; **double appui < 0,4 s = Clear Full des 8 loopers**) ; **petit bouton après la rangée (CC 0x57) = INSTRUMENT** (29 nov., demandé ; appui = suivant, tenu + sélection n = instrument n, tenu + Rewind / Forward). Sélection = `sel_<n>` au Launchpad ;
   Shift + sélection n = page des encodeurs (LOOPER, PITCH, IN/OUT, SLICER, CLOUD, CLD LFO, FX 1-2, FX 3-4 = 4 premiers réglages des effets d'insert du looper).
   **Knobs = volume des pistes d'entrée 1..8** (pistes 2..9, courbe du fader REAPER, demandé le 29 nov.). Faders = Out Vol de L1..L8.

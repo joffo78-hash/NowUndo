@@ -69,10 +69,16 @@ for i = 1, 8 do G[1000 + (i-1)*600 + 48] = 0 end
 T = T + 1; send(0xB0, 0x36, 1); send(0xB0, 0x36, 0); tick(); send(0xB0, 0x36, 1); send(0xB0, 0x36, 0); tick()
 local allf = true; for i = 1, 8 do if G[1000 + (i-1)*600 + 48] ~= 11 then allf = false end end
 check(allf, "double Clear = Clear Full des 8")
+-- Shift + Rewind = Slicer, Shift + Forward = Cloud
+local sb = 1000 + ((tonumber(ES["nowundo_vl/sel_looper"] or "1") or 1) - 1) * 600
+G[sb + 48] = 0; send(0xB0, 0x37, 1); send(0xB0, 0x30, 1); tick()
+check(G[sb + 48] == 6, "Shift+Rewind = Slicer")
+G[sb + 48] = 0; send(0xB0, 0x31, 1); send(0xB0, 0x37, 0); tick()
+check(G[sb + 48] == 7, "Shift+Forward = Cloud")
 -- ecran : un message SysEx Ableton envoye
 local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
 check(sx > 4, "ecran mis a jour")
-print("OK " .. ok .. "/12")
+print("OK " .. ok .. "/14")
 -- knob 3 = volume de l'entree 3 (piste 4)
 send(0xB0, 0x0A, 127); tick()
 check(TR[4].D_VOL and TR[4].D_VOL > 1, "knob 3 -> volume piste 4 (" .. tostring(TR[4].D_VOL) .. ")")
@@ -88,4 +94,4 @@ G[1000+3*600+180] = 0
 ES["nowundo_vl/sel_looper"] = "4"
 send(0xB0, 0x44, 127); tick()
 check(G[1000+3*600+180] == 15 and G[1000+3*600+181] == 5, "XY : X = Slicer Rate max sur L4")
-print("OK " .. ok .. "/15")
+print("OK " .. ok .. "/17")
