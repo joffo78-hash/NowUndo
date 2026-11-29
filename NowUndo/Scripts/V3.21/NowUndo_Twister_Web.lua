@@ -433,6 +433,17 @@ function DB.run(c)
         DB.cmd(i, b[3], b[1] == "mute" and 0 or nil)
       end
     end
+  elseif op == "C" then                              -- 30 nov. onglet Slicer : COPIER le preset Slicer courant du looper n
+    local n = tonumber(sc); if n and n >= 1 and n <= 8 then DB.cmd(n, 42) end
+  elseif op == "P" then                              -- COLLER : looper n seul, ou a = tous les vivants
+    local n = tonumber(sc)
+    if n and n >= 1 and n <= 8 then DB.cmd(n, 43)
+    elseif sc == "a" then for i = 1, 8 do if DB.alive(i) then DB.cmd(i, 43) end end end
+  elseif op == "R" then                              -- preset k (1..4) du looper n
+    local n, k = tonumber(sc), tonumber(id)
+    if n and k and n >= 1 and n <= 8 then DB.param(n, 49, math.max(1, math.min(4, math.floor(k)))) end
+  elseif op == "O" then                              -- Slicer on / off du looper n
+    local n = tonumber(sc); if n and n >= 1 and n <= 8 then DB.cmd(n, 6) end
   elseif op == "M" then
     local f = io.open(reaper.GetResourcePath() .. "/Data/NowUndo_Dashboard_model.txt", "w")
     if f then f:write(DB.lay); f:close() end
@@ -515,6 +526,13 @@ function DB.tick(t)
     p[#p + 1] = table.concat(r, ",")
   end
   reaper.SetExtState(SECTION, "db_vals", table.concat(p, ";"), false)
+  -- 30 nov. onglet Slicer : presse-papiers (looper source, preset, jeton) + preset / pas de chaque looper
+  local q = { string.format("%d,%d,%d", reaper.gmem_read(125998) or 0, reaper.gmem_read(125997) or 0, reaper.gmem_read(125999) or 0) }
+  for i = 1, 8 do
+    local b = DB.gb(i)
+    q[#q + 1] = string.format("%d,%d,%d", i, math.floor((reaper.gmem_read(b + 169) or 1) + 0.5), math.floor((reaper.gmem_read(b + 167) or 8) + 0.5))
+  end
+  reaper.SetExtState(SECTION, "sl_vals", table.concat(q, ";"), false)
 end
 if DB_TEST then DB_TEST.DB = DB end
 

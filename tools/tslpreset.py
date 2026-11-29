@@ -85,14 +85,18 @@ par(A, 49, 2); wait_an(A); step(4)
 check('preset 2 : rate 4, max 8, motif', A.v_slicer_sub == 4 and A.v_max_slices == 8 and pattern(A, 8) == P2, (A.v_slicer_sub, A.v_max_slices, pattern(A, 8)))
 par(A, 49, 1); wait_an(A); step(4)
 # copie du preset courant de A (preset 1) dans le preset courant de B
-cmd(B, 41, 1); wait_an(B); step(6)
+cmd(A, 42); step(2)                       # COPIER sur A (preset 1)
+check('presse-papiers : source L%d preset %d' % (GM[125998], GM[125997]), GM[125998] == int(A.v_inst_idx) + 1 and GM[125997] == 1)
+par(A, 49, 2); wait_an(A); step(4)        # A change de preset apres la copie : le presse-papiers garde le preset 1
+cmd(B, 43); wait_an(B); step(6)           # COLLER sur B
 check('copie A -> B : rate 2, decay 40, mix 0.7, mode Steps', B.v_slicer_sub == 2 and abs(B.v_slice_decay_pos - DEC1) < 1e-9 and abs(B.v_slx_mix - 0.7) < 1e-6 and B.v_slicer_mode == 1,
       (B.v_slicer_sub, B.v_slice_decay_pos, B.v_slx_mix, B.v_slicer_mode))
 check('copie A -> B : meme motif (numeros de slices)', pattern(B, 8) == P1, pattern(B, 8))
+par(A, 49, 1); wait_an(A); step(4)
 check('A inchange', pattern(A, 8) == P1 and A.v_slicer_sub == 2)
 # deux cibles a la fois (groupe) : C = B une 2e fois, en parallele d'une 2e demande
 par(B, 49, 3); step(4)
-cmd(B, 41, 1); wait_an(B); step(6)
+cmd(B, 43); wait_an(B); step(6)
 check('copie dans le preset 3 de B', B.v_slicer_preset == 3 and pattern(B, 8) == P1)
 # relecture du projet (simulee) : une instance neuve recoit la memoire des presets de A
 A.f_preset_store(A.v_preset_cur)

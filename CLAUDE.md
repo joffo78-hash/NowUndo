@@ -56,7 +56,8 @@ du passage, +5 durée entendue), `380` signal final (jeton+0.5 bascule / +0.75 a
 19 auto, 20 speed step, 21 pitch step, 22 full loop, 23 quantise, 24 reset, 30 exclu, 31/32 import (copie / requête longueur), 33 beat repeat,
 34/35/36 drop (horloge du passage sur la cible / source en attente d'effacement / copie de l'enregistrement ; arg = jeton),
 37 mute (arg 0 bascule / 1 on / 2 off ; état publié en `+199`), 38 warp, **39 dub A / D** (V3.27 : arg 0 bascule / 1 = D / 2 = A),
-**41 copie du preset Slicer** (29 nov. : arg = looper source ; échange en gmem `116000 + (src-1)·1000`, `+998` réponse, `+999` demande).
+**41 copie du preset Slicer** (29 nov. : arg = looper source ; échange en gmem `116000 + (src-1)·1000`, `+998` réponse, `+999` demande ; plus utilisée par les scripts),
+**42 COPIER / 43 COLLER le preset Slicer** (30 nov. : presse-papiers gmem `125000..125539`, `125997` preset, `125998` looper source, `125999` jeton ; ATTENTION la zone 116000..123999 = zones de la cmd 41 par looper).
 **Paramètres (+180)** : 3 speed, 4 pitch, 5 mix, 7 fade, 19 fdbk, 20 dégradation, 21 stéréo, 22 out vol, 26-28/35/36/38-41 cloud,
 29/30 rec density, 59 loop quant, 60 BR mix, 61 slicer mix, 62-64 cloud v2, 65/66 warp grille / force, **67 dub A (0) / D (1)** (V3.27), **68 lissage du LFO Random** (V3.27, slider69 ; **69 pitch absolu**, **70 gamme du Scaler** ; 39 forme du LFO = 0..3, 3 = Random).
 
@@ -1113,6 +1114,15 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   courant** (timeout 1,5 s) ; plusieurs cibles à la fois OK. Rush **`slcopy n`** (`l3 slcopy 1`, `g1 slcopy 3`, palette Slicer + `spreset`).
   Tests `tools/tslpreset.py` (18 OK : réglages + motif rendus, ré-analyse, copie A → B, preset 3 de B, projet relu) et `tools/tslcopy_rush.lua`.
   **Reste** : copie depuis le Launchpad / web / MIDI Learn ; étapes 2 à 4.
+
+## 30 nov. : onglet SLICER de la page web (gestion des presets) — non testé dans REAPER
+
+- Décision : la copie par rush (`slcopy n`) est « ingérable » (on ne sait pas à l'avance de quel looper vers lequel) → **retirée** du Scenario. Place à un
+  **onglet « Slicer »** de `NowUndo.html` (« script dédié » : tablette / écran tactile). Une ligne par looper : SLICER on/off (`O,n` → cmd 6), presets 1-4
+  (`R,n,k` → param 49), nombre de pas, **COPIER** (`C,n` → cmd 42) / **COLLER** (`P,n` → cmd 43), en haut l'état du presse-papiers et **COLLER SUR TOUS**
+  (`P,a`). Ligne grisée = looper absent, cadre jaune = sélectionné. Commandes par le canal du Dashboard (`db_cmd` / `db_ack`), pont `NowUndo_Twister_Web.lua`
+  publie `sl_vals` = `src,preset,jeton;i,preset,pas…`. Tests `tools/tslpreset.py` (19, copier / coller compris), `tools/tslicer_web.js` (13).
+  **Suite prévue** : réglages du Slicer dans l'onglet, bibliothèque de fichiers, éditeur de pas (step séquenceur), format commun avec le MIDI.
 
 ## Idées en suspens (proposées, pas faites)
 

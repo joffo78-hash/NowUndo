@@ -334,13 +334,6 @@ H.srate    = param_h(15, 3,     0,     5,    idc, "srate")
 H.smode    = param_h(14, 5,     0,     5,    idc, "smode")
 H.sgrid    = param_h(33, 3,     0,     9,    idc, "sgrid")
 H.spreset  = param_h(49, 1,     1,     4,    idc, "spreset")
--- 29 nov. : copie le preset Slicer COURANT du looper n (reglages + motif) dans le preset courant de la cible : "l3 slcopy 1"
-H.slcopy = function(v)
-  local n = tonumber(v and tostring(v):match("^l?(%d)$"))
-  if not n or n < 1 or n > 8 then return nil, "looper source 1..8 (ex. l3 slcopy 1)" end
-  if H._omode then return {} end
-  return { { ch = "cmd", f = function(i) if i == n then return nil end return fb(i).b, 41, n end } }
-end
 H.smax     = param_h(48, 16,    0,     32,   idc, "smax")
 H.sdetect  = param_h(50, 0.002, 0.001, 0.8,  idc, "sdetect")
 H.sdhold   = param_h(51, 120,   30,    1000, idc, "sdhold")
@@ -1113,7 +1106,6 @@ local HELP = {
   { "clfo clfodepth clfoshape", "cloud LFO : rate (0.1..4), depth (0..100), shape (0..3 : sine, saw, inv saw, random)" },
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
-  { "slcopy n", "slicer : copie le preset courant du looper n (reglages + motif) dans le preset courant de la cible" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
   { "scale", "gamme du Pitch : free demi ton penta maj mharm mmel dim aug oct (ou 0..9) ; pitch d'un rush = valeur exacte" },
@@ -2110,7 +2102,7 @@ ED.CATS = {
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth..." } },
-  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "slcopy..." } },
+  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset..." } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs" } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
@@ -2127,7 +2119,7 @@ ED.VALS = {
   clfodepth = { "0", "25", "50", "100", "reset" }, ssteps = { "4", "8", "16", "32", "reset" }, srate = { "0", "1", "2", "3", "4", "5", "reset" },
   sgrid = { "0", "1", "2", "3", "5", "7", "reset" }, sdecay = { "20", "50", "150", "500", "2000", "reset" },
   scale = { "free", "demi", "ton", "penta", "maj", "mharm", "mmel", "dim", "aug", "oct" },
-  sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" }, slcopy = { "1", "2", "3", "4", "5", "6", "7", "8" },
+  sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" },
   ["to"] = { "g1", "g2", "g3", "g4", "g0" },
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
   aux4 = { "1", "0.5", "-6db", "-12db", "off" }, from = { "aux1", "aux2", "aux3", "aux4" },

@@ -224,6 +224,18 @@ html, body {
 /* ── Dashboard (29 nov.) : surface libre, objets places sur une grille aimantee de 24 colonnes ── */
 body.dash-wide #app { max-width: none; }
 body.dash-wide #nav2 { display: none; }
+/* 30 nov. : onglet Slicer (gestion des presets des 8 loopers) */
+#sl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 2px 0 10px; }
+#sl-clip { font-weight: 700; padding: 8px 12px; border-radius: 8px; background: #222; }
+#sl-clip.full { background: #2b3d1e; color: #cfe8b0; }
+.sl-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; margin-bottom: 6px; border-radius: 10px; background: #1b1b1b; border: 2px solid transparent; }
+.sl-row.sel { border-color: #e8c547; }
+.sl-row.dead { opacity: .35; }
+.sl-row .sl-l { min-width: 54px; text-align: center; font-weight: 800; padding: 10px 6px; border-radius: 8px; color: #fff; }
+.sl-row .btn { min-height: 44px; }
+.sl-row .sl-p { min-width: 44px; }
+.sl-row .sl-st { min-width: 64px; opacity: .7; font-size: 12px; }
+.sl-row .sl-src { outline: 2px dashed #9ccc65; }
 #db-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0 8px; flex-shrink: 0; }
 #db-bar select { background: #252530; color: var(--text); border: 1px solid #333; border-radius: 6px; padding: 7px 8px; font-size: 12px; font-weight: 700; max-width: 180px; }
 #db-sel { display: flex; gap: 3px; }
@@ -283,6 +295,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="twister">Twister</button>
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
+    <button class="tab" data-view="slicer">Slicer</button>
     <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.1</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
@@ -339,6 +352,15 @@ body.dash-wide #nav2 { display: none; }
       <div class="lv-btns" id="lv-mod"></div>
       <div class="lv-grp">SORTIE</div>
       <div id="lv-sls"></div>
+    </section>
+
+    <!-- SLICER (30 nov.) : presets des 8 loopers, copier / coller -->
+    <section class="view" id="view-slicer">
+      <div id="sl-bar">
+        <span id="sl-clip">Presse-papiers : vide</span>
+        <button class="btn" id="sl-pall">COLLER SUR TOUS</button>
+      </div>
+      <div id="sl-rows"></div>
     </section>
 
     <!-- DASHBOARD (29 nov.) -->
@@ -400,6 +422,7 @@ body.dash-wide #nav2 { display: none; }
     views.forEach(v => v.classList.toggle("active", v.id === "view-" + id));
     document.body.classList.toggle("dash-wide", id === "dash");
     if (navReady) navRender();
+    if (id === "slicer" && typeof slUpdate === "function") slUpdate();
   }
   tabs.forEach(t => t.addEventListener("click", () => showView(t.dataset.view)));
 
@@ -1288,6 +1311,61 @@ body.dash-wide #nav2 { display: none; }
     const n = parseInt(m[1], 10);
     dbQ = dbQ.filter(function (e) { return e[0] > n; });
   }
+  // ═══════════════════════════════════════════
+  // SLICER (30 nov.) : preset courant de chaque looper, COPIER / COLLER (presse-papiers dans le JSFX)
+  // ═══════════════════════════════════════════
+  const slView = document.getElementById("view-slicer");
+  const slRows = document.getElementById("sl-rows"), slClip = document.getElementById("sl-clip");
+  let slInfo = { src: 0, pre: 0, tok: 0, L: [] }, slBuilt = false;
+  for (let i = 0; i < 8; i++) slInfo.L.push({ pre: 1, steps: 8 });
+  function slBuild() {
+    slBuilt = true;
+    let h = "";
+    for (let i = 1; i <= 8; i++) {
+      h += '<div class="sl-row" data-i="' + i + '"><div class="sl-l" style="background:' + LOOPER_COL[i - 1] + '">L' + i + '</div>' +
+        '<button class="btn" data-a="O">SLICER</button>' +
+        [1, 2, 3, 4].map(function (k) { return '<button class="btn sl-p" data-a="R" data-k="' + k + '">' + k + '</button>'; }).join("") +
+        '<span class="sl-st"></span><button class="btn" data-a="C">COPIER</button><button class="btn" data-a="P">COLLER</button></div>';
+    }
+    slRows.innerHTML = h;
+  }
+  slRows.addEventListener("click", function (ev) {
+    const b = ev.target.closest("button"); if (!b) return;
+    const i = parseInt(b.closest(".sl-row").dataset.i, 10), a = b.dataset.a;
+    if (a === "R") { const k = parseInt(b.dataset.k, 10); slInfo.L[i - 1].pre = k; dbSend("slR" + i, "R," + i + "," + k); }
+    else if (a === "C") { slInfo.src = i; slInfo.pre = slInfo.L[i - 1].pre; slInfo.tok = Math.max(1, slInfo.tok); dbSend(null, "C," + i); }
+    else if (a === "P") dbSend(null, "P," + i);
+    else if (a === "O") dbSend(null, "O," + i);
+    slUpdate();
+  });
+  document.getElementById("sl-pall").addEventListener("click", function () { dbSend(null, "P,a"); });
+  function slValues(str) {
+    if (!str) return;
+    const parts = str.split(";"), h = parts[0].split(",");
+    slInfo.src = parseInt(h[0], 10) || 0; slInfo.pre = parseInt(h[1], 10) || 0; slInfo.tok = parseInt(h[2], 10) || 0;
+    for (let j = 1; j < parts.length; j++) {
+      const f = parts[j].split(","), i = parseInt(f[0], 10) - 1;
+      if (i >= 0 && i < 8) { slInfo.L[i].pre = parseInt(f[1], 10) || 1; slInfo.L[i].steps = parseInt(f[2], 10) || 0; }
+    }
+    if (slView.classList.contains("active")) slUpdate();
+  }
+  function slUpdate() {
+    if (!slBuilt) slBuild();
+    const full = slInfo.tok > 0 && slInfo.src > 0;
+    slClip.textContent = full ? "Presse-papiers : L" + slInfo.src + " · preset " + slInfo.pre : "Presse-papiers : vide";
+    slClip.classList.toggle("full", full);
+    slRows.querySelectorAll(".sl-row").forEach(function (r) {
+      const i = parseInt(r.dataset.i, 10), L = dbVals.L[i - 1] || {}, S = slInfo.L[i - 1];
+      r.classList.toggle("dead", !L.alive);
+      r.classList.toggle("sel", dbVals.sel === i);
+      r.querySelector('[data-a="O"]').classList.toggle("on", ((L.fl || 0) & 4) !== 0);
+      r.querySelectorAll(".sl-p").forEach(function (b) { b.classList.toggle("on", parseInt(b.dataset.k, 10) === S.pre); });
+      r.querySelector(".sl-st").textContent = S.steps + " pas";
+      r.querySelector('[data-a="C"]').classList.toggle("sl-src", full && slInfo.src === i);
+      r.querySelector('[data-a="P"]').disabled = !full;
+    });
+  }
+
   // catalogue (publie par le pont)
   function dbParseCat(str) {
     if (!str || str === dbCatRaw) return;
@@ -1624,7 +1702,8 @@ body.dash-wide #nav2 { display: none; }
           if (!backendOk) { backendOk = true; connEl.className = "ok"; }
         }
       }
-      if (key === "db_vals") dbValues(val);
+      if (key === "db_vals") { dbValues(val); if (slView.classList.contains("active")) slUpdate(); }
+      else if (key === "sl_vals") slValues(val);
       else if (key === "db_ack") dbAck(val);
       else if (key === "db_cat") dbParseCat(val);
       else if (key === "db_layout") { dbLayRaw = val; }
@@ -1675,7 +1754,7 @@ body.dash-wide #nav2 { display: none; }
   );
   wwr_req_recur("GET/EXTSTATE/" + SECTION + "/web_labels", 300);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/lv_wave", 500);
-  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_vals;GET/EXTSTATE/" + TW_SECTION + "/db_ack", 70);
+  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_vals;GET/EXTSTATE/" + TW_SECTION + "/db_ack;GET/EXTSTATE/" + TW_SECTION + "/sl_vals", 70);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev", 600);
 })();
 </script>
