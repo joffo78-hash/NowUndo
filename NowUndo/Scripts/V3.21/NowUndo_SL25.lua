@@ -10,6 +10,7 @@
 --   Loop    = Replace (Auto-Replace si Auto)    |   Multiply
 --   Rec     = Rec / Overdub                     |   Re-Rec
 --   Bouton 7 (a droite du Rec) = CLEAR         |   Clear Full (les 3 parts)
+--   Double appui rapide sur Clear = Clear Full des 8 loopers (comme le double appui du MIDI Learn)
 -- PETIT BOUTON apres la rangee (CC 0x57) = INSTRUMENT : appui = instrument suivant ; maintenu + bouton de selection n =
 --   instrument n ; maintenu + Rewind / Forward = instrument precedent / suivant
 -- 8 BOUTONS DE SELECTION = looper 1..8 ; SHIFT + bouton n = page n des encodeurs
@@ -433,7 +434,18 @@ end
 local function transport(n, down)
   if n == 8 then SL.shift = down return end
   if not down then return end
-  if n == 7 then all_cmd(SL.shift and 11 or 2) return end       -- Clear (Shift = Clear Full)
+  if n == 7 then                                                 -- Clear (Shift = Clear Full)
+    local now = reaper.time_precise()
+    if now - (SL.clr_t or -10) < 0.4 then                         -- double appui = Clear Full des 8 loopers
+      SL.clr_t = -10
+      for i = 1, 8 do if alive(i, now) then write_cmd(i, 11) end end
+      SL.popup("CLEAR FULL", "les 8 loopers")
+      return
+    end
+    SL.clr_t = now
+    all_cmd(SL.shift and 11 or 2)
+    return
+  end
   if SL.inst_held and (n == 1 or n == 2) then SL.inst_used = true; pick_instrument(SL.inst + (n == 1 and -1 or 1)) return end
   if SL.shift then
     if n == 1 then step_looper(-1) elseif n == 2 then step_looper(1)
