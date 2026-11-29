@@ -307,7 +307,7 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   **double appui sur un knob / slider = valeur d'origine** ; **mode Édition séparé du mode Jeu** (rien ne bouge en concert) ; **une page différente par
   terminal** (choisie et mémorisée dans le navigateur, toutes les pages stockées dans le projet, mêmes valeurs en direct partout).
 - **29 nov. : suite anticipée (pas pour la v1, mais le format des objets doit le permettre)** : (1) **objets animés** pour créer des séquences =
-  enregistrer un geste sur un knob / slider et le rejouer en boucle **calé sur le cycle du looper** (ou un LFO dessiné), avec bouton marche / arrêt ;
+  enregistrer un geste sur un knob / slider et le rejouer en boucle **calé sur le cycle du looper** (ou un LFO dessiné), avec bouton marche / arrêt ; **deux formes (29 nov., confirmé)** : **courbe** (dessinée ou geste enregistré, lissée) et **steps** (valeurs par pas, en escalier) ;
   (2) **page step séquenceur pour le Slicer** : une colonne par pas (8..32, = `slicer_steps`), par pas : slice jouée, pitch, reverse, gate / longueur,
   volume, probabilité ; à envoyer au JSFX (le Slicer a déjà des tables de pas `slicer_preset` : à étendre avec une table écrite par le web).
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
