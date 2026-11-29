@@ -27,7 +27,7 @@ local CFG = {
   port = "sl mkii",                 -- nom du port (minuscules, recherche partielle)
   looper_track = 11,                -- piste du looper 1 (loopers 11..18)
   input_track = 2,                  -- piste de l'entree 1 (entrees 2..9)
-  first_instr_track = 19,           -- les instruments sont cherches a partir de cette piste (piste avec un instrument VSTi)
+  first_instr_track = 25,           -- instruments = toutes les pistes a partir de la 25 (21-24 = effets aux)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
   cc_x = 0x44, cc_y = 0x45,
@@ -263,7 +263,7 @@ local function fx_cell(enc, first)   -- encodeur 1..8 -> slot, numero de paramet
 end
 
 ----------------------------------------------------------------------------------------------------------------
--- Instruments : pistes (a partir de CFG.first_instr_track) qui ont un instrument
+-- Instruments : toutes les pistes a partir de CFG.first_instr_track (25), dans l'ordre
 ----------------------------------------------------------------------------------------------------------------
 local INS = { t = -1, list = {} }
 local function instruments()
@@ -271,8 +271,7 @@ local function instruments()
   if now - INS.t < 1 then return INS.list end
   INS.t, INS.list = now, {}
   for i = CFG.first_instr_track - 1, reaper.CountTracks(0) - 1 do
-    local tr = reaper.GetTrack(0, i)
-    if reaper.TrackFX_GetInstrument(tr) >= 0 then INS.list[#INS.list + 1] = tr end
+    INS.list[#INS.list + 1] = reaper.GetTrack(0, i)
   end
   return INS.list
 end

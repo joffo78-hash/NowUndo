@@ -1134,7 +1134,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   **Page des encodeurs contextuelle** (`context_tick`, d'après le looper SÉLECTIONNÉ, pas la fenêtre ouverte) : changement de sélection = Cloud actif (`+24`) → CLOUD,
   Slicer actif (`+8`) → SLICER, sinon LOOPER ; Cloud / Slicer qui s'allume → sa page, qui s'éteint → recalcul ; slot FX qui s'allume (masque `6030+L`) → FX 1-2 / 3-4 ;
   Shift + sélection = page manuelle jusqu'au prochain évènement.
-- Instruments = pistes à partir de la 19 qui ont un instrument (`TrackFX_GetInstrument`) ; choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
+- Instruments = **toutes les pistes à partir de la 25** (dit par l'utilisateur le 29 nov. : 21-24 = effets aux, instruments dès 25 ; `CFG.first_instr_track`) ;
+  choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
 - **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
 - Test `tools/tsl25.lua` (lupa, faux REAPER) : 13 contrôles OK.
 

@@ -4,7 +4,7 @@ local T = 100
 local deferred
 local function gw(a, v) G[a] = v end
 for i = 1, 8 do G[1000 + (i-1)*600] = 1; G[130 + i - 1] = T; G[1000+(i-1)*600+2] = 2; G[1000+(i-1)*600+22] = 1; G[1000+(i-1)*600+46]=48000; G[1000+(i-1)*600+45]=48000 end
-for i = 1, 30 do TR[i] = { arm = 0, mon = 0, inst = (i >= 25) and 0 or -1, name = "T" .. i } end
+for i = 1, 30 do TR[i] = { arm = 0, mon = 0, name = "T" .. i } end
 reaper = {
   time_precise = function() return T end,
   gmem_attach = function() end, gmem_read = function(a) return G[a] or 0 end, gmem_write = gw,
