@@ -16,6 +16,8 @@
 --   1 LOOPER  2 PITCH  3 IN/OUT  4 SLICER  5 CLOUD  6 CLOUD LFO  7 FX 1-2  8 FX 3-4 (4 premiers reglages de chaque effet)
 -- 8 KNOBS = reglages fixes du looper selectionne (Out Vol, Feedback, Stereo, Degradation, Dry/Wet Slicer / Cloud / BR, Auto Seuil)
 -- 8 FADERS = volume de sortie des loopers 1..8 (un fader = un looper, sans groupe)
+-- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
+--   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
 -- Clavier : joue l'instrument choisi (sa piste est armee avec monitoring, les autres pistes d'instrument desarmees).
 
 local GMEM, VL_SEC, DASH_BASE = "nowundo_sync", "nowundo_vl", 6000
@@ -25,6 +27,7 @@ local CFG = {
   first_instr_track = 19,           -- les instruments sont cherches a partir de cette piste (piste avec un instrument VSTi)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
+  cc_x = 0x44, cc_y = 0x45,
 }
 local SL = { out = {}, inp = {}, shift = false, inst_held = false, inst_used = false, page = 1, last = {}, ring = {},
              pop_t = 0, pop = nil, lastseq = 0, prev_t = nil, press_t = nil, acc = {}, inst = 1, led = {} }
@@ -66,12 +69,12 @@ local FRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", 
 local LFO = { [0] = "Sine", "Saw", "InvSaw", "Random" }
 
 local PAGES = {
-  { "LOOPER", { "out_vol", "feedback", "stereo", "degrad", "speed", "pitch", "mix", "auto_thr" } },
-  { "PITCH",  { "speed", "pitch", "scale", "grain", "grain_fade", "rec_dens", "dens_len", "fade" } },
-  { "IN/OUT", { "in", "out", "width", "io_frac", "fade", "br_mix", "rec_dens", "dens_len" } },
-  { "SLICER", { "sl_steps", "sl_rate", "sl_grid", "sl_max", "sl_decay", "sl_attack", "sl_pitch", "sl_mix" } },
-  { "CLOUD",  { "cl_pos", "cl_dens", "cl_size", "cl_agit", "cl_spread", "cl_pitch", "cl_diff", "cl_mix" } },
-  { "CLD LFO",{ "cl_lfo_s", "cl_lfo_r", "cl_lfo_d", "cl_smooth", "cl_width", "scale", "cl_pitch", "cl_mix" } },
+  { "LOOPER", xy = { "speed", "feedback" }, { "out_vol", "feedback", "stereo", "degrad", "speed", "pitch", "mix", "auto_thr" } },
+  { "PITCH",  xy = { "pitch", "grain" }, { "speed", "pitch", "scale", "grain", "grain_fade", "rec_dens", "dens_len", "fade" } },
+  { "IN/OUT", xy = { "in", "out" }, { "in", "out", "width", "io_frac", "fade", "br_mix", "rec_dens", "dens_len" } },
+  { "SLICER", xy = { "sl_rate", "sl_pitch" }, { "sl_steps", "sl_rate", "sl_grid", "sl_max", "sl_decay", "sl_attack", "sl_pitch", "sl_mix" } },
+  { "CLOUD",  xy = { "cl_pos", "cl_dens" }, { "cl_pos", "cl_dens", "cl_size", "cl_agit", "cl_spread", "cl_pitch", "cl_diff", "cl_mix" } },
+  { "CLD LFO",xy = { "cl_lfo_r", "cl_lfo_d" }, { "cl_lfo_s", "cl_lfo_r", "cl_lfo_d", "cl_smooth", "cl_width", "scale", "cl_pitch", "cl_mix" } },
   { "FX 1-2", "fx", 1 },
   { "FX 3-4", "fx", 3 },
 }
@@ -413,6 +416,23 @@ local function select_btn(n, down)
   if SL.inst_held then SL.inst_used = true; pick_instrument(n) return end
   vl_cmd("sel_" .. n)
 end
+local function xy(axis, d2)   -- axis 1 = X, 2 = Y ; valeur absolue 0..127
+  local pg, n = PAGES[SL.page], d2 / 127
+  if pg[2] == "fx" then
+    local F = fx_slots()
+    local sl = F.slot[pg[3]]
+    if F.tr and sl and sl.fx and axis - 1 < reaper.TrackFX_GetNumParams(F.tr, sl.fx) then
+      reaper.TrackFX_SetParamNormalized(F.tr, sl.fx, axis - 1, n)
+      local _, pn = reaper.TrackFX_GetParamName(F.tr, sl.fx, axis - 1, "")
+      local _, fv = reaper.TrackFX_GetFormattedParamValue(F.tr, sl.fx, axis - 1, "")
+      SL.popup((axis == 1 and "X " or "Y ") .. pn, fv)
+    end
+    return
+  end
+  local k = K[pg.xy[axis]]
+  absolute(k, n)
+  SL.popup((axis == 1 and "X " or "Y ") .. "L" .. sel() .. " " .. k[2], disp(k, sel()))
+end
 local function encoder(e, d2)
   local mag = d2 & 0x3F
   if mag == 0 then mag = 1 end
@@ -464,6 +484,7 @@ local function poll_midi()
       if d1 >= CFG.cc_tr and d1 < CFG.cc_tr + 8 then transport(d1 - CFG.cc_tr + 1, d2 > 0)
       elseif d1 >= CFG.cc_sel and d1 < CFG.cc_sel + 8 then select_btn(d1 - CFG.cc_sel + 1, d2 > 0)
       elseif d1 >= CFG.cc_enc and d1 < CFG.cc_enc + 8 then encoder(d1 - CFG.cc_enc + 1, d2)
+      elseif d1 == CFG.cc_x or d1 == CFG.cc_y then xy(d1 == CFG.cc_x and 1 or 2, d2)
       elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then
         local k = K[KNOBS[d1 - CFG.cc_knob + 1]]
         absolute(k, d2 / 127)

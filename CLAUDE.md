@@ -1131,4 +1131,5 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Shift + sélection n = page des encodeurs (LOOPER, PITCH, IN/OUT, SLICER, CLOUD, CLD LFO, FX 1-2, FX 3-4 = 4 premiers réglages des effets d'insert du looper).
   Knobs = Out Vol, Feedback, Stereo, Degrad, D/W Slicer / Cloud / BR, Auto Seuil (absolus, groupe du même écart). Faders = Out Vol de L1..L8.
 - Instruments = pistes à partir de la 19 qui ont un instrument (`TrackFX_GetInstrument`) ; choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
-- Test `tools/tsl25.lua` (lupa, faux REAPER) : 10 contrôles OK.
+- **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
+- Test `tools/tsl25.lua` (lupa, faux REAPER) : 11 contrôles OK.

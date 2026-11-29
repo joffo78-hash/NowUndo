@@ -62,3 +62,9 @@ check(TR[30].arm == 1 and TR[26].arm == 0 and TR[11].arm == 0, "instrument 6 = p
 local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
 check(sx > 4, "ecran mis a jour")
 print("OK " .. ok .. "/10")
+-- pad XY : page SLICER (4) active depuis le test du shift ; X = Rate (param 15, 0..5 par pas de 1)
+G[1000+3*600+180] = 0
+ES["nowundo_vl/sel_looper"] = "4"
+send(0xB0, 0x44, 127); tick()
+check(G[1000+3*600+180] == 15 and G[1000+3*600+181] == 5, "XY : X = Slicer Rate max sur L4")
+print("OK XY " .. ok)
