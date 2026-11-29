@@ -1122,6 +1122,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   (`R,n,k` → param 49), nombre de pas, **COPIER** (`C,n` → cmd 42) / **COLLER** (`P,n` → cmd 43), en haut l'état du presse-papiers et **COLLER SUR TOUS**
   (`P,a`). Ligne grisée = looper absent, cadre jaune = sélectionné. Commandes par le canal du Dashboard (`db_cmd` / `db_ack`), pont `NowUndo_Twister_Web.lua`
   publie `sl_vals` = `src,preset,jeton;i,preset,pas…`. Tests `tools/tslpreset.py` (19, copier / coller compris), `tools/tslicer_web.js` (13).
+  **30 nov. (demandé : « un seul en haut suffirait »)** : plus de COPIER / COLLER par ligne ; en haut **COPIER Ln / COLLER SUR Ln** = looper sélectionné
+  (cadre jaune), **toucher une ligne = sélectionner ce looper** (`SEL,n` au Launchpad), puis COLLER SUR TOUS.
   **Suite prévue** : réglages du Slicer dans l'onglet, bibliothèque de fichiers, éditeur de pas (step séquenceur), format commun avec le MIDI.
 
 ## Idées en suspens (proposées, pas faites)
