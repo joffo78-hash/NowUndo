@@ -1129,10 +1129,13 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - Transport (sélection + groupe) : Undo / Redo / Stop-Play / Restart / Replace / Rec-Dub ; **bouton 8 = SHIFT** (looper préc. / suiv., Clear, Reverse,
   Multiply, Re-Rec) ; **bouton 7 = INSTRUMENT** (appui = suivant, tenu + sélection n = instrument n, tenu + Rewind / Forward). Sélection = `sel_<n>` au Launchpad ;
   Shift + sélection n = page des encodeurs (LOOPER, PITCH, IN/OUT, SLICER, CLOUD, CLD LFO, FX 1-2, FX 3-4 = 4 premiers réglages des effets d'insert du looper).
-  Knobs = Out Vol, Feedback, Stereo, Degrad, D/W Slicer / Cloud / BR, Auto Seuil (absolus, groupe du même écart). Faders = Out Vol de L1..L8.
+  **Knobs = volume des pistes d'entrée 1..8** (pistes 2..9, courbe du fader REAPER, demandé le 29 nov.). Faders = Out Vol de L1..L8.
+  **Page des encodeurs contextuelle** (`context_tick`, d'après le looper SÉLECTIONNÉ, pas la fenêtre ouverte) : changement de sélection = Cloud actif (`+24`) → CLOUD,
+  Slicer actif (`+8`) → SLICER, sinon LOOPER ; Cloud / Slicer qui s'allume → sa page, qui s'éteint → recalcul ; slot FX qui s'allume (masque `6030+L`) → FX 1-2 / 3-4 ;
+  Shift + sélection = page manuelle jusqu'au prochain évènement.
 - Instruments = pistes à partir de la 19 qui ont un instrument (`TrackFX_GetInstrument`) ; choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
 - **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
-- Test `tools/tsl25.lua` (lupa, faux REAPER) : 11 contrôles OK.
+- Test `tools/tsl25.lua` (lupa, faux REAPER) : 13 contrôles OK.
 
 ## 29 nov. : rushes glissés sur la page 7 du Twister + suppression propagée (non testé dans REAPER)
 

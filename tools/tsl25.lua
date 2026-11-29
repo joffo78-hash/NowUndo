@@ -20,8 +20,9 @@ reaper = {
   TrackFX_GetInstrument = function(tr) return tr.inst end,
   TrackFX_GetCount = function() return 0 end,
   GetTrackName = function(tr) return true, tr.name end,
-  GetMediaTrackInfo_Value = function(tr, k) return k == "I_RECARM" and tr.arm or tr.mon end,
-  SetMediaTrackInfo_Value = function(tr, k, v) if k == "I_RECARM" then tr.arm = v else tr.mon = v end end,
+  GetMediaTrackInfo_Value = function(tr, k) if k == "I_RECARM" then return tr.arm elseif k == "I_RECMON" then return tr.mon end return tr[k] or 0 end,
+  SetMediaTrackInfo_Value = function(tr, k, v) if k == "I_RECARM" then tr.arm = v elseif k == "I_RECMON" then tr.mon = v else tr[k] = v end end,
+  SLIDER2DB = function(x) return (x - 716.2) / 716.2 * 60 end,
 }
 local function send(a, b, c) SEQ = SEQ + 1; EV[#EV + 1] = { SEQ, string.char(a, b, c) } end
 dofile("NowUndo/Scripts/V3.21/NowUndo_SL25.lua")
@@ -62,9 +63,19 @@ check(TR[30].arm == 1 and TR[26].arm == 0 and TR[11].arm == 0, "instrument 6 = p
 local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
 check(sx > 4, "ecran mis a jour")
 print("OK " .. ok .. "/10")
--- pad XY : page SLICER (4) active depuis le test du shift ; X = Rate (param 15, 0..5 par pas de 1)
+-- knob 3 = volume de l'entree 3 (piste 4)
+send(0xB0, 0x0A, 127); tick()
+check(TR[4].D_VOL and TR[4].D_VOL > 1, "knob 3 -> volume piste 4 (" .. tostring(TR[4].D_VOL) .. ")")
+-- page contextuelle : Cloud actif sur le looper selectionne (L4) -> page CLOUD ; coupe -> LOOPER
+ES["nowundo_vl/sel_looper"] = "4"; tick()
+G[1000+3*600+24] = 1; tick()
+send(0xB0, 0x44, 127); tick()
+check(G[1000+3*600+180] == 38, "Cloud actif -> page CLOUD (X = Pos)")
+G[1000+3*600+24] = 0; G[1000+3*600+180] = 0; tick()
+G[1000+3*600+8] = 1; tick()
+-- pad XY : page SLICER (4) active par le Slicer ; X = Rate (param 15, 0..5 par pas de 1)
 G[1000+3*600+180] = 0
 ES["nowundo_vl/sel_looper"] = "4"
 send(0xB0, 0x44, 127); tick()
 check(G[1000+3*600+180] == 15 and G[1000+3*600+181] == 5, "XY : X = Slicer Rate max sur L4")
-print("OK XY " .. ok)
+print("OK " .. ok .. "/13")

@@ -14,7 +14,9 @@
 -- 8 BOUTONS DE SELECTION = looper 1..8 ; SHIFT + bouton n = page n des encodeurs
 -- 8 ENCODEURS = page de reglages du looper selectionne (regle de groupe : le groupe suit du meme ecart)
 --   1 LOOPER  2 PITCH  3 IN/OUT  4 SLICER  5 CLOUD  6 CLOUD LFO  7 FX 1-2  8 FX 3-4 (4 premiers reglages de chaque effet)
--- 8 KNOBS = reglages fixes du looper selectionne (Out Vol, Feedback, Stereo, Degradation, Dry/Wet Slicer / Cloud / BR, Auto Seuil)
+--   Page CONTEXTUELLE (comme le Twister), d'apres l'etat du looper SELECTIONNE : Cloud actif -> CLOUD, Slicer actif -> SLICER,
+--   effet d'insert active -> sa page FX, sinon LOOPER. Shift + bouton n = page choisie a la main (jusqu'au prochain changement).
+-- 8 KNOBS = volume des pistes d'entree 1..8 (pistes 2..9, courbe du fader de REAPER)
 -- 8 FADERS = volume de sortie des loopers 1..8 (un fader = un looper, sans groupe)
 -- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
 --   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
@@ -24,6 +26,7 @@ local GMEM, VL_SEC, DASH_BASE = "nowundo_sync", "nowundo_vl", 6000
 local CFG = {
   port = "sl mkii",                 -- nom du port (minuscules, recherche partielle)
   looper_track = 11,                -- piste du looper 1 (loopers 11..18)
+  input_track = 2,                  -- piste de l'entree 1 (entrees 2..9)
   first_instr_track = 19,           -- les instruments sont cherches a partir de cette piste (piste avec un instrument VSTi)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
@@ -78,7 +81,6 @@ local PAGES = {
   { "FX 1-2", "fx", 1 },
   { "FX 3-4", "fx", 3 },
 }
-local KNOBS = { "out_vol", "feedback", "stereo", "degrad", "sl_mix", "cl_mix", "br_mix", "auto_thr" }
 
 ----------------------------------------------------------------------------------------------------------------
 -- gmem / loopers
@@ -312,6 +314,30 @@ local function status_txt()
   return "L" .. s .. " " .. (ST_NAME[st] or "?") .. (g > 0 and (" G" .. g) or "") .. "  " .. PAGES[SL.page][1]
 end
 
+-- page contextuelle : suit l'etat du looper selectionne (Cloud / Slicer / effets d'insert)
+local function context_tick()
+  local s = sel()
+  local b = base_of(s)
+  local sl = (reaper.gmem_read(b + 8) or 0) == 1
+  local cl = (reaper.gmem_read(b + 24) or 0) > 0.5
+  local fm = math.floor((reaper.gmem_read(DASH_BASE + 30 + s) or 0) + 0.5)
+  local C = SL.ctx
+  local function base_page() return cl and 5 or (sl and 4 or 1) end
+  if not C or C.s ~= s then
+    SL.page = base_page()
+  else
+    if cl and not C.cl then SL.page = 5
+    elseif sl and not C.sl then SL.page = 4
+    elseif (C.cl and not cl) or (C.sl and not sl) then SL.page = base_page() end
+    local new = fm & ~C.fm
+    if new ~= 0 then
+      for slot = 1, 4 do if new & (1 << (slot - 1)) ~= 0 then SL.page = slot <= 2 and 7 or 8 break end end
+    elseif fm == 0 and C.fm ~= 0 and PAGES[SL.page][2] == "fx" then SL.page = base_page() end
+  end
+  SL.ctx = { s = s, sl = sl, cl = cl, fm = fm }
+end
+local function input_track(k) return reaper.GetTrack(0, CFG.input_track - 1 + k - 1) end
+
 local function render()
   local s, now = sel(), reaper.time_precise()
   local pg = PAGES[SL.page]
@@ -485,10 +511,14 @@ local function poll_midi()
       elseif d1 >= CFG.cc_sel and d1 < CFG.cc_sel + 8 then select_btn(d1 - CFG.cc_sel + 1, d2 > 0)
       elseif d1 >= CFG.cc_enc and d1 < CFG.cc_enc + 8 then encoder(d1 - CFG.cc_enc + 1, d2)
       elseif d1 == CFG.cc_x or d1 == CFG.cc_y then xy(d1 == CFG.cc_x and 1 or 2, d2)
-      elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then
-        local k = K[KNOBS[d1 - CFG.cc_knob + 1]]
-        absolute(k, d2 / 127)
-        SL.popup("L" .. sel() .. " " .. k[2], disp(k, sel()))
+      elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then   -- volume de l'entree n (courbe du fader de REAPER)
+        local n = d1 - CFG.cc_knob + 1
+        local tr = input_track(n)
+        if tr then
+          local db = d2 == 0 and -150 or reaper.SLIDER2DB(d2 / 127 * 1000)
+          reaper.SetMediaTrackInfo_Value(tr, "D_VOL", d2 == 0 and 0 or 10 ^ (db / 20))
+          SL.popup("IN" .. n .. " " .. tname(tr), d2 == 0 and "-inf" or string.format("%.1f dB", db))
+        end
       elseif d1 >= CFG.cc_fader and d1 < CFG.cc_fader + 8 then
         local i = d1 - CFG.cc_fader + 1
         if alive(i, now) then
@@ -529,6 +559,7 @@ SL.popup("Dripsody SL25", "Shift = bouton 8 du transport")
 
 local function loop()
   reaper.gmem_attach(GMEM)
+  context_tick()
   poll_midi()
   pq_flush()
   render()
