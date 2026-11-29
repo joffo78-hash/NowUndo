@@ -81,6 +81,7 @@ check("rush 5 depose en c20 : toujours en c2 (gate)", tostring(VL.macros.layout[
 check("... et en c20 (mode du rush)", tostring(VL.macros.layout[20]) .. "/" .. tostring(VL.cell_mode(20)), "5/n")
 VL.macro_drop({ 6 }, 20)
 check("rush 6 depose sur c20 occupee : c20 = 6", tostring(VL.macros.layout[20]), "6")
+check("... avec le mode par defaut du rush 6 (toggle)", tostring(VL.cell_mode(20)), "t")
 local moved; for c = 1, 64 do if VL.macros.layout[c] == 5 and c ~= 2 and c ~= 3 and c ~= 9 then moved = c end end
 check("... l'occupant (5) est parti dans une case libre", tostring(moved ~= nil), "true")
 -- etat toggle propre a chaque pad

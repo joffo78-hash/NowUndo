@@ -415,6 +415,9 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   allume un pad toggle si `on[id@case]` ou `on[id]`. Scenario : « LP c1.3+2 » (1re case + nombre d'autres pads), vérification du dépôt = un pad de plus.
   **Plus de mode global du rush (27 nov., demandé)** : les cases **T / G** de la liste du Scenario sont **retirées** (reste A ; ▶ en x0+66, nom en x0+92) ;
   le mode se règle **seulement par pad** (clic droit : Éditer le rush | Normal | Toggle | Gate) ; **pad sans mode = normal** (`VL.cell_mode`, `H._cmode`).
+  **29 nov. : mode PAR DÉFAUT du rush** (demandé) : clic droit sur un rush de la liste du Scenario > « Mode par defaut (quand on le pose) » > Normal / Toggle / Gate
+  (= drapeaux `m.toggle` / `m.gate`, s'applique à tous les rushes sélectionnés, rushes d'usine compris) ; `VL.macro_drop` donne ce mode au pad où on le dépose
+  (`dm(id)`) ; chaque pad reste réglable à part (clic droit sur le pad) ; les pads déjà posés ne changent pas. Le même drapeau sert toujours au MIDI du rush.
   Migration une fois au démarrage du Scenario (`H._lmode_mig`) : le mode des rushes déjà posés est recopié sur leurs pads. Le drapeau toggle / gate du rush
   ne sert plus qu'au **MIDI du rush** (pas de case). Test `tools/ttogpad.lua`.
 - **Toggles des sends = miroir** (demandé : « si j'active l'aux 1 dans L1 par un rush et que je vais sur L2 le rush est toujours actif ») : `H._mirror`

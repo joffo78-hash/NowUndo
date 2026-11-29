@@ -3245,12 +3245,29 @@ local function mac_draw(W, Hh, down)
                     ri and "Supprimer  (Suppr)" or "#Supprimer  (Suppr)", "",
                     ri and "Editer  (E)" or "#Editer  (E)", ri and "Renommer  (N)" or "#Renommer  (N)", "",
                     ri and "MIDI Learn de ce rush" or "#MIDI Learn de ce rush",
-                    (ri and (macros[ri].midi or "") ~= "") and ("Oublier le MIDI (" .. H._midi_txt(macros[ri].midi) .. ")") or "#Oublier le MIDI" }
+                    (ri and (macros[ri].midi or "") ~= "") and ("Oublier le MIDI (" .. H._midi_txt(macros[ri].midi) .. ")") or "#Oublier le MIDI", "" }
+    -- 29 nov. : mode par defaut du rush = mode donne au pad quand on le depose sur le Launchpad (chaque pad reste reglable a part)
+    local dm = ri and (macros[ri].gate and "g" or macros[ri].toggle and "t" or "n")
+    items[#items + 1] = ri and ">Mode par defaut (quand on le pose)" or "#Mode par defaut (quand on le pose)"
+    if ri then
+      items[#items + 1] = (dm == "n" and "!" or "") .. "Normal"
+      items[#items + 1] = (dm == "t" and "!" or "") .. "Toggle"
+      items[#items + 1] = "<" .. (dm == "g" and "!" or "") .. "Gate"
+    end
     local k = gfx.showmenu(table.concat(items, "|"))
     if k == 1 then ED.mcopy() elseif k == 2 then ED.mcut() elseif k == 3 then ED.mpaste()
     elseif k == 4 then ED.mdup() elseif k == 5 then mac_delete() elseif k == 6 then mac_edit() elseif k == 7 then mac_rename()
     elseif k == 8 then H._learn = nil; H._learn_start(false)
-    elseif k == 9 and ri then macros[ri].midi = ""; mac_save(); msg = "MIDI oublie."; msg_err = false end
+    elseif k == 9 and ri then macros[ri].midi = ""; mac_save(); msg = "MIDI oublie."; msg_err = false
+    elseif k >= 10 and k <= 12 and ri then
+      local md, n = ({ "n", "t", "g" })[k - 9], 0
+      for _, m in ipairs(macros) do
+        if msel[m.id] then m.toggle = (md == "t"); m.gate = (md == "g"); n = n + 1 end
+      end
+      mac_save()
+      msg = "Mode par defaut : " .. ({ n = "Normal", t = "Toggle", g = "Gate" })[md] .. (n > 1 and (" (" .. n .. " rushes)") or "")
+         .. ". Les pads deja poses gardent leur mode."; msg_err = false
+    end
   end
   ED.mrwas = rdn
   local _, ci = mac_find(mcur)

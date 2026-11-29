@@ -3716,17 +3716,21 @@ function VL.macro_drop(ids, cell)
     local p0 = ((cell - 1) // 64) * 64                 -- V3.27 : on reste dans la sous-page visee
     local function free_from(c) while c <= p0 + 64 and lay[c] do c = c + 1 end; return c end
     local nextc = cell
+    local function dm(id)                             -- 29 nov. : mode par defaut du rush (clic droit dans la liste du Scenario), nil = normal
+      local m = VL.macros.by_id[id]
+      return m and (m.gate and "g" or (m.toggle and "t" or nil)) or nil
+    end
     for n, id in ipairs(ids) do
       if n == 1 then
         local occ, ocm = lay[cell], lm[cell]
         if occ ~= id then
-          lay[cell] = id; lm[cell] = nil
+          lay[cell] = id; lm[cell] = dm(id)
           if occ then local c = free_from(p0 + 1); if c <= p0 + 64 then lay[c] = occ; lm[c] = ocm end end
         end
       else
         local c = free_from(nextc + 1)
         if c > p0 + 64 then c = free_from(p0 + 1) end
-        if c <= p0 + 64 then lay[c] = id; lm[c] = nil; nextc = c end
+        if c <= p0 + 64 then lay[c] = id; lm[c] = dm(id); nextc = c end
       end
     end
   end)
