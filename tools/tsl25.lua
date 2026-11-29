@@ -1,0 +1,64 @@
+-- banc Dripsody SL25 : faux REAPER, evenements MIDI simules
+local G, ES, OUT, EV, SEQ, TR = {}, {}, {}, {}, 0, {}
+local T = 100
+local deferred
+local function gw(a, v) G[a] = v end
+for i = 1, 8 do G[1000 + (i-1)*600] = 1; G[130 + i - 1] = T; G[1000+(i-1)*600+2] = 2; G[1000+(i-1)*600+22] = 1; G[1000+(i-1)*600+46]=48000; G[1000+(i-1)*600+45]=48000 end
+for i = 1, 30 do TR[i] = { arm = 0, mon = 0, inst = (i >= 25) and 0 or -1, name = "T" .. i } end
+reaper = {
+  time_precise = function() return T end,
+  gmem_attach = function() end, gmem_read = function(a) return G[a] or 0 end, gmem_write = gw,
+  GetExtState = function(s, k) return ES[s .. "/" .. k] or "" end,
+  SetExtState = function(s, k, v) ES[s .. "/" .. k] = v end,
+  GetNumMIDIOutputs = function() return 1 end, GetMIDIOutputName = function() return true, "SL MkII Port 2" end,
+  GetNumMIDIInputs = function() return 1 end, GetMIDIInputName = function() return true, "SL MkII Port 2" end,
+  SendMIDIMessageToHardware = function(p, m) OUT[#OUT + 1] = m end,
+  MIDI_GetRecentInputEvent = function(i) local e = EV[#EV - i]; if not e then return 0 end return e[1], e[2], 0, 0 end,
+  ShowMessageBox = function(m) print("MSG", m) end, ShowConsoleMsg = print,
+  defer = function(f) deferred = f end, atexit = function() end,
+  CountTracks = function() return 30 end, GetTrack = function(_, i) return TR[i + 1] end,
+  TrackFX_GetInstrument = function(tr) return tr.inst end,
+  TrackFX_GetCount = function() return 0 end,
+  GetTrackName = function(tr) return true, tr.name end,
+  GetMediaTrackInfo_Value = function(tr, k) return k == "I_RECARM" and tr.arm or tr.mon end,
+  SetMediaTrackInfo_Value = function(tr, k, v) if k == "I_RECARM" then tr.arm = v else tr.mon = v end end,
+}
+local function send(a, b, c) SEQ = SEQ + 1; EV[#EV + 1] = { SEQ, string.char(a, b, c) } end
+dofile("NowUndo/Scripts/V3.21/NowUndo_SL25.lua")
+local function tick() T = T + 0.03; for i = 1, 8 do G[130+i-1] = T end; deferred() end
+tick()
+local ok = 0
+local function check(c, m) if c then ok = ok + 1 else print("ECHEC", m) end end
+-- REC sur le looper selectionne (1)
+send(0xB0, 0x35, 1); send(0xB0, 0x35, 0); tick()
+check(G[1000 + 48] == 1 and G[951] == 1048, "REC -> cmd 1 + heure d'appui")
+-- groupe : L1 et L3 dans le groupe 2
+G[6001] = 2; G[6003] = 2; G[1048] = 0
+send(0xB0, 0x32, 1); tick()
+check(G[1048] == 3 and G[1000 + 2*600 + 48] == 3 and (G[1000+600+48] or 0) == 0, "Stop/Play sur le groupe")
+-- shift + stop = clear
+send(0xB0, 0x37, 1); send(0xB0, 0x32, 1); send(0xB0, 0x37, 0); tick()
+check(G[1048] == 2, "Shift+Stop = Clear")
+-- encodeur 1 page 1 (Out Vol) +5 crans : L1 et L3 suivent
+G[1180] = 0; G[1000+1200+180] = 0
+send(0xB0, 0x38, 5); tick()
+check(G[1180] == 22 and math.abs(G[1181] - 1.05) < 1e-6 and G[1000+1200+180] == 22, "encodeur Out Vol + groupe : " .. tostring(G[1181]))
+-- selection du looper 4
+send(0xB0, 0x2B, 1); tick()
+check(ES["NowUndo_VLcmd/q"]:find("sel_4"), "selection -> sel_4")
+-- shift + select 4 = page SLICER
+send(0xB0, 0x37, 1); send(0xB0, 0x2B, 1); send(0xB0, 0x37, 0); tick()
+check(ES["NowUndo_VLcmd/q"]:find("sel_4") and not ES["NowUndo_VLcmd/q"]:find("sel_4.*sel_4"), "shift+select ne selectionne pas")
+-- fader 5 = Out Vol L5
+G[1000+4*600+180] = 0
+send(0xB0, 0x14, 127); tick()
+check(G[1000+4*600+180] == 22 and G[1000+4*600+181] == 2, "fader 5 -> L5 out vol 2")
+-- instrument : bouton 7 tap -> instrument suivant (pistes 25..30 = instruments, 1er = 25)
+send(0xB0, 0x36, 1); send(0xB0, 0x36, 0); tick()
+check(TR[26].arm == 1 and TR[25].arm == 0, "instrument suivant arme la piste 26")
+send(0xB0, 0x36, 1); send(0xB0, 0x2D, 1); send(0xB0, 0x36, 0); tick()
+check(TR[30].arm == 1 and TR[26].arm == 0 and TR[11].arm == 0, "instrument 6 = piste 30")
+-- ecran : un message SysEx Ableton envoye
+local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
+check(sx > 4, "ecran mis a jour")
+print("OK " .. ok .. "/10")

@@ -1119,3 +1119,16 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   `lvshot.js`, `lptest.js`, `acktest.js`, `legacy.js`, `realtest.js` (simule le `main.js` de REAPER avec `reaper_main.js`).
 - Lua : `pip install lupa` donne un vrai Lua 5.4 (`import lupa.lua54`) : vérifier la syntaxe avec `load()`, et le Launchpad se
   charge sans GUI avec `VL_TEST = true` + un faux `reaper` (le script renvoie `VL`).
+
+## 29 nov. : station Novation SL MkII = `NowUndo_SL25.lua` (non testé dans REAPER)
+
+- Modèle Ableton (port 2, canal 1), écran par SysEx `F0 00 20 29 03 03 12 00 04 00 …` (repris du script `sl_volumes.lua` de l'utilisateur :
+  `02 01 00 <ligne 1..4> 04 <36 car.> 00`, 1 = gauche haut, 2 = droite haut, 3 = gauche bas, 4 = droite bas ; `01 01` = en ligne). Anneaux : CC 0x70+e (0..11), mode CC 0x78+e.
+- CC relevés par l'utilisateur : transport 0x30..0x37 (Rewind, Forward, Stop, Play, Loop, Rec, bouton 7, bouton 8 ; 1 / 0), sélection 0x28..0x2F,
+  faders 0x10..0x17 (absolus), encodeurs 0x38..0x3F (relatifs, bit 0x40 = négatif), knobs 0x08..0x0F (absolus).
+- Transport (sélection + groupe) : Undo / Redo / Stop-Play / Restart / Replace / Rec-Dub ; **bouton 8 = SHIFT** (looper préc. / suiv., Clear, Reverse,
+  Multiply, Re-Rec) ; **bouton 7 = INSTRUMENT** (appui = suivant, tenu + sélection n = instrument n, tenu + Rewind / Forward). Sélection = `sel_<n>` au Launchpad ;
+  Shift + sélection n = page des encodeurs (LOOPER, PITCH, IN/OUT, SLICER, CLOUD, CLD LFO, FX 1-2, FX 3-4 = 4 premiers réglages des effets d'insert du looper).
+  Knobs = Out Vol, Feedback, Stereo, Degrad, D/W Slicer / Cloud / BR, Auto Seuil (absolus, groupe du même écart). Faders = Out Vol de L1..L8.
+- Instruments = pistes à partir de la 19 qui ont un instrument (`TrackFX_GetInstrument`) ; choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
+- Test `tools/tsl25.lua` (lupa, faux REAPER) : 10 contrôles OK.

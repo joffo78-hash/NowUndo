@@ -20,6 +20,7 @@
 --   [main] nowundo_midi_learn.lua
 --   [main] NowUndo_Scenario.lua
 --   [main] NowUndo_8Waves.lua
+--   [main] NowUndo_SL25.lua
 --   [main] NowUndo_Twister_Web.lua
 --   [main] NowUndo_Latency.lua
 --   [main] NowUndo_VirtualPedalBoard.lua
@@ -46,6 +47,7 @@ local SCRIPTS = {
   { "NowUndo_Twister_Web.lua",    "Pont de la page web (Twister / Loopers)", true  },
   { "nowundo_midi_learn.lua",     "MIDI Learn + raccourcis clavier",         false },
   { "NowUndo_8Waves.lua",         "8 Waves (formes d'onde + import audio)",  false },
+  { "NowUndo_SL25.lua",           "Station Novation SL MkII",                false },
   { "NowUndo_Scenario.lua",       "Rushes / Scenario",                       false },
   { "FX_Router_v2.lua",           "FX Router",                               false },
   { "NowUndo_VirtualPedalBoard.lua", "Pedalier virtuel",                     false },

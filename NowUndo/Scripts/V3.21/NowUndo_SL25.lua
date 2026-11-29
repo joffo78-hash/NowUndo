@@ -1,0 +1,521 @@
+-- @noindex
+-- Dripsody SL25 : station Novation SL MkII (SL25 / SL37 / SL61) dediee a Dripsody.
+-- Modele Ableton (port 2, canal 1) : protocole d'affichage repris du script de l'utilisateur (sl_volumes.lua).
+--
+-- TRANSPORT (looper selectionne + son groupe)   | avec SHIFT (bouton 8 du transport, maintenu)
+--   Rewind  = Undo                              |   looper precedent
+--   Forward = Redo                              |   looper suivant
+--   Stop    = Stop / Play                       |   Clear
+--   Play    = Restart                           |   Reverse
+--   Loop    = Replace (Auto-Replace si Auto)    |   Multiply
+--   Rec     = Rec / Overdub                     |   Re-Rec
+--   Bouton 7 = INSTRUMENT : appui = instrument suivant ; maintenu + bouton de selection n = instrument n ;
+--              maintenu + Rewind / Forward = instrument precedent / suivant
+-- 8 BOUTONS DE SELECTION = looper 1..8 ; SHIFT + bouton n = page n des encodeurs
+-- 8 ENCODEURS = page de reglages du looper selectionne (regle de groupe : le groupe suit du meme ecart)
+--   1 LOOPER  2 PITCH  3 IN/OUT  4 SLICER  5 CLOUD  6 CLOUD LFO  7 FX 1-2  8 FX 3-4 (4 premiers reglages de chaque effet)
+-- 8 KNOBS = reglages fixes du looper selectionne (Out Vol, Feedback, Stereo, Degradation, Dry/Wet Slicer / Cloud / BR, Auto Seuil)
+-- 8 FADERS = volume de sortie des loopers 1..8 (un fader = un looper, sans groupe)
+-- Clavier : joue l'instrument choisi (sa piste est armee avec monitoring, les autres pistes d'instrument desarmees).
+
+local GMEM, VL_SEC, DASH_BASE = "nowundo_sync", "nowundo_vl", 6000
+local CFG = {
+  port = "sl mkii",                 -- nom du port (minuscules, recherche partielle)
+  looper_track = 11,                -- piste du looper 1 (loopers 11..18)
+  first_instr_track = 19,           -- les instruments sont cherches a partir de cette piste (piste avec un instrument VSTi)
+  leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
+  cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
+}
+local SL = { out = {}, inp = {}, shift = false, inst_held = false, inst_used = false, page = 1, last = {}, ring = {},
+             pop_t = 0, pop = nil, lastseq = 0, prev_t = nil, press_t = nil, acc = {}, inst = 1, led = {} }
+local ST_NAME = { [0] = "Stop", "Rec", "Play", "Dub", "Replace", "A-Rep", "Mult", "Attente", "Sync" }
+
+local function clamp(v, a, b) if v < a then return a elseif v > b then return b end return v end
+
+----------------------------------------------------------------------------------------------------------------
+-- Catalogue des reglages (memes ids / plages que CU_KNOBS du Twister)
+-- { id, libelle court, wr (id ecriture JSFX), off (lecture gmem, "xN" = 112000 + ... + N), lo, hi, defaut, courbe, pas, io }
+----------------------------------------------------------------------------------------------------------------
+local K = {}
+for _, k in ipairs({
+  { "speed", "Speed", 3, 3, 0.01, 100, 1, "log" },          { "pitch", "Pitch", 4, 4, -48, 48, 0 },
+  { "scale", "Scaler", 70, "x3", 0, 9, 0, nil, 1 },         { "grain", "Grain", 6, 6, 20, 200, 80 },
+  { "grain_fade", "GrnFade", 13, 13, 5, 50, 25 },          { "mix", "Mix", 5, 5, 0, 1, 1 },
+  { "out_vol", "Out Vol", 22, 22, 0, 2, 1 },               { "feedback", "Feedbck", 19, 19, 0, 2, 1 },
+  { "degrad", "Degrad", 20, 20, 0, 1, 1 },                 { "stereo", "Stereo", 21, 21, 0, 1, 0 },
+  { "auto_thr", "AutoThr", 11, 11, 0.01, 0.8, 0.15, "log" },
+  { "in", "In", 0, 0, 0, 1, 0, nil, nil, "in" },           { "out", "Out", 0, 0, 0, 1, 1, nil, nil, "out" },
+  { "width", "Width", 0, 0, 0, 1, 1, nil, nil, "width" },  { "fade", "Fade", 7, 7, 0, 500, 10, 2 },
+  { "rec_dens", "RecDens", 29, 29, 0, 100, 100 },          { "dens_len", "DensLen", 30, 30, 0, 6, 2, nil, 1 },
+  { "io_frac", "Quantiz", 59, 25, 0, 9, 0, nil, 1 },
+  { "sl_decay", "Decay", 16, 16, 4, 2000, 150, "log" },    { "sl_attack", "Attack", 55, 174, 0, 100, 0, nil, 1 },
+  { "sl_steps", "Steps", 47, 167, 1, 32, 8, nil, 1 },      { "sl_rate", "Rate", 15, 15, 0, 5, 3, nil, 1 },
+  { "sl_grid", "GridSub", 33, 33, 0, 9, 3, nil, 1 },       { "sl_max", "MaxSlc", 48, 168, 0, 32, 16, nil, 1 },
+  { "sl_pitch", "PSpread", 34, 34, 0, 100, 0 },            { "sl_mix", "SlcD/W", 61, 193, 0, 1, 1 },
+  { "cl_dens", "Density", 26, 26, 0, 1, 0.5 },             { "cl_agit", "Agitat", 27, 27, 0, 1, 0 },
+  { "cl_spread", "Spread", 28, 28, 0, 1, 0.1 },            { "cl_size", "Size", 62, 190, 1, 1000, 80, "log" },
+  { "cl_pitch", "PSpread", 35, 35, 0, 100, 0 },            { "cl_mix", "CldD/W", 36, 36, 0, 1, 1 },
+  { "cl_pos", "Pos", 38, 38, 0, 100, 50 },                 { "cl_diff", "Diffuse", 64, 192, 0, 1, 0 },
+  { "cl_width", "Width", 21, 21, 0, 1, 0 },
+  { "cl_lfo_s", "LFO", 39, 39, 0, 3, 0, nil, 1 },          { "cl_lfo_r", "LFORate", 40, 40, 0.1, 4, 1 },
+  { "cl_lfo_d", "LFODpth", 41, 41, 0, 100, 0 },            { "cl_smooth", "Smooth", 68, "x0", 0, 1, 0 },
+  { "br_mix", "BR D/W", 60, 194, 0, 1, 1 },
+}) do K[k[1]] = k end
+local SCALE = { [0] = "Free", "1/2ton", "ParTon", "Penta", "Maj", "MinHarm", "MinMel", "Dimin", "Augm", "Octave" }
+local FRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64" }
+local LFO = { [0] = "Sine", "Saw", "InvSaw", "Random" }
+
+local PAGES = {
+  { "LOOPER", { "out_vol", "feedback", "stereo", "degrad", "speed", "pitch", "mix", "auto_thr" } },
+  { "PITCH",  { "speed", "pitch", "scale", "grain", "grain_fade", "rec_dens", "dens_len", "fade" } },
+  { "IN/OUT", { "in", "out", "width", "io_frac", "fade", "br_mix", "rec_dens", "dens_len" } },
+  { "SLICER", { "sl_steps", "sl_rate", "sl_grid", "sl_max", "sl_decay", "sl_attack", "sl_pitch", "sl_mix" } },
+  { "CLOUD",  { "cl_pos", "cl_dens", "cl_size", "cl_agit", "cl_spread", "cl_pitch", "cl_diff", "cl_mix" } },
+  { "CLD LFO",{ "cl_lfo_s", "cl_lfo_r", "cl_lfo_d", "cl_smooth", "cl_width", "scale", "cl_pitch", "cl_mix" } },
+  { "FX 1-2", "fx", 1 },
+  { "FX 3-4", "fx", 3 },
+}
+local KNOBS = { "out_vol", "feedback", "stereo", "degrad", "sl_mix", "cl_mix", "br_mix", "auto_thr" }
+
+----------------------------------------------------------------------------------------------------------------
+-- gmem / loopers
+----------------------------------------------------------------------------------------------------------------
+local function gbase(i, part) return 1000 + (i - 1) * 600 + ((part or 1) - 1) * 200 end
+local function part_of(i)
+  local p = math.floor((reaper.gmem_read(gbase(i) + 42) or 1) + 0.5)
+  return (p < 1 or p > 3) and 1 or p
+end
+local function base_of(i) return gbase(i, part_of(i)) end
+local function alive(i, now)
+  if (reaper.gmem_read(gbase(i)) or 0) <= 0 then return false end
+  return (now - (reaper.gmem_read(130 + i - 1) or 0)) <= 3.0
+end
+local function sel() return clamp(math.floor(tonumber(reaper.GetExtState(VL_SEC, "sel_looper")) or 1), 1, 8) end
+local function group_of(i)
+  local g = math.floor((reaper.gmem_read(DASH_BASE + i) or 0) + 0.5)
+  return (g < 1 or g > 4) and 0 or g
+end
+local function targets()   -- looper selectionne d'abord, puis les membres de son groupe
+  local s, now = sel(), reaper.time_precise()
+  local t, g = { s }, group_of(s)
+  if g > 0 then for j = 1, 8 do if j ~= s and group_of(j) == g and alive(j, now) then t[#t + 1] = j end end end
+  return t
+end
+-- In / Out d'un looper vide = fenetre fictive (meme fonction que les autres scripts)
+function NU_IO(b, off)
+  local v = reaper.gmem_read(b + off) or 0
+  if (reaper.gmem_read(b + 46) or 0) > 0 then return v end
+  local x = 112000 + math.floor((b - 1000) / 200 + 0.5) * 20
+  local pl = reaper.gmem_read(x + 4) or 0
+  if pl <= 0 then return v end
+  if off == 46 then return pl elseif off == 44 then return reaper.gmem_read(x + 5) or 0 end
+  return reaper.gmem_read(x + 6) or pl
+end
+
+-- 3 boites a parametres (+180, +195, +197) + file d'attente (comme le MIDI Learn)
+local PQ = {}
+local function pq_try(b, id, v)
+  for _, o in ipairs({ 180, 195, 197 }) do
+    local cur = reaper.gmem_read(b + o) or 0
+    if cur == 0 or cur == id then reaper.gmem_write(b + o + 1, v); reaper.gmem_write(b + o, id) return true end
+  end
+  return false
+end
+local function pq_flush()
+  local keep = {}
+  for _, e in ipairs(PQ) do if not pq_try(e.b, e.id, e.v) then keep[#keep + 1] = e end end
+  PQ = keep
+end
+local function write_param(i, id, v)
+  local b = base_of(i)
+  for _, e in ipairs(PQ) do if e.b == b and e.id == id then e.v = v return end end
+  if not pq_try(b, id, v) then PQ[#PQ + 1] = { b = b, id = id, v = v } end
+end
+local function write_cmd(i, cmd, arg)
+  local b = base_of(i)
+  if arg ~= nil then reaper.gmem_write(b + 49, arg) end
+  reaper.gmem_write(950, SL.press_t or reaper.time_precise()); reaper.gmem_write(951, b + 48)   -- REC cale sur l'appui
+  reaper.gmem_write(b + 48, cmd)
+end
+local function vl_cmd(name)   -- file de commandes du Launchpad
+  local q = reaper.GetExtState("NowUndo_VLcmd", "q")
+  reaper.SetExtState("NowUndo_VLcmd", "q", q .. string.format("%s\t%.3f\n", name, reaper.time_precise()), false)
+end
+
+-- valeurs
+local function k_read(k, i)
+  local x = type(k[4]) == "string" and tonumber(k[4]:match("^x(%d+)$"))
+  if x then return reaper.gmem_read(112000 + ((i - 1) * 3 + part_of(i) - 1) * 20 + x) or 0 end
+  local b = base_of(i)
+  if k[4] == 44 or k[4] == 45 or k[4] == 46 then return NU_IO(b, k[4]) end
+  return reaper.gmem_read(b + k[4]) or 0
+end
+local function n_of(k, v)
+  local lo, hi, c = k[5], k[6], k[8]
+  if c == "log" then return clamp(math.log(math.max(v, lo) / lo) / math.log(hi / lo), 0, 1) end
+  local n = clamp((v - lo) / (hi - lo), 0, 1)
+  if type(c) == "number" then n = n ^ (1 / c) end
+  return n
+end
+local function v_of(k, n)
+  n = clamp(n, 0, 1)
+  local lo, hi, c, st = k[5], k[6], k[8], k[9]
+  local v
+  if c == "log" then v = lo * (hi / lo) ^ n
+  elseif type(c) == "number" then v = lo + (n ^ c) * (hi - lo)
+  else v = lo + n * (hi - lo) end
+  if st then v = math.floor(v / st + 0.5) * st end
+  return clamp(v, lo, hi)
+end
+local function get_n(k, i)
+  if k[10] then
+    local b = base_of(i)
+    local len = NU_IO(b, 46)
+    if len <= 0 then return 0 end
+    local i0, w0 = NU_IO(b, 44), NU_IO(b, 45)
+    if k[10] == "in" then return clamp(i0 / len, 0, 1) end
+    if k[10] == "out" then return clamp((i0 + w0) / len, 0, 1) end
+    return clamp(w0 / len, 0, 1)
+  end
+  return n_of(k, k_read(k, i))
+end
+local function set_n(k, i, n)
+  if k[10] then   -- sans notion de mode = In et Out AUTONOMES (commandes d'edition 1 / 2 / 3)
+    local b = base_of(i)
+    local len = NU_IO(b, 46)
+    if len <= 0 then return end
+    local i0, w0 = NU_IO(b, 44), NU_IO(b, 45)
+    if k[10] == "in" then reaper.gmem_write(b + 161, math.max(0, math.min(i0 + w0, n * len))); reaper.gmem_write(b + 160, 1)
+    elseif k[10] == "out" then reaper.gmem_write(b + 162, math.max(i0, math.min(len, n * len))); reaper.gmem_write(b + 160, 2)
+    else reaper.gmem_write(b + 162, math.max(0, math.min(len - i0, n * len))); reaper.gmem_write(b + 160, 3) end
+    return
+  end
+  write_param(i, k[3], v_of(k, n))
+end
+local function disp(k, i)
+  if k[10] then return string.format("%.0f%%", get_n(k, i) * 100) end
+  local v = k_read(k, i)
+  local id = k[1]
+  if id == "scale" then return SCALE[math.floor(v + 0.5)] or "?" end
+  if id == "io_frac" then return FRAC[math.floor(v + 0.5)] or "?" end
+  if id == "cl_lfo_s" then return LFO[math.floor(v + 0.5)] or "?" end
+  if id == "speed" then return string.format("%.2fx", v) end
+  if id == "pitch" then return string.format("%+.1f", v) end
+  if id == "out_vol" or id == "feedback" then
+    return v > 0.00001 and string.format("%.1fdB", 20 * math.log(v, 10)) or "-inf"
+  end
+  if id == "dens_len" then return "1/" .. math.floor(2 ^ math.floor(v + 0.5) + 0.5) end
+  if k[9] or k[6] - k[5] >= 10 then return string.format("%.0f", v) end
+  if k[6] == 1 and k[5] == 0 then return string.format("%.0f%%", v * 100) end
+  return string.format("%.2f", v)
+end
+
+-- regle de groupe : le selectionne bouge, les membres suivent du meme ecart (gardent leur difference)
+local function nudge(k, dn)
+  for _, i in ipairs(targets()) do set_n(k, i, clamp(get_n(k, i) + dn, 0, 1)) end
+end
+local function absolute(k, n)   -- knob absolu : le selectionne prend la valeur, le groupe suit du meme ecart
+  local t = targets()
+  local d = n - get_n(k, t[1])
+  set_n(k, t[1], n)
+  for j = 2, #t do set_n(k, t[j], clamp(get_n(k, t[j]) + d, 0, 1)) end
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Effets d'insert du looper selectionne (containers 1..4 apres le looper, 1er effet de chaque container)
+----------------------------------------------------------------------------------------------------------------
+local FX = { t = -1 }
+local function fx_slots()
+  local now = reaper.time_precise()
+  local s = sel()
+  if FX.s == s and now - FX.t < 0.25 then return FX end
+  FX = { t = now, s = s, slot = {} }
+  local tr = reaper.GetTrack(0, CFG.looper_track - 1 + s - 1)
+  FX.tr = tr
+  if not tr then return FX end
+  for i = 1, reaper.TrackFX_GetCount(tr) - 1 do
+    local rv, cnt = reaper.TrackFX_GetNamedConfigParm(tr, i, "container_count")
+    if rv and cnt then
+      local sl = { c = i, on = reaper.TrackFX_GetEnabled(tr, i) }
+      if (tonumber(cnt) or 0) > 0 then
+        local _, str = reaper.TrackFX_GetNamedConfigParm(tr, i, "container_item.0")
+        sl.fx = tonumber(str)
+        if sl.fx then
+          local _, nm = reaper.TrackFX_GetFXName(tr, sl.fx, "")
+          sl.name = nm:gsub("^[%w]+i?: ", ""):gsub("%s*%b()%s*$", "")
+          sl.on = sl.on and reaper.TrackFX_GetEnabled(tr, sl.fx)
+        end
+      end
+      FX.slot[#FX.slot + 1] = sl
+      if #FX.slot >= 4 then break end
+    end
+  end
+  return FX
+end
+local function fx_cell(enc, first)   -- encodeur 1..8 -> slot, numero de parametre
+  local slot = first + (enc <= 4 and 0 or 1)
+  return slot, (enc - 1) % 4
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Instruments : pistes (a partir de CFG.first_instr_track) qui ont un instrument
+----------------------------------------------------------------------------------------------------------------
+local INS = { t = -1, list = {} }
+local function instruments()
+  local now = reaper.time_precise()
+  if now - INS.t < 1 then return INS.list end
+  INS.t, INS.list = now, {}
+  for i = CFG.first_instr_track - 1, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, i)
+    if reaper.TrackFX_GetInstrument(tr) >= 0 then INS.list[#INS.list + 1] = tr end
+  end
+  return INS.list
+end
+local function tname(tr)
+  if not tr then return "-" end
+  local _, n = reaper.GetTrackName(tr)
+  return n
+end
+local function pick_instrument(n)
+  local L = instruments()
+  if #L == 0 then SL.popup("Aucun instrument", "") return end
+  n = ((n - 1) % #L) + 1
+  SL.inst = n
+  for j, tr in ipairs(L) do
+    if j == n then
+      reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1)
+      if reaper.GetMediaTrackInfo_Value(tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", 1) end
+    elseif reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") == 1 then
+      reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 0)
+    end
+  end
+  SL.popup("Instrument " .. n .. "/" .. #L, tname(L[n]))
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Ecran / LEDs
+----------------------------------------------------------------------------------------------------------------
+local HDR = "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00"
+local function sx(d) for _, p in ipairs(SL.out) do reaper.SendMIDIMessageToHardware(p, HDR .. d .. "\xF7") end end
+local function cc(c, v) for _, p in ipairs(SL.out) do reaper.SendMIDIMessageToHardware(p, string.char(0xB0, c, v)) end end
+local function cell(s) s = tostring(s or ""):gsub("[^\32-\126]", "?") return string.format("%-9s", s:sub(1, 8)) end
+local function line(n, s) return "\x02\x01\x00" .. string.char(n) .. "\x04" .. s .. "\x00" end
+local function half(s) s = tostring(s or ""):gsub("[^\32-\126]", "?") return string.format("%-36s", s:sub(1, 36)) end
+function SL.popup(a, b) SL.pop, SL.pop_t = { a, b }, reaper.time_precise() end
+local function status_txt()
+  local s = sel()
+  local st = math.floor((reaper.gmem_read(base_of(s) + 2) or 0) + 0.5)
+  local g = group_of(s)
+  return "L" .. s .. " " .. (ST_NAME[st] or "?") .. (g > 0 and (" G" .. g) or "") .. "  " .. PAGES[SL.page][1]
+end
+
+local function render()
+  local s, now = sel(), reaper.time_precise()
+  local pg = PAGES[SL.page]
+  local names, vals, rings = {}, {}, {}
+  if pg[2] == "fx" then
+    local F = fx_slots()
+    for e = 1, 8 do
+      local si, p = fx_cell(e, pg[3])
+      local sl = F.slot[si]
+      if F.tr and sl and sl.fx and p < reaper.TrackFX_GetNumParams(F.tr, sl.fx) then
+        local _, pn = reaper.TrackFX_GetParamName(F.tr, sl.fx, p, "")
+        local _, fv = reaper.TrackFX_GetFormattedParamValue(F.tr, sl.fx, p, "")
+        names[e] = cell((p == 0 and not sl.on) and "OFF" or pn)
+        vals[e] = cell(fv)
+        rings[e] = math.floor(reaper.TrackFX_GetParamNormalized(F.tr, sl.fx, p) * 10 + 1.5)
+      else
+        names[e] = cell(p == 0 and ("FX" .. si .. " -") or "")
+        vals[e], rings[e] = cell(""), 0
+      end
+    end
+  else
+    for e = 1, 8 do
+      local k = K[pg[2][e]]
+      names[e] = cell(k[2])
+      if alive(s, now) then
+        vals[e] = cell(disp(k, s))
+        rings[e] = math.floor(get_n(k, s) * 10 + 1.5)
+      else vals[e], rings[e] = cell("--"), 0 end
+    end
+  end
+  local top1, top2 = table.concat(names, "", 1, 4), table.concat(names, "", 5, 8)
+  if SL.pop and now - SL.pop_t < 1.5 then top1, top2 = half(SL.pop[1]), half(SL.pop[2])
+  elseif SL.shift or SL.inst_held then
+    top1 = half(status_txt())
+    top2 = half("Instr: " .. tname(instruments()[SL.inst]))
+  end
+  local L = { top1, top2, table.concat(vals, "", 1, 4), table.concat(vals, "", 5, 8) }
+  for n = 1, 4 do
+    if SL.last[n] ~= L[n] then SL.last[n] = L[n]; sx(line(n, L[n])) end
+  end
+  for e = 1, 8 do
+    local r = clamp(rings[e] or 0, 0, 11)
+    if SL.ring[e] ~= r then SL.ring[e] = r; cc(CFG.cc_ring + e - 1, r) end
+  end
+  if CFG.leds then
+    for e = 1, 8 do
+      local v = 0
+      if SL.shift then v = (e == SL.page) and 1 or 0
+      elseif SL.inst_held then v = (e == SL.inst) and 1 or 0
+      else v = (e == s) and 1 or 0 end
+      if SL.led[e] ~= v then SL.led[e] = v; cc(CFG.cc_sel + e - 1, v) end
+    end
+    local st = math.floor((reaper.gmem_read(base_of(s) + 2) or 0) + 0.5)
+    local tl = { [3] = (st == 0) and 1 or 0, [4] = (st >= 2 and st <= 6) and 1 or 0,
+                 [5] = (st == 4 or st == 5) and 1 or 0, [6] = (st == 1 or st == 3 or st == 7) and 1 or 0,
+                 [8] = SL.shift and 1 or 0, [7] = SL.inst_held and 1 or 0 }
+    for e, v in pairs(tl) do
+      if SL.led[10 + e] ~= v then SL.led[10 + e] = v; cc(CFG.cc_tr + e - 1, v) end
+    end
+  end
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Controles
+----------------------------------------------------------------------------------------------------------------
+local function all_cmd(cmd, arg)
+  local now = reaper.time_precise()
+  for _, i in ipairs(targets()) do if alive(i, now) then write_cmd(i, cmd, arg) end end
+end
+local function step_looper(d)
+  local s, now = sel(), reaper.time_precise()
+  for n = 1, 8 do
+    local j = ((s - 1 + d * n) % 8) + 1
+    if alive(j, now) then vl_cmd("sel_" .. j) SL.popup("Looper " .. j, "") return end
+  end
+end
+-- transport : n = 1..8 (Rewind, Forward, Stop, Play, Loop, Rec, bouton 7, bouton 8)
+local function transport(n, down)
+  if n == 8 then SL.shift = down return end
+  if n == 7 then
+    if down then SL.inst_held, SL.inst_used = true, false
+    else
+      SL.inst_held = false
+      if not SL.inst_used then pick_instrument(SL.inst + 1) end
+    end
+    return
+  end
+  if not down then return end
+  if SL.inst_held and (n == 1 or n == 2) then SL.inst_used = true; pick_instrument(SL.inst + (n == 1 and -1 or 1)) return end
+  if SL.shift then
+    if n == 1 then step_looper(-1) elseif n == 2 then step_looper(1)
+    elseif n == 3 then all_cmd(2) elseif n == 4 then all_cmd(4)
+    elseif n == 5 then all_cmd(13) elseif n == 6 then all_cmd(17) end
+    return
+  end
+  local CMD = { 14, 15, 3, 16, 9, 1 }
+  all_cmd(CMD[n])
+end
+local function select_btn(n, down)
+  if not down then return end
+  if SL.shift then SL.page = n; SL.popup(status_txt(), "Page " .. n .. " : " .. PAGES[n][1]) return end
+  if SL.inst_held then SL.inst_used = true; pick_instrument(n) return end
+  vl_cmd("sel_" .. n)
+end
+local function encoder(e, d2)
+  local mag = d2 & 0x3F
+  if mag == 0 then mag = 1 end
+  local dir = (d2 & 0x40) ~= 0 and -1 or 1
+  local pg = PAGES[SL.page]
+  if pg[2] == "fx" then
+    local F = fx_slots()
+    local si, p = fx_cell(e, pg[3])
+    local sl = F.slot[si]
+    if F.tr and sl and sl.fx and p < reaper.TrackFX_GetNumParams(F.tr, sl.fx) then
+      local v = reaper.TrackFX_GetParamNormalized(F.tr, sl.fx, p)
+      reaper.TrackFX_SetParamNormalized(F.tr, sl.fx, p, clamp(v + dir * mag * 0.005, 0, 1))
+    end
+    return
+  end
+  local k = K[pg[2][e]]
+  if k[9] then   -- reglage par pas : 1 cran = 1 pas (accumule pour les petits pas)
+    local key = SL.page .. ":" .. e
+    SL.acc[key] = (SL.acc[key] or 0) + dir * mag
+    if math.abs(SL.acc[key]) < 2 then return end
+    local steps = SL.acc[key] > 0 and 1 or -1
+    SL.acc[key] = 0
+    for _, i in ipairs(targets()) do
+      write_param(i, k[3], clamp(k_read(k, i) + steps * k[9], k[5], k[6]))
+    end
+    return
+  end
+  nudge(k, dir * mag * 0.005)
+end
+
+local function poll_midi()
+  local evs, newest = {}, nil
+  for idx = 0, 255 do
+    local seq, buf, _, dev = reaper.MIDI_GetRecentInputEvent(idx)
+    if not seq or seq == 0 then break end
+    if idx == 0 then newest = seq end
+    if SL.lastseq ~= 0 and seq <= SL.lastseq then break end
+    if SL.inp[dev] then evs[#evs + 1] = buf end
+  end
+  if newest then SL.lastseq = newest end
+  local now = reaper.time_precise()
+  local prev = SL.prev_t or now
+  SL.prev_t = now
+  if #evs == 0 then return end
+  SL.press_t = now - math.min(now - prev, 0.1) * 0.5
+  for k = #evs, 1, -1 do
+    local st, d1, d2 = evs[k]:byte(1, 3)
+    if st == 0xB0 and d1 and d2 then
+      if d1 >= CFG.cc_tr and d1 < CFG.cc_tr + 8 then transport(d1 - CFG.cc_tr + 1, d2 > 0)
+      elseif d1 >= CFG.cc_sel and d1 < CFG.cc_sel + 8 then select_btn(d1 - CFG.cc_sel + 1, d2 > 0)
+      elseif d1 >= CFG.cc_enc and d1 < CFG.cc_enc + 8 then encoder(d1 - CFG.cc_enc + 1, d2)
+      elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then
+        local k = K[KNOBS[d1 - CFG.cc_knob + 1]]
+        absolute(k, d2 / 127)
+        SL.popup("L" .. sel() .. " " .. k[2], disp(k, sel()))
+      elseif d1 >= CFG.cc_fader and d1 < CFG.cc_fader + 8 then
+        local i = d1 - CFG.cc_fader + 1
+        if alive(i, now) then
+          set_n(K.out_vol, i, d2 / 127)
+          SL.popup("L" .. i .. " Out Vol", string.format("%.0f%%", v_of(K.out_vol, d2 / 127) * 100))
+        end
+      end
+    end
+  end
+  SL.press_t = nil
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Demarrage
+----------------------------------------------------------------------------------------------------------------
+for i = 0, reaper.GetNumMIDIOutputs() - 1 do
+  local _, n = reaper.GetMIDIOutputName(i, "")
+  if n:lower():find(CFG.port, 1, true) then SL.out[#SL.out + 1] = i end
+end
+for i = 0, reaper.GetNumMIDIInputs() - 1 do
+  local _, n = reaper.GetMIDIInputName(i, "")
+  if n:lower():find(CFG.port, 1, true) then SL.inp[i] = true end
+end
+if #SL.out == 0 or not next(SL.inp) then
+  reaper.ShowMessageBox("Port SL MkII introuvable (entree et sortie MIDI activees dans les Preferences ?)", "Dripsody SL25", 0)
+  return
+end
+reaper.gmem_attach(GMEM)
+SL.lastseq = reaper.MIDI_GetRecentInputEvent(0) or 0
+sx("\x01\x01")                                         -- ecran en ligne
+for e = 0, 7 do cc(CFG.cc_ringmode + e, 0x00) end     -- anneaux en bande continue
+do   -- instrument de depart = le 1er arme, sinon le 1er
+  for j, tr in ipairs(instruments()) do
+    if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") == 1 then SL.inst = j break end
+  end
+end
+SL.popup("Dripsody SL25", "Shift = bouton 8 du transport")
+
+local function loop()
+  reaper.gmem_attach(GMEM)
+  poll_midi()
+  pq_flush()
+  render()
+  reaper.defer(loop)
+end
+reaper.atexit(function()
+  for n = 1, 4 do sx(line(n, half(""))) end
+  for e = 0, 7 do cc(CFG.cc_ring + e, 0) end
+  sx("\x01\x00")                                       -- ecran hors ligne
+end)
+loop()
