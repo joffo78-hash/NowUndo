@@ -368,7 +368,21 @@ function CUL.set(t, id)
   reaper.SetExtState(EXT, CUL.ext(t.sub), raw, true)
   CUL.raw[t.sub or 1] = raw
 end
+-- 29 nov. : rushes continus (texte avec une plage a..b) posables sur un knob de la page Custom (id rush_<id>)
+function CUL.rushes()
+  local out = {}
+  for line in (reaper.GetExtState("NowUndo_Macros", "set") or ""):gmatch("[^\r\n]+") do
+    local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
+    if id and tx:find("%d%s*%.%.%s*%-?%d") then out[#out + 1] = { "rush_" .. id, (nm ~= "" and nm or tx) } end
+  end
+  return out
+end
 function CUL.text(t)
+  local cid = CUL.get(t) or ""
+  if cid:match("^rush_%d+$") then
+    for _, e in ipairs(CUL.rushes()) do if e[1] == cid then return "Rush : " .. e[2], { 0.30, 0.85, 0.90 } end end
+    return "Rush (supprime ?)", { 0.6, 0.4, 0.4 }
+  end
   local e = CUL.find(t, CUL.get(t) or "")
   if not e then return (t.kind == "cu_btn") and "— (defaut du knob)" or "— (aucune)", { 0.45, 0.45, 0.5 } end
   return e[2], CUL.RGB[e[3]] or { 0.8, 0.8, 0.85 }
@@ -383,6 +397,17 @@ function CUL.menu(t)
       local lab = ((j == #sub) and "<" or "") .. ((cur == e[1]) and "!" or "") .. e[2]
       if j == 1 then lab = ">" .. f[2] .. "|" .. lab end
       items[#items + 1] = lab; ids[#ids + 1] = e[1]
+    end
+  end
+  if t.kind == "cu_knob" then                         -- 29 nov. : rushes continus (plages a..b)
+    local rs = CUL.rushes()
+    if #rs == 0 then items[#items + 1] = "#Rushes continus (aucun : ecrire une plage a..b dans un rush)"; ids[#ids + 1] = ""
+    else
+      for j, e in ipairs(rs) do
+        local lab = ((j == #rs) and "<" or "") .. ((cur == e[1]) and "!" or "") .. e[2]:gsub("|", "/")
+        if j == 1 then lab = ">Rushes continus|" .. lab end
+        items[#items + 1] = lab; ids[#ids + 1] = e[1]
+      end
     end
   end
   gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
@@ -1409,7 +1434,7 @@ function RL.poll(now)
       local st, ch, d1, dv = f[9]:match("^(%d+):(%d+):(%d+)@(.*)$")
       if st then
         RL.binds[#RL.binds + 1] = { id = tonumber(f[2]), status = tonumber(st), ch = tonumber(ch), d1 = tonumber(d1), dev = dv,
-                                    gate = (f[8] == "1") }
+                                    gate = (f[8] == "1"), cont = (f[5] or ""):find("%d%s*%.%.%s*%-?%d") ~= nil }
         RL.n = RL.n + 1
       end
     end
@@ -1438,7 +1463,10 @@ end
 function RL.fire(ev, dn)
   if RL.n == 0 or ev.status == KB.ST then return end
   for _, b in ipairs(RL.binds) do
-    if b.status == ev.status and b.ch == ev.ch and b.d1 == ev.d1 and b.dev == (dn or "") then
+    if b.cont and ev.status == 0xB0 and b.status == ev.status and b.ch == ev.ch and b.d1 == ev.d1 and b.dev == (dn or "") then
+      -- 29 nov. : rush continu appris sur un CC = le CC parcourt les plages a..b (le Scenario lit NowUndo_Scn/cx_<id>)
+      reaper.SetExtState("NowUndo_Scn", "cx_" .. b.id, string.format("%.4f", (ev.d2 or 0) / 127), false)
+    elseif b.status == ev.status and b.ch == ev.ch and b.d1 == ev.d1 and b.dev == (dn or "") then
       local k = b.id .. "#" .. ev.status .. ":" .. ev.d1
       local on = not ev.note_off and ev.d2 > (ev.status == 0xB0 and 63 or 0)
       local was = RL.last[k]

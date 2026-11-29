@@ -505,6 +505,21 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   signal détecté = on écrase »)** : ouverture dès que l'entrée dépasse **Auto Thresh** (`trans_sens`), fermeture sous -3 dB pendant 30 ms. **Retirés** : comparaison
   avec le niveau de la boucle (`ar_lp`, V3.20) et plancher de bruit (`ar_nf`, 19h05). Le souffle est géré par le réglage Auto Thresh. Ne pas remettre de comparaison.
 
+## 29 nov. : RUSHES CONTINUS (macros sur un knob du Twister ou un CC) — non testé dans REAPER
+
+- Demande : « charger des rushes dans les pages user du Twister et / ou les learner avec des contrôleurs continus, pour faire des macros avec des
+  paramètres en continu ». Choix validé : **plages `a..b`** dans le texte du rush (ex. `l1 fb 0.2..0.9, l2 pitch 0..12, l3 cdens 1..0.3` ; plage à l'envers =
+  le paramètre descend ; unités gardées `-12db..0db`). Un rush qui contient une plage = **rush continu** (`m.cont`, `H._iscont`, `H._crx`).
+- Valeur du knob x (0..1) : ExtState **`NowUndo_Scn/cx_<id>`** (non persistant), écrite par le Twister ou le MIDI Learn, lue par le Scenario (`H._cx_poll`, ~30 Hz) :
+  à chaque changement, seules les actions **qui ont une plage** sont rejouées (`H._cont_items` : compilations cumulées pour garder la cible des actions
+  précédentes ; « l3 cloud, cdens 1..0.3 » ne relance pas le Cloud) ; les mises à jour en attente du même rush sont remplacées (dernière valeur gagne).
+  Déclencher le rush (pad, push du knob, note MIDI) = tout le rush à la valeur actuelle du knob (1 si jamais tourné). Pump : ops `cont` = **3 boîtes de
+  paramètres** (+180 / +195 / +197, `H._pbox`) et pas d'attente de 40 ms.
+- **Twister** : page Custom 7a..7d, knob d'id **`rush_<id>`** (`CU.rx_get/rx_set/rx_fire`, `CU.rush_name`) : anneau = valeur, push = déclenche le rush, couleur cyan.
+  **MIDI Learn** : menu d'un knob Custom = sous-menu « Rushes continus » (`CUL.rushes`, texte avec une plage) ; un rush continu appris sur un **CC** (bouton MIDI
+  du rush, comme avant) écrit `cx_<id>` = valeur / 127 au lieu de le déclencher (`RL.binds[].cont`).
+- Test `tools/trush_cont.lua` (Scenario, faux REAPER) : 5 contrôles OK ; trush_tgt / tdup / taux_mirror / trush_midi inchangés.
+
 ## Ce qui a été fait (session de nov. 2026, résumé)
 
 - **JSFX** : V3.19 anti-clics ; V3.20 slicer précis, largeur Cloud = Stereo, Rec Density aléatoire, Auto-Replace par

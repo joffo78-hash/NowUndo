@@ -911,6 +911,24 @@ function CU.fire1(bid, kid, s)
   end
 end
 -- Page 7 : cellules construites a partir des assignations du MIDI Learn (ExtState NowUndo_MIDILearn / custom)
+-- 29 nov. : rushes continus sur la page Custom (id rush_<id>) : valeur 0..1 dans NowUndo_Scn/cx_<id>, lue par le Scenario
+function CU.rx_get(rid) return clamp(tonumber(reaper.GetExtState("NowUndo_Scn", "cx_" .. rid)) or 0, 0, 1) end
+function CU.rx_set(rid, n) reaper.SetExtState("NowUndo_Scn", "cx_" .. rid, string.format("%.4f", clamp(n, 0, 1)), false) end
+function CU.rx_fire(rid)
+  local cur = reaper.GetExtState("NowUndo_Scn", "mcr")
+  reaper.SetExtState("NowUndo_Scn", "mcr", cur .. string.format("%d\t\t%.3f\t\n", rid, reaper.time_precise()), false)
+end
+function CU.rush_name(rid)
+  local rev = reaper.GetExtState("NowUndo_Macros", "rev")
+  if rev ~= CU.rn_rev then
+    CU.rn_rev, CU.rn = rev, {}
+    for line in (reaper.GetExtState("NowUndo_Macros", "set") or ""):gmatch("[^\r\n]+") do
+      local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
+      if id then CU.rn[tonumber(id)] = (nm ~= "" and nm) or tx end
+    end
+  end
+  return (CU.rn[rid] or ("Rush " .. rid)):sub(1, 12)
+end
 function CU.cells()
   local now = reaper.time_precise()
   if now - CU.t < 0.25 then return CU.cache end
@@ -937,6 +955,18 @@ function CU.cells()
         disp = function() return CU.fx_name and CU.fx_name() or "" end,
       }
       k = nil
+    end
+    local rid = kid and tonumber(kid:match("^rush_(%d+)$"))   -- 29 nov. : knob = RUSH CONTINU (le knob parcourt ses plages a..b)
+    if rid then
+      cells[math.floor(idx / 4) .. "," .. (idx % 4)] = {
+        label = CU.rush_name(rid), col = { 0.30, 0.85, 0.90 }, twc = 56,
+        get = function() return CU.rx_get(rid) end,
+        set = function(_, n) CU.rx_set(rid, n) end,
+        to_n = function(n) return n end, from_n = function(n) return n end,
+        push = function() if bid then CU.fire(bid, kid) else CU.rx_fire(rid) end end,   -- push = declenche le rush entier
+        disp = function() return string.format("%.0f%%", CU.rx_get(rid) * 100) end,
+      }
+      k = nil; sp = true
     end
     if (k or b) and not sp then
       local fam = CU.FAM[(k and k[3]) or (b and b[3]) or ""]

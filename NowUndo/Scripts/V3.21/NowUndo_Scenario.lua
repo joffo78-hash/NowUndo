@@ -638,6 +638,7 @@ end
 local Q, nextok, grp_counter = {}, {}, 0
 for i = 1, NLOOP do Q[i] = {} end
 
+H._pbox = function(b) for _, o in ipairs({ 180, 195, 197 }) do if rd(b + o) == 0 then return o end end end
 local function slot_free(ch, b)
   local a = (ch == "cmd") and (b + 48) or (ch == "param" and (b + 180) or (b + 160))
   return rd(a) == 0
@@ -730,8 +731,11 @@ local function pump()
       elseif op.sync and not sync_ready(i, op, q, t, dt) then break   -- arme (*) : attend le point de synchro
       else
         local b, a, c, d = op.f(i)
+        local pb = b and op.cont and op.ch == "param" and H._pbox(b) or nil   -- 29 nov. : rush continu = 3 boites de parametres
         if not b then table.remove(q, 1)                      -- rien a faire (deja dans l'etat voulu)
-        elseif slot_free(op.ch, b) then
+        elseif pb then
+          wr(b + pb + 1, c); wr(b + pb, a); table.remove(q, 1)
+        elseif not (op.cont and op.ch == "param") and slot_free(op.ch, b) then
           if op.ch == "cmd" then
             if c ~= nil then wr(b + 49, c) end
             -- V3.27 : REC / Re-Rec d'un rush calé sur l'APPUI du pad (comme le Launchpad : heure gmem 950, cible 951)
@@ -744,8 +748,8 @@ local function pump()
             if d ~= nil then wr(b + 162, d) end
             wr(b + 160, a)
           end
-          table.remove(q, 1); nextok[i] = t + 0.04
-          break
+          table.remove(q, 1)
+          if not op.cont then nextok[i] = t + 0.04; break end
         else break end
       end
     end
@@ -1748,8 +1752,23 @@ local function mac_label(m)                            -- libelle affiche : le n
   if n == "" or n:match("^Macro %d+$") then return m.text end
   return n
 end
+-- 29 nov. : RUSH CONTINU = rush avec des plages « a..b » (ex. l1 fdbk 0.2..0.9, cloud size 1..0.3) pilote par un knob du Twister
+-- (page Custom, id rush_<id>) ou un CC appris : x (0..1, ExtState NowUndo_Scn/cx_<id>) parcourt toutes les plages en meme temps.
+H._crx = "(%-?%d+%.?%d*)(%a*%%?)%s*%.%.%s*(%-?%d+%.?%d*)(%a*%%?)"
+H._iscont = function(text) return (text or ""):find(H._crx) ~= nil end
+H._ctext = function(text, x)
+  x = math.max(0, math.min(1, tonumber(x) or 0))
+  return (text:gsub(H._crx, function(a, ua, b, ub)
+    local v = tonumber(a) + (tonumber(b) - tonumber(a)) * x
+    local sv = string.format("%.4f", v):gsub("0+$", ""):gsub("%.$", "")
+    if sv == "-0" then sv = "0" end
+    return sv .. ((ub ~= "" and ub) or ua)
+  end))
+end
 local function mac_check(m)
   if trim(m.text) == "" then m.err = "rush vide"; return end
+  m.cont = H._iscont(m.text)
+  if m.cont then local _, e = compile(H._ctext(m.text, 0), { 1 }, false); m.err = e[1]; return end
   if m.toggle then   -- toggle "a" = interrupteur A / D : ecrit "d" (le pad affiche d et s'allume en D, comme "d")
     local head, rest = m.text:match("^([^,]*)(.*)$")
     local h2 = head:gsub("^(%s*)a(%s*%*?[%d%./]*%s*)$", "%1d%2")
@@ -2541,7 +2560,9 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
   reaper.gmem_attach(GMEM)
   if m.all then targets = {}; for i = 1, NLOOP do targets[i] = i end end       -- mode ALL : action collective sur les 8 loopers
   local items
-  if m.gate and (gst == "on" or gst == "off") then
+  if m.cont then
+    items = H._cont_items(m, targets, (H._cx and H._cx[m.id] and H._cx[m.id] >= 0) and H._cx[m.id] or 1, H._cx_upd)
+  elseif m.gate and (gst == "on" or gst == "off") then
     items = H._rush_live(m, targets, gst == "on")          -- GATE : appui = tel qu'ecrit, relachement = defait (dernier actif gagne)
   elseif m.toggle and not m.err then
     -- TOGGLE : allume -> eteint selon la pile ; si l'etat a ete change ailleurs (ex. BR coupe a la main), on rallume
@@ -2560,18 +2581,54 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
     if it.glob then
       fire_glob(it); nglob = nglob + 1
     elseif rd(100 + it.i - 1) > 0 then
-      Q[it.i][#Q[it.i] + 1] = { ch = it.ch, f = it.f, t0 = t0, sync = it.sync, grp = grp_counter, mid = m.id }
+      Q[it.i][#Q[it.i] + 1] = { ch = it.ch, f = it.f, t0 = t0, sync = it.sync, grp = grp_counter, mid = m.id, cont = H._cx_upd or nil }
       if it.sync then nsync = nsync + 1 end
     elseif not it.all and not m.all and not seen[it.i] then seen[it.i] = true; dead[#dead + 1] = "L" .. it.i end   -- ALL : les loopers absents sont ignores
   end
   local tl_, tseen = {}, {}
   for _, it in ipairs(items) do if it.i and not tseen[it.i] then tseen[it.i] = true; tl_[#tl_ + 1] = it.i end end   -- V3.27 : cibles reelles
   table.sort(tl_); for n, i in ipairs(tl_) do tl_[n] = i >= 100 and (i == 100 and "IN sel" or ("IN" .. (i - 100))) or ("L" .. i) end
-  msg = "Rush '" .. mac_label(m) .. "' -> " .. (m.all and "ALL" or table.concat(tl_, ",")) .. (m.toggle and " [toggle]" or "") .. (m.gate and " [gate]" or "")
+  msg = "Rush '" .. mac_label(m) .. "' -> " .. (m.all and "ALL" or table.concat(tl_, ",")) .. (m.cont and string.format(" [knob %.0f%%]", ((H._cx and H._cx[m.id] and H._cx[m.id] >= 0) and H._cx[m.id] or 1) * 100) or ((m.toggle and " [toggle]" or "") .. (m.gate and " [gate]" or "")))
         .. (#dead > 0 and ("  (looper absent : " .. table.concat(dead, ",") .. ")") or "")
         .. (nsync > 0 and ("  -  " .. nsync .. " action(s) * en attente du point de synchro") or "")
         .. (nglob > 0 and ("  -  " .. nglob .. " commande(s) envoyee(s) au Launchpad") or "")
   msg_err = #dead > 0
+end
+-- 29 nov. : actions d'un rush continu pour la valeur x ; en mise a jour (knob tourne) seulement les actions qui ont une plage
+-- (les autres, ex. « l1 cloud », ne sont jouees qu'au declenchement du rush). Les cibles se suivent comme dans le texte complet.
+H._cont_items = function(m, targets, x, upd)
+  if not upd then return (compile(H._ctext(m.text, x), targets, false)) end
+  local out, prev, acc = {}, 0, {}
+  for seg in (m.text .. ","):gmatch("([^,]*),") do
+    acc[#acc + 1] = H._ctext(seg, x)
+    local it = compile(table.concat(acc, ","), targets, false)
+    if seg:find(H._crx) then for j = prev + 1, #it do out[#out + 1] = it[j] end end
+    prev = #it
+  end
+  return out
+end
+H._cx_poll = function(t)
+  if t - (H._cxt or 0) < 0.03 then return end
+  H._cxt = t
+  H._cx = H._cx or {}
+  for _, m in ipairs(macros) do
+    if m.cont and not m.err then
+      local v = tonumber(reaper.GetExtState(CAPEXT, "cx_" .. m.id))
+      local old = H._cx[m.id]
+      if not v then H._cx[m.id] = old or -1
+      elseif old == nil then H._cx[m.id] = v                      -- valeur deja la au demarrage : on ne rejoue rien
+      elseif math.abs(v - old) > 0.0015 then
+        H._cx[m.id] = v
+        for i = 1, NLOOP do                                         -- remplace les mises a jour pas encore envoyees de ce rush
+          local q, k = Q[i], 1
+          while k <= #q do if q[k].mid == m.id and q[k].cont then table.remove(q, k) else k = k + 1 end end
+        end
+        H._cx_upd = true
+        run_macro(m, sel_targets())
+        H._cx_upd = false
+      end
+    end
+  end
 end
 H._run_step = function(id)                           -- V3.27 : GO du scenario = le rush du pas, comme son bouton lecture
   local m = mac_find(id)
@@ -2758,6 +2815,7 @@ local function mac_poll()
     mac_my_rev = reaper.GetExtState(MAC_EXT, "rev")
   end
   H._learn_poll()
+  H._cx_poll(t)
   local q = reaper.GetExtState(CAPEXT, "mcr")
   if q == "" then return end
   reaper.SetExtState(CAPEXT, "mcr", "", false)
