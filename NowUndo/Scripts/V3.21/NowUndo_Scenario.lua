@@ -2394,6 +2394,23 @@ local function mac_recolor()
     mac_save()
   end
 end
+-- 29 nov. : un rush supprime (ou coupe) disparait aussi des pages Custom 7a..7d du Twister (knob rush_<id> + son push)
+function H._tw_unassign(rm)
+  for sub = 1, 4 do
+    local key = sub == 1 and "custom" or ("custom" .. sub)
+    local raw = reaper.GetExtState("NowUndo_MIDILearn", key) or ""
+    local parts, gone = {}, {}
+    for k, id in raw:gmatch("([kb]%d+)=([%w_]+)") do
+      local rid = tonumber(id:match("^rush_(%d+)$") or "")
+      if rid and rm[rid] then gone[k:sub(2)] = true else parts[#parts + 1] = { k, id } end
+    end
+    if next(gone) then
+      local out = {}
+      for _, p in ipairs(parts) do out[#out + 1] = p[1] .. "=" .. p[2] end
+      reaper.SetExtState("NowUndo_MIDILearn", key, table.concat(out, ";"), true)
+    end
+  end
+end
 local function mac_delete()
   local ms = sel_ids()
   if #ms == 0 then return end
@@ -2405,6 +2422,7 @@ local function mac_delete()
   for _, m in ipairs(macros) do if not rm[m.id] then keep[#keep + 1] = m end end
   macros = keep
   for c, id in pairs(layout) do if rm[id] then layout[c] = nil; if H._lmode then H._lmode[c] = nil end end end
+  H._tw_unassign(rm)
   msel, mcur, manchor = {}, 0, 0
   mac_save()
   msg = #ms .. " rush(es) supprime(s)."; msg_err = false
@@ -2429,6 +2447,7 @@ function ED.mcut()
   for _, m in ipairs(macros) do if not rm[m.id] then keep[#keep + 1] = m end end
   macros = keep
   for c, id in pairs(layout) do if rm[id] then layout[c] = nil; if H._lmode then H._lmode[c] = nil end end end
+  H._tw_unassign(rm)
   msel, mcur, manchor = {}, 0, 0
   mac_save()
   msg = #H._mclip .. " rush(es) coupe(s) : Ctrl+V pour les coller."; msg_err = false
@@ -3015,8 +3034,11 @@ local function mac_drop_outside(d)
   local ids = {}
   for _, m in ipairs(ms) do ids[#ids + 1] = tostring(m.id) end
   local x, y = reaper.GetMousePosition()
-  reaper.SetExtState(MAC_EXT, "drop", string.format("%s\t%d\t%d\t%.3f", table.concat(ids, ","), x, y, reaper.time_precise()), false)
-  msg = #ms .. " rush(es) envoye(s) au Launchpad..."; msg_err = false
+  local pay = string.format("%s\t%d\t%d\t%.3f", table.concat(ids, ","), x, y, reaper.time_precise())
+  reaper.SetExtState(MAC_EXT, "drop", pay, false)
+  reaper.SetExtState(MAC_EXT, "drop_tw", pay, false)   -- 29 nov. : le Twister le prend s'il est relache sur un knob de sa page 7
+  reaper.SetExtState(MAC_EXT, "drop_tw_ok", "", false)
+  msg = #ms .. " rush(es) envoye(s)..."; msg_err = false
   local nb = 0; for _, i in pairs(layout) do if i == ms[1].id then nb = nb + 1 end end
   H._dropchk = { id = ms[1].id, t = reaper.time_precise(), n = nb }   -- verifie 1,5 s plus tard que le Launchpad l'a bien pose (un pad de plus)
 end
@@ -3185,7 +3207,9 @@ local function mac_draw(W, Hh, down)
     local nb, c = 0, nil
     for cc, i in pairs(layout) do if i == H._dropchk.id then nb = nb + 1; if not c or cc > c then c = cc end end end
     local ok = nb > (H._dropchk.n or 0); H._dropchk = nil
-    if ok then msg = "Rush pose sur le Launchpad" .. (nb > 1 and (" (" .. nb .. " pads)") or "") .. "."; msg_err = false
+    local twk = reaper.GetExtState(MAC_EXT, "drop_tw_ok")
+    if twk ~= "" then msg = "Rush pose sur le Twister : " .. twk .. "."; msg_err = false
+    elseif ok then msg = "Rush pose sur le Launchpad" .. (nb > 1 and (" (" .. nb .. " pads)") or "") .. "."; msg_err = false
     else msg = "Le Launchpad n'a pas pris le rush : relache-le sur sa fenetre (page 4, sous-page non pleine)."; msg_err = true end
   end
   local list_h = Hh - LY - (capturing and 162 or 140)

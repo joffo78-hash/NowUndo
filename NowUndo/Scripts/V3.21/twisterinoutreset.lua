@@ -918,21 +918,68 @@ function CU.rx_fire(rid)
   local cur = reaper.GetExtState("NowUndo_Scn", "mcr")
   reaper.SetExtState("NowUndo_Scn", "mcr", cur .. string.format("%d\t\t%.3f\t\n", rid, reaper.time_precise()), false)
 end
-function CU.rush_name(rid)
+function CU.rush_load()
   local rev = reaper.GetExtState("NowUndo_Macros", "rev")
   if rev ~= CU.rn_rev then
-    CU.rn_rev, CU.rn = rev, {}
+    CU.rn_rev, CU.rn, CU.rc, CU.rn_n = rev, {}, {}, 0
     for line in (reaper.GetExtState("NowUndo_Macros", "set") or ""):gmatch("[^\r\n]+") do
       local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
-      if id then CU.rn[tonumber(id)] = (nm ~= "" and nm) or tx end
+      if id then
+        CU.rn[tonumber(id)] = (nm ~= "" and nm) or tx
+        CU.rc[tonumber(id)] = tx:find("%d%s*%.%.%s*%-?%.?%d") ~= nil   -- rush continu (plage a..b)
+        CU.rn_n = CU.rn_n + 1
+      end
     end
+    CU.raw = nil                                     -- liste des rushes changee : cellules a refaire
   end
+end
+function CU.rush_name(rid)
+  CU.rush_load()
   return (CU.rn[rid] or ("Rush " .. rid)):sub(1, 12)
+end
+-- 29 nov. : rush glisse depuis le Scenario et relache sur un knob de la page 7 (ExtState NowUndo_Macros/drop_tw,
+-- meme contenu que le depot vers le Launchpad : ids, position ECRAN du curseur, heure) -> knob k<idx> = rush_<id>,
+-- son push est libere (push = declenche le rush). Plusieurs rushes : les suivants sur les knobs libres d'apres.
+function CU.drop_poll(page, start_x, start_y, cell_w, cell_h)
+  local dq = reaper.GetExtState("NowUndo_Macros", "drop_tw")
+  if dq == "" then return end
+  local ids_s, X, Y, ts = dq:match("^([%d,]+)\t(-?%d+)\t(-?%d+)\t([%d%.]+)")
+  if not ids_s or reaper.time_precise() - tonumber(ts) > 3 then reaper.SetExtState("NowUndo_Macros", "drop_tw", "", false) return end
+  local ox, oy = gfx.clienttoscreen(0, 0)
+  local _, oy2 = gfx.clienttoscreen(0, gfx.h)
+  local cx = tonumber(X) - ox
+  local cy = (oy2 < oy) and (oy - tonumber(Y)) or (tonumber(Y) - oy)
+  if cx < 0 or cy < 0 or cx > gfx.w or cy > gfx.h then return end   -- pas sur cette fenetre (le Launchpad le prendra peut-etre)
+  reaper.SetExtState("NowUndo_Macros", "drop_tw", "", false)
+  if page ~= 7 then
+    reaper.SetExtState("NowUndo_Macros", "drop_tw_ok", "passe le Twister en page 7 (Custom) puis relache sur un knob", false)
+    return
+  end
+  local col = math.floor((cx - start_x) / cell_w)
+  local row = math.floor((cy - start_y) / cell_h)
+  if col < 0 or col > 3 or row < 0 or row > 3 then return end
+  local sub = CU.sub()
+  local key = CU.ext(sub)
+  local a, order = {}, {}
+  for k, id in (reaper.GetExtState(LEARN_EXT, key) or ""):gmatch("([kb]%d+)=([%w_]+)") do a[k] = id end
+  local idx, first = row * 4 + col, nil
+  for rid in ids_s:gmatch("%d+") do
+    while idx <= 15 and first and a["k" .. idx] do idx = idx + 1 end
+    if idx > 15 then break end
+    a["k" .. idx], a["b" .. idx] = "rush_" .. rid, nil
+    first = first or idx
+    idx = idx + 1
+  end
+  for i = 0, 15 do for _, p in ipairs({ "k", "b" }) do if a[p .. i] then order[#order + 1] = p .. i .. "=" .. a[p .. i] end end end
+  reaper.SetExtState(LEARN_EXT, key, table.concat(order, ";"), true)
+  CU.t, CU.raw = -10, nil
+  reaper.SetExtState("NowUndo_Macros", "drop_tw_ok", string.format("page 7%s, knob %d", string.char(96 + sub), (first or 0) + 1), false)
 end
 function CU.cells()
   local now = reaper.time_precise()
   if now - CU.t < 0.25 then return CU.cache end
   CU.t = now
+  CU.rush_load()                                      -- rushes renommes / supprimes : CU.raw remis a nil
   local sub = CU.sub()
   local raw = sub .. "|" .. (reaper.GetExtState("NowUndo_MIDILearn", CU.ext(sub)) or "")
   if raw == CU.raw then return CU.cache end
@@ -957,14 +1004,17 @@ function CU.cells()
       k = nil
     end
     local rid = kid and tonumber(kid:match("^rush_(%d+)$"))   -- 29 nov. : knob = RUSH CONTINU (le knob parcourt ses plages a..b)
+    if rid then CU.rush_load() end
+    if rid and CU.rn_n > 0 and not CU.rn[rid] then rid = nil; k = nil end   -- rush supprime : case vide
     if rid then
+      local cont = CU.rc[rid]
       cells[math.floor(idx / 4) .. "," .. (idx % 4)] = {
         label = CU.rush_name(rid), col = { 0.30, 0.85, 0.90 }, twc = 56,
         get = function() return CU.rx_get(rid) end,
         set = function(_, n) CU.rx_set(rid, n) end,
         to_n = function(n) return n end, from_n = function(n) return n end,
         push = function() if bid then CU.fire(bid, kid) else CU.rx_fire(rid) end end,   -- push = declenche le rush entier
-        disp = function() return string.format("%.0f%%", CU.rx_get(rid) * 100) end,
+        disp = function() return cont and string.format("%.0f%%", CU.rx_get(rid) * 100) or "push" end,
       }
       k = nil; sp = true
     end
@@ -2546,6 +2596,7 @@ function main()
   local start_x = (w - COLS * cell_w) * 0.5
   local start_y = 28 * s
   local kr = KNOB_R * s
+  CU.drop_poll(page, start_x, start_y, cell_w, cell_h)
   local tw_id = 0
 
   ------------------------------------------------------------------

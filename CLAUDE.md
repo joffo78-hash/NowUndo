@@ -1133,3 +1133,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - Instruments = pistes à partir de la 19 qui ont un instrument (`TrackFX_GetInstrument`) ; choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
 - **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
 - Test `tools/tsl25.lua` (lupa, faux REAPER) : 11 contrôles OK.
+
+## 29 nov. : rushes glissés sur la page 7 du Twister + suppression propagée (non testé dans REAPER)
+
+- **Glisser un rush** de la liste du Scenario et le lâcher sur un knob de la **fenêtre du Twister en page 7** (sous-page affichée 7a..7d) : le knob
+  devient `rush_<id>` et son push d'avant est retiré (push = déclenche le rush). Plusieurs rushes : les suivants sur les knobs libres d'après.
+  Le Scenario écrit le même dépôt dans `NowUndo_Macros/drop` (Launchpad) **et** `NowUndo_Macros/drop_tw` (Twister : `CU.drop_poll`, appelé dans `main`
+  avec la géométrie de la grille) ; chacun ne le prend que si le curseur est sur sa fenêtre. Accusé `NowUndo_Macros/drop_tw_ok` (« page 7b, knob 6 »,
+  ou « passe le Twister en page 7… ») affiché par le Scenario. Rush non continu sur un knob : affichage « push ».
+- **Suppression / Couper d'un rush** : `H._tw_unassign` retire ses `k<n>=rush_<id>` de `custom`..`custom4` (les pushes réglés à la main restent) ;
+  le Twister affiche aussi une case vide pour un rush qui n'existe plus (`CU.rush_load`, cache remis à zéro quand `NowUndo_Macros/rev` change).
+- Test `tools/trush_tw.lua` (11 contrôles OK).
