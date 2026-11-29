@@ -251,7 +251,7 @@ CU_KNOBS = {
   { "speed",     "Speed",              "pitch",  3,  3,   0.01,  100,  1,    "log" },
   { "pitch",     "Pitch",              "pitch",  4,  4,   -48,   48,   0 },
   { "scale",     "Scaler (gamme)",     "pitch",  70, "x3", 0,     9,    0,    nil, 1 },   -- V3.27 : lu en 112000 + (l*3+part)*20 + 3
-  { "grain",     "Grain (ms)",         "pitch",  6,  6,   80,    2000, 80,   "log" },
+  { "grain",     "Grain (ms)",         "pitch",  6,  6,   20,    200,  80 },
   { "grain_fade","Grain Fade %",       "pitch",  13, 13,  5,     50,   25 },
   { "mix",       "Mix",                "play",   5,  5,   0,     1,    1 },
   { "out_vol",   "Output Volume",      "play",   22, 22,  0,     2,    1 },

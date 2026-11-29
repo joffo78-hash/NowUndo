@@ -5,7 +5,7 @@ options:maxmem=128000000
 slider1:speed=1.0<0.01,100.0,0.01>-Speed
 slider2:pitch=0.0<-48,48,0.01>-Pitch (st)
 slider3:mix=1.0<0,1,0.01>-Mix
-slider4:grain_ms=80.0<80,2000,0.1>-Grain (ms)
+slider4:grain_ms=80.0<20,200,0.1>-Grain (ms)
 slider5:fade_ms=10.0<0,500,1>-Fade (ms)
 slider6:play_mode=0<0,2,1{Normal,Slicer,One-Shot}>-Playback Mode
 slider7:link_on=0<0,1,1{Off,On}>-Link P/S
@@ -2714,7 +2714,7 @@ loop(3,
     wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme
     wr_id == 70 ? ( pitch_scale = max(0, min(9, floor(wr_v + 0.5))); slider73 = pitch_scale; ) :   // V3.27 : gamme du Scaler
     wr_id == 5  ? ( mix = max(0, min(1, wr_v)); slider3 = mix; ) :
-    wr_id == 6  ? ( grain_ms = max(80, min(2000, wr_v)); slider4 = grain_ms; ) :
+    wr_id == 6  ? ( grain_ms = max(20, min(200, wr_v)); slider4 = grain_ms; ) :
     wr_id == 7  ? ( fade_ms = max(0, min(500, wr_v)); slider5 = fade_ms; ) :
     wr_id == 10 ? ( length > 0 ? ( req_p = (max(0, min(100, wr_v)) * 0.01) * length; trigger_pos_jump(req_p); slider9 = (pos / length) * 100; last_slider9 = slider9; ); ) :
     wr_id == 13 ? ( grain_fade = max(5, min(50, wr_v)); slider12 = grain_fade; ) :
@@ -3959,7 +3959,7 @@ ui_en_old = ui_en; ui_en = (play_mode == 1 && length > 0 && trans_count > 0) ? 0
 loop_beats < 1 ? sprintf(#lb_lbl, "Auto") : sprintf(#lb_lbl, "%d bt", loop_beats); ui_btn(338, ky - 10, 46, 18, #lb_lbl, loop_beats >= 1, 0.25, 0.85, 0.4) ? ( loop_beats = loop_beats < 1 ? 2 : (loop_beats < 4 ? 4 : (loop_beats < 8 ? 8 : (loop_beats < 16 ? 16 : (loop_beats < 32 ? 32 : 0)))); slider30 = loop_beats; );
 length > 0 ? ( sprintf(#lb_bpm, "%.1f bpm", 60 * srate / loop_beat_len()); ui_text(338, ky + 12, #lb_bpm, 0.7, 0.65, 0.68, 1, 0); );
 ky3 = 318;
-v = ui_knob(44, 100, ky3, 14, grain_ms, 80, 2000, "Grain", "%.0f ms", 80.0); ui_chg ? ( grain_ms = v; slider4 = grain_ms; );
+v = ui_knob(44, 100, ky3, 14, grain_ms, 20, 200, "Grain", "%.0f ms", 80.0); ui_chg ? ( grain_ms = v; slider4 = grain_ms; );
 v = ui_knob(45, 190, ky3, 14, grain_fade, 5, 50, "Grn Fade", "%.0f%%", 25.0); ui_chg ? ( grain_fade = v; slider12 = grain_fade; );
 // V3.26 : WARP directement dans le looper (sans MIDI Learn) : bouton ON/OFF, grille (clic = suivante), force (barre)
 ui_btn(232, 328, 44, 18, wp_pub == 2 ? "Warp.." : "Warp", warp_on >= 0.5, 0.3, 0.9, 0.65) ? ( warp_on = warp_on >= 0.5 ? 0 : 1; slider65 = warp_on; );
