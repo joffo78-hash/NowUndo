@@ -39,7 +39,7 @@ send(0xB0, 0x32, 1); tick()
 check(G[1048] == 3 and G[1000 + 2*600 + 48] == 3 and (G[1000+600+48] or 0) == 0, "Stop/Play sur le groupe")
 -- shift + stop = clear
 send(0xB0, 0x37, 1); send(0xB0, 0x32, 1); send(0xB0, 0x37, 0); tick()
-check(G[1048] == 2, "Shift+Stop = Clear")
+check(G[1048] == 37, "Shift+Stop = Mute")
 -- encodeur 1 page 1 (Out Vol) +5 crans : L1 et L3 suivent
 G[1180] = 0; G[1000+1200+180] = 0
 send(0xB0, 0x38, 5); tick()
@@ -55,14 +55,19 @@ G[1000+4*600+180] = 0
 send(0xB0, 0x14, 127); tick()
 check(G[1000+4*600+180] == 22 and G[1000+4*600+181] == 2, "fader 5 -> L5 out vol 2")
 -- instrument : bouton 7 tap -> instrument suivant (pistes 25..30 = instruments, 1er = 25)
-send(0xB0, 0x36, 1); send(0xB0, 0x36, 0); tick()
+send(0xB0, 0x57, 1); send(0xB0, 0x57, 0); tick()
 check(TR[26].arm == 1 and TR[25].arm == 0, "instrument suivant arme la piste 26")
-send(0xB0, 0x36, 1); send(0xB0, 0x2D, 1); send(0xB0, 0x36, 0); tick()
+send(0xB0, 0x57, 1); send(0xB0, 0x2D, 1); send(0xB0, 0x57, 0); tick()
 check(TR[30].arm == 1 and TR[26].arm == 0 and TR[11].arm == 0, "instrument 6 = piste 30")
+-- bouton 7 = Clear du looper selectionne
+local sl = tonumber(ES["nowundo_vl/sel_looper"] or "1") or 1
+local mb = 1000 + (sl - 1) * 600
+G[mb + 48] = 0; send(0xB0, 0x36, 1); send(0xB0, 0x36, 0); tick()
+check(G[mb + 48] == 2, "bouton 7 = Clear")
 -- ecran : un message SysEx Ableton envoye
 local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
 check(sx > 4, "ecran mis a jour")
-print("OK " .. ok .. "/10")
+print("OK " .. ok .. "/11")
 -- knob 3 = volume de l'entree 3 (piste 4)
 send(0xB0, 0x0A, 127); tick()
 check(TR[4].D_VOL and TR[4].D_VOL > 1, "knob 3 -> volume piste 4 (" .. tostring(TR[4].D_VOL) .. ")")
@@ -78,4 +83,4 @@ G[1000+3*600+180] = 0
 ES["nowundo_vl/sel_looper"] = "4"
 send(0xB0, 0x44, 127); tick()
 check(G[1000+3*600+180] == 15 and G[1000+3*600+181] == 5, "XY : X = Slicer Rate max sur L4")
-print("OK " .. ok .. "/13")
+print("OK " .. ok .. "/14")

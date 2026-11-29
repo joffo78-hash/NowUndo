@@ -5,12 +5,13 @@
 -- TRANSPORT (looper selectionne + son groupe)   | avec SHIFT (bouton 8 du transport, maintenu)
 --   Rewind  = Undo                              |   looper precedent
 --   Forward = Redo                              |   looper suivant
---   Stop    = Stop / Play                       |   Clear
+--   Stop    = Stop / Play                       |   Mute
 --   Play    = Restart                           |   Reverse
 --   Loop    = Replace (Auto-Replace si Auto)    |   Multiply
 --   Rec     = Rec / Overdub                     |   Re-Rec
---   Bouton 7 = INSTRUMENT : appui = instrument suivant ; maintenu + bouton de selection n = instrument n ;
---              maintenu + Rewind / Forward = instrument precedent / suivant
+--   Bouton 7 (a droite du Rec) = CLEAR         |   Clear Full (les 3 parts)
+-- PETIT BOUTON apres la rangee (CC 0x57) = INSTRUMENT : appui = instrument suivant ; maintenu + bouton de selection n =
+--   instrument n ; maintenu + Rewind / Forward = instrument precedent / suivant
 -- 8 BOUTONS DE SELECTION = looper 1..8 ; SHIFT + bouton n = page n des encodeurs
 -- 8 ENCODEURS = page de reglages du looper selectionne (regle de groupe : le groupe suit du meme ecart)
 --   1 LOOPER  2 PITCH  3 IN/OUT  4 SLICER  5 CLOUD  6 CLOUD LFO  7 FX 1-2  8 FX 3-4 (4 premiers reglages de chaque effet)
@@ -30,7 +31,7 @@ local CFG = {
   first_instr_track = 25,           -- instruments = toutes les pistes a partir de la 25 (21-24 = effets aux)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
-  cc_x = 0x44, cc_y = 0x45,
+  cc_x = 0x44, cc_y = 0x45, cc_inst = 0x57,
 }
 local SL = { out = {}, inp = {}, shift = false, inst_held = false, inst_used = false, page = 1, last = {}, ring = {},
              pop_t = 0, pop = nil, lastseq = 0, prev_t = nil, press_t = nil, acc = {}, inst = 1, led = {} }
@@ -404,10 +405,13 @@ local function render()
     local st = math.floor((reaper.gmem_read(base_of(s) + 2) or 0) + 0.5)
     local tl = { [3] = (st == 0) and 1 or 0, [4] = (st >= 2 and st <= 6) and 1 or 0,
                  [5] = (st == 4 or st == 5) and 1 or 0, [6] = (st == 1 or st == 3 or st == 7) and 1 or 0,
-                 [8] = SL.shift and 1 or 0, [7] = SL.inst_held and 1 or 0 }
+                 [8] = SL.shift and 1 or 0,
+                 [7] = 0 }
     for e, v in pairs(tl) do
       if SL.led[10 + e] ~= v then SL.led[10 + e] = v; cc(CFG.cc_tr + e - 1, v) end
     end
+    local iv = SL.inst_held and 1 or 0
+    if SL.led.inst ~= iv then SL.led.inst = iv; cc(CFG.cc_inst, iv) end
   end
 end
 
@@ -428,24 +432,24 @@ end
 -- transport : n = 1..8 (Rewind, Forward, Stop, Play, Loop, Rec, bouton 7, bouton 8)
 local function transport(n, down)
   if n == 8 then SL.shift = down return end
-  if n == 7 then
-    if down then SL.inst_held, SL.inst_used = true, false
-    else
-      SL.inst_held = false
-      if not SL.inst_used then pick_instrument(SL.inst + 1) end
-    end
-    return
-  end
   if not down then return end
+  if n == 7 then all_cmd(SL.shift and 11 or 2) return end       -- Clear (Shift = Clear Full)
   if SL.inst_held and (n == 1 or n == 2) then SL.inst_used = true; pick_instrument(SL.inst + (n == 1 and -1 or 1)) return end
   if SL.shift then
     if n == 1 then step_looper(-1) elseif n == 2 then step_looper(1)
-    elseif n == 3 then all_cmd(2) elseif n == 4 then all_cmd(4)
+    elseif n == 3 then all_cmd(37, 0) elseif n == 4 then all_cmd(4)
     elseif n == 5 then all_cmd(13) elseif n == 6 then all_cmd(17) end
     return
   end
   local CMD = { 14, 15, 3, 16, 9, 1 }
   all_cmd(CMD[n])
+end
+local function inst_btn(down)               -- petit bouton INSTRUMENT (CC 0x57)
+  if down then SL.inst_held, SL.inst_used = true, false
+  else
+    SL.inst_held = false
+    if not SL.inst_used then pick_instrument(SL.inst + 1) end
+  end
 end
 local function select_btn(n, down)
   if not down then return end
@@ -521,6 +525,7 @@ local function poll_midi()
       if d1 >= CFG.cc_tr and d1 < CFG.cc_tr + 8 then transport(d1 - CFG.cc_tr + 1, d2 > 0)
       elseif d1 >= CFG.cc_sel and d1 < CFG.cc_sel + 8 then select_btn(d1 - CFG.cc_sel + 1, d2 > 0)
       elseif d1 >= CFG.cc_enc and d1 < CFG.cc_enc + 8 then encoder(d1 - CFG.cc_enc + 1, d2)
+      elseif d1 == CFG.cc_inst then inst_btn(d2 > 0)
       elseif d1 == CFG.cc_x or d1 == CFG.cc_y then xy(d1 == CFG.cc_x and 1 or 2, d2)
       elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then   -- volume de l'entree n (courbe du fader de REAPER)
         local n = d1 - CFG.cc_knob + 1
