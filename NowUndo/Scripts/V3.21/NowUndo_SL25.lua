@@ -21,7 +21,7 @@
 -- 8 KNOBS = volume des pistes d'entree 1..8 (pistes 2..9, courbe du fader de REAPER)
 -- 8 FADERS = volume de sortie des loopers 1..8 (un fader = un looper, sans groupe)
 -- BOUTON CC 0x55 = BEAT REPEAT en GATE (appui = on, relachement = off ; looper selectionne + groupe) ; tant que le Beat Repeat est actif, l'ENCODEUR 8
---   regle sa frequence (fraction 1/2 .. 1/64, Free), quelle que soit la page
+--   regle sa frequence (fraction 1/2 .. 1/64, Free) et l'ENCODEUR 7 son Dry/Wet, quelle que soit la page
 -- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
 --   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
 -- Clavier : joue l'instrument choisi (sa piste est armee avec monitoring, les autres pistes d'instrument desarmees).
@@ -375,9 +375,11 @@ local function render()
       else vals[e], rings[e] = cell("--"), 0 end
     end
   end
-  if alive(s, now) and br_on(s) then             -- Beat Repeat actif : l'encodeur 8 = sa frequence
-    names[8], vals[8] = cell(K.br_frac[2]), cell(disp(K.br_frac, s))
-    rings[8] = math.floor(get_n(K.br_frac, s) * 10 + 1.5)
+  if alive(s, now) and br_on(s) then             -- Beat Repeat actif : encodeur 7 = Dry/Wet, 8 = frequence
+    for e, k in pairs({ [7] = K.br_mix, [8] = K.br_frac }) do
+      names[e], vals[e] = cell(k[2]), cell(disp(k, s))
+      rings[e] = math.floor(get_n(k, s) * 10 + 1.5)
+    end
   end
   local lst, lvol = {}, {}                       -- ecran de droite : etat et volume de L1..L8
   for i = 1, 8 do
@@ -501,7 +503,7 @@ local function encoder(e, d2)
   if mag == 0 then mag = 1 end
   local dir = (d2 & 0x40) ~= 0 and -1 or 1
   local pg = PAGES[SL.page]
-  local brk = (e == 8 and br_on(sel())) and K.br_frac or nil
+  local brk = (e >= 7 and br_on(sel())) and (e == 8 and K.br_frac or K.br_mix) or nil
   if pg[2] == "fx" and not brk then
     local F = fx_slots()
     local si, p = fx_cell(e, pg[3])
