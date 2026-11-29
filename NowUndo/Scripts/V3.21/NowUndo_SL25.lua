@@ -305,7 +305,9 @@ local function sx(d) for _, p in ipairs(SL.out) do reaper.SendMIDIMessageToHardw
 local function cc(c, v) for _, p in ipairs(SL.out) do reaper.SendMIDIMessageToHardware(p, string.char(0xB0, c, v)) end end
 local function cell(s) s = tostring(s or ""):gsub("[^\32-\126]", "?") return string.format("%-9s", s:sub(1, 8)) end
 local function line(n, s) return "\x02\x01\x00" .. string.char(n) .. "\x04" .. s .. "\x00" end
-local function half(s) s = tostring(s or ""):gsub("[^\32-\126]", "?") return string.format("%-36s", s:sub(1, 36)) end
+-- 29 nov. (retour de l'utilisateur : « je n'ai qu'un demi-ecran actif ») : une ligne = 72 caracteres = 8 cellules de 9
+-- (avant : 36). Lignes 1 / 3 = ecran des encodeurs (haut / bas), 2 / 4 = ecran montre apres un fader / bouton.
+local function half(s) s = tostring(s or ""):gsub("[^\32-\126]", "?") return string.format("%-72s", s:sub(1, 72)) end
 function SL.popup(a, b) SL.pop, SL.pop_t = { a, b }, reaper.time_precise() end
 local function status_txt()
   local s = sel()
@@ -368,13 +370,23 @@ local function render()
       else vals[e], rings[e] = cell("--"), 0 end
     end
   end
-  local top1, top2 = table.concat(names, "", 1, 4), table.concat(names, "", 5, 8)
-  if SL.pop and now - SL.pop_t < 1.5 then top1, top2 = half(SL.pop[1]), half(SL.pop[2])
-  elseif SL.shift or SL.inst_held then
-    top1 = half(status_txt())
-    top2 = half("Instr: " .. tname(instruments()[SL.inst]))
+  local lst, lvol = {}, {}                       -- ecran de droite : etat et volume de L1..L8
+  for i = 1, 8 do
+    if alive(i, now) then
+      local st = math.floor((reaper.gmem_read(base_of(i) + 2) or 0) + 0.5)
+      lst[i] = cell((i == s and ">" or "") .. "L" .. i .. " " .. (ST_NAME[st] or "?"))
+      lvol[i] = cell(disp(K.out_vol, i))
+    else lst[i], lvol[i] = cell("L" .. i .. " -"), cell("") end
   end
-  local L = { top1, top2, table.concat(vals, "", 1, 4), table.concat(vals, "", 5, 8) }
+  local top1, top2 = table.concat(names), table.concat(lst)
+  if SL.pop and now - SL.pop_t < 1.5 then
+    local p = half(string.format("%-36s%s", SL.pop[1] or "", SL.pop[2] or ""))
+    top1, top2 = p, p
+  elseif SL.shift or SL.inst_held then
+    top1 = half(string.format("%-36s%s", status_txt(), "Instr: " .. tname(instruments()[SL.inst])))
+    top2 = top1
+  end
+  local L = { top1, top2, table.concat(vals), table.concat(lvol) }
   for n = 1, 4 do
     if SL.last[n] ~= L[n] then SL.last[n] = L[n]; sx(line(n, L[n])) end
   end

@@ -1123,7 +1123,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 ## 29 nov. : station Novation SL MkII = `NowUndo_SL25.lua` (non testé dans REAPER)
 
 - Modèle Ableton (port 2, canal 1), écran par SysEx `F0 00 20 29 03 03 12 00 04 00 …` (repris du script `sl_volumes.lua` de l'utilisateur :
-  `02 01 00 <ligne 1..4> 04 <36 car.> 00`, 1 = gauche haut, 2 = droite haut, 3 = gauche bas, 4 = droite bas ; `01 01` = en ligne). Anneaux : CC 0x70+e (0..11), mode CC 0x78+e.
+  `02 01 00 <ligne 1..4> 04 <72 car.> 00` (29 nov. : **72 caractères** = 8 cellules de 9 ; 36 = demi-écran seulement), lignes 1 / 3 = écran des encodeurs
+  (haut / bas : noms / valeurs), 2 / 4 = écran montré après un fader / bouton (état de L1..L8 / Out Vol) ; clavier = **SL25 MkII** ; `01 01` = en ligne). Anneaux : CC 0x70+e (0..11), mode CC 0x78+e.
 - CC relevés par l'utilisateur : transport 0x30..0x37 (Rewind, Forward, Stop, Play, Loop, Rec, bouton 7, bouton 8 ; 1 / 0), sélection 0x28..0x2F,
   faders 0x10..0x17 (absolus), encodeurs 0x38..0x3F (relatifs, bit 0x40 = négatif), knobs 0x08..0x0F (absolus).
 - Transport (sélection + groupe) : Undo / Redo / Stop-Play / Restart / Replace / Rec-Dub ; **bouton 8 = SHIFT** (looper préc. / suiv., Clear, Reverse,
