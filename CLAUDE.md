@@ -1136,6 +1136,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Shift + sélection = page manuelle jusqu'au prochain évènement.
 - Instruments = **toutes les pistes à partir de la 25** (dit par l'utilisateur le 29 nov. : 21-24 = effets aux, instruments dès 25 ; `CFG.first_instr_track`) ;
   choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
+- **Bouton CC 0x55 = Beat Repeat** on / off (cmd 33, LED = `+189`) ; **tant que le BR est actif, l'encodeur 8 = fréquence du BR** (param 59 = fraction 0..9, lue en `+25`, quelle que soit la page ; 29 nov., demandé).
 - **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
 - Test `tools/tsl25.lua` (lupa, faux REAPER) : 13 contrôles OK.
 

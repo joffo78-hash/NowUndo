@@ -20,6 +20,8 @@
 --   effet d'insert active -> sa page FX, sinon LOOPER. Shift + bouton n = page choisie a la main (jusqu'au prochain changement).
 -- 8 KNOBS = volume des pistes d'entree 1..8 (pistes 2..9, courbe du fader de REAPER)
 -- 8 FADERS = volume de sortie des loopers 1..8 (un fader = un looper, sans groupe)
+-- BOUTON CC 0x55 = BEAT REPEAT on / off (looper selectionne + groupe) ; tant que le Beat Repeat est actif, l'ENCODEUR 8
+--   regle sa frequence (fraction 1/2 .. 1/64, Free), quelle que soit la page
 -- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
 --   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
 -- Clavier : joue l'instrument choisi (sa piste est armee avec monitoring, les autres pistes d'instrument desarmees).
@@ -32,7 +34,7 @@ local CFG = {
   first_instr_track = 25,           -- instruments = toutes les pistes a partir de la 25 (21-24 = effets aux)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
-  cc_x = 0x44, cc_y = 0x45, cc_inst = 0x57,
+  cc_x = 0x44, cc_y = 0x45, cc_inst = 0x57, cc_br = 0x55,
 }
 local SL = { out = {}, inp = {}, shift = false, inst_held = false, inst_used = false, page = 1, last = {}, ring = {},
              pop_t = 0, pop = nil, lastseq = 0, prev_t = nil, press_t = nil, acc = {}, inst = 1, led = {} }
@@ -68,6 +70,7 @@ for _, k in ipairs({
   { "cl_lfo_s", "LFO", 39, 39, 0, 3, 0, nil, 1 },          { "cl_lfo_r", "LFORate", 40, 40, 0.1, 4, 1 },
   { "cl_lfo_d", "LFODpth", 41, 41, 0, 100, 0 },            { "cl_smooth", "Smooth", 68, "x0", 0, 1, 0 },
   { "br_mix", "BR D/W", 60, 194, 0, 1, 1 },
+  { "br_frac", "BR Freq", 59, 25, 0, 9, 0, nil, 1 },      -- fraction du Beat Repeat (= Quantize In/Out)
 }) do K[k[1]] = k end
 local SCALE = { [0] = "Free", "1/2ton", "ParTon", "Penta", "Maj", "MinHarm", "MinMel", "Dimin", "Augm", "Octave" }
 local FRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64" }
@@ -98,6 +101,7 @@ local function alive(i, now)
   return (now - (reaper.gmem_read(130 + i - 1) or 0)) <= 3.0
 end
 local function sel() return clamp(math.floor(tonumber(reaper.GetExtState(VL_SEC, "sel_looper")) or 1), 1, 8) end
+local function br_on(i) return (reaper.gmem_read(base_of(i) + 189) or 0) > 0.5 end
 local function group_of(i)
   local g = math.floor((reaper.gmem_read(DASH_BASE + i) or 0) + 0.5)
   return (g < 1 or g > 4) and 0 or g
@@ -204,7 +208,7 @@ local function disp(k, i)
   local v = k_read(k, i)
   local id = k[1]
   if id == "scale" then return SCALE[math.floor(v + 0.5)] or "?" end
-  if id == "io_frac" then return FRAC[math.floor(v + 0.5)] or "?" end
+  if id == "io_frac" or id == "br_frac" then return FRAC[math.floor(v + 0.5)] or "?" end
   if id == "cl_lfo_s" then return LFO[math.floor(v + 0.5)] or "?" end
   if id == "speed" then return string.format("%.2fx", v) end
   if id == "pitch" then return string.format("%+.1f", v) end
@@ -371,6 +375,10 @@ local function render()
       else vals[e], rings[e] = cell("--"), 0 end
     end
   end
+  if alive(s, now) and br_on(s) then             -- Beat Repeat actif : l'encodeur 8 = sa frequence
+    names[8], vals[8] = cell(K.br_frac[2]), cell(disp(K.br_frac, s))
+    rings[8] = math.floor(get_n(K.br_frac, s) * 10 + 1.5)
+  end
   local lst, lvol = {}, {}                       -- ecran de droite : etat et volume de L1..L8
   for i = 1, 8 do
     if alive(i, now) then
@@ -411,6 +419,8 @@ local function render()
     for e, v in pairs(tl) do
       if SL.led[10 + e] ~= v then SL.led[10 + e] = v; cc(CFG.cc_tr + e - 1, v) end
     end
+    local bv = br_on(s) and 1 or 0
+    if SL.led.br ~= bv then SL.led.br = bv; cc(CFG.cc_br, bv) end
     local iv = SL.inst_held and 1 or 0
     if SL.led.inst ~= iv then SL.led.inst = iv; cc(CFG.cc_inst, iv) end
   end
@@ -491,7 +501,8 @@ local function encoder(e, d2)
   if mag == 0 then mag = 1 end
   local dir = (d2 & 0x40) ~= 0 and -1 or 1
   local pg = PAGES[SL.page]
-  if pg[2] == "fx" then
+  local brk = (e == 8 and br_on(sel())) and K.br_frac or nil
+  if pg[2] == "fx" and not brk then
     local F = fx_slots()
     local si, p = fx_cell(e, pg[3])
     local sl = F.slot[si]
@@ -501,7 +512,7 @@ local function encoder(e, d2)
     end
     return
   end
-  local k = K[pg[2][e]]
+  local k = brk or K[pg[2][e]]
   if k[9] then   -- reglage par pas : 1 cran = 1 pas (accumule pour les petits pas)
     local key = SL.page .. ":" .. e
     SL.acc[key] = (SL.acc[key] or 0) + dir * mag
@@ -538,6 +549,7 @@ local function poll_midi()
       elseif d1 >= CFG.cc_sel and d1 < CFG.cc_sel + 8 then select_btn(d1 - CFG.cc_sel + 1, d2 > 0)
       elseif d1 >= CFG.cc_enc and d1 < CFG.cc_enc + 8 then encoder(d1 - CFG.cc_enc + 1, d2)
       elseif d1 == CFG.cc_inst then inst_btn(d2 > 0)
+      elseif d1 == CFG.cc_br then if d2 > 0 then all_cmd(33) end      -- Beat Repeat on / off
       elseif d1 == CFG.cc_x or d1 == CFG.cc_y then xy(d1 == CFG.cc_x and 1 or 2, d2)
       elseif d1 >= CFG.cc_knob and d1 < CFG.cc_knob + 8 then   -- volume de l'entree n (courbe du fader de REAPER)
         local n = d1 - CFG.cc_knob + 1
