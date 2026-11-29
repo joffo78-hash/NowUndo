@@ -301,6 +301,11 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
 - **Par projet** : la grille est stockée dans le projet REAPER (ExtState projet, comme `Dripsody_Perf`) par un **petit pont côté REAPER** (comme
   `NowUndo_Twister_Web.lua`). **Modèle par défaut** (fichier) pour les projets neufs.
 - **Fermer la page ne coupe rien** : le pont continue de tourner dans REAPER.
+- **29 nov. (décisions de l'utilisateur, remplacent la grille 8 × 8 figée)** : objets de **natures différentes** (bouton / pad, knob, slider horizontal
+  ou vertical, plus tard pad XY), **placés et redimensionnés librement** sur une **grille fine aimantée** (pas au pixel : propre et adaptable à toutes les
+  tablettes), surface qui **s'agrandit** à mesure qu'on la remplit (taille mini d'un objet ≈ 60 px pour le doigt ; au-delà défilement / page suivante) ;
+  **double appui sur un knob / slider = valeur d'origine** ; **mode Édition séparé du mode Jeu** (rien ne bouge en concert) ; **une page différente par
+  terminal** (choisie et mémorisée dans le navigateur, toutes les pages stockées dans le projet, mêmes valeurs en direct partout).
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 
