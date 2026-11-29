@@ -1090,6 +1090,17 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   `NowUndo_VLcmd/q` ; le Launchpad règle `S.fx_source` → les pads D5-D8 affichent et pilotent les slots de cette
   source, **entrées comprises** (plus besoin de la page 2).
 
+## 29 nov. : PRESETS DU SLICER étendus + patterns (demande, proposition faite, rien de codé, attend validation)
+
+- Constat : les 4 presets actuels (`preset_store` / `preset_load`, `preset_mem`) ne gardent que la séquence (`seq_mem`), le pitch par pas
+  (`slice_pitch_mem`), le mode (slider13) et le nombre de pas ; **pas sauvés avec le projet** (rien dans `@serialize`).
+- Demande : preset = **tous les réglages du Slicer** ; gestion plus large (**sauver, copier d'un looper à l'autre**…) ; **interface pour écrire** les
+  presets ; **homogénéiser** avec les patterns joués au MIDI à l'arrêt (sampler : vélocité + polyphonie).
+- Proposition (par étapes) : (1) preset complet (réglages + pattern) sauvé dans le projet, copie Ln → Lm ; (2) bibliothèque de fichiers
+  `Data/NowUndo_Slicer/` + mot de rush ; (3) éditeur web = la page **step séquenceur** du Dashboard ; (4) **format de pas commun** : par pas
+  une ou plusieurs slices (polyphonie), vélocité, pitch, durée, reverse, probabilité ; ce qu'on joue au MIDI à l'arrêt peut être capturé
+  (calé sur les pas) en pattern rejoué en lecture.
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
