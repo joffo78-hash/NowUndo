@@ -404,6 +404,8 @@ H.srelease = param_h(44, 0,     0,     3000, idc, "srelease")
 H.spitch   = param_h(34, 0,     0,     100,  idc, "spitch")
 H["in"]  = inout_h("in")
 H["out"] = inout_h("out")
+H._beats_p = param_h(72, 0, 0, 2048, function(n, k) return math.floor(n + 0.5) end, "beats")   -- 1er dec. : Loop Beats (0 = Auto)
+H.beats = function(v) if v == "auto" then v = "0" end return H._beats_p(v) end
 H.sdens    = param_h(71, 100, 0, 100, c100, "sdens")   -- 30 nov. : Slice Density (% de slices jouees)
 H.rdens    = param_h(29, 100, 0, 100, c100, "rdens")   -- 30 nov. : Rec Density (% enregistre : en Slicer, slices enregistrees)
 H.smix     = param_h(61, 1, 0, 1, idc, "smix")        -- slicer dry/wet : 0 = boucle d'origine, 1 = slicer
@@ -437,7 +439,7 @@ end
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
   tempo = "speed", ["1shot"] = "oneshot" }
-local VALKEYS = { ["in"] = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
+local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
   sroot = 1, srelease = 1, spitch = 1, scale = 1 }
@@ -667,7 +669,7 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
-               or (keys[1] == "qnotes" and H._qnv(tn)) then val = tn; idx = idx + 1 end
+               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") then val = tn; idx = idx + 1 end
             if keys[1] == "qnotes" and val then          -- 1er dec. : plusieurs valeurs (grille, force, fins)
               while t[idx] and H._qnv(t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
             end
@@ -1184,6 +1186,7 @@ local HELP = {
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
+  { "beats", "temps dans la boucle (grille, quantize, warp, slicer) : beats 12 | beats auto" },
   { "qnotes", "notes MIDI calees : qnotes 1/16 [80%] [fins] (undo = notes d'avant)" },
   { "midi", "mode d'une entree : in3 midi = les loopers routes enregistrent les NOTES de IN3 (in3 audio = son audio) ; in midi = entree selectionnee" },
   { "audio", "in3 audio = IN3 repasse en audio (bounce : les loopers figent ce qu'ils jouaient en audio)" },
@@ -2183,7 +2186,7 @@ ED.CATS = {
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
   { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto" } },
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
-  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "a", "d" } },
+  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "beats...", "a", "d" } },
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },
@@ -2207,6 +2210,7 @@ ED.VALS = {
   scale = { "free", "demi", "ton", "penta", "maj", "mharm", "mmel", "dim", "aug", "oct" },
   sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" },
   ["to"] = { "g1", "g2", "g3", "g4", "g0" },
+  beats = { "auto", "4", "8", "12", "16", "24", "32", "48", "64" },
   qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
   aux4 = { "1", "0.5", "-6db", "-12db", "off" }, from = { "aux1", "aux2", "aux3", "aux4" },

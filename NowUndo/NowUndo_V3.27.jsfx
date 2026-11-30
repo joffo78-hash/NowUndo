@@ -31,7 +31,7 @@ slider26:cloud_chaos=0.0<0,1,0.01>-Cloud Chaos
 slider27:cloud_spread=0.1<0,1,0.01>-Cloud Spread
 slider28:dens_occ=100<0,100,0.1>-Density (%)
 slider29:dens_len=2<0,6,1{1/1,1/2,1/4,1/8,1/16,1/32,1/64}>-Rec Density Length
-slider30:loop_beats=0<0,64,1>-Loop Beats (0=Auto)
+slider30:loop_beats=0<0,2048,1>-Loop Beats (0=Auto)
 slider31:slicer_src=0<0,1,1{Transients,Grid}>-Slice Source
 slider32:grid_sub=3<0,9,1{1/4 (Noire),1/8 (Croche),1/12 (Triolet),1/16 (Double),1/24 (Triolet Double),1/32 (Triple),1/48,1/64,1/96,1/128}>-Grid Sub
 slider33:slicer_pitch_spread=0.0<0,100,0.01>-Pitch Spread (%)
@@ -154,7 +154,7 @@ part_cloud_on = part_play_mode + 3; part_link_on = part_cloud_on + 3;
 part_sp = part_link_on + 3; part_sref = part_sp + 3; part_sm = part_sref + 3;
 // V3.12 : epoch de la synchro Host sous laquelle la boucle a ete enregistree (publie par Master Sync dans gmem[914..916])
 part_sep = part_sm + 3;
-rp_pend = 0; rp_cnt = 0; rp_part = 0; ab_len = -1; ab_ts = -1; ab_nb = 4;
+rp_pend = 0; rp_cnt = 0; rp_part = 0; ab_len = -1; ab_ts = -1; ab_tp = -1; ab_nb = 4;
 rec_ref_kind = 0; rec_ref_id = 0; rec_ref_len = 0; rec_ref_ph = 0; qs_snap = 0;
 mclk_valid = 0; mclk_pos = 0; mclk_len = 0; mclk_len_prev = 0; mclk_cyc = 0;
 gh_want = 1; gh_al = 0; ck_on1 = 0; ck_on2 = 0; ck_on3 = 0;   // V3.27 : peut devenir maitre s'il est seul (voir MAITRE FANTOME)
@@ -339,21 +339,29 @@ function calc_sync_len(current_len, ms_len) local(t) (
 // nombre de temps quelconque : 21, 13...). Maintenant : nb ne peut etre qu'une subdivision/multiple musical de la mesure
 // (puissances de 2, ou ts_num * 2^k pour les mesures non binaires), et on prend celui dont le BPM est le plus proche de 112
 // (replie dans l'octave ~[79;158[). Le BPM exact vient alors de la longueur reelle : 60 * srate * nb / length.
-function auto_nb() local(nb0, base, n, bpm, sc, bsc) (
-  (length != ab_len || ts_num != ab_ts) ? (
-    ab_len = length; ab_ts = ts_num;
-    nb0 = max(1, floor((ts_num > 0 ? ts_num : 4) + 0.5));
-    base = (nb0 & (nb0 - 1)) == 0 ? 1 : nb0;
-    n = base; bsc = 1000000000; ab_nb = base;
-    loop(9,
-      bpm = 60.0 * srate * n / max(1, length);
-      sc = abs(log(bpm / 112.0));
-      sc < bsc ? ( bsc = sc; ab_nb = n; );
-      n *= 2;
+// 1er dec. : la boucle contient un nombre entier de temps au tempo du PROJET (ecart total < 6 % d'un temps, ~30 ms a 120) -> ce nombre (n'importe lequel : 12, 48, 480...) ;
+// sinon puissance de 2 x chiffre de mesure, tempo le plus proche de 112 (jusqu'a 2048 temps, avant 256)
+function auto_nb() local(nb0, base, n, bpm, sc, bsc, hb0, n0) (
+  (length != ab_len || ts_num != ab_ts || tempo != ab_tp) ? (
+    ab_len = length; ab_ts = ts_num; ab_tp = tempo;
+    hb0 = (60 / max(tempo, 20)) * srate; n0 = floor(length / hb0 + 0.5);
+    (n0 >= 1 && abs(length - n0 * hb0) < 0.06 * hb0) ? ( ab_nb = n0; ) : (
+      nb0 = max(1, floor((ts_num > 0 ? ts_num : 4) + 0.5));
+      base = (nb0 & (nb0 - 1)) == 0 ? 1 : nb0;
+      n = base; bsc = 1000000000; ab_nb = base;
+      loop(12,
+        bpm = 60.0 * srate * n / max(1, length);
+        sc = abs(log(bpm / 112.0));
+        sc < bsc ? ( bsc = sc; ab_nb = n; );
+        n *= 2;
+      );
     );
   );
   ab_nb;
 );
+// menu Loop Beats : valeurs proposees (1..10, puis par 4, 8, 16, 32, 64) dont le tempo tombe entre 40 et 260 BPM
+function lb_nice(v) ( v <= 10 || (v <= 64 && v % 4 == 0) || (v <= 128 && v % 8 == 0) || (v <= 256 && v % 16 == 0) || (v <= 512 && v % 32 == 0) || v % 64 == 0; );
+function lb_ok(v) local(b) ( length > 0 ? ( b = 60 * srate * v / length; b >= 40 && b <= 260; ) : v <= 64; );
 function loop_beat_len() local(hb, nb, lk, mid) (
   hb = (60 / max(tempo, 20)) * srate;
   length > 0 ? (
@@ -3340,6 +3348,7 @@ loop(3,
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); slider1 = speed; ) :
     wr_id == 4  ? ( pitch = sc_snap(wr_v); slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
     wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme
+    wr_id == 72 ? ( loop_beats = max(0, min(2048, floor(wr_v + 0.5))); slider30 = loop_beats; ) :   // 1er dec. : Loop Beats (0 = Auto)
     wr_id == 71 ? ( slc_dens = max(0, min(100, wr_v)); slider74 = slc_dens; ) :   // 30 nov. : Slice Density
     wr_id == 70 ? ( pitch_scale = max(0, min(9, floor(wr_v + 0.5))); slider73 = pitch_scale; ) :   // V3.27 : gamme du Scaler
     wr_id == 5  ? ( mix = max(0, min(1, wr_v)); slider3 = mix; ) :
@@ -4615,7 +4624,33 @@ strcpy(#sc_lbl, sc_g == 0 ? "Free" : (sc_g == 1 ? "1/2 ton" : (sc_g == 2 ? "Par 
 ui_btn(16, 328, 56, 18, #sc_lbl, sc_g > 0, 0.92, 0.38, 0.72) ? ( gfx_x = 16; gfx_y = 346; sc_pick = gfx_showmenu("#Scaler (gamme du Pitch)||Free (progressif)|Demi-ton|Par ton|Pentatonique|Majeure|Mineure harmonique|Mineure melodique|Diminuee|Augmentee|Octave"); sc_pick >= 2 ? ( pitch_scale = sc_pick - 2; slider73 = pitch_scale; pitch = sc_snap(pitch); slider2 = pitch; ); );
 v = ui_knob(16, 228, ky, 16, dens_occ, 0, 100, "Density", "%.0f%%", 100.0); ui_chg ? ( dens_occ = v; slider28 = dens_occ; );
 ui_en_old = ui_en; ui_en = (play_mode == 1 && length > 0 && trans_count > 0) ? 0 : ui_en_old; floor(dens_len_f + 0.5) != dens_len ? dens_len_f = dens_len; ui_dv = 2 ^ floor(dens_len_f + 0.5); ui_dv_on = 1; v = ui_knob(20, 314, ky, 16, dens_len_f, 0, 6, "Rec Len", "1/%.0f", 2.0); ui_chg ? ( dens_len_f = v; dens_len = floor(v + 0.5); slider29 = dens_len; ); ui_en = ui_en_old;
-loop_beats < 1 ? sprintf(#lb_lbl, "Auto") : sprintf(#lb_lbl, "%d bt", loop_beats); ui_btn(338, ky - 10, 46, 18, #lb_lbl, loop_beats >= 1, 0.25, 0.85, 0.4) ? ( loop_beats = loop_beats < 1 ? 2 : (loop_beats < 4 ? 4 : (loop_beats < 8 ? 8 : (loop_beats < 16 ? 16 : (loop_beats < 32 ? 32 : 0)))); slider30 = loop_beats; );
+loop_beats < 1 ? sprintf(#lb_lbl, "Auto") : sprintf(#lb_lbl, "%d bt", loop_beats);
+// 1er dec. : menu (avant : clic = 2, 4, 8, 16, 32) ; chaque nombre de temps affiche le tempo qu'il donne
+ui_btn(338, ky - 10, 46, 18, #lb_lbl, loop_beats >= 1, 0.25, 0.85, 0.4) ? (
+  lb_cur = loop_beats >= 1 ? floor(loop_beats + 0.5) : 0;
+  lb_sv = loop_beats; loop_beats = 0; lb_hb = loop_beat_len(); loop_beats = lb_sv;
+  lb_an = length > 0 ? max(1, floor(length / max(1, lb_hb) + 0.5)) : 0;
+  strcpy(#lbm, "#Temps dans la boucle (grille, quantize, warp, slicer)||");
+  length > 0 ? ( sprintf(#lbt, "%sAuto  (%d temps  -  %.1f BPM)", lb_cur == 0 ? "!" : "", lb_an, 60 * srate * lb_an / length); ) : ( sprintf(#lbt, "%sAuto", lb_cur == 0 ? "!" : ""); );
+  strcat(#lbm, #lbt);
+  lb_v = 1;
+  loop(2048,
+    (lb_nice(lb_v) && (lb_ok(lb_v) || lb_v == lb_cur)) ? (
+      length > 0 ? ( sprintf(#lbt, "|%s%d temps  -  %.1f BPM", lb_v == lb_cur ? "!" : "", lb_v, 60 * srate * lb_v / length); ) : ( sprintf(#lbt, "|%s%d temps", lb_v == lb_cur ? "!" : "", lb_v); );
+      strcat(#lbm, #lbt);
+    );
+    lb_v += 1;
+  );
+  gfx_x = 338; gfx_y = ky + 10; lb_pick = gfx_showmenu(#lbm);
+  lb_pick == 2 ? ( loop_beats = 0; slider30 = 0; ) : lb_pick > 2 ? (
+    lb_k = 2; lb_v = 1; lb_new = 0;
+    loop(2048,
+      (lb_new == 0 && lb_nice(lb_v) && (lb_ok(lb_v) || lb_v == lb_cur)) ? ( lb_k += 1; lb_k == lb_pick ? ( lb_new = lb_v; ); );
+      lb_v += 1;
+    );
+    lb_new > 0 ? ( loop_beats = lb_new; slider30 = lb_new; );
+  );
+);
 length > 0 ? ( sprintf(#lb_bpm, "%.1f bpm", 60 * srate / loop_beat_len()); ui_text(338, ky + 12, #lb_bpm, 0.7, 0.65, 0.68, 1, 0); );
 ky3 = 318;
 v = ui_knob(44, 100, ky3, 14, grain_ms, 20, 200, "Grain", "%.0f ms", 80.0); ui_chg ? ( grain_ms = v; slider4 = grain_ms; );

@@ -1309,6 +1309,11 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Rush **`qnotes [1/16] [80%] [fins]`** (`H.qnotes`, valeurs multiples lues apres le mot ; assistant : `ED.VALS.qnotes`, propose ce qui manque encore) ; **8Waves** : clic droit sur une ligne > sous-menus « Quantiser les
   notes MIDI » 100 % / 50 % (items 5..16). Tests `tools/tqnotes.py` (10), `tools/tqn_rush.lua`. Suite prevue : **edition dans le piano roll de REAPER en direct**
   (item MIDI au tempo de la boucle, ignore le tempo du projet, piste « Dripsody edition », changements renvoyes au looper en continu, nouvelle couche a l'ouverture).
+- **1er dec. 0h30 : LOOP BEATS** (non teste dans REAPER) : bouton « Auto / n bt » du JSFX (PLAYBACK, 338) = **menu** (avant : cycle 2/4/8/16/32) : Auto (avec le
+  nombre de temps devine et son tempo) + valeurs « nice » (`lb_nice` : 1..10, puis par 4 / 8 / 16 / 32 / 64) dont le tempo tombe entre 40 et 260 BPM (`lb_ok`),
+  chaque ligne affiche le tempo ; slider30 jusqu'a 2048 ; **param 72** = Loop Beats (0 = Auto) ; rush **`beats 12`** / `beats auto` (palette Modes).
+  **Auto** (`auto_nb`) : si la boucle contient un nombre entier de temps au **tempo du projet** (ecart total < 6 % d'un temps) -> ce nombre (12, 48, 480...),
+  sinon puissance de 2 x chiffre de mesure la plus proche de 112 BPM, jusqu'a 2048 temps (avant 256). Tests `tools/tbeats.py` (10), `tools/tbeats_rush.lua`.
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
 ## Idées en suspens (proposées, pas faites)
