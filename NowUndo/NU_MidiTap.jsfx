@@ -58,12 +58,15 @@ while (midirecv(o, m1, m2, m3)) (
   (t < 128 || t >= 240) ? add(o, m1, m2, m3) : (
     idx = (kb * 16 + (m1 & 15)) * 128 + m2;
     (t == 128 || (t == 144 && m3 == 0)) ? (
-      // note-off : seulement si la note a ete jouee ici (sur le canal ou elle a ete jouee)
-      hl[idx] ? ( c = 128 + hl[idx] - 1; hl[idx] = 0; add(o, c, m2, m3); pub(o, c, m2, m3); );
+      // note-off : toujours transmis (sur le canal ou la note a ete jouee) ; publie aux loopers si la note a ete jouee ici
+      hl[idx] ? ( c = 128 + hl[idx] - 1; hl[idx] = 0; add(o, c, m2, m3); pub(o, c, m2, m3); ) : (
+        c = (kb > 0 && pch >= 1 && pch <= 16) ? 128 + pch - 1 : 128 + (m1 & 15);
+        add(o, c, m2, m3);
+      );
     ) : (
       aim(kb) ? (
         c = (kb > 0 && pch >= 1 && pch <= 16) ? t + pch - 1 : m1;
-        t == 144 ? hl[idx] = (c & 15) + 1;
+        t == 144 ? ( hl[idx] = (c & 15) + 1; );   // 30 nov. : parentheses (sans elles, la note n'etait pas retenue : plus de note-off)
         add(o, c, m2, m3); pub(o, c, m2, m3);
       );
     );
