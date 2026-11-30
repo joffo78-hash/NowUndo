@@ -1314,6 +1314,11 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   chaque ligne affiche le tempo ; slider30 jusqu'a 2048 ; **param 72** = Loop Beats (0 = Auto) ; rush **`beats 12`** / `beats auto` (palette Modes).
   **Auto** (`auto_nb`) : si la boucle contient un nombre entier de temps au **tempo du projet** (ecart total < 6 % d'un temps) -> ce nombre (12, 48, 480...),
   sinon puissance de 2 x chiffre de mesure la plus proche de 112 BPM, jusqu'a 2048 temps (avant 256). Tests `tools/tbeats.py` (10), `tools/tbeats_rush.lua`.
+- **1er dec. 0h50 : SLICER sur une boucle MIDI** (non teste dans REAPER) : (1) **Auto / Trans** : si la boucle a des notes et un audio quasi muet
+  (`ana_max_peak` < 0,01) les slices = **debuts des notes** de la fenetre (`an_midi` : accords regroupes a 30 ms, trop de notes = on garde les plus
+  fortes ; `an_mn` avant le choix grille / transitoires) ; quantize des notes = nouvelle analyse ; (2) **transposition** : `mx_tr` = pitch + hauteur du
+  pas (`current_slice_pitch` : pitch par pas, Pitch Spread, Scaler) ; (3) **decay** : enveloppe de la slice finie (decay < Infini) ou slice muette (Slice
+  Density) = notes coupees et pas de nouvelle note (`mx_slm`, `mx_nt` bloque `mx_trig`). Test `tools/tslcmidi.py` (5, audio muet).
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
 ## Idées en suspens (proposées, pas faites)
