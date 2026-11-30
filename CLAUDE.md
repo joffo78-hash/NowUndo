@@ -351,6 +351,9 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   publié en **dernier champ de chaque ligne de `db_vals`** (masque dans l'ordre de `DB.B`, `DB.bon`) ; gate possible pour tout bouton à état. Catalogue :
   `K,…,famille,pas` / `B,id,libellé,gate,famille`. Page : couleur = famille, formats `int` / `f3` / `L:nom_nom…` (listes), fonctions rangées par famille dans les
   réglages d'un objet.
+- **30 nov. 12h25 (captures PC / téléphone : knobs géants sur le PC, minuscules et tronqués sur le téléphone)** : la case ne dépend plus seulement de la largeur :
+  par défaut largeur / 24 **bornée à 30..52 px**, surface de 24 × case (défilement horizontal sur un téléphone) ; boutons **A− / A+** (barre du Dashboard, aussi en
+  Jeu) = taille de case de CET appareil (`localStorage dripsody_db_zoom`, 22..110 px).
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 
