@@ -81,6 +81,9 @@ propre page Launchpad** (`VL.web_with_page`).
   (+ Beat Repeat = aimanté) ; Twister `tw_mode_io[looper]` (page 1, et **pages 7 / 9 suivent le même mode** : le push Out
   de la page 9 bascule `tw_mode_io` du looper sélectionné). Sans notion de mode (MIDI Learn, Launchpad `loop_in_step`,
   8Waves poignée In, web, rushes `in`) = autonomes (commande 1) ; glisser le milieu de la fenêtre (8Waves) = commande 5.
+  **30 nov. : le mode du Twister est partagé en gmem `6070 + L`** (1 = Width ; `CU.io_mode_sync` le publie et reprend un changement externe) :
+  le **Dashboard** le suit (In = commande 5, knob Out = largeur / commande 3, libellé « Width », drapeau 128 de `db_vals` ; BR actif = aimanté aussi)
+  et a un bouton **OUT / WIDTH** (`io_mode`) qui bascule ce mode. MIDI Learn / rushes / 8Waves : toujours autonomes.
   **Erreur du 24 nov. à ne pas refaire** : tout passer en commande 5 « partout » (même en mode Out) → annulé le jour même.
 
 - **Lua : 200 variables locales max au niveau principal.** `virtuallaunchpad_main.lua` ≈ 143 (fonctions rangées dans

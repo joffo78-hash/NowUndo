@@ -2454,6 +2454,18 @@ function CU.web_extra_cmd(op, a)
   end
 end
 
+-- 30 nov. : mode Out / Width (tw_mode_io) PARTAGE en gmem 6070 + L (1 = Width : In et Out aimantes). Le Twister publie son
+-- mode ; si quelqu'un d'autre l'a change (bouton du Dashboard), il le reprend avant de republier.
+CU.io_pub = {}
+function CU.io_mode_sync()
+  for L = 1, 8 do
+    local g = math.floor((reaper.gmem_read(6070 + L) or 0) + .5)
+    if CU.io_pub[L] ~= nil and g ~= CU.io_pub[L] then tw_mode_io[L] = (g == 1) and 1 or 0 end
+    local v = tw_mode_io[L] == 1 and 1 or 0
+    if v ~= g then reaper.gmem_write(6070 + L, v) end
+    CU.io_pub[L] = v
+  end
+end
 function main()
   -- Une nouvelle version demande a l'ancienne instance de s'arreter (le moteur tourne meme fenetre fermee)
   if reaper.GetExtState(HB_EXT, "quit_req") == "1" then
@@ -2465,6 +2477,7 @@ function main()
   reaper.SetExtState(HB_EXT, "hb", tostring(reaper.time_precise()), false)
   reaper.SetExtState(HB_EXT, "ver", SCRIPT_VERSION, false)
   reaper.gmem_attach(GMEM)
+  CU.io_mode_sync()                          -- 30 nov. : mode Out / Width partage (gmem 6070+L) avec le Dashboard
   midi_process()
   fx_poll()
 

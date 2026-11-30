@@ -336,6 +336,7 @@ DB.B = {
   { "speed_m", "SPEED -1 OCT", 20, nil, -12, "pitch" }, { "speed_p", "SPEED +1 OCT", 20, nil, 12, "pitch" },
   { "pitch_m12", "PITCH -12", 21, nil, -12, "pitch" }, { "pitch_p12", "PITCH +12", 21, nil, 12, "pitch" },
   { "pitch_m1", "PITCH -1", 21, nil, -1, "pitch" }, { "pitch_p1", "PITCH +1", 21, nil, 1, "pitch" },
+  { "io_mode", "OUT / WIDTH", nil, nil, nil, "inout", "w" },
   { "full_loop", "FULL LOOP", 22, nil, nil, "inout" }, { "quant", "QUANTISE IN/OUT", 23, nil, nil, "inout" },
   { "beat_rep", "BEAT REPEAT", 33, 16, nil, "inout" }, { "warp", "WARP", 38, nil, nil, "inout", "156" },
   { "slicer", "SLICER", 6, 4, nil, "slicer" }, { "sl_link", "SLICER LINK", nil, nil, nil, "slicer", "177", 58 },
@@ -410,15 +411,23 @@ function DB.param(i, id, v)
   for _, e in ipairs(DB.PQ) do if e.b == b and e.id == id then e.v = v return end end
   if not DB.ptry(b, id, v) then DB.PQ[#DB.PQ + 1] = { b = b, id = id, v = v } end
 end
--- In / Out / Width : AUTONOMES (regle absolue : In = commande 1, Out = commande 2, Width = commande 3)
+-- In / Out / Width (REGLE ABSOLUE, comme le Twister) : mode Out = AUTONOMES (In = commande 1, Out = commande 2) ;
+-- mode Width (gmem 6070 + L publie par le Twister, ou Beat Repeat actif) = AIMANTES : In decale la fenetre (commande 5,
+-- In borne a longueur - width), le knob Out regle la largeur (commande 3). L'objet Width regle toujours la largeur (commande 3).
+function DB.wmode(i)
+  return (reaper.gmem_read(6070 + i) or 0) > 0.5 or (reaper.gmem_read(DB.gb(i) + 189) or 0) > 0.5
+end
 function DB.io(i, which, n)
   local b = DB.gb(i)
   local len = NU_IO(b, 46)
   if len <= 0 then return end
   local in_s, w_s = NU_IO(b, 44), NU_IO(b, 45)
-  if which == "in" then
+  local wm = DB.wmode(i)
+  if which == "in" and wm then
+    reaper.gmem_write(b + 161, math.max(0, math.min(math.max(0, len - w_s), n * len))); reaper.gmem_write(b + 160, 5)
+  elseif which == "in" then
     reaper.gmem_write(b + 161, math.max(0, math.min(math.min(len, in_s + w_s), n * len))); reaper.gmem_write(b + 160, 1)
-  elseif which == "out" then
+  elseif which == "out" and not wm then
     reaper.gmem_write(b + 162, math.max(in_s, math.min(len, n * len))); reaper.gmem_write(b + 160, 2)
   else
     reaper.gmem_write(b + 162, math.max(0, math.min(len - in_s, n * len))); reaper.gmem_write(b + 160, 3)
@@ -435,6 +444,7 @@ function DB.flags(i)
   local function g(o) return reaper.gmem_read(b + o) or 0 end
   return (g(17) > 0.5 and 1 or 0) + (g(18) > 0.5 and 2 or 0) + (math.floor(g(8) + 0.5) == 1 and 4 or 0) + (g(24) > 0.5 and 8 or 0)
        + (g(189) > 0.5 and 16 or 0) + (g(199) > 0.5 and 32 or 0) + (g(43) > 0.5 and 64 or 0)
+       + (DB.wmode(i) and 128 or 0)                      -- 30 nov. : mode Width (In / Out aimantes)
 end
 function DB.kval(i, k)
   local b = DB.gb(i)
@@ -442,7 +452,7 @@ function DB.kval(i, k)
     local len = NU_IO(b, 46)
     if len <= 0 then return k[7] end
     local s, w = NU_IO(b, 44), NU_IO(b, 45)
-    if k[10] == "in" then return clamp(s / len, 0, 1) elseif k[10] == "out" then return clamp((s + w) / len, 0, 1) end
+    if k[10] == "in" then return clamp(s / len, 0, 1) elseif k[10] == "out" and not DB.wmode(i) then return clamp((s + w) / len, 0, 1) end
     return clamp(w / len, 0, 1)
   end
   return DB.rd(i, k[4])
@@ -461,6 +471,7 @@ end
 function DB.bon(i, b)
   if b[4] then return (DB.flags(i) & b[4]) ~= 0 end
   if not b[7] then return nil end
+  if b[7] == "w" then return (reaper.gmem_read(6070 + i) or 0) > 0.5 end   -- mode Width du looper (partage avec le Twister)
   local st = b[7]:match("^s(%d+)$")
   if st then return math.floor((reaper.gmem_read(DB.gb(i) + 2) or 0) + 0.5) == tonumber(st) end
   return DB.rd(i, b[7]) > 0.5
@@ -482,7 +493,8 @@ function DB.run(c)
     for _, i in ipairs(DB.targets(sc)) do
       local on = DB.bon(i, b)
       local function act(want)                         -- want = etat voulu (gate) ou nil (bascule / action)
-        if b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
+        if b[1] == "io_mode" then reaper.gmem_write(6070 + i, ((want == nil) and not on or want) and 1 or 0)
+        elseif b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
         elseif b[1] == "mute" then DB.cmd(i, 37, want == nil and 0 or (want and 1 or 2))
         elseif b[1] == "warp" and want ~= nil then DB.cmd(i, 38, want and 1 or 2)
         elseif b[1] == "dub_ad" and want ~= nil then DB.cmd(i, 39, want and 1 or 2)

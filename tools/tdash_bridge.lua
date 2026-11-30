@@ -65,6 +65,7 @@ check("In L4 = commande 1", GM[b4 + 160] .. "/" .. GM[b4 + 161], "1/12000.0")
 EXT["nowundo_tw/db_cmd"] = "@abc;#6:V,4,out,0.5"
 step()
 check("Out L4 = commande 2", GM[b4 + 160] .. "/" .. GM[b4 + 162], "2/24000.0")
+
 -- boutons : REC sur la selection + heure d'appui
 EXT["nowundo_tw/db_cmd"] = "@abc;#7:B,s,rec,1,n"
 step()
@@ -116,4 +117,20 @@ CLOCK = CLOCK + 2; step()
 check("projet neuf = modele", EXT["nowundo_tw/db_layout"], "Ma page~knob,0,0,4,5,pitch,2,,Pitch L2")
 local v = EXT["nowundo_tw/db_vals"]
 check("vals : L1 groupe 2 publie", v:match(";1,1,%d+,%d+,2,") ~= nil, true)
+-- 30 nov. : mode Width (gmem 6070 + L, publie par le Twister) = In et Out AIMANTES
+local b4 = 1000 + 3 * 600; GM[6074] = 1; GM[b4 + 44] = 0; GM[b4 + 45] = 12000
+EXT["nowundo_tw/db_cmd"] = "@abc;#91:V,4,in,0.25"
+step()
+check("Width : In L4 = commande 5 (fenetre decalee)", GM[b4 + 160] .. "/" .. GM[b4 + 161], "5/12000.0")
+GM[b4 + 44] = 12000
+EXT["nowundo_tw/db_cmd"] = "@abc;#92:V,4,out,0.5"
+step()
+check("Width : knob Out L4 = largeur (commande 3)", GM[b4 + 160] .. "/" .. GM[b4 + 162], "3/24000.0")
+step(); check("Width : drapeau 128 publie", (tonumber(EXT["nowundo_tw/db_vals"]:match(";4,%d+,%d+,(%d+),")) or 0) & 128, 128)
+EXT["nowundo_tw/db_cmd"] = "@abc;#93:B,4,io_mode,1,n"
+step()
+check("bouton OUT / WIDTH : L4 repasse en Out", GM[6074], 0)
+EXT["nowundo_tw/db_cmd"] = "@abc;#94:V,4,in,0.1"
+step()
+check("Out : In L4 = commande 1", GM[b4 + 160], 1)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

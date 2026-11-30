@@ -302,7 +302,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.4 · 30/11 slicer c/i/e</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.5 · 30/11 width</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1480,7 +1480,9 @@ body.dash-wide #nav2 { display: none; }
   function dbTgt(o) { const n = parseInt(o.s, 10); return (n >= 1 && n <= 8) ? n : dbVals.sel; }
   function dbLabel(o) {
     const c = o.t === "btn" ? dbCat.B[o.f] : dbCat.K[o.f];
-    const base = o.lab || (c ? c.lab : o.f);
+    let base = o.lab || (c ? c.lab : o.f);
+    // 30 nov. : mode Width du looper vise (In / Out aimantes) : le knob Out regle la largeur, comme au Twister
+    if (!o.lab && o.t !== "btn" && o.f === "out") { const L = dbVals.L[dbTgt(o) - 1]; if (L && (L.fl & 128)) base = "Width"; }
     const n = parseInt(o.s, 10);
     return base + ((n >= 1 && n <= 8) ? " L" + n : (o.s === "a" ? " ALL" : ""));
   }
