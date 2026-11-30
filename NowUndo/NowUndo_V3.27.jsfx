@@ -276,7 +276,11 @@ i = 0; loop(st_nb + 1,
   i += 1;
 );
 i = 0; loop((st_lag + 1) * st_nb, st_ring[i] = 0; i += 1; );
-lp_mute = 0; mute_g = 1; co_rec = 0; co_p = 0; slw_last = -1; sl_rec = 0; sw_on = 0; sw_pos = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
+lp_mute = 0; mute_g = 1; co_rec = 0; co_p = 0; slw_last = -1; sl_rec = 0; sw_on = 0; sw_pos = 0;
+// 30 nov. : QUANTIZE REPLACE en Slicer (facon Echoplex) : un fragment = UNE slice entiere, calee sur la slice (voir sq_step).
+// Entree gardee dans son propre anneau (sq_l / sq_r, ~5 s a 48 kHz) ; file de 16 fragments a ecrire (sq_q, 8 valeurs chacun).
+sq_l = 127400000; sq_sz = 262144;
+sq_auto = 0; sq_mask = sq_sz - 1; sq_r = sq_l + sq_sz; sq_q = sq_r + sq_sz; memset(sq_l, 0, sq_sz * 2); sq_n = 0; sq_on = 0; sq_hit = 0; sq_ok = 0; sq_qh = 0; sq_qt = 0; sq_k = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
 DR_BASE = 300; dr_mode = 0; dr_tok = 0; dr_j = 0; dr_t0 = 0; dr_t1 = 0; dr_cnt = 0; dr_blk = 0; dr_L = 0; rx_seen = gmem[398];
 det_cap = 32; LD_BASE = 1000000; LD_MAXN = 3500000; ld_active = 0; ld_i = 0; ld_n = 0; ld_ref = 0; ld_qid = 0; ld_part = 1; rec_force_free = 0; x_free = 0; xarm = 0; x_part = 1; x_ph_prev = -1; x_event = 0; x_mode = 0; x_ms = 0; x_per = 0; an_keep = 0; ana_mode = 0; sel_n = 0; cand_n = 0; an_N = 0; an_nr = 0; an_ne = 0; an_done = 0; an_dmin = 1; an_ns = 0;
 an_gap = max(1, ceil(0.06 * srate / odf_hop));
@@ -1230,6 +1234,52 @@ function slc_move(wmode) local(o, n, dir, sg, adv) (
     write_move(o, n, 1, effective_rev, wmode);
   ) : write_move(o, n, 0, effective_rev, wmode);
   sl_gate = sg; sw_pos = n;
+);
+// 30 nov. : QUANTIZE REPLACE en Slicer. A chaque slice (sq_step) : en Replace la slice est enregistree, en Auto-Replace seulement si un
+// signal a ete detecte pendant la slice ; Rec Density = probabilite que la slice soit enregistree. Le fragment couvre TOUTE la slice
+// (depuis son debut : l'entree est relue dans l'anneau sq_l, compensee de la latence et du pre-roll), ecrit a la place de la slice entendue
+// une fois la slice finie (+ latence), avec 2 ms de fondu aux bords. Rien n'est ecrit en dehors des slices retenues.
+function sq_close() local(q, N, off) (
+  sq_on ? (
+    N = sq_n - sq_n0; off = sq_off;
+    ((sq_hit || sq_auto) && sq_ok && N > 16 && length > 0 && ((sq_qt - sq_qh) < 16)) ? (
+      N = min(N, sq_sz - off - 2048);
+      q = sq_q + (sq_qt % 16) * 8;
+      q[0] = sq_n0 + off; q[1] = N; q[2] = min(N * sq_rr, sq_lim); q[3] = sq_d0; q[4] = sq_dir; q[5] = sq_rr; q[6] = sq_auto; q[7] = 0;
+      sq_qt += 1;
+    );
+    sq_on = 0;
+  );
+);
+function sq_step() (
+  sq_close();
+  (play_mode == 1 && length > 0 && (state == 4 || state == 5) && trans_count > 0) ? (
+    sq_on = 1; sq_n0 = sq_n; sq_dir = effective_rev ? -1 : 1; sq_d0 = effective_rev ? sl_hi - 1 : sl_lo; sq_lim = max(16, sl_hi - sl_lo);
+    sq_rr = max(0.01, varispeed); sq_off = (effective_rev ? 0 : sl_pre_t) + delay_len + lat_samps;
+    sq_hit = (state == 4); sq_auto = (state == 5); sq_ok = (dens_occ >= 99.99) || (rand(1.0) < dens_occ * 0.01);
+  );
+);
+function sq_tick() local(q, src, N, ln, d0, dir, rr, F, k, d, s, i0, fr, vL, vR, f) (
+  sq_qh < sq_qt ? (
+    q = sq_q + (sq_qh % 16) * 8; src = q[0]; N = q[1];
+    sq_n >= src + N + 2 ? (
+      ln = q[2]; d0 = q[3]; dir = q[4]; rr = q[5]; F = max(1, floor(srate * 0.002));
+      // Auto-Replace : la slice n'est ecrite que si l'entree a depasse Auto Thresh PENDANT cette slice (fenetre de la slice, latence comprise)
+      (q[6] > 0.5 && sq_k == 0) ? (
+        k = q[7]; loop(min(1024, N - k), (max(abs(sq_l[(src + k) & sq_mask]), abs(sq_r[(src + k) & sq_mask])) >= trans_sens) ? ( q[6] = 0; k = N; ) : k += 1; );
+        q[7] = k; (q[6] > 0.5 && k >= N) ? ( ln = 0; q[2] = 0; );
+      );
+      (q[6] < 0.5) ? loop(min(256, ln - sq_k),
+        k = sq_k; d = floor(d0 + dir * k); s = src + k / rr; i0 = floor(s); fr = s - i0;
+        vL = sq_l[i0 & sq_mask] * (1 - fr) + sq_l[(i0 + 1) & sq_mask] * fr;
+        vR = sq_r[i0 & sq_mask] * (1 - fr) + sq_r[(i0 + 1) & sq_mask] * fr;
+        f = min(1, min((k + 1) / F, (ln - k) / F));
+        (d >= 0 && d < length) ? ( left_buf[d] = left_buf[d] * (1 - f) + vL * f; right_buf[d] = right_buf[d] * (1 - f) + vR * f; );
+        sq_k += 1;
+      );
+      ((sq_k >= ln && q[6] < 0.5) || ln <= 0) ? ( sq_k = 0; sq_qh += 1; );
+    );
+  );
 );
 // V3.25 : en SLICER, l'OVERDUB suit la tete de FOND (slx_pos, calee sur l'horloge,
 // avance reguliere) et non la tete du slicer qui saute de tranche en tranche ; la porte du slicer ne coupe pas l'ecriture.
@@ -3178,6 +3228,7 @@ ck_on3 ? ( ck_pos3 += 1; ck_pos3 >= ck_len3 ? ( ck_pos3 -= ck_len3; ck_cyc3 = (c
 
 curr_peak = max(abs(in0), abs(in1));
 ih_n += 1; ih_n >= 1073741824 ? ih_wrap(); ih_l[ih_n & ih_mask] = in0; ih_r[ih_n & ih_mask] = in1;
+sq_n += 1; sq_l[sq_n & sq_mask] = in0; sq_r[sq_n & sq_mask] = in1;   // 30 nov. : anneau du Quantize Replace (Slicer)
 curr_peak >= trans_sens ? ( input_signal_active = 1; hold_samples_left = srate * (trans_hold_ms * 0.001); ) : ( hold_samples_left > 0 ? ( hold_samples_left -= 1; input_signal_active = 1; ) : ( input_signal_active = 0; ); );
 init_done == 0 ? ( sm_pitch = pitch; sm_speed = speed; init_done = 1; );
 // 30 nov. : Scaler sur Free = Pitch le plus lisse possible : glissement de ~50 ms (les crans des knobs MIDI ne s'entendent plus) ;
@@ -3239,6 +3290,7 @@ state >= 2 && play_mode == 1 && trans_count > 0 ? (
       slicer_fire(target_pos, p_off); 
       dub_gran ? dub_slice_restart(!effective_rev); 
     );
+    sq_step();   // 30 nov. : Quantize Replace (une slice = un fragment)
   );
 ) : ( last_slicer_step = -1 );
  ( slicer_sample_counter = 0; );
@@ -3531,6 +3583,8 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
   // Reverse : deja compense par le sens d'ecriture (effective_rev). Multiply (state 6) reste en ecriture directe.
   gran_now = (!link_eff && (abs(sm_speed - 1.0) > 0.0005 || abs(sm_pitch) > 0.005));
   is_dubbing = (state == 3 || state == 4 || state == 5 || state == 6);
+  (sq_on && !(play_mode == 1 && (state == 4 || state == 5))) ? sq_close();   // 30 nov. : sortie du Replace = la slice en cours est fermee
+  sq_tick();
   // V3.27 : dub brut (hors slicer) : meme zone d'accumulation que le dub compense, mais ecriture 1:1 sans compensation (dub_raw_tick).
   // Actif seulement si quelque chose est transforme (pitch/speed, varispeed, reverse) ; sinon chemin normal.
   dub_rawm = (dub_raw > 0.5 && play_mode != 1);
@@ -3717,7 +3771,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     ) : state == 4 ? (
       dub_pf = 0;
       dub_gran ? ( wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = rand(2.0) - 1.0; rw_on = 0; ) : 0 )
-               : ( sl_rec ? slc_move(2) : write_move(old_pos, pos, wrapped, effective_rev, 2); wrapped ? dub_pan = rand(2.0) - 1.0; );
+               : ( sl_rec ? 0 : write_move(old_pos, pos, wrapped, effective_rev, 2); wrapped ? dub_pan = rand(2.0) - 1.0; );   // 30 nov. : Slicer = slices entieres (sq_step)
       replace_fade = min(1.0, replace_fade + replace_fade_coeff); rp_tail_on = 1;
       wet_s0 = s0; wet_s1 = s1;
     ) : state == 5 ? (
@@ -3736,7 +3790,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
       );
       dub_gran && wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); rw_on = 0; );
       replace_fade = auto_rep_active ? min(1.0, replace_fade + ar_up) : max(0, replace_fade - ar_dn);
-      (!dub_gran && replace_fade > 0) ? ( sl_rec ? slc_move(2) : write_move(old_pos, pos, wrapped, effective_rev, 2); ) : ( sw_on = 0; );
+      (!dub_gran && replace_fade > 0 && !sl_rec) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : ( sw_on = 0; );
       rp_tail_on = !sl_rec;
       wet_s0 = s0; wet_s1 = s1;
     ) : state == 6 ? ( dub_pf = 0; write_move(old_pos, pos, wrapped, effective_rev, 1); wrapped ? dub_pan = rand(2.0) - 1.0; (rp_tail_on && replace_fade > 0 && !dub_gran) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : rp_tail_on = 0; replace_fade = max(0, replace_fade - replace_fade_coeff); wet_s0 = s0; wet_s1 = s1;

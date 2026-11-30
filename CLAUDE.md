@@ -1224,6 +1224,18 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   **diagnostic** dans le bandeau du JSFX en Auto-Replace : « entree X dB | seuil Y dB | ouvert n fois (niveau) » (`ar_nopen`, `ar_olvl`).
   Ne pas remettre de comparaison avec la boucle ni de plancher de bruit (refusé le 27 nov.).
 
+## 30 nov. : QUANTIZE REPLACE en Slicer (façon Echoplex, non testé dans REAPER)
+
+- Demandé : « la longueur du rec = la longueur d'une slice ; en 1/64, chaque fois qu'un signal est détecté il enregistre 1/64 ; Rec Density = probabilité de rec,
+  fragment = une slice, synchronisé aux slices ». En Slicer, **Replace (4) et Auto-Replace (5) n'écrivent plus en continu** (`slc_move` plus appelé) :
+  à chaque slice (`sq_step`, appelé au déclenchement de la slice) un fragment est préparé ; à la slice suivante (`sq_close`) il part dans une file de 16
+  (`sq_q`, 8 valeurs) ; `sq_tick` (chaque sample) l'écrit quand l'entrée est disponible. Fragment = **toute la slice** (de son début, `sl_lo` ou `sl_hi`
+  en reverse, longueur = durée de la slice × vitesse, bornée à la slice), source = anneau d'entrée **`sq_l` / `sq_r`** (adresse fixe 127 400 000, 262 144
+  samples ≈ 5 s à 48 kHz ; banc : 13 850 000 / 65 536, patch dans `bench.py`) décalé du pre-roll + `delay_len` + latence, fondus de 2 ms aux bords.
+  Replace = chaque slice ; **Auto-Replace = seulement si l'entrée dépasse Auto Thresh dans la fenêtre de la slice** (scan progressif, pas le hold de la porte) ;
+  **Rec Density** = probabilité par slice (`sq_ok`). Entrée en Replace au milieu d'une slice = départ à la slice suivante (quantisé). Overdub inchangé.
+  Test `tools/tqrep.py` (salve courte = une slice exacte calée ; Replace + Rec Density 50 = slices entières) ; tautorep / tslcgrid_keep / tslcdens OK.
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
