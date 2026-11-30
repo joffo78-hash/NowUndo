@@ -336,6 +336,10 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   polling) → disposition coupée. Maintenant la disposition part en **morceaux de 150 caractères** (`db_sv_1..n` = `id:k:texte`, un par 60 ms) puis
   `db_save = @id:n` ; le pont recolle (attend 3 s un morceau manquant, sinon abandon ; ancien format accepté). `db_cmd` limité à ~360 caractères par envoi
   (les plus anciennes d'abord). **Règle : ne jamais envoyer de longue valeur en une requête web.**
+- **30 nov. midi : incident** (« j'ai ajouté un objet ça m'a tout niqué ») : page neuve + **ancien pont** pas relancé → l'ancien pont a pris `@id:n` pour la
+  disposition et l'a écrite dans le projet. Garde-fous : le pont publie **`db_ver` = 2** ; sans lui la page envoie la disposition d'un bloc (ancien format) ;
+  la page ignore une disposition sans `~` ou qui commence par `@` ; le pont aussi au chargement. **↶ Annuler** (édition, Ctrl+Z) : 30 dispositions d'avant
+  gardées dans le navigateur (`localStorage dripsody_db_hist`), y compris une disposition reçue de REAPER. Test `tools/tdash_multi.js` (19).
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 

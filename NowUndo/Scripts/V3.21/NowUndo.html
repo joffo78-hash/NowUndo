@@ -389,6 +389,8 @@ body.dash-wide #nav2 { display: none; }
           <button class="btn" id="db-copy">Copier</button>
           <button class="btn" id="db-paste">Coller</button>
           <button class="btn" id="db-mdel">Supprimer</button>
+          <span class="sep"></span>
+          <button class="btn" id="db-undo" title="Revenir à la disposition d'avant (Ctrl+Z)">↶ Annuler</button>
         </div>
       </div>
       <div id="db-surf"></div>
@@ -1288,7 +1290,30 @@ body.dash-wide #nav2 { display: none; }
     }).join("|");
   }
   let dbSaveT = null;
+  // 30 nov. : RETOUR ARRIERE (Annuler) : les dispositions d'avant sont gardees dans le navigateur (30 dernieres)
+  let dbLastSer = null, dbBV = 0;
+  function dbHist() { try { return JSON.parse(localStorage.getItem("dripsody_db_hist") || "[]"); } catch (e) { return []; } }
+  function dbHistPush(str) {
+    if (!str) return;
+    const h = dbHist(); if (h[h.length - 1] === str) return;
+    h.push(str); while (h.length > 30) h.shift();
+    try { localStorage.setItem("dripsody_db_hist", JSON.stringify(h)); } catch (e) {}
+  }
+  function dbUndo() {
+    const h = dbHist(), cur = dbSer();
+    let prev = h.pop(); while (prev === cur && h.length) prev = h.pop();
+    try { localStorage.setItem("dripsody_db_hist", JSON.stringify(h)); } catch (e) {}
+    if (!prev || prev === cur) return;
+    const want = dbPageName();
+    dbPages = dbParse(prev); dbLastSer = prev;
+    const i = dbPages.findIndex(function (p) { return p.name === want; });
+    dbPg = i >= 0 ? i : Math.min(dbPg, dbPages.length - 1);
+    dbMsel.clear(); dbRender(); dbSendLayout();
+  }
   function dbSave() {
+    const cur = dbSer();
+    if (dbLastSer !== null && dbLastSer !== cur) dbHistPush(dbLastSer);
+    dbLastSer = cur;
     dbSavedAt = Date.now();
     if (dbSaveT) clearTimeout(dbSaveT);
     dbSaveT = setTimeout(function () { dbSaveT = null; dbSendLayout(); }, 250);
@@ -1299,7 +1324,9 @@ body.dash-wide #nav2 { display: none; }
   let dbSvQ = [], dbSvId = 0;
   function dbSendLayout() {
     dbSavedAt = Date.now();
-    const str = dbSer(), id = (++dbSvId).toString(36) + Math.random().toString(36).slice(2, 5), parts = [];
+    const str = dbSer();
+    if (dbBV < 2) { dbSvQ = ["SET/EXTSTATE/" + TW_SECTION + "/db_save/" + encodeURIComponent(str)]; return; }   // ancien pont : en un seul envoi
+    const id = (++dbSvId).toString(36) + Math.random().toString(36).slice(2, 5), parts = [];
     for (let i = 0; i < str.length; i += 150) parts.push(str.slice(i, i + 150));
     if (!parts.length) parts.push("");
     dbSvQ = parts.map(function (c, k) { return "SET/EXTSTATE/" + TW_SECTION + "/db_sv_" + (k + 1) + "/" + encodeURIComponent(id + ":" + (k + 1) + ":" + c); });
@@ -1684,11 +1711,13 @@ body.dash-wide #nav2 { display: none; }
   document.getElementById("db-copy").addEventListener("click", dbCopySel);
   document.getElementById("db-paste").addEventListener("click", dbPaste);
   document.getElementById("db-mdel").addEventListener("click", dbDelSel);
+  document.getElementById("db-undo").addEventListener("click", dbUndo);
   document.addEventListener("keydown", function (ev) {                // au PC : Ctrl+C / Ctrl+V / Suppr / Ctrl+A / Echap
     if (!dbEdit || !dbView.classList.contains("active") || dbProps.classList.contains("show")) return;
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || "")) return;
     const k = ev.key.toLowerCase(), c = ev.ctrlKey || ev.metaKey;
-    if (c && k === "c") { dbCopySel(); ev.preventDefault(); }
+    if (c && k === "z") { dbUndo(); ev.preventDefault(); }
+    else if (c && k === "c") { dbCopySel(); ev.preventDefault(); }
     else if (c && k === "v") { dbPaste(); ev.preventDefault(); }
     else if (c && k === "a") { dbPages[dbPg].objs.forEach(function (o) { dbMsel.add(o.uid); }); dbMselShow(); ev.preventDefault(); }
     else if (k === "delete" || k === "backspace") { dbDelSel(); ev.preventDefault(); }
@@ -1770,12 +1799,15 @@ body.dash-wide #nav2 { display: none; }
   // disposition recue du pont
   function dbLayoutIn(str) {                                   // vrai = disposition prise en compte (ou deja la notre)
     if (!str) return false;
-    if (str === dbSer()) return true;
+    if (str.charAt(0) === "@" || str.indexOf("~") < 0) return true;   // pas une disposition (ancien pont qui a garde un envoi en morceaux) : ignoree
+    if (str === dbSer()) { dbLastSer = str; return true; }
     if (dbSaveT || Date.now() - dbSavedAt < 1500) return false;   // nos propres modifications partent : on reessaiera
     if ((dbPages[dbPg] ? dbPages[dbPg].objs : []).some(function (o) { return o.drag || o.down; })) return false;
     if (dbProps.classList.contains("show")) return false;
     const pages = dbParse(str);
     const want = dbPageName();
+    if (dbLastSer && dbLastSer !== str) dbHistPush(dbLastSer);       // une disposition venue de REAPER peut aussi etre annulee
+    dbLastSer = str;
     dbPages = pages;
     const i = pages.findIndex(function (p) { return p.name === want; });
     dbPg = i >= 0 ? i : Math.min(dbPg, pages.length - 1);
@@ -1817,6 +1849,7 @@ body.dash-wide #nav2 { display: none; }
       else if (key === "sl_vals") slValues(val);
       else if (key === "db_ack") dbAck(val);
       else if (key === "db_cat") dbParseCat(val);
+      else if (key === "db_ver") dbBV = parseInt(val, 10) || 0;
       else if (key === "db_layout") { dbLayRaw = val; }
       else if (key === "db_rev") { if (val && val !== dbRev && dbLayoutIn(dbLayRaw)) dbRev = val; }
       else if (key === "tw_state") parseTwState(val);
@@ -1866,7 +1899,7 @@ body.dash-wide #nav2 { display: none; }
   wwr_req_recur("GET/EXTSTATE/" + SECTION + "/web_labels", 300);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/lv_wave", 500);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_vals;GET/EXTSTATE/" + TW_SECTION + "/db_ack;GET/EXTSTATE/" + TW_SECTION + "/sl_vals", 70);
-  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev", 600);
+  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev;GET/EXTSTATE/" + TW_SECTION + "/db_ver", 600);
 })();
 </script>
 </body>

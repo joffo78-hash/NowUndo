@@ -14,7 +14,7 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.route('http://x/NowUndo.html', r => r.fulfill({ contentType: 'text/html', path: path.join(__dirname, '../NowUndo/Scripts/V3.21/NowUndo.html') }));
   await pg.goto('http://x/NowUndo.html');
   await pg.click('.tab[data-view="dash"]');
-  await pg.evaluate(([c, l]) => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_layout\t' + l + '\nEXTSTATE\tnowundo_tw\tdb_rev\t1.1\n'), [CAT, LAYOUT]);
+  await pg.evaluate(([c, l]) => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_layout\t' + l + '\nEXTSTATE\tnowundo_tw\tdb_rev\t1.1\nEXTSTATE\tnowundo_tw\tdb_ver\t2\n'), [CAT, LAYOUT]);
   await pg.waitForTimeout(100);
   await pg.click('#db-mode');
   check('Copier grise sans selection', await pg.locator('#db-copy').isDisabled());
@@ -69,6 +69,28 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   check('80 objets envoyes en entier', nobj === 80, nobj);
   const maxlen = await pg.evaluate(() => Math.max.apply(null, SENT.map(x => encodeURIComponent(x).length)));
   check('requete la plus longue < 700 caracteres', maxlen < 700, maxlen);
+  // Annuler : revient a la disposition d'avant le dernier coller
+  const before = (await lay()).split('|')[0];
+  await pg.click('#db-undo'); await pg.waitForTimeout(1200);
+  const after = (await lay()).split('|')[0];
+  check('Annuler = 40 objets (avant le dernier coller)', (after.match(/;/g) || []).length + 1 === 40, (after.match(/;/g) || []).length + 1);
+  // disposition « @id:n » renvoyee par un ancien pont : ignoree, rien ne disparait
+  await pg.click('#db-mode'); await pg.waitForTimeout(3500);
+  const n0 = await pg.locator('.db-obj').count();
+  await pg.evaluate(() => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_layout\t@abc:7\nEXTSTATE\tnowundo_tw\tdb_rev\t9.9\n'));
+  await pg.waitForTimeout(100);
+  check('disposition invalide ignoree', await pg.locator('.db-obj').count() === n0 && n0 === 40, n0);
+  // une disposition vide venue de REAPER peut etre annulee
+  await pg.evaluate(() => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_layout\tPage 1~\nEXTSTATE\tnowundo_tw\tdb_rev\t10.1\n'));
+  await pg.waitForTimeout(100);
+  check('disposition vide recue', await pg.locator('.db-obj').count() === 0);
+  await pg.click('#db-mode'); await pg.click('#db-undo'); await pg.waitForTimeout(200);
+  check('Annuler la recoit = 40 objets', await pg.locator('.db-obj').count() === 40, await pg.locator('.db-obj').count());
+  // ancien pont (pas de db_ver) : envoi en un seul morceau, jamais « @id:n »
+  await pg.evaluate(() => { SENT.length = 0; wwr_onreply('EXTSTATE\tnowundo_tw\tdb_ver\t\n'); });
+  await pg.click('#db-undo'); await pg.waitForTimeout(400);
+  const old = await pg.evaluate(() => SENT.filter(x => x.includes('db_save/')).pop() || '');
+  check('ancien pont : disposition entiere, pas de morceaux', old.includes('db_save/Page') && !old.includes('db_save/@'), old.slice(0, 60));
   await pg.screenshot({ path: 'tools/dash_multi.png' });
   check('pas d\'erreur JS', errs.length === 0, errs.join(' | '));
   console.log(fails ? fails + ' ECHEC(S) sur ' + n : 'TOUT OK (' + n + ')');

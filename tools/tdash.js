@@ -19,7 +19,7 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.click('.tab[data-view="dash"]');
   const vals = (vol) => '3,0;' + [1, 2, 3, 4, 5, 6, 7, 8].map(i => [i, 1, i === 3 ? 2 : 0, 0, 0, vol, 1, 1, 0, 1, 0, 1, 80, 25, 0, 1, 1, 10, 1, 1, 1, 0.5, 80, 50, 0.1, 100, 0.15].join(',')).join(';');
   await pg.evaluate(([c, l, v]) => {
-    wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_layout\t' + l + '\nEXTSTATE\tnowundo_tw\tdb_rev\t1.1\nEXTSTATE\tnowundo_tw\tdb_vals\t' + v + '\n');
+    wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_layout\t' + l + '\nEXTSTATE\tnowundo_tw\tdb_rev\t1.1\nEXTSTATE\tnowundo_tw\tdb_ver\t2\nEXTSTATE\tnowundo_tw\tdb_vals\t' + v + '\n');
   }, [CAT, LAYOUT, vals(1.5)]);
   await pg.waitForTimeout(150);
   check('10 objets affiches', await pg.locator('.db-obj').count() === 10, await pg.locator('.db-obj').count());

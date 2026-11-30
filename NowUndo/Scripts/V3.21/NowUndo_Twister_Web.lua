@@ -475,6 +475,7 @@ end
 function DB.clean(s) return ((s or ""):gsub("[\t\r\n]", " ")) end
 function DB.load()
   local _, s = reaper.GetProjExtState(0, DB.SEC, "layout")
+  if s and (s:sub(1, 1) == "@" or not s:find("~", 1, true)) then s = "" end   -- 30 nov. : « @id:n » laisse par un ancien pont = pas une disposition
   if not s or s == "" then
     local f = io.open(reaper.GetResourcePath() .. "/Data/NowUndo_Dashboard_model.txt", "r")
     if f then s = f:read("a") or ""; f:close() end
@@ -531,7 +532,7 @@ function DB.tick(t)
     local key = tostring(pj) .. "|" .. (reaper.GetProjectName and reaper.GetProjectName(pj) or "")
     if key ~= DB.proj then DB.proj = key; DB.load() end
   end
-  if t - DB.ct > 2 then DB.ct = t; reaper.SetExtState(SECTION, "db_cat", DB.cat(), false) end
+  if t - DB.ct > 2 then DB.ct = t; reaper.SetExtState(SECTION, "db_cat", DB.cat(), false); reaper.SetExtState(SECTION, "db_ver", "2", false) end   -- 2 = disposition en morceaux
   if t - DB.vt < 0.066 then return end
   DB.vt = t
   local p = { DB.sel() .. "," .. (tonumber(reaper.GetExtState("nowundo_vl", "sel_group")) or 0) }
