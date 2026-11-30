@@ -1381,6 +1381,13 @@ function os_fire() ( length > 0 && state != 1 && state != 7 && state != 8 ? (
   );
 ); );
 function os_leave() ( os_on ? ( os_on = 0; os_play = 0; sync_hard_resync = 1; ); );
+// 30 nov. : REPLACE recu par un looper SANS Auto alors qu'un looper de son groupe (Launchpad, gmem 6000 + n) a Auto -> Auto-Replace aussi :
+// un membre du groupe ne doit jamais effacer sa boucle en silence pendant que les autres attendent un signal.
+function rep_grp_auto() local(g, j, r, q) (
+  r = 0; g = gmem[6000 + inst_idx + 1];
+  g > 0.5 ? ( j = 0; loop(8, (j != inst_idx && abs(gmem[6000 + j + 1] - g) < 0.5) ? ( q = 0; loop(3, gmem[1000 + j * 600 + q * 200 + 43] > 0.5 ? r = 1; q += 1; ); ); j += 1; ); );
+  r;
+);
 function trigger_restart() ( os_on ? os_fire() : length > 0 ? ( one_shot_playing = 1; one_shot_pp_state = 0; ping_pong_dir = 1; target_p = (rev_on) ? (eff_end - 0.0001) : eff_start; trigger_pos_jump(target_p); ) : 0; );
 function slicer_regen() local(sl_len) ( sl_len = get_slicer_len(); generate_slicer_sequence(sl_len); slicer_current_step = 0; last_slicer_mode = slicer_mode; );
 function trans_cap(maxn) local(i, w, wi, j) (
@@ -2670,7 +2677,7 @@ loop(3,
       cmd == 6 ? ( play_mode = (play_mode == 1 ? 0 : 1); slider6 = play_mode; play_mode == 1 ? ( cloud_on = 0; slider23 = 0; ); ) :
       cmd == 7 ? ( cloud_on = !cloud_on; slider23 = cloud_on; cloud_on && play_mode == 1 ? ( play_mode = 0; slider6 = 0; ); ) :
       cmd == 8 ? ( link_on = !link_on; slider7 = link_on; ) :
-      cmd == 9 ? ( state_target = ((state == 4 || state == 5) ? 2 : (auto_on ? 5 : 4)); ) :   // 27 nov. : Auto actif = Replace attend un signal (comme le bouton du JSFX)
+      cmd == 9 ? ( state_target = ((state == 4 || state == 5) ? 2 : ((auto_on || rep_grp_auto()) ? 5 : 4)); ) :   // 27 nov. : Auto actif = Replace attend un signal (comme le bouton du JSFX)
       cmd == 10 ? ( state_target = (state == 5 ? 2 : 5); ) :
       cmd == 11 ? ( do_clear(1); state_target = 0; ) :
       cmd == 13 ? ( state_target = (state == 6 ? 2 : 6); ) : // Multiply

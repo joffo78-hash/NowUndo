@@ -1215,6 +1215,15 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   remet `grid_sig = -1` ; Slicer actif en grille (Grid ou Auto qui a choisi la grille) = **pas de re-scan après un overdub / undo**. En **Auto avec
   transitoires** les slices suivent toujours le contenu (choisir **Grid**). Test `tools/tslcgrid_keep.py` (avant : ordre changé ; après : identique, undo compris).
 
+## 30 nov. : AUTO-REPLACE qui efface sans signal (encore signalé, 16h40)
+
+- Banc `tools/tautorep.py` (étendu : `slgrid`, `_steps`, `_sd` Slice Density, `_rd` Rec Density, `_pitch`) : **aucun effacement en silence ni avec un
+  souffle de -34 dB** dans tous les modes. Causes possibles hors banc : (1) **groupe** : Replace envoyé à un groupe dont un membre n'a pas Auto →
+  ce membre faisait un Replace normal (efface en silence) → **corrigé dans le JSFX** : commande 9 sur un looper sans Auto dont un looper du même
+  groupe (gmem `6000+n`) a Auto = Auto-Replace (`rep_grp_auto`, test `tools/trepgrp.py`) ; (2) bruit / autre source au-dessus d'Auto Thresh →
+  **diagnostic** dans le bandeau du JSFX en Auto-Replace : « entree X dB | seuil Y dB | ouvert n fois (niveau) » (`ar_nopen`, `ar_olvl`).
+  Ne pas remettre de comparaison avec la boucle ni de plancher de bruit (refusé le 27 nov.).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
