@@ -1281,6 +1281,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   `tools/tinstr.lua` (28), `tools/tinm_rush.lua`, `tools/tsl25.lua` (23), `tools/t8waves_inputs.lua`. **A verifier dans REAPER** : `midi_bus` conserve par les envois
   (I_MIDIFLAGS 0 = bus d'origine), pose du tap / de NU_Clavier par nom, canaux 5/6, latence d'un instrument logiciel (compensation pensee pour l'aller-retour audio).
 - Constate au banc : le rejeu MIDI place les fins de note a ±1 bloc d'un tour a l'autre (a regarder si c'est audible).
+- **Premiers essais dans REAPER (30 nov., 22h-23h)** : ca marche (« ça a l'air de marcher »). Corrige en route : envois de la piste Clavier crees
+  **muets** par REAPER → ouverts **une seule fois** (P_EXT `dripsody_clav_open`, ensuite un envoi coupe a la main est respecte) ; note-off toujours
+  transmis par le tap (les notes restaient bloquees, en fait l'ancien tap encore charge : **rouvrir le projet apres avoir copie un JSFX**) ; fenetre de
+  **diagnostic du tap** (@gfx : note-on / note-off recus et envoyes, bus, dernier message) ; **re-tap sur l'entree selectionnee = plus d'entree**
+  (`S.kb_off`, `VL.select_input_tog`, pad eteint, gmem 6062 = 0 : le clavier ne joue rien ; l'entree reste source FX / sends ; `selin_k` de 8Waves / SL25 pareil).
+- **Retour de l'utilisateur** : « impossible de faire la correlation entre ce que je joue, ce que j'entends, ce que j'enregistre ». Propose (pas fait) :
+  dans 8Waves, symbole clavier sur l'entree jouee, « notes → L1 » / « audio → L1 », voyant de notes, sources du looper avec leur type (♪ / ∿),
+  « joue le PG-8X (IN1) », « REC : audio IN2 + notes IN1 », temoin du bandeau JSFX recopie ; + procedure de test pas a pas.
 
 ## Idées en suspens (proposées, pas faites)
 
