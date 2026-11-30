@@ -272,6 +272,21 @@ H.fullloop  = cmdonly(22)
 H.quant     = cmdonly(23)
 H.reset     = cmdonly(24)
 H.slclear   = cmdonly(44)   -- 30 nov. : clear all presets du Slicer
+-- 1er dec. : QUANTIZE des notes MIDI : "qnotes [1/4|1/8|1/8t|1/16|1/16t|1/32] [80%] [fins]" (defaut 1/16, 100 %, debuts seulement)
+H._qng = { ["1/4"] = 0, ["1/8"] = 1, ["1/8t"] = 2, ["1/12"] = 2, ["1/16"] = 3, ["1/16t"] = 4, ["1/24"] = 4, ["1/32"] = 5 }
+H._qnv = function(w) return H._qng[w] ~= nil or w:match("^%d+%%$") ~= nil or w == "fins" or w == "fin" or w == "ends" end
+H.qnotes = function(v)
+  if H._omode then return {} end
+  local g, s, e = 3, 100, 0
+  for w in (v or ""):gmatch("%S+") do
+    if H._qng[w] then g = H._qng[w]
+    elseif w:match("^%d+%%$") then s = math.max(0, math.min(100, tonumber(w:match("%d+"))))
+    elseif w == "fins" or w == "fin" or w == "ends" then e = 1
+    else return nil, "grille 1/4 1/8 1/8t 1/16 1/16t 1/32, force en %, fins" end
+  end
+  local a = 1 + g * 1000 + e * 200 + s
+  return { { ch = "cmd", f = function(i) return fb(i).b, 47, a end } }
+end
 
 local function play_h(default_on)
   return function(v)
@@ -651,7 +666,11 @@ local function compile(text, forced, toggle, gate_off)
             local isbrf = false
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
-               or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre")) then val = tn; idx = idx + 1 end
+               or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
+               or (keys[1] == "qnotes" and H._qnv(tn)) then val = tn; idx = idx + 1 end
+            if keys[1] == "qnotes" and val then          -- 1er dec. : plusieurs valeurs (grille, force, fins)
+              while t[idx] and H._qnv(t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
+            end
           end
           for n, k in ipairs(keys) do
             local ops, err = H[k](inline[n] or val)
@@ -1165,6 +1184,7 @@ local HELP = {
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
+  { "qnotes", "notes MIDI calees : qnotes 1/16 [80%] [fins] (undo = notes d'avant)" },
   { "midi", "mode d'une entree : in3 midi = les loopers routes enregistrent les NOTES de IN3 (in3 audio = son audio) ; in midi = entree selectionnee" },
   { "audio", "in3 audio = IN3 repasse en audio (bounce : les loopers figent ce qu'ils jouaient en audio)" },
   { "ch", "in3 ch 5 = canal de jeu de IN3 (claviers mis sur le canal 5 ; ch 0 = canal d'origine)" },
@@ -2163,7 +2183,7 @@ ED.CATS = {
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
   { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto" } },
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
-  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "a", "d" } },
+  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "a", "d" } },
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },

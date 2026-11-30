@@ -289,7 +289,7 @@ mx_ovl = mx_otr + 2048; mx_prel = mx_ovl + 2048; mx_sl = mx_prel + 2048; mx_ol =
 mx_sst = mx_q + 1600;   // 30 nov. : debut de la note qui sonne (par cle) : piano roll = seule cette note s'allume
 memset(mx_n, 0, 16); memset(mx_son, 0, 2048); memset(mx_ost, 0, 2048); memset(mx_prel, 0, 2048);
 mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx_lp = 0; mx_dpos = 1; mx_ped = 0; mx_s = 0; mx_bt = 0;
-mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000]; mx_live = 0; mx_pmm = 0; mx_sw = 0;
+mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000]; mx_live = 0; mx_pmm = 0; mx_sw = 0; qn_pend = 0; mx_qdone = 0;
 // 30 nov. (soir) : BOUNCE des instruments (voir bo_*) : 3 tampons d'un cycle (stereo) a partir de 92 000 000 (libre : l'historique
 // s'arrete vers 88 M, le Cloud commence a 120 M).
 nr_t = 0;   // 30 nov. : publication des notes (piano roll de 8Waves)
@@ -1309,6 +1309,34 @@ function push_new_history_state() local(src_l, src_r, new_idx) (
   wp_live ? ( wp_live = 0; warp_on = 0; slider65 = 0; );   // V3.26 : une nouvelle couche fige le warp
   new_idx = (active_history_idx + 1) % max_history; src_l = left_buf; src_r = right_buf; switch_history_slot(new_idx); history_head = new_idx;
   memcpy(left_buf, src_l, length); memcpy(right_buf, src_r, length); hist_len[new_idx] = length; dirty_len = max(dirty_len, length); hist_undo = min(hist_undo + 1, max_history - 1); hist_redo = 0; history_count = hist_undo + 1;
+);
+// 1er dec. : QUANTIZE des notes MIDI (commande 47). arg = 0 : 1/16, 100 %, debuts seulement ; sinon arg - 1 = grille * 1000 + fins * 200
+// + force (0..100). Grille 0..5 = 1/4 1/8 1/8T 1/16 1/16T 1/32 (comme le Warp), calee sur le tempo de la boucle (loop_beat_len), depuis
+// le debut du buffer. Nouvelle couche d'historique : UNDO = notes d'avant (l'audio est le meme). Pendant un REC / overdub : fait au retour en lecture.
+function mx_quant(a) local(g, r, e, s, st, ci, b, n, i, x, q, y, ln) (
+  a = floor(a + 0.5);
+  a <= 0 ? ( g = 3; e = 0; s = 100; ) : ( a -= 1; g = floor(a / 1000); r = a - g * 1000; e = r >= 200; s = r - e * 200; );
+  g = max(0, min(5, g)); s = max(0, min(100, s)) / 100;
+  st = loop_beat_len() / (g == 0 ? 1 : (g == 1 ? 2 : (g == 2 ? 3 : (g == 3 ? 4 : (g == 4 ? 6 : 8)))));
+  ci = mx_ci();
+  (length > 0 && st > 16 && mx_n[ci] > 0) ? (
+    mx_off_all();
+    push_new_history_state();
+    ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci];
+    i = 0;
+    loop(n,
+      x = b[i * 4]; ln = b[i * 4 + 1];
+      q = x + s * (floor(x / st + 0.5) * st - x);
+      e ? (
+        y = x + ln; y = y + s * (floor(y / st + 0.5) * st - y);
+        ln = y - q; ln < srate * 0.01 ? ( ln = max(srate * 0.01, min(b[i * 4 + 1], st)); );
+      );
+      b[i * 4] = q; b[i * 4 + 1] = ln;
+      i += 1;
+    );
+    mx_norm();
+    mx_qdone += 1;
+  );
 );
 function sync_length_from_history() local(nl) ( nl = hist_len[active_history_idx]; nl > 0 && nl != length ? ( length = nl; loop_start = 0; loop_width = length; smooth_start = 0; smooth_width = length; pos >= length ? pos = 0; master_pos = min(master_pos, length); xfade_pos_active = 0; start_analysis(); ); );
 function undo_state() ( 
@@ -2837,6 +2865,7 @@ xarm != 0 ? x_select_mode();
 ld_active ? ld_step();
 dr_mode ? dr_step();   // V3.25 : drop de groupe
 bo_step();   // 30 nov. : bounce des instruments (entree MIDI -> AUDIO)
+(qn_pend > 0 && (state == 0 || state == 2) && !bo_req) ? ( mx_quant(qn_pend - 1); qn_pend = 0; );   // 1er dec. : quantize des notes
 // 30 nov. : PIANO ROLL de 8Waves : notes de la couche jouee publiees en gmem 150000 + looper*3000 (~23 fois / s) :
 // +0 compteur, +1 nombre de notes (600 max), +2 longueur de la boucle, +8.. notes (debut, longueur, note 0..127, velocite),
 // velocite + 1000 = cette note sonne en ce moment (rejouee par le looper).
@@ -3174,6 +3203,7 @@ loop(3,
     cmd == 16 ? trigger_restart() :
     cmd == 17 ? ( do_clear(0); state_target = 1; rx_announce(); ) : // Re-Rec
     cmd == 46 ? ( mx_on = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : !mx_on); slider75 = mx_on; ) :   // 30 nov. : MIDI Rec (0 bascule, 1 on, 2 off)
+    cmd == 47 ? ( qn_pend = cmd_arg + 1; ) :   // 1er dec. : quantize des notes MIDI (fait en lecture / a l'arret, voir mx_quant)
     cmd == 45 ? ( os_on ? ( os_leave(); state_target = 0; ); ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off") = boucle ARRETEE, seul Play relance
     cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :

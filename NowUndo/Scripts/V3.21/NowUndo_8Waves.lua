@@ -925,11 +925,26 @@ function IMP.tick(now_t, w, h)
                       "Si une boucle tourne deja : fichier INDEPENDANT (longueur d'origine)",
                       "Si une boucle tourne deja : ETIRER a la bonne longueur" }
       items[1 + IMP.mode] = "!" .. items[1 + IMP.mode]
+      -- 1er dec. : quantize des notes MIDI (sous-menus : les numeros continuent 5..10 = 100 %, 11..16 = 50 %)
+      local QG = { "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" }
+      for f = 1, 2 do
+        for g = 1, 6 do
+          local s = QG[g]
+          if g == 1 then s = ">Quantiser les notes MIDI" .. (f == 1 and " (100 %)" or " (50 %, plus souple)") .. "|" .. s end
+          if g == 6 then s = "<" .. s end
+          items[#items + 1] = s
+        end
+      end
       gfx.x, gfx.y = mx, my
       local c = gfx.showmenu(table.concat(items, "|"))
       if c == 1 then
         local ok, path = reaper.GetUserFileNameForRead("", "Charger un fichier audio dans le looper " .. (i + 1), "")
         if ok and path and path ~= "" then IMP.start(i, path, reaper.time_precise()) end
+      elseif c >= 5 and c <= 16 then
+        local g, f = (c - 5) % 6, (c <= 10) and 100 or 50
+        local gb = IMP.block(i)
+        reaper.gmem_write(gb + 49, 1 + g * 1000 + f); reaper.gmem_write(gb + 48, 47)
+        IMP.say(string.format("L%d : notes calees sur %s (%d %%) - Undo = notes d'avant", i + 1, QG[g + 1], f))
       elseif c >= 2 and c <= 4 then
         IMP.mode = c - 1; reaper.SetExtState(EXT, "load_mode", tostring(IMP.mode), true)
         IMP.say("Fichier : " .. IMP.NAMES[IMP.mode])
