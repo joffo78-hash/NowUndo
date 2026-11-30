@@ -437,6 +437,7 @@ last_slicer_mode = slicer_mode; last_grid_sub = grid_sub; last_pitch_spread = sl
 last_slicer_src = -1;
 slicer_sample_counter = 0; slicer_current_step = 0; auto_rep_hold_counter = 0; auto_rep_active = 0; input_env = 0; ping_pong_dir = 1;  last_slicer_step = -1;
 one_shot_playing = 0; one_shot_pp_state = 0;
+os_on = 0; os_play = 0; os_g = 1; os_gs = 0.01; os_trav = 0; os_cnt = 0; os_req = 0; prev_os_on = 0;   // 30 nov. : ONE-SHOT (mode a part, combinable avec le Slicer)
 analysing = 0; ana_k = 0; ana_end = 0; ana_max_peak = 0.0001; ana_min_dist = 0; ana_win_size = 0; ana_env = 0; ana_last_trig = 0;
 ui_en = 1; ui_chg = 0; ui_hov = 0; ui_ar = 1; ui_ag = 1; ui_ab = 1; last_mouse_cap = 0; last_mouse_y = 0;
 auto_on = 0; clr_press_time = 0; clr_long_pressed = 0; input_signal_active = 0; hold_samples_left = 0;
@@ -1364,7 +1365,20 @@ function sync_expected_win(ws, ww) local(E, o, w, sa, is_rev) (
 );
 // meme condition que is_normal_playback (hors play_mode) : le recalage sur l'horloge est-il actif ?
 function bg_sync_ok() ( sync_a > 0 && (sync_a == 1 || !pingpong_on) && (state != 6 || (sync_a == 1 && sync_b == 1)); );
-function trigger_restart() ( length > 0 ? ( one_shot_playing = 1; one_shot_pp_state = 0; ping_pong_dir = 1; target_p = (rev_on) ? (eff_end - 0.0001) : eff_start; trigger_pos_jump(target_p); ) : 0; );
+// 30 nov. : ONE-SHOT = chaque appui joue la boucle UNE fois (un cycle) depuis le debut (la fin en reverse), puis silence ;
+// en Slicer : un cycle du Slicer (tous les pas une fois) depuis le pas 1. L'horloge continue de tourner : Play (cmd 3) ou
+// Normal = sortie du mode, la boucle repart calee sur l'horloge avec son dephasage (recalage habituel).
+function os_fire() ( length > 0 && state != 1 && state != 7 && state != 8 ? (
+  os_on = 1; os_play = 1; os_trav = 0; os_cnt = 0; one_shot_pp_state = 0; ping_pong_dir = 1;
+  cloud_on ? ( cloud_on = 0; slider23 = 0; );
+  state < 2 ? ( state_target = 2; last_state_target = -1; );
+  play_mode == 1 ? ( last_slicer_step = -1; ) : (
+    os_g > 0.05 ? xf_begin(xf_len_rs, 1);
+    trigger_pos_jump(rev_on ? (loop_start + loop_width - 0.0001) : loop_start);
+  );
+); );
+function os_leave() ( os_on ? ( os_on = 0; os_play = 0; sync_hard_resync = 1; ); );
+function trigger_restart() ( os_on ? os_fire() : length > 0 ? ( one_shot_playing = 1; one_shot_pp_state = 0; ping_pong_dir = 1; target_p = (rev_on) ? (eff_end - 0.0001) : eff_start; trigger_pos_jump(target_p); ) : 0; );
 function slicer_regen() local(sl_len) ( sl_len = get_slicer_len(); generate_slicer_sequence(sl_len); slicer_current_step = 0; last_slicer_mode = slicer_mode; );
 function trans_cap(maxn) local(i, w, wi, j) (
   maxn >= 2 && trans_count > maxn ? (
@@ -1542,7 +1556,7 @@ function do_clear(clear_type) local(ms_off, wipe_n, wipe1, wipe2, wipe3, hi) (
   dub_discard(); out_vol = 1.0; slider21 = out_vol; feedback = 1.0; slider18 = feedback; speed = 1.0; slider1 = speed; pitch = 0.0; slider2 = pitch; rev_on = 0; slider16 = rev_on; pingpong_on = 0; slider17 = pingpong_on; grain_ms = 80.0; slider4 = grain_ms; grain_fade = 25; slider12 = grain_fade; wg_fade = 0.25; fade_ms = 10; slider5 = fade_ms; auto_on = 0;
   cloud_on = 0; slider23 = cloud_on; cloud_density = 0.5; slider25 = cloud_density; cloud_chaos = 0.0; slider26 = cloud_chaos; cloud_spread = 0.1; slider27 = cloud_spread; cloud_pitch_spread = 0.0; slider34 = cloud_pitch_spread; cloud_mix = 1.0; slider35 = cloud_mix; cloud_pos_mode = 1; slider36 = cloud_pos_mode; cloud_pos_pct = 50.0; slider37 = cloud_pos_pct; cloud_lfo_shape = 0; slider38 = cloud_lfo_shape; cloud_lfo_rate = 1.0; slider39 = cloud_lfo_rate; cloud_lfo_depth = 0.0; slider40 = cloud_lfo_depth;
   play_mode = 0; slider6 = play_mode; dens_occ = 100; slider28 = dens_occ; loop_beats = 0; slider30 = loop_beats; loop_quant = 0; slider24 = loop_quant; slicer_pitch_spread = 0.0; slider33 = slicer_pitch_spread;
-  state_target = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; trans_count = 0; analysing = 0; one_shot_playing = 0; history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
+  state_target = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; trans_count = 0; analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
   reset_all_params(); // V3.10 : Clear remet TOUS les parametres a leur valeur d'usine (slicer, detection, sampler, dub...)
 
   // Vider uniquement la zone UTILISEE (pas tout le mem_budget) : audio silencieux + pas de freeze
@@ -1831,7 +1845,7 @@ function ld_begin() local(n) (
     ld_qid = gmem[LD_BASE + 2];
     (length > 0 || state != 0) ? do_clear(0);                   // remplace une boucle existante
     state_target = 0; last_state_target = 0; state = 0;
-    analysing = 0; one_shot_playing = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
+    analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
     pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0;
     sy_clear(active_part - 1); rec_ref_kind = 0;
     ld_active = 1; ld_i = 0; ld_n = n; ld_part = active_part;
@@ -2301,6 +2315,10 @@ pf_fl = analysing ? 1 : (frz_copying ? 2 : (wp_busy ? 3 : (dr_mode ? 4 : (ld_act
       : ((state == 3 || state == 4 || state == 5 || state == 6) ? 8 : (state == 1 ? 9 : 0))))))));
 gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 2] = pf_tag;
 smp_ev_n = 0; smp_ev_i = 0;
+// 30 nov. : One-Shot : fondu de 3 ms ; boutons de la fenetre (os_req 1 = une passe, 2 = sortie) ; ancien mode 2 (projet, automation) = une passe
+os_gs = 1 / max(1, srate * 0.003);
+play_mode == 2 ? ( play_mode = 0; slider6 = 0; os_req = 1; );
+os_req == 1 ? os_fire() : os_req == 2 ? os_leave(); os_req = 0;
 // V3.23 : latence aller-retour (ecrite par le script Launchpad : 955 auto, 956 decalage ms, 957 = 2 -> coupee)
 // V3.27 (23 nov.) : CALIBRATION PARTAGEE. gmem[958] = latence mesuree par CAL (ms, 0 = aucune), gmem[959] = sa date (time()).
 // Chaque looper garde la plus recente dans ses sliders 71/72 (sauvee avec le projet) et la republie au chargement :
@@ -2641,7 +2659,7 @@ loop(3,
       p != (active_part - 1) ? switch_part(p + 1);
       cmd == 1 ? ( length > 0 && state != 1 && state != 8 ? state_target = (state == 3 ? 2 : 3) : ( rec_cmd = 1; rec_lag_pend = cmd_lag; ); ) :
       cmd == 2 ? ( do_clear(0); state_target = 0; ) :
-      cmd == 3 ? ( state_target = (state == 0 || state == 7) ? 2 : 0; ) :
+      cmd == 3 ? ( os_on ? ( os_leave(); state < 2 ? state_target = 2; ) : ( state_target = (state == 0 || state == 7) ? 2 : 0; ); ) :   // 30 nov. : en One-Shot, Play = retour a la boucle
       cmd == 4 ? ( rev_on = !rev_on; slider16 = rev_on; ) :
       cmd == 5 ? ( pingpong_on = !pingpong_on; slider17 = pingpong_on; ) :
       cmd == 6 ? ( play_mode = (play_mode == 1 ? 0 : 1); slider6 = play_mode; play_mode == 1 ? ( cloud_on = 0; slider23 = 0; ); ) :
@@ -2655,10 +2673,8 @@ loop(3,
     cmd == 15 ? redo_state() :
     cmd == 16 ? trigger_restart() :
     cmd == 17 ? ( do_clear(0); state_target = 1; rx_announce(); ) : // Re-Rec
-    cmd == 18 ? ( // One-Shot toggle
-      play_mode = (play_mode == 2 ? 0 : 2); slider6 = play_mode;
-      play_mode == 2 ? ( cloud_on = 0; slider23 = 0; );
-    ) :
+    cmd == 45 ? ( os_leave(); state < 2 && length > 0 ? state_target = 2; ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off")
+    cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :
     cmd == 20 ? ( // relative speed step: arg in semitones-ish ratio factors via 2^(st/12)
       st = cmd_arg;
@@ -2879,7 +2895,7 @@ loop(3,
     gmem[gmem_base + 5]  = mix;
     gmem[gmem_base + 6]  = grain_ms;
     gmem[gmem_base + 7]  = fade_ms;
-    gmem[gmem_base + 8]  = play_mode;
+    gmem[gmem_base + 8]  = play_mode == 1 ? 1 : (os_on ? 2 : 0);   // 30 nov. : 2 = One-Shot (en Slicer : voir 112000..+7)
     gmem[gmem_base + 9]  = link_on;
     gmem[gmem_base + 10] = loop_pos_pct;
     gmem[gmem_base + 47] = length > 0 ? (pos / length) * 100.0 : 0;
@@ -2959,6 +2975,7 @@ loop(3,
     //   +0 = lissage du LFO Random du Cloud (lu par le Twister)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 0] = cloud_lfo_smooth;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 3] = pitch_scale;
+    gmem[112000 + ((inst_idx * 3) + p) * 20 + 7] = os_on;   // 30 nov. : mode One-Shot (aussi en Slicer)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 4] = length > 0 ? 0 : pre_L;              // 27 nov. : longueur fictive d'un looper vide (In / Out pre-reglables)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 5] = length > 0 ? 0 : pre_s * pre_L;      //   In pre-regle (unites fictives)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 6] = length > 0 ? 0 : (pre_e - pre_s) * pre_L;   //   Width pre-regle   // V3.27 : gamme du Scaler (+1 / +2 de la part 1 = mesure CPU)
@@ -3158,7 +3175,9 @@ link_eff = (link_on || play_mode == 1 || cloud_on);
 // A (bande) : vitesse d'ecriture = vitesse de lecture (varispeed en Link / Slicer / Cloud, Speed seul en granulaire).
 // D (brut) : ecriture 1:1, la boucle est relue transformee comme un overdub D (hors Slicer, comme dub_rawm).
 rec_speed = (dub_raw > 0.5 && play_mode != 1) ? 1 : (link_eff ? varispeed : sm_speed);
-is_one_shot_mode = (play_mode == 2);
+is_one_shot_mode = os_on && play_mode != 1;
+os_g += max(-os_gs, min(os_gs, ((os_on && !os_play) ? 0 : 1) - os_g));   // 30 nov. : silence entre deux One-Shot (fondu 3 ms)
+one_shot_playing = os_play || os_g > 0.0005;
 slice_att_eff_ms = slice_decay_ms > 1950 ? slice_attack_ms : min(slice_attack_ms, slice_decay_ms);
 
 mclk_trk && mclk_valid ? ( mclk_pos += 1.0; mclk_pos >= mclk_len ? ( mclk_pos -= mclk_len; mclk_cyc = (mclk_cyc + 1) % 840; ); );
@@ -3177,8 +3196,11 @@ state >= 2 && play_mode == 1 && trans_count > 0 ? (
     sl_linked() ? samples_per_step = max(1, loop_beat_len() * grid_beats());
   );
   
+  // 30 nov. : One-Shot en Slicer = horloge propre qui repart de 0 a chaque appui, un cycle du Slicer puis silence
+  os_on ? ( clock_abs_pos = os_cnt; os_play ? os_cnt += 1; );
   // V3.20 : step declenche delay_len (+ pre-roll) samples en avance -> le point de coupe sort pile sur le temps
   current_step_calc = floor((clock_abs_pos + delay_len + (effective_rev ? 0 : sl_pre_t)) / samples_per_step);
+  os_on && os_play && current_step_calc >= get_slicer_len() ? ( os_play = 0; current_step_calc = last_slicer_step; );
   
   (current_step_calc != last_slicer_step) ? (
     last_slicer_step = current_step_calc;
@@ -3269,11 +3291,11 @@ state_target != last_state_target ? (
   );
   state_target == 0 ? ( 
     state == 1 || state == 8 ? finish_rec(0) : ( pos = 0; analysing = 0; );
-    state = 0; one_shot_playing = 0;
+    state = 0; one_shot_playing = 0; os_on = 0; os_play = 0;
     state_transition_fade = 0;
   ) : state_target == 1 ? ( 
     state == 1 || state == 8 ? try_finish_rec(2, 0) : ( 
-      analysing = 0; one_shot_playing = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 1; trans_count = 0; state_transition_fade = 0; 
+      analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 1; trans_count = 0; state_transition_fade = 0; 
       sy_clear(active_part - 1); rec_ref_capture(); 
       rp_D = 0; rec_start_lag > 0 ? rec_preroll(rec_start_lag);   // V3.22 : depart immediat -> la boucle commence a l'appui
       seam_capture(rp_D > 0 ? ih_n - rp_D : ih_n + 1);   // V3.26 : son qui precede la boucle (raccord)
@@ -3293,7 +3315,7 @@ state_target != last_state_target ? (
     state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mult_len = length; ); dub_pan = (rand(2.0) - 1.0); );
     (state != 6 && state != 8) ? state_target = 2;
   ) : state_target == 7 ? (
-    state == 1 || state == 8 ? try_finish_rec(2, 0) : ( analysing = 0; one_shot_playing = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 7; trans_count = 0; state_transition_fade = 0; sy_clear(active_part - 1); );
+    state == 1 || state == 8 ? try_finish_rec(2, 0) : ( analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 7; trans_count = 0; state_transition_fade = 0; sy_clear(active_part - 1); );
   );
   last_state_target = state_target;
   rec_start_lag = 0; rec_stop_lag = 0;
@@ -3375,7 +3397,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
   // Sortie Slicer / One-Shot -> Normal : même force que reverse
   play_mode_changed = (play_mode != prev_play_mode);
   leave_slicer = (prev_play_mode == 1 && play_mode == 0);
-  leave_oneshot = (prev_play_mode == 2 && play_mode == 0);
+  leave_oneshot = (prev_os_on && !os_on); prev_os_on = os_on;   // 30 nov. : sortie du One-Shot = recalage sur l'horloge
   (leave_slicer || leave_oneshot || play_mode_changed) ? sync_hard_resync = 1;
   leave_slicer ? xf_begin(xf_len_jump, 1) : (play_mode_changed ? pd_arm = 1);   // V3.20 : sortie du slicer en fondu
 
@@ -3459,6 +3481,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     fade_samps > 0 && rel_pos < fade_samps ? loop_envelope = min(loop_envelope, rel_pos / fade_samps); dist_from_end = eff_end - safe_pos; fade_samps > 0 && dist_from_end < fade_samps && !ml_fwd_free ? loop_envelope = min(loop_envelope, dist_from_end / fade_samps);
   );
   g_main *= loop_envelope;
+  g_main *= os_g;   // 30 nov. : One-Shot : silence entre deux passes
   s0_safe *= g_main; s1_safe *= g_main;
   // V3.20 : pan des slices AVANT la ligne a retard (en 3.18 il etait applique apres : le pan du nouveau slice frappait
   // les 32 derniers samples de l'ancien) et lisse a l'entree/sortie du mode
@@ -3641,8 +3664,9 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
   (!is_one_shot_mode || one_shot_playing) ? (
     old_pos = pos; pos_step_actual = pos_step * (effective_rev ? -1 : 1); pos += pos_step_actual; wrapped = 0; rd_last_st = pos_step_actual;
     wr_guard = delay_len + 2 * sl_pre_t * max(1, abs(pos_step)) + 8;   // V3.20 : une tete qui ARRIVE dans la fenetre (pre-roll) n'est pas renvoyee a l'autre bout
-    is_one_shot_mode ? ( pingpong_on ? ( (pos >= eff_end || pos < eff_start) ? ( one_shot_pp_state ? ( pos = max(eff_start, min(eff_end, pos)); one_shot_playing = 0; ) : ( pos = (pos >= eff_end) ? 2 * eff_end - pos : 2 * eff_start - pos; ping_pong_dir = -ping_pong_dir; one_shot_pp_state = 1; wrapped = 1; pending_part_switch ? ( switch_part(target_part); pending_part_switch = 0; ); ); ); ) : ( pos >= eff_end ? ( pos = eff_end; one_shot_playing = 0; ); pos < eff_start ? ( pos = eff_start; one_shot_playing = 0; ); );
-    ) : (
+    // 30 nov. : One-Shot = la tete avance et boucle comme d'habitude ; la passe s'arrete apres une longueur de fenetre (fondu 3 ms juste avant)
+    is_one_shot_mode && os_play ? ( os_trav += abs(pos_step_actual); os_trav >= eff_len - srate * 0.003 * abs(pos_step) ? os_play = 0; );
+    (
       ml_guard = min(delay_len + 4 * abs(pos_step) + 16, length * 0.25); ml_trig = effective_rev ? (pos <= ml_guard) : (pos >= length - ml_guard); !ml_trig ? ml_cool = 0;
       ml_ok && ml_trig && !ml_cool ? ( multiply_extend(); ml_cool = 1; );
       pingpong_on ? ( pos < eff_start ? ( pos = 2 * eff_start - pos; ping_pong_dir = -ping_pong_dir; wrapped = 1; pending_part_switch ? ( switch_part(target_part); pending_part_switch = 0; ); ) : pos >= eff_end ? ( pos = 2 * eff_end - pos; ping_pong_dir = -ping_pong_dir; wrapped = 1; pending_part_switch ? ( switch_part(target_part); pending_part_switch = 0; ); );
@@ -4016,10 +4040,10 @@ wp_pub > 0 ? (
 
 ui_ar = 0.92; ui_ag = 0.38; ui_ab = 0.72; ui_panel(10, 206, 372, 144, "PLAYBACK");
 bx = 22; by = 226;
-ui_btn(bx, by, 46, 24, "Normal", play_mode == 0, 0.92, 0.38, 0.72) ? ( play_mode = 0; slider6 = play_mode; ); bx += 48;
+ui_btn(bx, by, 46, 24, "Normal", play_mode == 0 && !os_on, 0.92, 0.38, 0.72) ? ( play_mode = 0; slider6 = play_mode; os_on ? os_req = 2; ); bx += 48;
 ui_btn(bx, by, 34, 24, "Rev", rev_on, 0.8, 0.3, 0.25) ? ( rev_on = !rev_on; slider16 = rev_on; ) : 0; bx += 36;
 ui_btn(bx, by, 60, 24, "Ping-Pong", pingpong_on, 0.8, 0.3, 0.25) ? ( pingpong_on = !pingpong_on; slider17 = pingpong_on; ) : 0; bx += 62;
-ui_btn(bx, by, 56, 24, "One-Shot", play_mode == 2, 0.55, 0.35, 0.75) ? ( play_mode = 2; slider6 = play_mode; ); bx += 58;
+ui_btn(bx, by, 56, 24, "One-Shot", os_on, 0.55, 0.35, 0.75) ? ( os_req = 1; ); bx += 58;   // 30 nov. : chaque clic = une passe
 ui_btn(bx, by, 48, 24, "Slicer", play_mode == 1, 0.7, 0.5, 0.1) ? ( play_mode = (play_mode == 1 ? 0 : 1); slider6 = play_mode; play_mode == 1 ? ( cloud_on = 0; slider23 = 0; ); ); bx += 50;
 ui_btn(bx, by, 46, 24, "Cloud", cloud_on, 0.2, 0.8, 0.9) ? ( cloud_on = !cloud_on; slider23 = cloud_on; cloud_on && play_mode == 1 ? ( play_mode = 0; slider6 = 0; ); ) : 0; bx += 48;
 ui_btn(bx, by, 56, 24, "Link P/S", link_on, 0.8, 0.3, 0.25) ? ( link_on = !link_on; slider7 = link_on; ) : 0;

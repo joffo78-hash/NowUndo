@@ -78,7 +78,7 @@ local function fb(i)
     rec = (st == 1 or st == 3 or st == 7 or st == 8),
     playing = (st >= 2 and st <= 6),
     rev = rd(b + 17) > 0.5, pp = rd(b + 18) > 0.5, cloud = rd(b + 24) > 0.5,
-    slicer = (pm > 0.5 and pm < 1.5), oneshot = pm > 1.5,
+    slicer = (pm > 0.5 and pm < 1.5), oneshot = pm > 1.5 or rd(112000 + ((i - 1) * 3 + part - 1) * 20 + 7) > 0.5,   -- 30 nov. : One-Shot aussi en Slicer
     link = rd(b + 9) > 0.5, auto = rd(b + 43) > 0.5,
     br = rd(b + 189) > 0.5, mute = rd(b + 199) > 0.5, raw = rd(b + 159) > 0.5,
     len = rd(b + 46), lstart = rd(b + 44), lwidth = rd(b + 45),
@@ -150,7 +150,21 @@ H.slicer   = tog(6,  function(F) return F.slicer end)
 H.cloud    = tog(7,  function(F) return F.cloud end)
 H.link     = tog(8,  function(F) return F.link end)
 H.auto     = tog(19, function(F) return F.auto end)
-H.oneshot  = tog(18, function(F) return F.oneshot end)
+-- 30 nov. : One-Shot = chaque "oneshot" joue UNE passe (cmd 18) ; "oneshot off" = retour a la boucle synchronisee (cmd 45) ;
+-- gate : appui = une passe, relachement = retour a la boucle ; toggle : un appui sur deux = retour a la boucle
+H.oneshot = function(v)
+  local want = true
+  if v ~= nil then
+    want = onoff(v)
+    if want == nil then return nil, "on/off attendu" end
+  end
+  if H._omode then want = not want end
+  return { { ch = "cmd", f = function(i)
+    local F = fb(i)
+    if tmode and F.oneshot then return F.b, 45 end
+    if want then return F.b, 18 elseif F.oneshot then return F.b, 45 end
+  end } }
+end
 H.br       = tog(33, function(F) return F.br end)
 H.mute     = tog(37, function(F) return F.mute end)   -- V3.25 : mute du looper (sans couper la piste)
 do   -- V3.27 : mode d'overdub  a = A (compense, "bande")  |  d = D (brut, transforme comme la boucle) ; "d off" = A
@@ -1077,7 +1091,7 @@ local HELP = {
   { "cloud", "mode cloud" },
   { "link", "link pitch/speed" },
   { "auto", "auto-rec" },
-  { "oneshot", "mode one-shot" },
+  { "oneshot", "one-shot : joue la boucle une fois (chaque appel) ; oneshot off = retour a la boucle" },
   { "a  d", "mode d'overdub : a = A (compense, la couche reste telle que jouee) | d = D (brut, transformee comme la boucle)" },
   { "" },
   { "COMMANDES" },

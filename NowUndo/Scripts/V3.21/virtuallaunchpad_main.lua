@@ -492,7 +492,7 @@ function VL.poll_looper_feedback()
       L.mute     = (reaper.gmem_read(base + 199) or 0) > 0.5   -- V3.25
       local pm   = reaper.gmem_read(base + 8) or 0
       L.slicer   = (pm > 0.5 and pm < 1.5)
-      L.oneshot  = (pm > 1.5)
+      L.oneshot  = (pm > 1.5) or (reaper.gmem_read(112000 + ((i - 1) * 3 + ((L.part or 1) - 1)) * 20 + 7) or 0) > 0.5   -- 30 nov. : One-Shot aussi en Slicer
       L.link     = (reaper.gmem_read(base + 9) or 0) > 0.5
       L.auto     = (reaper.gmem_read(base + 43) or 0) > 0.5
       L.speed    = reaper.gmem_read(base + 3) or L.speed or 1
