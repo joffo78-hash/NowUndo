@@ -37,8 +37,14 @@ if var == 'pitch': m.v_pitch = 5.0; m.sec_slider()
 if var == 'd': m.v_pitch = 5.0; m.v_dub_raw = 1.0; m.v_slider68 = 1.0; m.sec_slider()
 if var == 'link': m.v_pitch = 5.0; m.v_link_on = 1.0; m.sec_slider()
 if var == 'speed': m.v_speed = 2.0; m.sec_slider()
-if var == 'slicer': cmd(6); step(2)
 if var == 'rev': cmd(4); step(2)
+if var.startswith('sl'):
+    if 'grid' in var: m.v_src_auto = 0.0; m.v_slicer_src = 1.0
+    if 'steps' in var: m.v_slicer_mode = 1.0
+    if 'sd' in var: m.v_slc_dens = 50.0
+    if 'rd' in var: m.v_dens_occ = 50.0
+    if 'pitch' in var: m.v_pitch = 5.0
+    m.sec_slider(); cmd(6); step(2)
 step(secs(0.6))
 def snap():
     base = int(m.v_left_buf); return [A.M[base + k] for k in range(L)]

@@ -400,7 +400,7 @@ sl_pan_amt = 0; sl_pan_k = 1 - exp(-1 / (srate * 0.004)); slice_hold = 0;
 // ===== V3.20 : REC DENSITY aleatoire (fragments de longueurs variees, alternance rec / silence) =====
 dens_seg = 0; dens_T = 0; dens_Ton = 0; dens_next_on = 1; dens_first = 1; dens_minlen = max(16, floor(srate * 0.03));
 // ===== V3.20 : AUTO-REPLACE par comparaison de niveau entree / boucle =====
-ar_in = 0; ar_lp = 0; ar_cnt = 0; rp_tail_on = 0; ar_att = 1 - exp(-1 / (srate * 0.0005)); ar_rel = 1 - exp(-1 / (srate * 0.04));
+ar_in = 0; ar_lp = 0; ar_cnt = 0; rp_tail_on = 0; ar_nopen = 0; ar_olvl = 0; ar_att = 1 - exp(-1 / (srate * 0.0005)); ar_rel = 1 - exp(-1 / (srate * 0.04));
 ar_hold = floor(srate * 0.03); ar_up = 1.0 / (srate * 0.003); ar_dn = 1.0 / (srate * 0.025);
 // ===================== V3.21 : CLOUD v2 =====================
 // Inspire des granulateurs de reference (Mutable Instruments Clouds / Beads, Granulator II, C. Roads "Microsound") :
@@ -3320,7 +3320,7 @@ state_target != last_state_target ? (
     state == 4 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(4, 0) : ( push_new_history_state(); state = 4; ); dub_pan = (rand(2.0) - 1.0); );
     (state != 4 && state != 8) ? state_target = 2;
   ) : state_target == 5 ? (
-    state == 5 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(5, 0) : ( push_new_history_state(); state = 5; ); dub_pan = (rand(2.0) - 1.0); );
+    state == 5 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(5, 0) : ( push_new_history_state(); state = 5; ar_nopen = 0; ar_olvl = 0; ); dub_pan = (rand(2.0) - 1.0); );
     (state != 5 && state != 8) ? state_target = 2;
   ) : state_target == 6 ? (
     state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mult_len = length; ); dub_pan = (rand(2.0) - 1.0); );
@@ -3725,7 +3725,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
         // la boucle ni de plancher de bruit (il fallait jouer de plus en plus fort). Seul le seuil Auto Thresh compte (hysteresis -3 dB, 30 ms).
         ar_in < trans_sens * 0.7 ? ( ar_cnt += 1; ar_cnt >= ar_hold ? ( auto_rep_active = 0; ar_cnt = 0; ); ) : ar_cnt = 0;
       ) : (
-        ar_in >= trans_sens ? ( auto_rep_active = 1; ar_cnt = 0; dub_pan = rand(2.0) - 1.0; );
+        ar_in >= trans_sens ? ( auto_rep_active = 1; ar_cnt = 0; dub_pan = rand(2.0) - 1.0; ar_nopen += 1; ar_olvl = ar_in; );   // 30 nov. : diagnostic (bandeau)
       );
       dub_gran && wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); rw_on = 0; );
       replace_fade = auto_rep_active ? min(1.0, replace_fade + ar_up) : max(0, replace_fade - ar_dn);
@@ -3878,6 +3878,8 @@ mouse_click && mouse_x >= pf_x && mouse_x < pf_x + pf_w && mouse_y >= 4 && mouse
 sname = "STOP"; state == 1 ? sname = "REC"; state == 2 ? sname = "PLAY"; state == 3 ? sname = dub_gran ? "DUB-G" : "DUB"; state == 4 ? sname = dub_gran ? "REPL-G" : "REPLACE"; state == 5 ? sname = dub_gran ? "A-REP-G" : "AUTO-REP"; state == 6 ? sname = "MULTIPLY"; state == 7 ? sname = ((qs_wait && !auto_on) ? "WAIT SYNC" : "WAIT"); state == 8 ? sname = "WAIT SYNC";
 len_show = state == 1 || state == 8 ? pos / srate : length / srate; cycles = base_loop_length > 0 ? floor(length / base_loop_length + 0.5) : 1;
 sprintf(#hdr_info, "%.2f / %.0f s   |   x%d   |   %d slices   |   %d undo layers", len_show, buf_len / srate, cycles, trans_count, history_count);
+// 30 nov. : AUTO-REPLACE = diagnostic de la porte (combien de fois elle s'est ouverte, a quel niveau d'entree, seuil)
+state == 5 ? sprintf(#hdr_info, "entree %.0f dB  |  seuil %.0f dB  |  ouvert %dx (%.0f dB)", 20 * log10(max(ar_in, 0.00001)), 20 * log10(trans_sens), ar_nopen, ar_nopen > 0 ? 20 * log10(max(ar_olvl, 0.00001)) : -100);
 gfx_measurestr(#hdr_info, tw, th); gfx_measurestr(sname, sw, sh); hx = 748 - tw - 22 - sw;
 
 // --- Menu déroulant Looper ID ---
