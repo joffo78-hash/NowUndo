@@ -24,14 +24,14 @@
 --   regle sa frequence (fraction 1/2 .. 1/64, Free) et l'ENCODEUR 7 son Dry/Wet, quelle que soit la page
 -- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
 --   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
--- Clavier : joue l'instrument choisi (piste 25 armee avec monitoring ; slot n du container actif, les autres bypasses).
+-- Clavier : joue l'instrument de l'entree selectionnee (piste « Clavier » creee par le Launchpad, menu CLAV).
 
 local GMEM, VL_SEC, DASH_BASE = "nowundo_sync", "nowundo_vl", 6000
 local CFG = {
   port = "sl mkii",                 -- nom du port (minuscules, recherche partielle)
   looper_track = 11,                -- piste du looper 1 (loopers 11..18)
   input_track = 2,                  -- piste de l'entree 1 (entrees 2..9)
-  instr_first = 25, instr_last = 40, -- 30 nov. : pistes d'instruments (une par instrument, tap NU_MidiTap pose par le Launchpad)
+  in_first = 2,                      -- 30 nov. (soir) : 1re piste d'entree (instruments dans les entrees 2-9)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
   cc_x = 0x44, cc_y = 0x45, cc_inst = 0x57, cc_br = 0x55,
@@ -269,32 +269,32 @@ local function fx_cell(enc, first)   -- encodeur 1..8 -> slot, numero de paramet
 end
 
 ----------------------------------------------------------------------------------------------------------------
--- 30 nov. (soir) : UNE PISTE PAR INSTRUMENT (pistes CFG.instr_first..instr_last) : les pistes qui ont un tap NU_MidiTap (pose
--- par le Launchpad) sont les instruments 1, 2, 3... ; instrument choisi = gmem 130996 (seul lui recoit le clavier, canal
--- indifferent), comme le rush "instru n".
+-- 30 nov. (soir) : INSTRUMENTS DANS LES ENTREES 2-9 : les entrees qui ont un tap NU_MidiTap (pose par le Launchpad) sont les
+-- instruments ; le clavier joue l'entree SELECTIONNEE (gmem 6062) : choisir un instrument = selectionner son entree (selin_k).
 ----------------------------------------------------------------------------------------------------------------
 local INS = { t = -1, L = {}, k = 0, cur = 0 }
 local function ins_read(force)
   local now = reaper.time_precise()
   if not force and now - INS.t < 0.3 then return INS end
   INS.t, INS.L = now, {}
-  for ti = CFG.instr_first, CFG.instr_last do
-    local tr = reaper.GetTrack(0, ti - 1)
+  local sel = math.floor((reaper.gmem_read(6062) or 0) + 0.5)
+  INS.cur = 0
+  for k = 1, 8 do
+    local tr = reaper.GetTrack(0, CFG.in_first + k - 2)
     if tr then
       for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
         local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
         nm = (nm or ""):lower()
         if nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true) then
           local _, tn = reaper.GetTrackName(tr)
-          INS.L[#INS.L + 1] = { tr = tr, name = tn }
+          INS.L[#INS.L + 1] = { tr = tr, name = tn, k = k }
+          if k == sel then INS.cur = #INS.L end
           break
         end
       end
     end
   end
   INS.k = #INS.L
-  INS.cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5)
-  if INS.cur < 1 or INS.cur > INS.k then INS.cur = 0 end
   SL.inst = INS.cur
   return INS
 end
@@ -303,17 +303,25 @@ local function tname(tr)
   local _, n = reaper.GetTrackName(tr)
   return n
 end
-local function ins_name(i)                    -- nom de la piste de l'instrument i
+local function ins_name(i)                    -- nom de l'instrument i (position dans la liste)
   local I = ins_read()
   if not i or i < 1 or i > I.k then return "-" end
-  return I.L[i].name
+  return "IN" .. I.L[i].k .. " " .. I.L[i].name
 end
-local function pick_instrument(n)
+local function pick_instrument(n, direct)     -- n = position dans la liste (suivant / precedent) ; direct = IN n
   local I = ins_read(true)
-  if I.k < 1 then SL.popup("Aucun instrument", "pistes " .. CFG.instr_first .. "-" .. CFG.instr_last) return end
+  local function q(name)
+    local x = reaper.GetExtState("NowUndo_VLcmd", "q")
+    reaper.SetExtState("NowUndo_VLcmd", "q", x .. string.format("%s\t%.3f\n", name, reaper.time_precise()), false)
+  end
+  if direct then
+    q("selin_" .. n)
+    for i, it in ipairs(I.L) do if it.k == n then SL.popup("Instrument " .. i .. "/" .. I.k, ins_name(i)) return end end
+    SL.popup("IN" .. n, "pas d'instrument sur cette entree") return
+  end
+  if I.k < 1 then SL.popup("Aucun instrument", "pas d'instrument dans les entrees") return end
   n = ((n - 1) % I.k) + 1
-  reaper.gmem_write(130996, n)
-  ins_read(true)
+  q("selin_" .. I.L[n].k)
   SL.popup("Instrument " .. n .. "/" .. I.k, ins_name(n))
 end
 
@@ -493,7 +501,7 @@ end
 local function select_btn(n, down)
   if not down then return end
   if SL.shift then SL.page = n; SL.popup(status_txt(), "Page " .. n .. " : " .. PAGES[n][1]) return end
-  if SL.inst_held then SL.inst_used = true; pick_instrument(n) return end
+  if SL.inst_held then SL.inst_used = true; pick_instrument(n, true) return end
   vl_cmd("sel_" .. n)
 end
 local function xy(axis, d2)   -- axis 1 = X, 2 = Y ; valeur absolue 0..127
@@ -610,7 +618,7 @@ reaper.gmem_attach(GMEM)
 SL.lastseq = reaper.MIDI_GetRecentInputEvent(0) or 0
 sx("\x01\x01")                                         -- ecran en ligne
 for e = 0, 7 do cc(CFG.cc_ringmode + e, 0x00) end     -- anneaux en bande continue
-ins_read(true)   -- instrument de depart = celui choisi (gmem 130996)
+ins_read(true)   -- instrument de depart = entree selectionnee (gmem 6062)
 SL.popup("Dripsody SL25", "Shift = bouton 8 du transport")
 
 local function loop()

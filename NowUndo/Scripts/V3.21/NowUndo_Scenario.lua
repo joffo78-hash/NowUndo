@@ -164,7 +164,40 @@ H.oneshot = function(v)   -- 30 nov. : One-Shot ne relance JAMAIS la boucle (seu
   end } }
 end
 H.br       = tog(33, function(F) return F.br end)
-H.midi     = tog(46, function(F) return F.midi end)   -- 30 nov. : MIDI Rec du looper (notes de l'instrument via NU_MidiTap)
+H.midi     = function() return nil, "midi = mode d'une ENTREE : in3 midi / in3 audio (in midi = entree selectionnee)" end
+-- 30 nov. (soir) : instruments dans les entrees. Ligne entiere : in3 midi | in3 audio | in midi [off] | in3 ch 5 (canal de jeu,
+-- ch 0 = canal d'origine) | clav2 in4 (le clavier 2 joue toujours IN4) | clav2 sel (il suit la selection) | clavier [inst|loop].
+-- Renvoie le nom de commande du Launchpad, ou nil + erreur, ou false (pas concerne).
+function H._inm(a, tm)
+  local k, w, x = a:match("^in(%d*)%s+(%a+)%s*(%a*)$")
+  if k and (w == "midi" or w == "audio") then
+    k = tonumber(k) or 0
+    if k > 8 then return nil, "entree " .. k .. " inexistante (in1..in8)" end
+    local on = (w == "midi")
+    if x ~= "" then if onoff(x) == nil then return nil, "in3 midi, in3 midi off, in3 audio attendu" end on = (onoff(x) == on) end
+    local md = tm and "tog" or (on and "midi" or "audio")
+    if H._omode then md = (md == "tog") and "tog" or (on and "audio" or "midi") end
+    return string.format("inmode_%d_%s", k, md)
+  end
+  local ck, cc = a:match("^in(%d*)%s+ch%s+(%d+)$")
+  if cc then
+    if tonumber(cc) > 16 or (tonumber(ck) or 0) > 8 then return nil, "in3 ch 5 attendu (canal 1..16, 0 = d'origine)" end
+    return string.format("inch_%d_%d", tonumber(ck) or 0, tonumber(cc))
+  end
+  local kn, kt = a:match("^clav%s*(%d+)%s+(%w+)$")
+  if kn then
+    local ti = kt == "sel" and 0 or tonumber(kt:match("^in(%d)$") or "")
+    if not ti or ti > 8 or tonumber(kn) < 1 or tonumber(kn) > 15 then return nil, "clav2 in4 ou clav2 sel attendu" end
+    return string.format("clav_%d_%d", tonumber(kn), ti)
+  end
+  local cw = a:match("^clavier%s*(%a*)$")
+  if cw then
+    if cw == "" then return "clavier_" .. (tm and "tog" or "tog") end
+    if cw == "inst" or cw == "loop" then return "clavier_" .. cw end
+    return nil, "clavier, clavier inst ou clavier loop attendu"
+  end
+  return false
+end
 H.mute     = tog(37, function(F) return F.mute end)   -- V3.25 : mute du looper (sans couper la piste)
 do   -- V3.27 : mode d'overdub  a = A (compense, "bande")  |  d = D (brut, transforme comme la boucle) ; "d off" = A
   local function dubm(raw)
@@ -509,7 +542,11 @@ local function compile(text, forced, toggle, gate_off)
     local fxs, fxa, fxm = act:lower():match("^(.-)%s*%f[%a]from%s+aux%s*(%d)%s*(%a*)$")   -- 26 nov. : l3 from aux2 = aux2 -> looper 3
     local inw = act:lower():match("^inputs%s*(%a*)$")   -- 27 nov. : inputs [on|off] = rangee du haut du Launchpad en mode ENTREES
     local isw = act:lower():match("^instru%s+(%w+)$")   -- 30 nov. : instru 3 (slot 3 du container de la piste instrument) | instru next | instru prev
-    if act:lower():match("^instru%f[%A]") then
+    local imq, ime = H._inm(act:lower(), tmode)
+    if imq ~= false then
+      if not imq then errs[#errs + 1] = "[" .. act .. "] " .. ime
+      elseif not H._omode or imq:match("^inmode") then items[#items + 1] = { glob = "go", qname = imq } end
+    elseif act:lower():match("^instru%f[%A]") then
       if not isw or not (isw == "next" or isw == "prev" or (tonumber(isw) and tonumber(isw) >= 1 and math.floor(tonumber(isw)) == tonumber(isw))) then
         errs[#errs + 1] = "[" .. act .. "] instru 3, instru next, instru prev attendu"
       elseif not H._omode then items[#items + 1] = { glob = "go", qname = "instru_" .. isw } end
@@ -1128,8 +1165,12 @@ local HELP = {
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
-  { "midi", "MIDI Rec du looper : enregistre les notes de l'instrument (NU_MidiTap) et les rejoue ; midi off" },
-  { "instru", "instrument : instru 3 = le clavier joue l'instrument 3 (3e piste d'instrument) ; instru next / instru prev" },
+  { "midi", "mode d'une entree : in3 midi = les loopers routes enregistrent les NOTES de IN3 (in3 audio = son audio) ; in midi = entree selectionnee" },
+  { "audio", "in3 audio = IN3 repasse en audio (bounce : les loopers figent ce qu'ils jouaient en audio)" },
+  { "ch", "in3 ch 5 = canal de jeu de IN3 (claviers mis sur le canal 5 ; ch 0 = canal d'origine)" },
+  { "clav", "clav2 in4 = le clavier 2 joue toujours IN4 ; clav2 sel = il joue l'entree selectionnee" },
+  { "clavier", "clavier = bascule claviers -> instruments / loopers ; clavier inst | clavier loop" },
+  { "instru", "instru 3 = selectionner IN3 (le clavier joue son instrument) ; instru next / instru prev" },
   { "sdens rdens", "slice density (0..100 : % de slices jouees) | rec density (0..100 : % enregistre ; en slicer = slices enregistrees). ex : l1 sdens 50, rdens 25" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
@@ -2122,7 +2163,7 @@ ED.CATS = {
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
   { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto" } },
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
-  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "midi", "a", "d" } },
+  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "a", "d" } },
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },

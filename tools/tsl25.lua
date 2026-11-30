@@ -5,8 +5,8 @@ local deferred
 local function gw(a, v) G[a] = v end
 for i = 1, 8 do G[1000 + (i-1)*600] = 1; G[130 + i - 1] = T; G[1000+(i-1)*600+2] = 2; G[1000+(i-1)*600+22] = 1; G[1000+(i-1)*600+46]=48000; G[1000+(i-1)*600+45]=48000 end
 for i = 1, 30 do TR[i] = { arm = 0, mon = 0, name = "T" .. i } end
-G[130996] = 1   -- pistes 25..29 = 5 instruments (un tap chacune), instrument 1 choisi
-local function on(i) return G[130996] == i end
+G[6062] = 1   -- entrees IN1..IN5 (pistes 2..6) = 5 instruments (un tap chacune), IN1 selectionnee
+local function on(i) return G[6062] == i end
 reaper = {
   time_precise = function() return T end,
   gmem_attach = function() end, gmem_read = function(a) return G[a] or 0 end, gmem_write = gw,
@@ -20,7 +20,7 @@ reaper = {
   defer = function(f) deferred = f end, atexit = function() end,
   CountTracks = function() return 30 end, GetTrack = function(_, i) return TR[i + 1] end,
   TrackFX_GetInstrument = function(tr) return tr.inst end,
-  TrackFX_GetCount = function(tr) for i = 25, 29 do if tr == TR[i] then return 1 end end return 0 end,
+  TrackFX_GetCount = function(tr) for i = 2, 6 do if tr == TR[i] then return 1 end end return 0 end,
   TrackFX_GetNamedConfigParm = function() return false, "" end,
   TrackFX_GetFXName = function(tr, a) return true, "JS: Dripsody MIDI Tap (notes...)" end,
   GetTrackName = function(tr) return true, tr.name end,
@@ -30,7 +30,10 @@ reaper = {
 }
 local function send(a, b, c) SEQ = SEQ + 1; EV[#EV + 1] = { SEQ, string.char(a, b, c) } end
 dofile("NowUndo/Scripts/V3.21/NowUndo_SL25.lua")
-local function tick() T = T + 0.03; for i = 1, 8 do G[130+i-1] = T end; deferred() end
+local function tick() T = T + 0.03; for i = 1, 8 do G[130+i-1] = T end; deferred()
+  -- faux Launchpad : selin_k = entree k selectionnee (gmem 6062)
+  local q = ES["NowUndo_VLcmd/q"] or ""; local last; for k in q:gmatch("selin_(%d+)") do last = tonumber(k) end
+  if last then G[6062] = last; ES["NowUndo_VLcmd/q"] = q:gsub("selin_%d+\t[%d%.]+\n", "") end end
 tick()
 local ok = 0
 local function check(c, m) if c then ok = ok + 1 else print("ECHEC", m) end end
@@ -65,7 +68,7 @@ send(0xB0, 0x57, 1); send(0xB0, 0x2C, 1); send(0xB0, 0x57, 0); tick()
 check(on(5), "tenu + selection 5 = instrument 5")
 send(0xB0, 0x57, 1); send(0xB0, 0x57, 0); tick()
 check(on(1), "suivant depuis le dernier = 1")
-G[130996] = 3; T = T + 1; tick()   -- un rush "instru 3" a change l'instrument
+G[6062] = 3; T = T + 1; tick()   -- un rush "instru 3" a change l'entree selectionnee
 send(0xB0, 0x57, 1); send(0xB0, 0x57, 0); tick()
 check(on(4), "suit un changement exterieur (rush) : 3 -> 4")
 -- bouton 7 = Clear du looper selectionne

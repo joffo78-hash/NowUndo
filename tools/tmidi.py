@@ -46,7 +46,8 @@ def chk(cond, txt):
 def ons(t0, t1, note=None):
     return [(round(t - t0, 3), d1) for (t, st, d1, d2, *_r) in OUT if t0 <= t < t1 and (st & 240) == 144 and d2 > 0 and (note is None or d1 == note)]
 
-cmd(46, 1); chk(m.v_mx_on == 1, 'commande 46 = MIDI Rec ON')
+GM[6011] = 7; GM[6061] = 0; GM[129901] = 1; GM[129902] = 1; GM[129903] = 1   # entrees 1-3 routees vers L1, en mode MIDI
+step(1); chk(m.v_mx_live == 1, 'entrees en mode MIDI routees = MIDI enregistre')
 secs(0.1)
 cmd(1); t_rec = now()                  # REC
 secs(0.5); tc = now() - t_rec; note(60, 0.2); secs(0.5); te = now() - t_rec; note(64, 0.3); secs(0.5 - 0.3)

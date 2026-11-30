@@ -14,7 +14,8 @@ def load(jsfx, tag):
                                                     ("cl_mem = 120000500;", "cl_mem = 11700000;"),
                                                     ("frz_l = 120100000; frz_max = 3600000;", "frz_l = 11800000; frz_max = 1000000;"),
                                                     ("sq_l = 127400000; sq_sz = 262144;", "sq_l = 13850000; sq_sz = 65536;"),
-                                                    ("mx_base = 127300000;", "mx_base = 11735000;")])
+                                                    ("mx_base = 127300000;", "mx_base = 11735000;"),
+                                                    ("bo_mem = 92000000;", "bo_mem = 9200000;")])
     fn = '%s/_gen_%s.py' % (HERE, tag)
     open(fn, 'w').write(code)
     spec = importlib.util.spec_from_file_location('gen_' + tag, fn)

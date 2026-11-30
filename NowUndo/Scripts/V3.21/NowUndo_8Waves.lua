@@ -233,6 +233,13 @@ function VIS.inputs(x, y, w, h, now_t)
       if mute then rect(mx0, line1, mw, fs + 4, .18, .36, 1, 1, 1) else rect(mx0, line1, mw, fs + 4, .12, .40, .20, 1, 1) end
       text(mx0 + 5, line1 + 3, ms, fs - 1, 1, 1, 1, true)
       I.cards[#I.cards + 1] = { k = k, kind = "inmute", x = mx0, y = line1, w = mw, h = fs + 4 }
+      -- 30 nov. (soir) : mode AUDIO / MIDI de l'entree (ce qui entre dans les loopers) ; clic = bascule
+      local midi = read(129900 + k, 0) > .5
+      local ml = midi and "MIDI" or "AUDIO"; local mlw = gfx.measurestr(ml) + 10
+      mx0 = mx0 - mlw - 4
+      if midi then rect(mx0, line1, mlw, fs + 4, .95, .55, .15, 1, 1) else rect(mx0, line1, mlw, fs + 4, .10, .22, .14, 1, 1); rect(mx0, line1, mlw, fs + 4, .30, .55, .36, 1, 0) end
+      text(mx0 + 5, line1 + 3, ml, fs - 1, midi and .10 or .80, midi and .06 or .92, midi and .02 or .82, true)
+      I.cards[#I.cards + 1] = { k = k, kind = "inmode", x = mx0, y = line1, w = mlw, h = fs + 4 }
       -- nom de la piste (coupe a la place restante)
       local nx = cx + 14 + lw; local room = mx0 - nx - 6
       local nm = names[k] or ""
@@ -674,6 +681,7 @@ function UI.tick(ch)
     local c = D.inp
     if c.kind == "insel" then UI.lp("selin_" .. c.k)
     elseif c.kind == "inmute" then UI.lp("inmute_" .. c.k .. "_tog")
+    elseif c.kind == "inmode" then UI.lp("inmode_" .. c.k .. "_tog")
     elseif c.kind == "infx" then UI.lp(string.format("fxin_%d_%d_tog", c.k, c.slot))
     elseif c.kind == "inaux" and not D.moved then UI.lp(string.format("aux_in_%d_%d_tog", c.k, c.a)) end
     UI.drag = nil

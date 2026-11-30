@@ -29,7 +29,7 @@ def cmd(c):
 def buf_peak():
     L = int(m.v_length); lb = int(m.v_left_buf)
     best = max(range(L), key=lambda i: abs(m.M[lb + i])); return best
-cmd(46); secs(0.1); cmd(1); secs(0.4)
+GM[6011] = 1; GM[129901] = 1; secs(0.1); cmd(1); secs(0.4)   # IN1 routee vers L1, en mode MIDI
 step(1, [(100, 144, 60, 100)], click=True); secs(0.1); step(1, [(0, 128, 60, 0)]); secs(0.8); cmd(1)
 if m.v_state == 3: cmd(1)
 pk = buf_peak(); nt = m.M[int(m.v_mx_base)]

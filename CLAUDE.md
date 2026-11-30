@@ -1249,6 +1249,39 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   (**< 3, ou < 25 % du nombre de Slices voulu**), Strict ou pas (`an_ag`). Trans / Grid choisis à la main : inchangés. Test `tools/tslcauto.py`
   (avant : note tenue = 0 slice, 2 attaques = 3 slices en transitoires ; après : grille ; batterie = toujours transitoires).
 
+## 30 nov. (nuit) : INSTRUMENTS DANS LES ENTREES 2-9 + BOUNCE (decide par l'utilisateur, non teste dans REAPER)
+
+- **Remplace « une piste par instrument » (25-40)** : les instruments vont dans les **entrees** (pistes 2-9). Le Launchpad (`VL.instr_tick`, 2 s)
+  pose le tap `NU_MidiTap` juste avant l'instrument de chaque entree (slider1 = **n de l'entree**). Les pistes d'entree ne sont jamais (des)armees.
+- **Mode AUDIO / MIDI par entree** (projet `Dripsody_In/mode`, gmem **129900+n** = 1 en MIDI ; `VL.set_in_mode`, commande `inmode_<k>_<midi|audio|tog>`,
+  k = 0 = entree selectionnee ; 8Waves : pastille AUDIO / MIDI dans la carte de l'entree ; rush `in3 midi` / `in3 audio` / `in midi [off]`) : la matrice
+  d'affectation habituelle decide quels loopers recoivent l'entree ; en MIDI ils enregistrent ses **notes** (looper : entree routee = masque gmem `6011+looper`,
+  `mx_live` remplace l'ancien bouton M / `mx_on` / commande 46, le M du JSFX n'est plus qu'un temoin) et son **audio part sur les canaux 5/6** du looper
+  (`VL.in_apply_chan` : `I_DSTCHAN` 4 + piste du looper a 6 canaux ; le JSFX lit `spl4/spl5` pour le bounce puis les met a 0 : pas entendu en double).
+  Le son de l'instrument sort toujours par la piste d'entree, quel que soit le mode. **Canal de jeu** par entree (`Dripsody_In/ch`, gmem 129940+n, `inch_<k>_<c>`,
+  rush `in3 ch 5`) : les notes des claviers sont mises sur ce canal (multitimbral dans une entree).
+- **Claviers** (bouton **CLAV** de la fenetre du Launchpad, a gauche de IN / OUT ; global `nowundo_vl/clavs` = lignes `nom\tcible`) : un clavier coche = une piste
+  « Clavier n - nom » **en fin de projet** (P_EXT `dripsody_clav`, entree MIDI = ce port, armee en monitoring, pas de sortie, `NU_Clavier.jsfx` = tout son MIDI sur le
+  **bus n**, envois MIDI seuls vers les 8 entrees). Le tap ne laisse passer un clavier que s'il vise cette entree : gmem **129910+n** = 0 → **entree selectionnee**
+  (gmem 6062), k → toujours IN k (`clav_<n>_<k>`, rush `clav2 in4` / `clav2 sel`), -1 = pas de clavier n. Le MIDI qui arrive par l'entree de la piste elle-meme
+  (bus 0) passe toujours. Un clavier qui ne vise plus une entree y relache ses notes. `nowundo_vl/clav_loop` = 1 (`clavier_<inst|loop|tog>`, rush `clavier`) :
+  pistes Clavier desarmees (claviers pour les loopers). Gmem **129930** = 1 si un clavier coche est aussi l'entree MIDI d'une piste de looper (les loopers
+  ignorent alors leur clavier : pas de transposition / sampler). `instru 3` = selectionner IN3 ; SL25 (bouton INSTRUMENT) = `selin_k`.
+- **Tap** : publie (gmem 130000, 6 champs, instrument = n de l'entree), battement **129900** (avant 130995, qui etait DANS l'anneau 130001..133072, comme
+  130996 : bug corrige). `ext_midi_bus` : sortie sur le bus 0.
+- **BOUNCE (option C)** dans le JSFX (`bo_*`) : tant qu'une entree MIDI est routee et que la boucle a des notes, le looper enregistre en continu ce qu'on
+  entend (wet avant Mix / Mute / Out Vol + canaux 5/6 / gain de sortie), un cycle par tampon (**3 tampons** a partir de **92 000 000**, `bo_cap` = single_buf_len ;
+  banc : 9 200 000), index = instant du cycle (`bo_geom` = calcul du DROP : `dr_tau`, Slicer sur l'horloge ; pas en ping-pong). Une entree routee qui passe de
+  MIDI a AUDIO (`mx_sw`) : dernier cycle complet **sans note jouee en direct non enregistree** (`bo_dt`), sinon le dernier ; recopie par morceaux de 262 144 dans
+  la couche d'historique suivante, raccord fondu 10 ms avec le debut du cycle d'apres, bascule (`bo_install`, comme `dr_install` mais Mix / Out Vol / Mute gardes) :
+  boucle a plat (vitesse, pitch, reverse, Slicer, Cloud, BR, Stereo, Fade remis a zero), **plus de notes dans cette couche, UNDO = version MIDI**. Pas encore
+  de cycle complet = rien (le MIDI continue). Limite : le bounce fige **tout** ce que joue le looper (une 2e entree encore en MIDI sur ce looper est figee aussi).
+  Bandeau du JSFX : « bounce pret / 1er cycle / en cours ».
+- Tests : `tools/tbounce.py . v327.jsfx [rev|live]` (son identique apres la bascule, note jouee en direct exclue, undo), `tools/tmidi.py` (19), `tools/tmidi_al.py`,
+  `tools/tinstr.lua` (28), `tools/tinm_rush.lua`, `tools/tsl25.lua` (23), `tools/t8waves_inputs.lua`. **A verifier dans REAPER** : `midi_bus` conserve par les envois
+  (I_MIDIFLAGS 0 = bus d'origine), pose du tap / de NU_Clavier par nom, canaux 5/6, latence d'un instrument logiciel (compensation pensee pour l'aller-retour audio).
+- Constate au banc : le rejeu MIDI place les fins de note a ±1 bloc d'un tour a l'autre (a regarder si c'est audible).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :

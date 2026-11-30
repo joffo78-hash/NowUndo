@@ -519,7 +519,6 @@ VL.config = {
   unrouted_mode = "parent",        -- "parent" : coupe l'envoi au parent (B_MAINSEND) | "mute" : mute de piste (B_MUTE)
   follow_aux_sends = true,         -- les sources d'un looper suivent ses sends vers les pistes d'effets auxiliaires
   aux_auto = false,                              -- 27 nov. : sends aux 100 % manuels (true = ancien suivi automatique)
-  instr_first = 25, instr_last = 40,   -- 30 nov. : pistes d'instruments (une par instrument ; tap pose tout seul ; rush instru 3)
   aux_track_first = 21, aux_track_count = 4,   -- pistes d'effets auxiliaires : numeros REAPER 21 a 24 (27 nov. : 4 aux)
   aux_follow_chain = true,         -- inclut les sources qui atteignent le looper via des routes looper -> looper
   sync_fx_patterns = { "master sync", "master_synchro", "central timebase" },   -- nom du JSFX Master Sync (minuscules)
@@ -758,26 +757,233 @@ VL.AUX.KEY = "P_EXT:nowundo_aux_own"
 VL.AUX.FADE = 0.06
 
 function LPF.aux_count() return math.max(0, math.min(8, VL.config.aux_track_count or 4)) end
--- 30 nov. (soir, decide par l'utilisateur) : UNE PISTE PAR INSTRUMENT. Pistes instr_first..instr_last (25..40) : chaque piste qui a
--- un instrument recoit automatiquement un tap NU_MidiTap juste AVANT l'instrument (apres un arpegiateur eventuel) ; les taps sont
--- numerotes 1, 2, 3... dans l'ordre des pistes (slider1 du tap). Ces pistes sont armees en monitoring (jamais desarmees).
--- "instru 3" / bouton INSTRUMENT du SL25 = gmem 130996 = 3 : seul l'instrument 3 recoit le clavier (canal indifferent) ; les boucles
--- MIDI rejouent toujours sur l'instrument qui les a jouees. instru next / prev = suivant / precedent.
+-- 30 nov. (soir, decide par l'utilisateur) : INSTRUMENTS DANS LES ENTREES 2-9 (remplace les pistes d'instruments 25-40).
+-- * Chaque entree qui a un instrument recoit un tap NU_MidiTap juste AVANT l'instrument (apres un arpegiateur) ; slider1 = n
+--   de l'entree. Mode de l'entree AUDIO / MIDI (projet : Dripsody_In/mode, gmem 129900+n = 1 en MIDI) : en MIDI les loopers
+--   routes enregistrent ses NOTES, son audio part sur les canaux 5/6 du looper (bounce), plus sur 1/2.
+-- * Canal de jeu de l'entree (Dripsody_In/ch, gmem 129940+n, 0 = canal d'origine).
+-- * CLAVIERS : chaque clavier coche (menu CLAV, global : nowundo_vl/clavs = lignes "nom\tcible") a sa piste « Clavier »
+--   en fin de projet (NU_Clavier = bus n) qui envoie son MIDI aux 8 entrees. Cible (gmem 129910+n) : 0 = entree selectionnee,
+--   k = toujours IN k. nowundo_vl/clav_loop = 1 : les claviers vont aux LOOPERS (pistes Clavier desarmees) ; sinon gmem
+--   129930 = 1 si un clavier coche est aussi l'entree MIDI d'une piste de looper (pas de transposition / sampler des loopers).
+VL.IN = VL.IN or { t = 0 }
 function VL.instr_is_tap(tr, fx)
   local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
   nm = (nm or ""):lower()
   return nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true)
 end
-function VL.instr_list()                                   -- { {tr, fx (tap), name}, ... } dans l'ordre des pistes
+function VL.inm_load()
+  local function rd(key)
+    local t = {}
+    local _, v = reaper.GetProjExtState(0, "Dripsody_In", key)
+    local k = 0
+    for x in (v or ""):gmatch("[^,]+") do k = k + 1; t[k] = tonumber(x) or 0 end
+    for i = 1, NIN do t[i] = t[i] or 0 end
+    return t
+  end
+  VL.IN.mode, VL.IN.ch = rd("mode"), rd("ch")
+  VL.IN.proj = reaper.EnumProjects and reaper.EnumProjects(-1, "") or 0
+end
+function VL.inm_save()
+  reaper.SetProjExtState(0, "Dripsody_In", "mode", table.concat(VL.IN.mode, ",", 1, NIN))
+  reaper.SetProjExtState(0, "Dripsody_In", "ch", table.concat(VL.IN.ch, ",", 1, NIN))
+end
+function VL.in_cur()                          -- relit si on a change de projet
+  local p = reaper.EnumProjects and reaper.EnumProjects(-1, "") or 0
+  if not VL.IN.mode or VL.IN.proj ~= p then VL.inm_load() end
+  return VL.IN
+end
+function VL.in_is_midi(k) return (VL.in_cur().mode[k] or 0) == 1 end
+-- claviers coches : { {name, tgt}, ... } (ordre = numero du clavier = bus)
+function VL.clav_list()
   local L = {}
-  local a, b = VL.config.instr_first or 25, VL.config.instr_last or 40
-  for ti = a, b do
-    local tr = reaper.GetTrack(0, ti - 1)
+  for line in (reaper.GetExtState("nowundo_vl", "clavs") or ""):gmatch("[^\n]+") do
+    local nm, tg = line:match("^(.-)\t(%-?%d+)$")
+    if nm and nm ~= "" and #L < 15 then L[#L + 1] = { name = nm, tgt = tonumber(tg) or 0 } end
+  end
+  return L
+end
+function VL.clav_save(L)
+  local o = {}
+  for i, c in ipairs(L) do o[i] = c.name .. "\t" .. math.floor(c.tgt or 0) end
+  reaper.SetExtState("nowundo_vl", "clavs", table.concat(o, "\n"), true)
+end
+function VL.clav_loop() return reaper.GetExtState("nowundo_vl", "clav_loop") == "1" end
+function VL.in_publish()
+  if VL.mirror_mode or not (reaper.gmem_attach and reaper.gmem_write) then return end
+  local I = VL.in_cur()
+  reaper.gmem_attach(GMEM_NAME)
+  for k = 1, NIN do reaper.gmem_write(129900 + k, I.mode[k] == 1 and 1 or 0); reaper.gmem_write(129940 + k, I.ch[k] or 0) end
+  local L = VL.clav_list()
+  for n = 1, 15 do reaper.gmem_write(129910 + n, L[n] and L[n].tgt or -1) end   -- -1 = pas de clavier n : ne joue rien
+  reaper.gmem_write(129930, VL.IN.kbshare and 1 or 0)
+end
+-- canaux d'arrivee des envois entree k -> loopers : MIDI = 5/6 (bounce), AUDIO = 1/2
+function VL.in_apply_chan(k)
+  if VL.mirror_mode or rawget(_G, "VL_TEST_NOTRACK") then return end
+  local tracks = VL.resolve_tracks(false)
+  local src = tracks.inputs[k]
+  if not src then return end
+  local want = VL.in_is_midi(k) and 4 or 0
+  for i = 1, NLOOP do
+    local dst = tracks.loopers[i]
+    local idx = dst and LPF.find_send(src, dst)
+    if idx then
+      if want == 4 and (reaper.GetMediaTrackInfo_Value(dst, "I_NCHAN") or 2) < 6 then reaper.SetMediaTrackInfo_Value(dst, "I_NCHAN", 6) end
+      if math.floor(reaper.GetTrackSendInfo_Value(src, 0, idx, "I_DSTCHAN") or 0) ~= want then
+        reaper.SetTrackSendInfo_Value(src, 0, idx, "I_DSTCHAN", want)
+      end
+    end
+  end
+end
+function VL.in_apply_all() for k = 1, NIN do VL.in_apply_chan(k) end end
+-- k = 0 : entree selectionnee ; how = midi | audio | tog
+function VL.set_in_mode(k, how)
+  if k == 0 then k = VL.sel_in() end
+  if not (k and k >= 1 and k <= NIN) then return end
+  local I = VL.in_cur()
+  local v = (how == "midi" and 1) or (how == "audio" and 0) or ((I.mode[k] == 1) and 0 or 1)
+  if I.mode[k] == v then return end
+  I.mode[k] = v
+  VL.inm_save(); VL.in_apply_chan(k); VL.in_publish()
+  log("info", "IN%d en mode %s", k, v == 1 and "MIDI" or "AUDIO")
+end
+function VL.set_in_ch(k, c)
+  if k == 0 then k = VL.sel_in() end
+  if not (k and k >= 1 and k <= NIN) then return end
+  local I = VL.in_cur()
+  I.ch[k] = math.max(0, math.min(16, math.floor(tonumber(c) or 0)))
+  VL.inm_save(); VL.in_publish()
+end
+-- cible d'un clavier (n = numero dans la liste) : 0 = entree selectionnee, k = toujours IN k
+function VL.clav_target(n, k)
+  local L = VL.clav_list()
+  if not L[n] then return end
+  L[n].tgt = math.max(0, math.min(NIN, math.floor(tonumber(k) or 0)))
+  VL.clav_save(L); VL.in_publish()
+end
+function VL.set_clav_loop(how)
+  local v = (how == "loop" and true) or (how == "inst" and false) or not VL.clav_loop()
+  reaper.SetExtState("nowundo_vl", "clav_loop", v and "1" or "0", true)
+  VL.IN.t = -1e9; VL.instr_tick(reaper.time_precise())
+end
+-- index d'un port MIDI d'entree par son nom (nil = absent)
+function VL.midi_in_index(name)
+  for i = 0, (reaper.GetNumMIDIInputs and reaper.GetNumMIDIInputs() or 0) - 1 do
+    local ok, nm = reaper.GetMIDIInputName(i, "")
+    if ok and nm == name then return i end
+  end
+end
+function VL.clav_track_name(tr)
+  local ok, v = reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:dripsody_clav", "", false)
+  return ok and v ~= "" and v or nil
+end
+-- pistes « Clavier » : une par clavier coche, en fin de projet (les numeros des autres pistes ne bougent pas)
+function VL.clav_tracks()
+  local L, has = VL.clav_list(), {}
+  local loopm = VL.clav_loop()
+  local tracks = VL.resolve_tracks(false)
+  for ti = reaper.CountTracks(0) - 1, 0, -1 do
+    local tr = reaper.GetTrack(0, ti)
+    local nm = VL.clav_track_name(tr)
+    if nm then
+      local n
+      for i, c in ipairs(L) do if c.name == nm then n = i end end
+      if not n or has[n] then reaper.DeleteTrack(tr) else has[n] = tr end
+    end
+  end
+  local devs = {}
+  for n, c in ipairs(L) do
+    local tr = has[n]
+    if not tr then
+      reaper.InsertTrackAtIndex(reaper.CountTracks(0), false)
+      tr = reaper.GetTrack(0, reaper.CountTracks(0) - 1)
+      reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:dripsody_clav", c.name, true)
+      reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "Clavier " .. n .. " - " .. c.name, true)
+      reaper.SetMediaTrackInfo_Value(tr, "B_MAINSEND", 0)
+      reaper.SetMediaTrackInfo_Value(tr, "I_RECMODE", 2)        -- monitoring seulement (rien n'est enregistre sur cette piste)
+    end
+    local dev = VL.midi_in_index(c.name)
+    if dev then
+      devs[dev] = true
+      local ri = 4096 + dev * 32
+      if reaper.GetMediaTrackInfo_Value(tr, "I_RECINPUT") ~= ri then reaper.SetMediaTrackInfo_Value(tr, "I_RECINPUT", ri) end
+    end
+    LPF.set_track_prop(tr, "I_RECARM", (loopm or not dev) and 0 or 1)
+    LPF.set_track_prop(tr, "I_RECMON", 1)
+    local fx
+    for f = 0, reaper.TrackFX_GetCount(tr) - 1 do
+      local _, fnm = reaper.TrackFX_GetFXName(tr, f, "")
+      if (fnm or ""):lower():find("clavier", 1, true) then fx = f end
+    end
+    if not fx then
+      for _, nm in ipairs({ "JS:NU_Clavier.jsfx", "JS:Dripsody/NowUndo/NU_Clavier.jsfx", "JS:NowUndo/NU_Clavier.jsfx", "Dripsody Clavier" }) do
+        local r = reaper.TrackFX_AddByName(tr, nm, false, -1)
+        if r and r >= 0 then fx = r break end
+      end
+    end
+    if fx and math.floor(reaper.TrackFX_GetParam(tr, fx, 0) + 0.5) ~= n then reaper.TrackFX_SetParam(tr, fx, 0, n) end
+    for k = 1, NIN do                                           -- MIDI seulement (pas d'audio), bus d'origine garde
+      local it = tracks.inputs[k]
+      if it and not LPF.find_send(tr, it) then
+        local idx = reaper.CreateTrackSend(tr, it)
+        if idx and idx >= 0 then
+          reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_SRCCHAN", -1)
+          reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS", 0)
+        end
+      end
+    end
+  end
+  -- un clavier coche qui est aussi l'entree MIDI d'une piste de looper : les loopers ne le prennent pas (transposition / sampler)
+  local share = false
+  if not loopm then
+    for i = 1, NLOOP do
+      local lt = tracks.loopers[i]
+      local ri = lt and math.floor(reaper.GetMediaTrackInfo_Value(lt, "I_RECINPUT") or 0) or 0
+      if ri & 4096 ~= 0 then
+        local d = (ri >> 5) & 63
+        if d == 63 or devs[d] then share = true end
+      end
+    end
+  end
+  VL.IN.kbshare = share
+end
+-- toutes les 2 s (pas en miroir) : taps poses / numerotes sur les entrees, envois, pistes Clavier, publication
+function VL.instr_tick(t)
+  if VL.mirror_mode or rawget(_G, "VL_TEST") and not rawget(_G, "VL_TEST_INSTR") then return end
+  if (t - (VL.IN.t or 0)) < 2 then VL.in_publish() return end
+  VL.IN.t = t
+  local tracks = VL.resolve_tracks(false)
+  for k = 1, NIN do
+    local tr = tracks.inputs[k]
+    local inst = tr and reaper.TrackFX_GetInstrument(tr) or -1
+    if tr and inst >= 0 then
+      local tap
+      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do if VL.instr_is_tap(tr, fx) then tap = fx break end end
+      if not tap then
+        for _, nm in ipairs({ "JS:NU_MidiTap.jsfx", "JS:Dripsody/NowUndo/NU_MidiTap.jsfx", "JS:NowUndo/NU_MidiTap.jsfx", "Dripsody MIDI Tap" }) do
+          local r = reaper.TrackFX_AddByName(tr, nm, false, -1000 - inst)
+          if r and r >= 0 then tap = r break end
+        end
+      end
+      if tap and math.floor(reaper.TrackFX_GetParam(tr, tap, 0) + 0.5) ~= k then reaper.TrackFX_SetParam(tr, tap, 0, k) end
+    end
+  end
+  VL.in_apply_all()
+  VL.clav_tracks()
+  VL.in_publish()
+end
+-- entrees qui ont un tap (instrument)
+function VL.instr_list()
+  local L = {}
+  local tracks = VL.resolve_tracks(false)
+  for k = 1, NIN do
+    local tr = tracks.inputs[k]
     if tr then
       for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
         if VL.instr_is_tap(tr, fx) then
           local _, tn = reaper.GetTrackName(tr)
-          L[#L + 1] = { tr = tr, fx = fx, name = tn, idx = ti }
+          L[#L + 1] = { tr = tr, fx = fx, name = tn, idx = k }
           break
         end
       end
@@ -785,42 +991,52 @@ function VL.instr_list()                                   -- { {tr, fx (tap), n
   end
   return L
 end
--- pose / numerote les taps, arme les pistes d'instruments (toutes les 2 s, pas en miroir)
-function VL.instr_tick(t)
-  if VL.mirror_mode or (t - (VL._ins_t or 0)) < 2 then return end
-  VL._ins_t = t
-  local a, b = VL.config.instr_first or 25, VL.config.instr_last or 40
-  for ti = a, b do
-    local tr = reaper.GetTrack(0, ti - 1)
-    local inst = tr and reaper.TrackFX_GetInstrument(tr) or -1
-    if tr and inst >= 0 then
-      local has = false
-      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do if VL.instr_is_tap(tr, fx) then has = true break end end
-      if not has then
-        for _, nm in ipairs({ "JS:NU_MidiTap.jsfx", "JS:Dripsody/NowUndo/NU_MidiTap.jsfx", "JS:NowUndo/NU_MidiTap.jsfx", "Dripsody MIDI Tap" }) do
-          if reaper.TrackFX_AddByName(tr, nm, false, -1000 - inst) >= 0 then break end
-        end
-      end
+-- rush "instru 3" = selectionner IN3 (le clavier joue l'entree selectionnee) ; next / prev = entree a instrument suivante
+function VL.instr(arg)
+  local n = tonumber(arg)
+  if n then if n >= 1 and n <= NIN then VL.select_input(n) end return n end
+  local L = VL.instr_list()
+  if #L < 1 then return end
+  local cur, pos = VL.sel_in(), 0
+  for i, it in ipairs(L) do if it.idx == cur then pos = i end end
+  if arg == "next" then pos = pos + 1 elseif arg == "prev" then pos = (pos <= 1) and #L or pos - 1 else return end
+  if pos > #L then pos = 1 end
+  VL.select_input(L[pos].idx)
+  return L[pos].idx
+end
+-- menu CLAV de la fenetre du Launchpad : claviers coches, cible de chacun, claviers vers les loopers
+function VL.clav_menu()
+  local L = VL.clav_list()
+  local items, acts = { "#CLAVIERS (jouent les instruments des entrees)" }, { false }
+  local function add(txt, act) items[#items + 1] = txt; acts[#acts + 1] = act end
+  local nd = reaper.GetNumMIDIInputs and reaper.GetNumMIDIInputs() or 0
+  for d = 0, nd - 1 do
+    local ok, nm = reaper.GetMIDIInputName(d, "")
+    if ok and nm and nm ~= "" then
+      local n
+      for i, c in ipairs(L) do if c.name == nm then n = i end end
+      local tg = n and L[n].tgt or 0
+      items[#items + 1] = ">" .. nm .. (n and ("  (clavier " .. n .. (tg > 0 and (" -> IN" .. tg) or " -> selection") .. ")") or "")
+      add((n and "!" or "") .. "Utiliser ce clavier", { "use", nm })
+      add((n and tg == 0 and "!" or "") .. "Joue l'entree selectionnee", { "tgt", nm, 0 })
+      for k = 1, NIN do add((k == NIN and "<" or "") .. (n and tg == k and "!" or "") .. "Joue toujours IN" .. k, { "tgt", nm, k }) end
     end
   end
-  for n, it in ipairs(VL.instr_list()) do
-    if math.floor((reaper.TrackFX_GetParam(it.tr, it.fx, 0)) + 0.5) ~= n then reaper.TrackFX_SetParam(it.tr, it.fx, 0, n) end
-    if reaper.GetMediaTrackInfo_Value(it.tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(it.tr, "I_RECARM", 1) end
-    if reaper.GetMediaTrackInfo_Value(it.tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(it.tr, "I_RECMON", 1) end
-  end
-end
-function VL.instr(arg)
-  local L = VL.instr_list()
-  local k = #L
-  if k < 1 then return end
-  local cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5)
-  if cur < 1 or cur > k then cur = 0 end
+  add((VL.clav_loop() and "!" or "") .. "Claviers vers les LOOPERS (transposition / sampler) au lieu des instruments", { "loop" })
+  local pick = gfx.showmenu(table.concat(items, "|"))
+  local a = acts[pick]
+  if not a then return end
+  if a[1] == "loop" then VL.set_clav_loop("tog") return end
   local n
-  if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1 else n = tonumber(arg) end
-  if not n or (tonumber(arg) and (n < 1 or n > k)) then return end
-  n = ((n - 1) % k) + 1
-  reaper.gmem_write(130996, n)
-  return n, k, L[n].name
+  for i, c in ipairs(L) do if c.name == a[2] then n = i end end
+  if a[1] == "use" then
+    if n then table.remove(L, n) elseif #L < 15 then L[#L + 1] = { name = a[2], tgt = 0 } end
+  else
+    if not n and #L < 15 then L[#L + 1] = { name = a[2], tgt = 0 }; n = #L end
+    if n then L[n].tgt = a[3] end
+  end
+  VL.clav_save(L)
+  VL.IN.t = -1e9; VL.instr_tick(reaper.time_precise())
 end
 function LPF.aux_track(a) return LPF.track_by_index_1based((VL.config.aux_track_first or 21) + a - 1) end
 
@@ -1429,6 +1645,7 @@ function VL.apply_routing(edges)
     end
     if src and dst then LPF.set_send_open(src, dst, e.open, e.gain_db or 0) end
   end
+  VL.in_apply_all()                                   -- 30 nov. : entrees en mode MIDI -> canaux 5/6 des loopers
   VL.update_input_mutes()
 end
 
@@ -3462,8 +3679,18 @@ function VL.ext_cmd_poll()
       fn_ = tonumber(fn_)
       if fe == "exp" then VL.slf_export(fn_) elseif fe == "imp" then VL.slf_import(fn_)
       elseif fe == "clr" and fn_ and fn_ >= 1 and fn_ <= NLOOP then gmem_write_cmd(fn_, 44) end
-      local ia = name:match("^instru_(%w+)$")                              -- 30 nov. : rush instru 3 / instru next / instru prev
+      local ia = name:match("^instru_(%w+)$")                              -- 30 nov. : rush instru 3 (= selectionner IN3) / next / prev
       if ia and not VL.mirror_mode then VL.instr(ia) end
+      if not VL.mirror_mode then                                           -- 30 nov. (soir) : instruments dans les entrees
+        local mk, mh = name:match("^inmode_(%d+)_(%a+)$")
+        if mk then VL.set_in_mode(tonumber(mk), mh) end
+        local ck, cc = name:match("^inch_(%d+)_(%d+)$")
+        if ck then VL.set_in_ch(tonumber(ck), cc) end
+        local kn, kt = name:match("^clav_(%d+)_(%d+)$")
+        if kn then VL.clav_target(tonumber(kn), kt) end
+        local kl = name:match("^clavier_(%a+)$")
+        if kl then VL.set_clav_loop(kl) end
+      end
       local sk = tonumber(name:match("^selin_(%d+)$"))                    -- 30 nov. (8 Waves) : selectionner l'entree k (source FX)
       if sk and sk >= 1 and sk <= NIN then VL.select_input(sk) end
       local ti = tonumber(name:match("^stap_(%d+)$"))
@@ -5910,6 +6137,7 @@ local HOLD = {
     local CTRL_W = 54 * s
     local OUTBTN = { x=OX + CELL * 9 - CTRL_W, y=CTRL_Y, w=CTRL_W, h=CTRL_H }     -- en bas a droite, discrets
     local INBTN  = { x=OUTBTN.x - CTRL_W - 6 * s, y=CTRL_Y, w=CTRL_W, h=CTRL_H }
+    local KBBTN  = { x=INBTN.x - CTRL_W - 6 * s, y=CTRL_Y, w=CTRL_W, h=CTRL_H }   -- 30 nov. : claviers des instruments
     -- Curseurs de reglage du Launchpad (ligne sous l'aide, dans la marge basse existante)
     local SL_Y, SL_H = OY + CELL * 9 + 33 * s, 13 * s
     local SL_W = (CELL * 9 - 10 * s) / 2
@@ -5980,7 +6208,10 @@ local HOLD = {
 
     if edge_down then
       local mx, my = gfx.mouse_x, gfx.mouse_y
-      if mx >= INBTN.x and mx <= INBTN.x + INBTN.w and my >= INBTN.y and my <= INBTN.y + INBTN.h then
+      if mx >= KBBTN.x and mx <= KBBTN.x + KBBTN.w and my >= KBBTN.y and my <= KBBTN.y + KBBTN.h then
+        gfx.x, gfx.y = KBBTN.x, KBBTN.y
+        VL.clav_menu()
+      elseif mx >= INBTN.x and mx <= INBTN.x + INBTN.w and my >= INBTN.y and my <= INBTN.y + INBTN.h then
         gfx.x, gfx.y = INBTN.x, INBTN.y
         LPF.lp_choose_device(false)
       elseif mx >= OUTBTN.x and mx <= OUTBTN.x + OUTBTN.w and my >= OUTBTN.y and my <= OUTBTN.y + OUTBTN.h then
@@ -6150,6 +6381,7 @@ local HOLD = {
         port_tip = long_label .. " : " .. (name or "aucun port") .. "  (" .. tostring(count) .. " evt)  - clic pour changer"
       end
     end
+    draw_port_button(KBBTN, "CLAV", "CLAVIERS", (#VL.clav_list() > 0) and (#VL.clav_list() .. " clavier(s) pour les instruments") or nil, -1, #VL.clav_list())
     draw_port_button(INBTN, "IN", "ENTRÉE", LP_IN_NAME, LP_IN_ACTIVITY, LP_IN_EVENTS)
     draw_port_button(OUTBTN, "OUT", "SORTIE", LP_OUT_NAME, LP_OUT_ACTIVITY, LP_OUT_EVENTS)
 

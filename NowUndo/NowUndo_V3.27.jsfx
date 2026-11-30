@@ -75,7 +75,7 @@ slider71:cal_sv_ms=0<0,500,0.01>-Calibration partagee : latence mesuree (ms, 0 =
 slider72:cal_sv_d=0<0,4000000000,1>-Calibration partagee : date
 slider73:pitch_scale=0<0,9,1{Free,Demi-ton,Par ton,Pentatonique,Majeure,Mineure harmonique,Mineure melodique,Diminuee,Augmentee,Octave}>-Scaler : gamme du Pitch / clavier / Pitch Spread
 slider74:slc_dens=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density = fragments enregistres)
-slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (notes de l'instrument via NU_MidiTap, rejouees dans l'instrument)
+slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (obsolete : remplace par le mode MIDI des entrees)
 
 @init
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
@@ -288,7 +288,11 @@ mx_n = mx_base + 48000; mx_son = mx_n + 16; mx_srem = mx_son + 2048; mx_ost = mx
 mx_ovl = mx_otr + 2048; mx_prel = mx_ovl + 2048; mx_sl = mx_prel + 2048; mx_ol = mx_sl + 64; mx_q = mx_ol + 64;
 memset(mx_n, 0, 16); memset(mx_son, 0, 2048); memset(mx_ost, 0, 2048); memset(mx_prel, 0, 2048);
 mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx_lp = 0; mx_dpos = 1; mx_ped = 0; mx_s = 0; mx_bt = 0;
-mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000];   // pas de rejeu des notes d'avant le chargement
+mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000]; mx_live = 0; mx_pmm = 0; mx_sw = 0;
+// 30 nov. (soir) : BOUNCE des instruments (voir bo_*) : 3 tampons d'un cycle (stereo) a partir de 92 000 000 (libre : l'historique
+// s'arrete vers 88 M, le Cloud commence a 120 M).
+bo_mem = 92000000; bo_cap = single_buf_len; bo_n = bo_mem - 32; bo_dt = bo_n + 4; bo_sq = bo_dt + 4; memset(bo_n, 0, 12);
+bo_on = 0; bo_req = 0; bo_frz = 0; bo_L = 0; bo_c = 0; bo_cur = 0; bo_seq = 0; bo_dty = 0; bo_done = 0; bo_i4 = 0; bo_i5 = 0; bo_cp = 0;   // pas de rejeu des notes d'avant le chargement
 sq_auto = 0; sq_mask = sq_sz - 1; sq_r = sq_l + sq_sz; sq_q = sq_r + sq_sz; memset(sq_l, 0, sq_sz * 2); sq_n = 0; sq_on = 0; sq_hit = 0; sq_ok = 0; sq_qh = 0; sq_qt = 0; sq_k = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
 DR_BASE = 300; dr_mode = 0; dr_tok = 0; dr_j = 0; dr_t0 = 0; dr_t1 = 0; dr_cnt = 0; dr_blk = 0; dr_L = 0; rx_seen = gmem[398];
 det_cap = 32; LD_BASE = 1000000; LD_MAXN = 3500000; ld_active = 0; ld_i = 0; ld_n = 0; ld_ref = 0; ld_qid = 0; ld_part = 1; rec_force_free = 0; x_free = 0; xarm = 0; x_part = 1; x_ph_prev = -1; x_event = 0; x_mode = 0; x_ms = 0; x_per = 0; an_keep = 0; ana_mode = 0; sel_n = 0; cand_n = 0; an_N = 0; an_nr = 0; an_ne = 0; an_done = 0; an_dmin = 1; an_ns = 0;
@@ -681,10 +685,10 @@ function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, 
   act = (state == 4 || state == 5);
   (!act && mx_wasr) ? mx_pack();
   mx_wasr = act;
-  (mx_on || n > 0 || mx_sc > 0 || mx_oc > 0 || mx_qi < mx_qn) ? (
+  (mx_live || n > 0 || mx_sc > 0 || mx_oc > 0 || mx_qi < mx_qn) ? (
     dd = pos - mx_lp; mx_lp = pos;
     abs(dd) > max(64, 8 * abs(pos_step) + 8) ? dd = 0 : ( abs(dd) > 0.000001 ? mx_dpos = dd; );
-    mx_rec = mx_on && (state == 1 || state == 8 || state == 3 || state == 4 || state == 5 || state == 6);
+    mx_rec = mx_live && (state == 1 || state == 8 || state == 3 || state == 4 || state == 5 || state == 6);
     // notes du tap arrivees pendant ce bloc (late = le tap a ete traite au bloc d'avant : position reculee d'un bloc)
     while (mx_qi < mx_qn && mx_q[mx_qi * 6] <= mx_s) (
       p = pos - mx_q[mx_qi * 6 + 4] * samplesblock * mx_dpos;
@@ -2282,6 +2286,127 @@ function dr_step() local(n, k, a, t, sg, j0, tg) (
   ));
 );
 
+// ===================== 30 nov. (soir) : BOUNCE des instruments (option C, choisie par l'utilisateur) =====================
+// Tant qu'une entree en mode MIDI est routee vers ce looper (et qu'il joue une boucle qui a des notes), le looper enregistre en
+// continu ce qu'on entend : sa propre boucle (wet, avant Mix / Mute / Out Vol) + l'audio de l'instrument (canaux 5/6, divise par
+// le gain de sortie pour garder le niveau entendu). Un cycle par tampon (3 tampons tournants), index = instant du cycle (comme
+// le DROP). Entree repassee en AUDIO : dernier cycle complet ou on n'a pas joue de note en direct sans l'enregistrer (sinon le
+// dernier), recopie par morceaux dans la couche d'historique suivante, raccord fondu sur 10 ms avec le debut du cycle d'apres,
+// puis bascule : boucle audio "a plat" (transformations figees dedans, comme le DROP), plus de notes dans cette couche.
+// UNDO = retour a la version MIDI. Pas encore un cycle complet = rien ne change (le MIDI continue de jouer l'instrument).
+function bo_geom() local(s, w, r, slc, sp) (
+  s = loop_width > 0 ? floor(loop_start) : 0; w = loop_width > 0 ? floor(loop_width) : floor(length);
+  s + w > length ? w = floor(length) - s;
+  r = max(0.01, link_eff ? varispeed : sm_speed);
+  bo_gL = floor(w / r + 0.5);
+  slc = play_mode == 1 ? ((mclk_on && mclk_valid && mclk_len > 256) ? 2 : 1) : 0;
+  slc == 2 ? bo_gL = floor(mclk_len + 0.5);
+  slc == 1 ? bo_gL = floor(length + 0.5);
+  slc ? (
+    bo_gt = (slc == 2 ? floor(mclk_pos) : floor(master_pos)) + 2; bo_gsp = slc == 2 ? -1 : 0;
+  ) : (
+    bo_gt = dr_tau(pos);
+    sp = part_sp[active_part - 1];
+    bo_gsp = sp >= 0 ? dr_tau(sp) - 1 : -1;
+    (bo_gsp >= 0 && bo_gL > 0) ? ( bo_gsp -= bo_gL * floor(bo_gsp / bo_gL); );
+  );
+  bo_gL > 0 ? ( bo_gt -= bo_gL * floor(bo_gt / bo_gL); );
+  w > 16 && bo_gL > 256 && bo_gL <= bo_cap && !pingpong_on;
+);
+function bo_arm() (
+  bo_on = 1; bo_req = 0; bo_frz = 0; bo_L = bo_gL; bo_c = floor(bo_gt); bo_spn = bo_gsp; bo_part = active_part; bo_slen = length;
+  bo_cur = 0; memset(bo_n, 0, 12); bo_seq = 0;
+);
+function bo_write() local(a, g) (
+  !bo_frz ? (
+    g = max(0.05, wet_gain * out_vol);
+    a = bo_mem + bo_cur * 2 * bo_cap + bo_c;
+    a[0] = wet_s0 + bo_i4 / g; a[bo_cap] = wet_s1 + bo_i5 / g;
+    bo_n[bo_cur] += 1;
+  );
+  bo_c += 1;
+  bo_c >= bo_L ? (
+    bo_c = 0;
+    !bo_frz ? (
+      bo_n[bo_cur] >= bo_L ? ( bo_seq += 1; bo_sq[bo_cur] = bo_seq; ) : ( bo_sq[bo_cur] = 0; );
+      bo_cur = (bo_cur + 1) % 3; bo_n[bo_cur] = 0; bo_dt[bo_cur] = 0; bo_sq[bo_cur] = 0;
+    );
+  );
+);
+function bo_request() local(i, bs) (
+  bo_src = -1; bs = 0;
+  i = 0; loop(3, (bo_sq[i] > bs && bo_dt[i] == 0) ? ( bo_src = i; bs = bo_sq[i]; ); i += 1; );
+  bo_src < 0 ? ( i = 0; loop(3, bo_sq[i] > bs ? ( bo_src = i; bs = bo_sq[i]; ); i += 1; ); );
+  bo_src < 0 ? ( bo_on = 0; ) : (
+    // suite du cycle choisi (pour le raccord) : le tampon ecrit juste apres (complet, ou celui en cours)
+    bo_nx = bo_cur; bo_nxn = bo_n[bo_cur];
+    i = 0; loop(3, bo_sq[i] == bs + 1 ? ( bo_nx = i; bo_nxn = bo_L; ); i += 1; );
+    bo_frz = 1; bo_req = 1; bo_cp = 0;
+    bo_ni = (active_history_idx + 1) % max_history; bo_hidx = active_history_idx;
+    bo_dl = dr_slot_l(bo_ni); bo_dr = bo_dl + single_buf_len;
+  );
+);
+function bo_install() local(t, idx, x, k, f, sl, sr, nl, nr) (
+  idx = active_part - 1;
+  // raccord : la fin du passage continue dans le debut du passage d'apres -> fondu vers le debut du cycle choisi
+  x = max(0, min(floor(srate * 0.01), min(bo_nxn, floor(bo_L / 4))));
+  nl = bo_mem + bo_nx * 2 * bo_cap; nr = nl + bo_cap;
+  k = 0; loop(x, f = (k + 1) / (x + 1); bo_dl[k] = nl[k] * (1 - f) + bo_dl[k] * f; bo_dr[k] = nr[k] * (1 - f) + bo_dr[k] * f; k += 1; );
+  t = bo_c - 1; t -= bo_L * floor(t / bo_L);           // lecture a plat : on entend pos + 1
+  dub_flush();
+  br_on ? do_beat_repeat(0);
+  mx_off_all(); mx_close_all();
+  mx_nocarry = 1; switch_history_slot(bo_ni); mx_n[mx_ci()] = 0; mx_pci = -1;
+  history_head = bo_ni; hist_len[bo_ni] = bo_L;
+  hist_undo = min(hist_undo + 1, max_history - 1); hist_redo = 0; history_count = hist_undo + 1;
+  // lecture "a plat" : ce qui colorait le son est deja dans l'enregistrement (Mix, Mute et Out Vol restent)
+  speed = 1; slider1 = 1; sm_speed = 1; pitch = 0; slider2 = 0; sm_pitch = 0;
+  rev_on = 0; slider16 = 0; pingpong_on = 0; slider17 = 0; ping_pong_dir = 1;
+  play_mode = 0; slider6 = 0; cloud_on = 0; slider23 = 0; cloud_freeze = 0; slider63 = 0;
+  stereo_width = 0; slider20 = 0; fade_ms = 0; slider5 = 0;
+  bo_L != length ? ( base_loop_length = max(1, floor(base_loop_length * bo_L / max(1, length) + 0.5)); );
+  length = bo_L; mult_len = length; dirty_len = max(dirty_len, length);
+  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length);
+  active_part == 1 ? ( len_part1 = length; base_len_part1 = base_loop_length; );
+  active_part == 2 ? ( len_part2 = length; base_len_part2 = base_loop_length; );
+  active_part == 3 ? ( len_part3 = length; base_len_part3 = base_loop_length; );
+  loop_start = 0; loop_width = length; smooth_start = 0; smooth_width = length;
+  eff_start = 0; eff_end = length; eff_len = max(length, 16);
+  prev_loop_start = 0; prev_loop_width = length;
+  master_pos >= length ? master_pos -= length * floor(master_pos / length);
+  bo_spn >= 0 ? part_sp[idx] = bo_spn;
+  pos = t; old_pos_ptr = t; xfade_pos_active = 0;
+  prev_rev_on = 0; prev_pingpong_on = 0; prev_play_mode = 0; prev_cloud_on = 0; prev_normal_playback = 1;
+  start_analysis();
+  bo_on = 0; bo_req = 0; bo_frz = 0; bo_done += 1;
+);
+// appele au debut de chaque bloc
+function bo_step() local(d, n, sl, sr) (
+  bo_ok = bo_geom();
+  bo_play = length > 0 && state >= 2 && state <= 6 && !ld_active && dr_mode == 0 && !os_on;
+  bo_req ? (
+    // recopie par morceaux du cycle choisi dans la couche suivante, puis bascule
+    (!bo_play || active_part != bo_part || length != bo_slen || active_history_idx != bo_hidx) ? ( bo_on = 0; bo_req = 0; bo_frz = 0; ) : (
+      n = min(262144, bo_L - bo_cp);
+      sl = bo_mem + bo_src * 2 * bo_cap; sr = sl + bo_cap;
+      n > 0 ? ( memcpy(bo_dl + bo_cp, sl + bo_cp, n); memcpy(bo_dr + bo_cp, sr + bo_cp, n); bo_cp += n; );
+      bo_cp >= bo_L ? bo_install();
+    );
+  ) : (
+    (mx_sw && bo_on) ? bo_request() : (
+      (mx_live && bo_play && bo_ok && mx_n[mx_ci()] > 0) ? (
+        !bo_on ? bo_arm() : (
+          // geometrie changee ou tete recalee : on repart de zero
+          d = bo_gt - bo_c; d -= bo_L * floor(d / bo_L + 0.5);
+          (abs(bo_gL - bo_L) > 1 || active_part != bo_part || length != bo_slen || abs(d) > 64) ? bo_arm();
+        );
+        bo_dty ? bo_dt[bo_cur] = 1;
+      ) : ( bo_on = 0; );
+    );
+  );
+  bo_dty = 0;
+);
+
 // ===================== V3.25 : NOUVEAU REC = fin du REC en cours sur un autre looper =====================
 // Un looper qui lance un NOUVEL enregistrement l'annonce (gmem[398] = heure, gmem[399] = id). Un autre looper encore en
 // REC (depuis plus de 0,3 s) le termine comme sur un appui REC : il attend son point de synchro s'il en a un, puis joue.
@@ -2562,12 +2687,22 @@ gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 
 smp_ev_n = 0; smp_ev_i = 0;
 // 30 nov. : notes des instruments publiees par les taps (NU_MidiTap) depuis le dernier bloc -> file triee par offset (mx_q, 6 valeurs)
 mx_bt = time_precise(); mx_s = 0; mx_qn = 0; mx_qi = 0;
+// 30 nov. (soir) : INSTRUMENTS DANS LES ENTREES. Entree n (piste 1+n, tap n) en mode MIDI (gmem 129900+n = 1) et routee vers ce
+// looper (masque gmem 6011+looper du Launchpad) : ses notes sont enregistrees ; son audio arrive sur les canaux 5/6 (bounce).
+mx_rm = floor(gmem[6011 + inst_idx] + 0.5); mx_mm = 0;
+mx_i = 0; loop(8, ((mx_rm & (2 ^ mx_i)) && gmem[129901 + mx_i] >= 0.5) ? ( mx_mm |= 2 ^ mx_i; ); mx_i += 1; );
+mx_live = mx_mm > 0;
+// une entree routee repassee de MIDI a AUDIO = demande de bounce (une entree simplement desaffectee : rien)
+mx_sw = mx_pmm & mx_rm & (255 - mx_mm); mx_pmm = mx_mm;
 mx_c = gmem[130000];
 mx_c < mx_rd ? mx_rd = mx_c;            // tap recharge
 mx_c - mx_rd > 512 ? mx_rd = mx_c - 512;
 while (mx_rd < mx_c) (
   mx_e = 130001 + (mx_rd & 511) * 6;
-  (mx_on && mx_qn < 256 && gmem[mx_e + 5] >= 1 && gmem[mx_e + 5] <= 15) ? (
+  mx_ins = floor(gmem[mx_e + 5] + 0.5);
+  (mx_qn < 256 && mx_ins >= 1 && mx_ins <= 8 && (mx_mm & (2 ^ (mx_ins - 1)))) ? (
+    // note jouee en direct sans etre enregistree = ce cycle ne sert pas au bounce (sauf s'il n'y a que lui)
+    ((floor(gmem[mx_e + 2]) & 240) == 144 && gmem[mx_e + 4] > 0 && !(state == 1 || state == 8 || (state >= 3 && state <= 6))) ? bo_dty = 1;
     mx_q[mx_qn * 6] = max(0, min(samplesblock - 1, gmem[mx_e + 1]));
     mx_q[mx_qn * 6 + 1] = gmem[mx_e + 2]; mx_q[mx_qn * 6 + 2] = gmem[mx_e + 3]; mx_q[mx_qn * 6 + 3] = gmem[mx_e + 4];
     mx_q[mx_qn * 6 + 4] = (mx_bt - gmem[mx_e]) > 0.5 * samplesblock / srate ? 1 : 0;   // tap traite au bloc d'avant
@@ -2632,6 +2767,7 @@ xarm != 0 && x_part != active_part ? xarm = 0;
 xarm != 0 ? x_select_mode();
 ld_active ? ld_step();
 dr_mode ? dr_step();   // V3.25 : drop de groupe
+bo_step();   // 30 nov. : bounce des instruments (entree MIDI -> AUDIO)
 rx_poll();             // V3.25 : un autre looper lance un nouveau REC -> on termine le notre
 mclk_trk ? (
   mclk_len = gmem[blk_ms + 2]; mclk_m = gmem[blk_ms + 3];
@@ -2647,7 +2783,7 @@ mclk_trk ? (
 // V3.27 : le clavier ne joue que les loopers de la SELECTION du Launchpad (le looper selectionne ou son groupe :
 // masque gmem 6060, heure 6061). Launchpad absent (rien publie depuis 3 s) = looper seul : tout est accepte.
 kb_ok = (time_precise() - gmem[6061] > 3) ? 1 : ((floor(gmem[6060] + 0.5) & (2 ^ inst_idx)) != 0);
-mx_on ? kb_ok = 0;   // 30 nov. : MIDI Rec = le clavier joue l'instrument (pas de transposition / sampler sur ce looper)
+gmem[129930] >= 0.5 ? kb_ok = 0;   // 30 nov. : un clavier partage est sur les instruments (pas de transposition / sampler des loopers)
 kb_play = (state >= 2 && state <= 6 && length > 0); kb_chg = 0;
 // changement de gamme : les Pitch Spread se calent dessus (le Pitch actuel n'est recale que par le menu du looper :
 // un rush peut poser un pitch absolu puis changer de gamme sans que sa valeur bouge)
@@ -3255,7 +3391,7 @@ loop(3,
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 0] = cloud_lfo_smooth;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 3] = pitch_scale;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 7] = os_on;
-    gmem[112000 + ((inst_idx * 3) + p) * 20 + 9] = mx_on;              // 30 nov. : MIDI Rec
+    gmem[112000 + ((inst_idx * 3) + p) * 20 + 9] = mx_live;            // 30 nov. : une entree en mode MIDI est routee ici
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 10] = p == active_part - 1 ? mx_n[mx_ci()] : mx_n[p];   // nombre de notes MIDI
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 8] = slc_dens;   // 30 nov. : Slice Density (%)   // 30 nov. : mode One-Shot (aussi en Slicer)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 4] = length > 0 ? 0 : pre_L;              // 27 nov. : longueur fictive d'un looper vide (In / Out pre-reglables)
@@ -3385,6 +3521,7 @@ loop_start != prev_loop_start || loop_width != prev_loop_width ? sync_hard_resyn
 
 @sample
 in0 = spl0; in1 = spl1; wet_s0 = 0; wet_s1 = 0;
+bo_i4 = spl4; bo_i5 = spl5; spl4 = 0; spl5 = 0;   // 30 nov. : audio des instruments en mode MIDI (canaux 5/6) : pour le bounce, pas entendu ici
 // V3.27 : calibration -> ecoute du retour (bruit de fond avant le clic, pic dans la fenetre apres)
 cal_on ? (
   cal_x = max(abs(in0), abs(in1));
@@ -4092,6 +4229,7 @@ state_transition_fade < 0.999 ? (
   state_transition_fade = min(1.0, state_transition_fade + (1.0 / max(1, srate * 0.008)));
 );
 mute_g += ((lp_mute ? 0 : 1) - mute_g) * 0.004;   // V3.25 : mute en fondu (~5 ms) ; l'entree (dry) n'est pas coupee
+bo_on ? bo_write();   // 30 nov. : bounce des instruments (ce qu'on entend, avant Mix / Mute / Out Vol)
 out0 = in0 * dry_gain + wet_s0 * wet_gain * mute_g;
 out1 = in1 * dry_gain + wet_s1 * wet_gain * mute_g;
 
@@ -4161,9 +4299,10 @@ sprintf(#hdr_info, "%.2f / %.0f s   |   x%d   |   %d slices   |   %d undo layers
 // 30 nov. : AUTO-REPLACE = diagnostic de la porte (combien de fois elle s'est ouverte, a quel niveau d'entree, seuil)
 state == 5 ? sprintf(#hdr_info, "entree %.0f dB  |  seuil %.0f dB  |  ouvert %dx (%.0f dB)", 20 * log10(max(ar_in, 0.00001)), 20 * log10(trans_sens), ar_nopen, ar_nopen > 0 ? 20 * log10(max(ar_olvl, 0.00001)) : -100);
 // 30 nov. : MIDI Rec = temoin du MIDI a la place des infos (tap present ? notes recues / dans la boucle / rejouees)
-mx_on > 0.5 && state != 5 ? (
-  time_precise() - gmem[130995] > 1 ? sprintf(#hdr_info, "MIDI : PAS DE TAP (NU_MidiTap sur la piste instrument ?)")
-  : sprintf(#hdr_info, "MIDI : tap OK  |  recues %d  |  boucle %d notes  |  jouees %d", mx_nrcv, mx_n[mx_ci()], mx_nsent);
+(mx_live || bo_req) && state != 5 ? (
+  time_precise() - gmem[129900] > 1 ? sprintf(#hdr_info, "MIDI : PAS DE TAP (instrument sur la piste d'entree ?)")
+  : sprintf(#hdr_info, "MIDI : recues %d  |  boucle %d notes  |  jouees %d  |  bounce %s", mx_nrcv, mx_n[mx_ci()], mx_nsent,
+            bo_req ? "en cours" : (bo_on ? (bo_sq[0] + bo_sq[1] + bo_sq[2] > 0 ? "pret" : "1er cycle") : "-"));
 );
 gfx_measurestr(#hdr_info, tw, th); gfx_measurestr(sname, sw, sh); hx = 748 - tw - 22 - sw;
 
@@ -4539,7 +4678,7 @@ ui_text(440, 530, "LFO Modulation", 0.75, 0.68, 0.72, 1, 0); ui_btn(445, 552, 64
 
 ui_ar = 0.92; ui_ag = 0.22; ui_ab = 0.24; ui_panel(10, 486, 405, 138, "OUTPUT / TAPE & VU");
 ky_out = 528;
-ui_en = 1; ui_btn(394, 576, 16, 16, "M", mx_on > 0.5, 0.35, 0.8, 0.45) ? ( mx_on = mx_on > 0.5 ? 0 : 1; slider75 = mx_on; );   // 30 nov. : MIDI Rec (notes de l'instrument via NU_MidiTap)
+ui_en = 0; ui_btn(394, 576, 16, 16, "M", mx_live, 0.35, 0.8, 0.45); ui_en = 1;   // 30 nov. : temoin = une entree en mode MIDI est routee ici
 ui_en = 1; ui_btn(394, 598, 16, 16, dub_raw > 0.5 ? "D" : "A", dub_raw > 0.5, 0.95, 0.55, 0.2) ? ( dub_raw = dub_raw > 0.5 ? 0 : 1; slider68 = dub_raw; );   // V3.27 : mode d'overdub, A = analogique (compense, bande), D = digital (brut, transforme comme la boucle) ; petit carre en bas du panneau OUTPUT
 v = ui_knob(24, 45, ky_out, 15, mix * 100, 0, 100, "Mix", "%.0f%%", 100); ui_chg ? ( mix = v * 0.01; slider3 = mix; );
 v = ui_knob(25, 120, ky_out, 15, degradation * 100, 0, 100, "Degrad", "%.0f%%", 100); ui_chg ? ( degradation = v * 0.01; slider19 = degradation; );
