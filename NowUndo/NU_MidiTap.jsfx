@@ -36,7 +36,9 @@ function pub(o, a, b, c) local(n, e) (
   n = gmem[TC]; e = TC + 1 + (n & 511) * 6;
   gmem[e] = bt; gmem[e + 1] = o; gmem[e + 2] = a; gmem[e + 3] = b; gmem[e + 4] = c; gmem[e + 5] = me; gmem[TC] = n + 1;
 );
-function aim(kb) local(t) ( kb == 0 ? 1 : ( t = floor(gmem[129910 + kb] + 0.5); t == 0 ? ( t = floor(gmem[6062] + 0.5); ); t == me; ); );
+// 30 nov. 23h55 : le MIDI sans numero de clavier (bus 0 : entree MIDI de la piste, ou clavier dont REAPER a perdu le bus dans l'envoi)
+// suit l'ENTREE SELECTIONNEE comme un clavier "selection" (avant : passait toujours = toutes les entrees jouaient)
+function aim(kb) local(t) ( kb == 0 ? ( floor(gmem[6062] + 0.5) == me; ) : ( t = floor(gmem[129910 + kb] + 0.5); t == 0 ? ( t = floor(gmem[6062] + 0.5); ); t == me; ); );
 
 @block
 bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[129900] = bt;
@@ -44,8 +46,8 @@ me = floor(inst + 0.5);
 pch = floor(gmem[129940 + me] + 0.5);
 on = 0;
 // un clavier qui ne vise plus cette entree : ses notes tenues sont relachees
-k = 1;
-loop(15,
+k = 0;
+loop(16,
   s = aim(k);
   (!s && was[k]) ? (
     i = k * 2048; loop(2048, hl[i] ? ( d_rel += 1; add(0, 128 + hl[i] - 1, i & 127, 0); pub(0, 128 + hl[i] - 1, i & 127, 0); hl[i] = 0; ); i += 1; );
