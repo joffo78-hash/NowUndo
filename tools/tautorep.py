@@ -49,9 +49,12 @@ step(secs(0.6))
 def snap():
     base = int(m.v_left_buf); return [A.M[base + k] for k in range(L)]
 before = snap()
-RC = 9 if var.startswith('auto') else 10
-if RC == 9: cmd(19); step(2)   # bouton Auto du looper
-cmd(RC); step(secs(3.0))
+RC = 9 if var.startswith('auto') or var == 'late' else 10
+if RC == 9 and var != 'late': cmd(19); step(2)   # bouton Auto du looper
+if var == 'late':   # 30 nov. : Replace SANS Auto puis Auto enclenche juste apres -> doit devenir Auto-Replace
+    cmd(9); step(1); cmd(19); step(2); before = snap(); step(secs(3.0))
+else:
+    cmd(RC); step(secs(3.0))
 st = m.v_state
 cmd(RC); step(secs(0.3))
 after = snap()

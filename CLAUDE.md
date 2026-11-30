@@ -1223,6 +1223,9 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   groupe (gmem `6000+n`) a Auto = Auto-Replace (`rep_grp_auto`, test `tools/trepgrp.py`) ; (2) bruit / autre source au-dessus d'Auto Thresh →
   **diagnostic** dans le bandeau du JSFX en Auto-Replace : « entree X dB | seuil Y dB | ouvert n fois (niveau) » (`ar_nopen`, `ar_olvl`).
   Ne pas remettre de comparaison avec la boucle ni de plancher de bruit (refusé le 27 nov.).
+- **17h12 : CAUSE TROUVÉE par l'utilisateur** : « replace écrase si Auto est enclenché après » (Replace lancé sans Auto = Replace normal, puis Auto allumé :
+  restait en état 4). Corrigé (@block) : **Auto allumé pendant un Replace (état 4) = passage en Auto-Replace (état 5)** sans nouvelle couche d'historique,
+  l'écriture en cours finit en fondu. Banc `tautorep.py . late` (avant : ECRASE 0,40 ; après : OK).
 
 ## 30 nov. : QUANTIZE REPLACE en Slicer (façon Echoplex, non testé dans REAPER)
 

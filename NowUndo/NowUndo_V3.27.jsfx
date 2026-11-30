@@ -2380,7 +2380,9 @@ smp_ev_n = 0; smp_ev_i = 0;
 os_gs = 1 / max(1, srate * 0.003);
 pt_slow = 1 - exp(-1 / max(1, srate * 0.05));   // 30 nov. : glissement du Pitch en Scaler Free (~50 ms)
 play_mode == 2 ? ( play_mode = 0; slider6 = 0; os_req = 1; );
-os_req == 1 ? os_fire() : os_req == 2 ? ( os_on ? ( os_leave(); state_target = 0; ); ); os_req = 0;   // 30 nov. : quitter le One-Shot = boucle ARRETEE (seul Play relance)
+os_req == 1 ? os_fire() : os_req == 2 ? ( os_on ? ( os_leave(); state_target = 0; ); ); os_req = 0;
+// 30 nov. : Auto enclenche PENDANT un Replace -> le Replace devient un Auto-Replace (n'ecrase plus tant qu'aucun signal n'entre)
+(auto_on && state == 4) ? ( state = 5; state_target = 5; last_state_target = 5; auto_rep_active = 0; ar_nopen = 0; ar_olvl = 0; );   // 30 nov. : quitter le One-Shot = boucle ARRETEE (seul Play relance)
 // V3.23 : latence aller-retour (ecrite par le script Launchpad : 955 auto, 956 decalage ms, 957 = 2 -> coupee)
 // V3.27 (23 nov.) : CALIBRATION PARTAGEE. gmem[958] = latence mesuree par CAL (ms, 0 = aucune), gmem[959] = sa date (time()).
 // Chaque looper garde la plus recente dans ses sliders 71/72 (sauvee avec le projet) et la republie au chargement :
