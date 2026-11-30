@@ -1452,6 +1452,7 @@ function preset_load(k) local(pm, st, re) (
     re = st[2] != slicer_src || st[3] != grid_sub || st[6] != max_slices || st[7] != det_thresh || st[8] != det_hold_ms
       || st[10] != src_auto || st[11] != slicer_link || st[12] != det_strict;
     slicer_sub = st[0]; slider14 = slicer_sub; slice_decay_pos = st[1]; slider15 = slice_decay_pos;
+    slice_decay_ms = decay_pos_to_ms(slice_decay_pos); slice_decay_ms < 1950 ? slice_decay_ms = max(4, floor(slice_decay_ms + 0.5));   // 30 nov. : la valeur jouee (avant : seul le slider bougeait)
     slicer_src = st[2]; slider31 = slicer_src; grid_sub = st[3]; slider32 = grid_sub;
     slicer_pitch_spread = st[4]; slider33 = slicer_pitch_spread; clk_src = st[5]; slider46 = clk_src;
     max_slices = st[6]; slider48 = max_slices; det_thresh = st[7]; slider50 = det_thresh; det_hold_ms = st[8]; slider51 = det_hold_ms;

@@ -74,6 +74,7 @@ print('preset 2 : slices %d, rate %d, decay %.0f, mix %.2f' % (A.v_trans_count, 
 par(A, 49, 1); wait_an(A); step(4)
 check('preset 1 : rate 2', A.v_slicer_sub == 2, A.v_slicer_sub)
 check('preset 1 : decay 40 ms', abs(A.v_slice_decay_pos - DEC1) < 1e-9, A.v_slice_decay_pos)
+check('preset 1 : decay JOUE = 40 ms (pas seulement le curseur)', abs(A.v_slice_decay_ms - 40) < 0.6, A.v_slice_decay_ms)
 check('preset 1 : dry/wet 0.7', abs(A.v_slx_mix - 0.7) < 1e-6, A.v_slx_mix)
 check('preset 1 : attack 12', A.v_slice_attack_ms == 12, A.v_slice_attack_ms)
 check('preset 1 : root 52', A.v_sampler_root == 52, A.v_sampler_root)
@@ -89,6 +90,7 @@ cmd(A, 42); step(2)                       # COPIER sur A (preset 1)
 check('presse-papiers : source L%d preset %d' % (GM[125998], GM[125997]), GM[125998] == int(A.v_inst_idx) + 1 and GM[125997] == 1)
 par(A, 49, 2); wait_an(A); step(4)        # A change de preset apres la copie : le presse-papiers garde le preset 1
 cmd(B, 43); wait_an(B); step(6)           # COLLER sur B
+check('copie A -> B : decay joue 40 ms', abs(B.v_slice_decay_ms - 40) < 0.6, B.v_slice_decay_ms)
 check('copie A -> B : rate 2, decay 40, mix 0.7, mode Steps', B.v_slicer_sub == 2 and abs(B.v_slice_decay_pos - DEC1) < 1e-9 and abs(B.v_slx_mix - 0.7) < 1e-6 and B.v_slicer_mode == 1,
       (B.v_slicer_sub, B.v_slice_decay_pos, B.v_slx_mix, B.v_slicer_mode))
 check('copie A -> B : meme motif (numeros de slices)', pattern(B, 8) == P1, pattern(B, 8))
