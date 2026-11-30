@@ -1255,6 +1255,13 @@ body.dash-wide #nav2 { display: none; }
     redo: "#CCCCCC", restart: "#CCCCCC", replace: "#FF6040", multiply: "#a55eea", full_loop: "#DDDDDD", reverse: "#FFD320",
     pingpong: "#FFD320", slicer: "#FFB020", cloud: "#66CCFF", beat_rep: "#52C78C", mute: "#FF4060", auto: "#9999FF" };
   const DB_KCOL = { pct: "#e74c3c", x: "#ff9f43", st: "#ff6bcb", ms: "#c56cf0", n: "#48dbfb", f2: "#feca57" };
+  // 30 nov. : couleur = FAMILLE du reglage, comme sur le Twister (CU.FAM) : lecture / sortie rouge, pitch / speed / grain rose,
+  // In / Out vert, Slicer jaune, Cloud bleu
+  const DB_FAMC = { play: "#E64040", pitch: "#F266B3", inout: "#33BF66", slicer: "#F2D933", cloud: "#408CF2" };
+  const DB_KFAM = { out_vol: "play", feedback: "play", mix: "play", stereo: "play", degrad: "play", auto_thr: "play",
+    speed: "pitch", pitch: "pitch", grain: "pitch", grain_fade: "pitch", rec_dens: "pitch",
+    in: "inout", out: "inout", width: "inout", fade: "inout", br_mix: "inout",
+    sl_mix: "slicer", cl_mix: "cloud", cl_dens: "cloud", cl_size: "cloud", cl_pos: "cloud", cl_spread: "cloud" };
   const dbView = document.getElementById("view-dash");
   const dbSurf = document.getElementById("db-surf");
   const dbPageSel = document.getElementById("db-page");
@@ -1563,7 +1570,7 @@ body.dash-wide #nav2 { display: none; }
     });
   }
   function dbDrawVal(o, e, k) {
-    const col = DB_KCOL[k.fmt] || "#888";
+    const col = DB_FAMC[DB_KFAM[o.f]] || DB_KCOL[k.fmt] || "#888";
     e.val.textContent = dbFmt(k, dbReal(k, o.n));
     if (o.t === "knob") {
       e.arc.setAttribute("d", o.n > 0.002 ? arcPath(o.n) : ""); e.arc.setAttribute("stroke", col);
