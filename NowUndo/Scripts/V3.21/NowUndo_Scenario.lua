@@ -506,7 +506,12 @@ local function compile(text, forced, toggle, gate_off)
     local tgs, tgn = act:lower():match("^(.-)%s*%f[%a]to%s+g%s*%(?%s*(%d+)%s*%)?$")   -- V3.27 : l3 to g2 (g0 = sans groupe)
     local fxs, fxa, fxm = act:lower():match("^(.-)%s*%f[%a]from%s+aux%s*(%d)%s*(%a*)$")   -- 26 nov. : l3 from aux2 = aux2 -> looper 3
     local inw = act:lower():match("^inputs%s*(%a*)$")   -- 27 nov. : inputs [on|off] = rangee du haut du Launchpad en mode ENTREES
-    if inw then
+    local isw = act:lower():match("^instru%s+(%w+)$")   -- 30 nov. : instru 3 (slot 3 du container de la piste instrument) | instru next | instru prev
+    if act:lower():match("^instru%f[%A]") then
+      if not isw or not (isw == "next" or isw == "prev" or (tonumber(isw) and tonumber(isw) >= 1 and math.floor(tonumber(isw)) == tonumber(isw))) then
+        errs[#errs + 1] = "[" .. act .. "] instru 3, instru next, instru prev attendu"
+      elseif not H._omode then items[#items + 1] = { glob = "go", qname = "instru_" .. isw } end
+    elseif inw then
       if inw ~= "" and onoff(inw) == nil then errs[#errs + 1] = "[" .. act .. "] inputs, inputs on, inputs off attendu"
       else
         local md = (inw == "") and (tmode and "tog" or "on") or (onoff(inw) and "on" or "off")
@@ -1121,6 +1126,7 @@ local HELP = {
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
+  { "instru", "instrument : instru 3 = slot 3 du container de la piste 25 (les autres bypasses) ; instru next / instru prev" },
   { "sdens rdens", "slice density (0..100 : % de slices jouees) | rec density (0..100 : % enregistre ; en slicer = slices enregistrees). ex : l1 sdens 50, rdens 25" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
@@ -2120,7 +2126,7 @@ ED.CATS = {
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth..." } },
   { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
-  { "Groupes / pages", { "to...", "go...", "inputs" } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
+  { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {

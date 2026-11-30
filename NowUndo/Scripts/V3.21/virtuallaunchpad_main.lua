@@ -519,6 +519,7 @@ VL.config = {
   unrouted_mode = "parent",        -- "parent" : coupe l'envoi au parent (B_MAINSEND) | "mute" : mute de piste (B_MUTE)
   follow_aux_sends = true,         -- les sources d'un looper suivent ses sends vers les pistes d'effets auxiliaires
   aux_auto = false,                              -- 27 nov. : sends aux 100 % manuels (true = ancien suivi automatique)
+  instr_track = 25,   -- 30 nov. : piste des instruments (un container ; rush instru 3 = slot 3, les autres bypasses)
   aux_track_first = 21, aux_track_count = 4,   -- pistes d'effets auxiliaires : numeros REAPER 21 a 24 (27 nov. : 4 aux)
   aux_follow_chain = true,         -- inclut les sources qui atteignent le looper via des routes looper -> looper
   sync_fx_patterns = { "master sync", "master_synchro", "central timebase" },   -- nom du JSFX Master Sync (minuscules)
@@ -757,6 +758,35 @@ VL.AUX.KEY = "P_EXT:nowundo_aux_own"
 VL.AUX.FADE = 0.06
 
 function LPF.aux_count() return math.max(0, math.min(8, VL.config.aux_track_count or 4)) end
+-- 30 nov. : INSTRUMENTS = UNE piste (instr_track = 25) avec UN container qui contient autant d'instruments qu'on veut.
+-- Rush "instru 3" -> commande instru_3 : slot 3 du container ALLUME, les autres BYPASSES (exclusif) ; "instru next" / "instru prev" =
+-- slot suivant / precedent (courant = 1er slot actif). La piste est armee (monitoring) pour que le clavier la joue. Le SL25 fait pareil.
+function VL.instr_ctn(tr)                                  -- 1er container de la piste : index, nombre de slots, nombre d'effets de la piste
+  local nfx = reaper.TrackFX_GetCount(tr)
+  for c = 0, nfx - 1 do
+    local ok, k = reaper.TrackFX_GetNamedConfigParm(tr, c, "container_count")
+    k = ok and tonumber(k)
+    if k then return c, k, nfx end
+  end
+end
+function VL.instr(arg)
+  local tr = reaper.GetTrack(0, (VL.config.instr_track or 25) - 1)
+  if not tr then return end
+  local c, k, nfx = VL.instr_ctn(tr)
+  if not c or k < 1 then return end
+  local function addr(i) return 0x2000000 + i * (nfx + 1) + c + 1 end   -- effet i (1..k) d'un container de 1er niveau (doc REAPER)
+  local cur = 0
+  for i = 1, k do if reaper.TrackFX_GetEnabled(tr, addr(i)) then cur = i break end end
+  local n
+  if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1 else n = tonumber(arg) end
+  if not n or ((arg ~= "next" and arg ~= "prev") and (n < 1 or n > k)) then return end
+  n = ((n - 1) % k) + 1
+  reaper.TrackFX_SetEnabled(tr, c, true)
+  for i = 1, k do reaper.TrackFX_SetEnabled(tr, addr(i), i == n) end
+  if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1) end
+  if reaper.GetMediaTrackInfo_Value(tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", 1) end
+  return n, k
+end
 function LPF.aux_track(a) return LPF.track_by_index_1based((VL.config.aux_track_first or 21) + a - 1) end
 
 -- etat REEL d'un envoi : ouvert ?, volume (amplitude), index
@@ -3397,6 +3427,8 @@ function VL.ext_cmd_poll()
       fn_ = tonumber(fn_)
       if fe == "exp" then VL.slf_export(fn_) elseif fe == "imp" then VL.slf_import(fn_)
       elseif fe == "clr" and fn_ and fn_ >= 1 and fn_ <= NLOOP then gmem_write_cmd(fn_, 44) end
+      local ia = name:match("^instru_(%w+)$")                              -- 30 nov. : rush instru 3 / instru next / instru prev
+      if ia and not VL.mirror_mode then VL.instr(ia) end
       local sk = tonumber(name:match("^selin_(%d+)$"))                    -- 30 nov. (8 Waves) : selectionner l'entree k (source FX)
       if sk and sk >= 1 and sk <= NIN then VL.select_input(sk) end
       local ti = tonumber(name:match("^stap_(%d+)$"))

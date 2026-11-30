@@ -24,14 +24,14 @@
 --   regle sa frequence (fraction 1/2 .. 1/64, Free) et l'ENCODEUR 7 son Dry/Wet, quelle que soit la page
 -- PAD XY (CC 0x44 = X, 0x45 = Y) = 2 reglages de la page affichee : LOOPER Speed / Feedback, PITCH Pitch / Grain,
 --   IN/OUT In / Out, SLICER Rate / Pitch Spread, CLOUD Pos / Density, CLD LFO Rate / Depth, FX = reglages 1 / 2 du 1er effet de la page
--- Clavier : joue l'instrument choisi (sa piste est armee avec monitoring, les autres pistes d'instrument desarmees).
+-- Clavier : joue l'instrument choisi (piste 25 armee avec monitoring ; slot n du container actif, les autres bypasses).
 
 local GMEM, VL_SEC, DASH_BASE = "nowundo_sync", "nowundo_vl", 6000
 local CFG = {
   port = "sl mkii",                 -- nom du port (minuscules, recherche partielle)
   looper_track = 11,                -- piste du looper 1 (loopers 11..18)
   input_track = 2,                  -- piste de l'entree 1 (entrees 2..9)
-  first_instr_track = 25,           -- instruments = toutes les pistes a partir de la 25 (21-24 = effets aux)
+  instr_track = 25,                 -- 30 nov. : piste des instruments : UN container, instrument n = slot n (21-24 = effets aux)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
   cc_x = 0x44, cc_y = 0x45, cc_inst = 0x57, cc_br = 0x55,
@@ -269,37 +269,48 @@ local function fx_cell(enc, first)   -- encodeur 1..8 -> slot, numero de paramet
 end
 
 ----------------------------------------------------------------------------------------------------------------
--- Instruments : toutes les pistes a partir de CFG.first_instr_track (25), dans l'ordre
+-- 30 nov. : Instruments = UNE piste (CFG.instr_track = 25) avec UN container : instrument n = slot n du container (les autres
+-- bypasses), comme le rush "instru n". L'instrument courant = 1er slot actif (relu : suit aussi les rushes).
 ----------------------------------------------------------------------------------------------------------------
-local INS = { t = -1, list = {} }
-local function instruments()
+local INS = { t = -1 }
+local function ins_read(force)
   local now = reaper.time_precise()
-  if now - INS.t < 1 then return INS.list end
-  INS.t, INS.list = now, {}
-  for i = CFG.first_instr_track - 1, reaper.CountTracks(0) - 1 do
-    INS.list[#INS.list + 1] = reaper.GetTrack(0, i)
+  if not force and now - INS.t < 0.3 then return INS end
+  INS.t, INS.tr, INS.c, INS.k, INS.cur = now, reaper.GetTrack(0, CFG.instr_track - 1), nil, 0, 0
+  if not INS.tr then return INS end
+  INS.nfx = reaper.TrackFX_GetCount(INS.tr)
+  for c = 0, INS.nfx - 1 do
+    local ok, k = reaper.TrackFX_GetNamedConfigParm(INS.tr, c, "container_count")
+    k = ok and tonumber(k)
+    if k then INS.c, INS.k = c, k break end
   end
-  return INS.list
+  if INS.c then
+    for i = 1, INS.k do if reaper.TrackFX_GetEnabled(INS.tr, 0x2000000 + i * (INS.nfx + 1) + INS.c + 1) then INS.cur = i break end end
+  end
+  SL.inst = INS.cur
+  return INS
 end
 local function tname(tr)
   if not tr then return "-" end
   local _, n = reaper.GetTrackName(tr)
   return n
 end
+local function ins_name(i)                    -- nom de l'instrument du slot i (prefixe VST3: / JS: retire)
+  local I = ins_read()
+  if not I.c or not i or i < 1 or i > I.k then return "-" end
+  local _, n = reaper.TrackFX_GetFXName(I.tr, 0x2000000 + i * (I.nfx + 1) + I.c + 1, "")
+  return (n:gsub("^%u+i?:%s*", ""))
+end
 local function pick_instrument(n)
-  local L = instruments()
-  if #L == 0 then SL.popup("Aucun instrument", "") return end
-  n = ((n - 1) % #L) + 1
-  SL.inst = n
-  for j, tr in ipairs(L) do
-    if j == n then
-      reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1)
-      if reaper.GetMediaTrackInfo_Value(tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", 1) end
-    elseif reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") == 1 then
-      reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 0)
-    end
-  end
-  SL.popup("Instrument " .. n .. "/" .. #L, tname(L[n]))
+  local I = ins_read(true)
+  if not I.c or I.k < 1 then SL.popup("Aucun instrument", "container piste " .. CFG.instr_track) return end
+  n = ((n - 1) % I.k) + 1
+  reaper.TrackFX_SetEnabled(I.tr, I.c, true)
+  for i = 1, I.k do reaper.TrackFX_SetEnabled(I.tr, 0x2000000 + i * (I.nfx + 1) + I.c + 1, i == n) end
+  if reaper.GetMediaTrackInfo_Value(I.tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(I.tr, "I_RECARM", 1) end
+  if reaper.GetMediaTrackInfo_Value(I.tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(I.tr, "I_RECMON", 1) end
+  ins_read(true)
+  SL.popup("Instrument " .. n .. "/" .. I.k, ins_name(n))
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -394,7 +405,7 @@ local function render()
     local p = half(string.format("%-36s%s", SL.pop[1] or "", SL.pop[2] or ""))
     top1, top2 = p, p
   elseif SL.shift or SL.inst_held then
-    top1 = half(string.format("%-36s%s", status_txt(), "Instr: " .. tname(instruments()[SL.inst])))
+    top1 = half(string.format("%-36s%s", status_txt(), "Instr: " .. ins_name(ins_read().cur)))
     top2 = top1
   end
   local L = { top1, top2, table.concat(vals), table.concat(lvol) }
@@ -458,7 +469,7 @@ local function transport(n, down)
     all_cmd(SL.shift and 11 or 2)
     return
   end
-  if SL.inst_held and (n == 1 or n == 2) then SL.inst_used = true; pick_instrument(SL.inst + (n == 1 and -1 or 1)) return end
+  if SL.inst_held and (n == 1 or n == 2) then SL.inst_used = true; pick_instrument(ins_read(true).cur + (n == 1 and -1 or 1)) return end
   if SL.shift then
     if n == 1 then all_cmd(6) elseif n == 2 then all_cmd(7)       -- Slicer / Cloud (les 8 boutons choisissent le looper)
     elseif n == 3 then all_cmd(37, 0) elseif n == 4 then all_cmd(4)
@@ -472,7 +483,7 @@ local function inst_btn(down)               -- petit bouton INSTRUMENT (CC 0x57)
   if down then SL.inst_held, SL.inst_used = true, false
   else
     SL.inst_held = false
-    if not SL.inst_used then pick_instrument(SL.inst + 1) end
+    if not SL.inst_used then pick_instrument(ins_read(true).cur + 1) end
   end
 end
 local function select_btn(n, down)
@@ -595,11 +606,7 @@ reaper.gmem_attach(GMEM)
 SL.lastseq = reaper.MIDI_GetRecentInputEvent(0) or 0
 sx("\x01\x01")                                         -- ecran en ligne
 for e = 0, 7 do cc(CFG.cc_ringmode + e, 0x00) end     -- anneaux en bande continue
-do   -- instrument de depart = le 1er arme, sinon le 1er
-  for j, tr in ipairs(instruments()) do
-    if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") == 1 then SL.inst = j break end
-  end
-end
+ins_read(true)   -- instrument de depart = slot actif du container
 SL.popup("Dripsody SL25", "Shift = bouton 8 du transport")
 
 local function loop()

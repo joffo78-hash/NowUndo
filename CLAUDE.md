@@ -1321,8 +1321,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   **Page des encodeurs contextuelle** (`context_tick`, d'après le looper SÉLECTIONNÉ, pas la fenêtre ouverte) : changement de sélection = Cloud actif (`+24`) → CLOUD,
   Slicer actif (`+8`) → SLICER, sinon LOOPER ; Cloud / Slicer qui s'allume → sa page, qui s'éteint → recalcul ; slot FX qui s'allume (masque `6030+L`) → FX 1-2 / 3-4 ;
   Shift + sélection = page manuelle jusqu'au prochain évènement.
-- Instruments = **toutes les pistes à partir de la 25** (dit par l'utilisateur le 29 nov. : 21-24 = effets aux, instruments dès 25 ; `CFG.first_instr_track`) ;
-  choisir = armer (monitoring) celle-ci, désarmer les autres pistes d'instrument.
+- Instruments (**30 nov., remplace l'ancien « une piste par instrument »**) = **UNE piste (25, `CFG.instr_track`) avec UN container** : instrument n = **slot n
+  du container** (les autres bypassés), piste 25 armée en monitoring ; instrument courant = 1er slot actif, relu (`ins_read`) → suit aussi le rush `instru n`.
 - **Bouton CC 0x55 = Beat Repeat en GATE** (appui = on, relâchement = off, demandé ; cmd 33 seulement si l'état diffère, LED = `+189`) ; **tant que le BR est actif, l'encodeur 7 = Dry/Wet du BR (param 60, `+194`) et l'encodeur 8 = fréquence du BR** (param 59 = fraction 0..9, lue en `+25`, quelle que soit la page ; 29 nov., demandé).
 - **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
 - Test `tools/tsl25.lua` (lupa, faux REAPER) : 13 contrôles OK.
@@ -1337,3 +1337,12 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - **Suppression / Couper d'un rush** : `H._tw_unassign` retire ses `k<n>=rush_<id>` de `custom`..`custom4` (les pushes réglés à la main restent) ;
   le Twister affiche aussi une case vide pour un rush qui n'existe plus (`CU.rush_load`, cache remis à zéro quand `NowUndo_Macros/rev` change).
 - Test `tools/trush_tw.lua` (11 contrôles OK).
+
+## 30 nov. : rush INSTRU (non testé dans REAPER)
+
+- Demandé (simplifié par l'utilisateur : « une seule piste, 1 container ») : **piste 25** (`VL.config.instr_track`) = un container qui contient tous les instruments.
+  Rush **`instru 3`** = slot 3 du container **allumé, les autres bypassés** (exclusif), container allumé, piste 25 armée en monitoring ; **`instru next`** /
+  **`instru prev`** = slot suivant / précédent (courant = 1er slot actif). Scenario → commande `instru_<n|next|prev>` (`NowUndo_VLcmd/q`) → `VL.instr`
+  (Launchpad, pas en miroir). Adresse d'un effet du container : `0x2000000 + i·(TrackFX_GetCount+1) + c + 1`. Relâchement d'un gate / toggle = rien.
+  **SL25** : même logique (bouton INSTRUMENT = slot suivant, tenu + sélection n = slot n), il relit le slot actif. Le routage piste 25 → entrée est fait à la main.
+  Tests `tools/tinstr.lua` (Launchpad, 7), `tools/tinstru_rush.lua` (mots), `tools/tsl25.lua` (23).

@@ -5,6 +5,8 @@ local deferred
 local function gw(a, v) G[a] = v end
 for i = 1, 8 do G[1000 + (i-1)*600] = 1; G[130 + i - 1] = T; G[1000+(i-1)*600+2] = 2; G[1000+(i-1)*600+22] = 1; G[1000+(i-1)*600+46]=48000; G[1000+(i-1)*600+45]=48000 end
 for i = 1, 30 do TR[i] = { arm = 0, mon = 0, name = "T" .. i } end
+ENA = { [0x2000000 + 1 * 2 + 1] = true }   -- piste 25 : container (effet 0) de 5 instruments, slot 1 actif ; adresse slot i = 0x2000000 + i*2 + 1
+local function on(i) return ENA[0x2000000 + i * 2 + 1] == true end
 reaper = {
   time_precise = function() return T end,
   gmem_attach = function() end, gmem_read = function(a) return G[a] or 0 end, gmem_write = gw,
@@ -18,7 +20,11 @@ reaper = {
   defer = function(f) deferred = f end, atexit = function() end,
   CountTracks = function() return 30 end, GetTrack = function(_, i) return TR[i + 1] end,
   TrackFX_GetInstrument = function(tr) return tr.inst end,
-  TrackFX_GetCount = function() return 0 end,
+  TrackFX_GetCount = function(tr) return tr == TR[25] and 1 or 0 end,
+  TrackFX_GetNamedConfigParm = function(tr, c, k) if tr == TR[25] and c == 0 and k == "container_count" then return true, "5" end return false, "" end,
+  TrackFX_GetEnabled = function(tr, a) return ENA[a] == true end,
+  TrackFX_SetEnabled = function(tr, a, v) ENA[a] = v end,
+  TrackFX_GetFXName = function(tr, a) return true, "VSTi: Synth " .. ((a - 0x2000000 - 1) // 2) end,
   GetTrackName = function(tr) return true, tr.name end,
   GetMediaTrackInfo_Value = function(tr, k) if k == "I_RECARM" then return tr.arm elseif k == "I_RECMON" then return tr.mon end return tr[k] or 0 end,
   SetMediaTrackInfo_Value = function(tr, k, v) if k == "I_RECARM" then tr.arm = v elseif k == "I_RECMON" then tr.mon = v else tr[k] = v end end,
@@ -54,11 +60,16 @@ check(ES["NowUndo_VLcmd/q"]:find("sel_4") and not ES["NowUndo_VLcmd/q"]:find("se
 G[1000+4*600+180] = 0
 send(0xB0, 0x14, 127); tick()
 check(G[1000+4*600+180] == 22 and G[1000+4*600+181] == 2, "fader 5 -> L5 out vol 2")
--- instrument : bouton 7 tap -> instrument suivant (pistes 25..30 = instruments, 1er = 25)
+-- instrument : petit bouton tap -> slot suivant du container de la piste 25 (les autres bypasses)
 send(0xB0, 0x57, 1); send(0xB0, 0x57, 0); tick()
-check(TR[26].arm == 1 and TR[25].arm == 0, "instrument suivant arme la piste 26")
-send(0xB0, 0x57, 1); send(0xB0, 0x2D, 1); send(0xB0, 0x57, 0); tick()
-check(TR[30].arm == 1 and TR[26].arm == 0 and TR[11].arm == 0, "instrument 6 = piste 30")
+check(on(2) and not on(1) and TR[25].arm == 1, "instrument suivant = slot 2, piste 25 armee")
+send(0xB0, 0x57, 1); send(0xB0, 0x2C, 1); send(0xB0, 0x57, 0); tick()
+check(on(5) and not on(2), "tenu + selection 5 = slot 5")
+send(0xB0, 0x57, 1); send(0xB0, 0x57, 0); tick()
+check(on(1) and not on(5), "suivant depuis le dernier = slot 1")
+ENA[0x2000000 + 1 * 2 + 1] = false; ENA[0x2000000 + 3 * 2 + 1] = true; T = T + 1; tick()   -- un rush "instru 3" a change le slot
+send(0xB0, 0x57, 1); send(0xB0, 0x57, 0); tick()
+check(on(4) and not on(3), "suit un changement exterieur (rush) : 3 -> 4")
 -- bouton 7 = Clear du looper selectionne
 local sl = tonumber(ES["nowundo_vl/sel_looper"] or "1") or 1
 local mb = 1000 + (sl - 1) * 600
@@ -91,7 +102,7 @@ G[bb + 189] = 0
 -- ecran : un message SysEx Ableton envoye
 local sx = 0; for _, m in ipairs(OUT) do if m:sub(1, 10) == "\xF0\x00\x20\x29\x03\x03\x12\x00\x04\x00" then sx = sx + 1 end end
 check(sx > 4, "ecran mis a jour")
-print("OK " .. ok .. "/18")
+print("OK " .. ok .. "/20")
 -- knob 3 = volume de l'entree 3 (piste 4)
 send(0xB0, 0x0A, 127); tick()
 check(TR[4].D_VOL and TR[4].D_VOL > 1, "knob 3 -> volume piste 4 (" .. tostring(TR[4].D_VOL) .. ")")
@@ -107,4 +118,4 @@ G[1000+3*600+180] = 0
 ES["nowundo_vl/sel_looper"] = "4"
 send(0xB0, 0x44, 127); tick()
 check(G[1000+3*600+180] == 15 and G[1000+3*600+181] == 5, "XY : X = Slicer Rate max sur L4")
-print("OK " .. ok .. "/21")
+print("OK " .. ok .. "/23")
