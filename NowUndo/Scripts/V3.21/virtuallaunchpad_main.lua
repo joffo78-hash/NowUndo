@@ -923,6 +923,8 @@ function VL.clav_tracks()
       end
     end
     if fx and math.floor(reaper.TrackFX_GetParam(tr, fx, 0) + 0.5) ~= n then reaper.TrackFX_SetParam(tr, fx, 0, n) end
+    local okp, opv = reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:dripsody_clav_open", "", false)
+    local opened = okp and opv == "1"
     for k = 1, NIN do                                           -- MIDI seulement (pas d'audio), bus d'origine garde
       local it = tracks.inputs[k]
       local idx = it and LPF.find_send(tr, it)
@@ -933,12 +935,14 @@ function VL.clav_tracks()
           reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS", 0)
         else idx = nil end
       end
-      -- 30 nov. : les envois arrivaient MUETS dans REAPER (capture de l'utilisateur) : on les ouvre toujours
-      if idx and reaper.GetTrackSendInfo_Value(tr, 0, idx, "B_MUTE") ~= 0 then reaper.SetTrackSendInfo_Value(tr, 0, idx, "B_MUTE", 0) end
+      -- 30 nov. : les envois arrivaient MUETS dans REAPER (capture de l'utilisateur) : ouverts UNE fois (P_EXT dripsody_clav_open) ;
+      -- ensuite on n'y touche plus (l'utilisateur peut en couper un a la main : il est prioritaire)
+      if idx and not opened and reaper.GetTrackSendInfo_Value(tr, 0, idx, "B_MUTE") ~= 0 then reaper.SetTrackSendInfo_Value(tr, 0, idx, "B_MUTE", 0) end
       if idx and (math.floor(reaper.GetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS") or 0) & 31) == 31 then
         reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS", 0)
       end
     end
+    if not opened then reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:dripsody_clav_open", "1", true) end
   end
   -- un clavier coche qui est aussi l'entree MIDI d'une piste de looper : les loopers ne le prennent pas (transposition / sampler)
   local share = false

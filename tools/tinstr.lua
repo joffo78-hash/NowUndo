@@ -95,3 +95,8 @@ EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t3"
 CLOCK = CLOCK + 5; VL.instr_tick(CLOCK)
 ok("clavier decoche : sa piste est retiree", #TR == nt + 1 and TR[nt + 1].ext["P_EXT:dripsody_clav"] == "M-Audio Oxygen")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
+-- envoi coupe a la main par l'utilisateur : le Launchpad n'y touche plus
+local cx = TR[#TR]
+cx.sends[1].B_MUTE = 1
+CLOCK = CLOCK + 5; VL.instr_tick(CLOCK)
+print((cx.sends[1].B_MUTE == 1) and "OK  \tenvoi coupe a la main : respecte" or "FAIL\tenvoi coupe a la main : rouvert")
