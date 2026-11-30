@@ -1162,6 +1162,19 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   (cadre jaune), **toucher une ligne = sélectionner ce looper** (`SEL,n` au Launchpad), puis COLLER SUR TOUS.
   **Suite prévue** : réglages du Slicer dans l'onglet, bibliothèque de fichiers, éditeur de pas (step séquenceur), format commun avec le MIDI.
 
+## 30 nov. : presets du Slicer = CLEAR ALL + FICHIERS (non testé dans REAPER)
+
+- JSFX : à droite des boutons de preset 1-4 (rétrécis à 17 px) : **c** = clear all (`sl_clear_all`, commande **44**) : Slicer remis aux réglages
+  d'origine et **les 4 presets réinitialisés à ces valeurs** (demandé : « ré-initialise les 4 presets aux valeurs par défaut » ; réécrits après la
+  nouvelle analyse si une est lancée, `sl_clr_pend`) ; **i** / **e** = import / export en fichier : le JSFX ne peut pas ouvrir de dialogue → demande
+  au Launchpad par gmem `125990` looper, `125991` 1 export / 2 import, `125992` jeton.
+- Launchpad (`VL.SLF`, `VL.slf_export` / `slf_import` / `slf_tick`) : export = cmd 42 (presse-papiers 125000..125539) puis dialogue d'enregistrement
+  (`JS_Dialog_BrowseForSaveFile`, sinon nom demandé) dans `Data/NowUndo_Slicer/`, nom par défaut « Ln preset k.dslicer » ; import = dialogue d'ouverture →
+  presse-papiers → cmd 43 = **dans le preset courant du looper visé** (le presse-papiers COPIER / COLLER est remplacé). Format texte
+  `DRIPSODY_SLICER_PRESET 1` / `looper n preset k` / `540` / valeurs. File `NowUndo_VLcmd/q` : `slexp_n`, `slimp_n`, `slclr_n`.
+- Web (onglet Slicer, v4.4) : boutons c / i / e par ligne (`X,n` → cmd 44, `E,n` / `I,n` → Launchpad : le dialogue s'ouvre sur le PC).
+  Rush **`slclear`** (cmd 44, cibles habituelles). Tests `tools/tslpreset_all.py` (43), `tools/tlp_slfile.lua` (9).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :

@@ -59,3 +59,14 @@ for v, sl, a, b in S:
     check('preset 2 : %s = %s' % (v, b), abs(got - b) < 1e-6, got)
 check('preset 2 : decay JOUE', abs(A.v_slice_decay_ms - ms2) < 0.6, (A.v_slice_decay_ms, ms2))
 print('TOUT OK (%d)' % n[0] if fails[0] == 0 else '%d ECHEC(S) sur %d' % (fails[0], n[0]))
+# 30 nov. : CLEAR ALL (commande 44) : 4 presets vides + reglages d'origine
+cmd(44); wait_an(); step(8)
+pm = int(A.v_preset_mem); ps = int(A.v_pslot)
+check('clear : 4 presets remplis', all(A.M[pm + k * ps] == 1 for k in range(4)), [A.M[pm + k * ps] for k in range(4)])
+ST = pm + 4 + 256 * 2
+check('clear : les 4 presets = reglages d\'origine (rate 3, decay 75, mix 1, max 16)', all(A.M[ST + k * ps + 0] == 3 and A.M[ST + k * ps + 1] == 75 and A.M[ST + k * ps + 13] == 1 and A.M[ST + k * ps + 6] == 16 for k in range(4)))
+check('clear : reglages d\'origine', A.v_slicer_sub == 3 and A.v_slice_decay_ms == 150 and A.v_slx_mix == 1 and A.v_max_slices == 16 and A.v_slicer_preset == 1,
+      (A.v_slicer_sub, A.v_slice_decay_ms, A.v_slx_mix, A.v_max_slices, A.v_slicer_preset))
+par(14, 1); par(15, 5); step(4); par(49, 3); wait_an(); step(6)
+check('clear puis preset 3 : reglages d\'origine', A.v_slicer_sub == 3 and A.v_slicer_mode == 5, (A.v_slicer_sub, A.v_slicer_mode))
+print('TOUT OK (%d)' % n[0] if fails[0] == 0 else '%d ECHEC(S) sur %d' % (fails[0], n[0]))

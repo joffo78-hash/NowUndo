@@ -225,6 +225,7 @@ H.rerec     = cmdonly(17)
 H.fullloop  = cmdonly(22)
 H.quant     = cmdonly(23)
 H.reset     = cmdonly(24)
+H.slclear   = cmdonly(44)   -- 30 nov. : clear all presets du Slicer
 
 local function play_h(default_on)
   return function(v)
@@ -1106,6 +1107,7 @@ local HELP = {
   { "clfo clfodepth clfoshape", "cloud LFO : rate (0.1..4), depth (0..100), shape (0..3 : sine, saw, inv saw, random)" },
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
+  { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
   { "scale", "gamme du Pitch : free demi ton penta maj mharm mmel dim aug oct (ou 0..9) ; pitch d'un rush = valeur exacte" },
@@ -2102,7 +2104,7 @@ ED.CATS = {
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth..." } },
-  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset..." } },
+  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs" } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },   -- 26 nov. : l1 aux2 0.5 | l3 from aux2

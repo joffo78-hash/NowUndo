@@ -289,7 +289,7 @@ dt_rl = exp(-1 / (srate * 0.030)); dt_rm = exp(-1 / (srate * 0.015)); dt_rh = ex
 dt_kb = 1 - exp(-odf_hop / (srate * 0.25)); dt_kd = 1 - exp(-odf_hop / (srate * 0.06)); dt_rg = odf_mem; dt_ri = 0; dt_th = 6; dt_mask = floor(srate * 0.06); dt_cap = 30;
 dt_b1 = 0; dt_b2 = 0; dt_el = 0; dt_em = 0; dt_eh = 0; dt_gl = -1; dt_gm = 0; dt_gh = 0; dt_hc = 0; dt_tr = 0; dt_bs = 0; dt_on = 0; dt_pk = 0; an_gapm = 1;
 an_exit_pending = 0; an_wrap_pending = 0; an_prev_state = -1; an_prev_hist = 0;
-preset_cur = -1; pp_pend = -1; sp_ser = 0; sp_wsrc = 0; sp_wtok = 0; sp_wt = 0; sp_req_seen = 0; last_preset = -1; last_steps = slicer_steps; last_max_sl = max_slices; steps_f = slicer_steps; maxsl_f = max_slices;
+preset_cur = -1; pp_pend = -1; sl_clr_pend = 0; sp_ser = 0; sp_wsrc = 0; sp_wtok = 0; sp_wt = 0; sp_req_seen = 0; last_preset = -1; last_steps = slicer_steps; last_max_sl = max_slices; steps_f = slicer_steps; maxsl_f = max_slices;
 smp_att = 1.0 / (srate * 0.002); smp_tail = max(1, srate * 0.003); smp_choke_rel = 1.0 / (srate * 0.004); smp_quick_rel = 1.0 / (srate * 0.005);
 smp_l = 0; smp_r = 0; smp_rl = 0; smp_rr = 0; smp_age = 0; smp_armed = 0; smp_kmode = 0; smp_mode = 0; smp_prev_mode = 0; smp_G = 4096; smp_Gh = 2048; smp_ev_n = 0; smp_ev_i = 0; smp_blk = 0; smp_alloff = 0; smp_nact = 0;
 sampler_root_f = sampler_root; sampler_rel_u = sqrt(sampler_release / 3000);
@@ -1510,6 +1510,23 @@ function reset_all_params() (
       ((det_thresh != 0.01) || (det_hold_ms != 120)) ? ( det_thresh = 0.01; slider50 = det_thresh; det_hold_ms = 120; slider51 = det_hold_ms; last_det_t = det_thresh; last_det_h = det_hold_ms; start_analysis(); );
       (length > 0) ? ( loop_start = 0; loop_width = length; sync_hard_resync = 1; );
 );
+// 30 nov. : CLEAR ALL des presets du Slicer (bouton c, commande 44, rush "slclear") : le Slicer revient a ses reglages
+// d'origine et les 4 presets sont reinitialises a ces valeurs (preset 1 selectionne). Si une nouvelle analyse est lancee,
+// les 4 presets sont reecrits quand elle est finie (sl_clr_pend, @block), pour que le motif suive les nouvelles slices.
+function sl_clear_all() local(k, re) (
+  k = 0; loop(4, (preset_mem + k * pslot)[0] = 0; k += 1; );
+  re = slicer_src != 0 || src_auto != 1 || slicer_link != 0 || grid_sub != 3 || max_slices != 16 || det_thresh != 0.01 || det_hold_ms != 120 || det_strict != 1;
+  slicer_mode = 5; slider13 = 5; slicer_sub = 3; slider14 = 3; last_slicer_mode = 5;
+  slice_decay_pos = 75; slider15 = 75; slice_decay_ms = 150; slice_attack_ms = 0; slider55 = 0;
+  slicer_src = 0; slider31 = 0; src_auto = 1; slider56 = 1; slicer_link = 0; slider57 = 0; grid_sub = 3; slider32 = 3;
+  slicer_pitch_spread = 0; slider33 = 0; last_pitch_spread = 0; clk_src = 0; slider46 = 0;
+  slicer_steps = 8; slider47 = 8; last_steps = 8; max_slices = 16; slider48 = 16; det_thresh = 0.01; slider50 = 0.01; det_hold_ms = 120; slider51 = 120;
+  det_strict = 1; slider58 = 1; slx_mix = 1; slider60 = 1; sampler_root = 48; slider42 = 48; sampler_release = 0; slider44 = 0;
+  last_slicer_src = slicer_src; last_grid_sub = grid_sub; last_max_sl = max_slices; last_det_t = det_thresh; last_det_h = det_hold_ms; last_link = slicer_link;
+  slicer_preset = 1; slider49 = 1; last_preset = 1; preset_cur = 0; pp_pend = -1;
+  (re && length > 0) ? ( start_analysis_ex(1); sl_clr_pend = 1; ) : ( slicer_regen(); update_slicer_pitches(get_slicer_len()); );
+  k = 0; loop(4, preset_store(k); k += 1; );
+);
 function do_clear(clear_type) local(ms_off, wipe_n, wipe1, wipe2, wipe3, hi) (
   length <= 0 && state != 1 && state != 8 ? ( pre_s = 0; pre_e = 1; );   // 27 nov. : Clear d'un looper vide = oublie les In / Out pre-regles
   // Sauver tailles a zero AVANT de reset length/dirty_len
@@ -2387,6 +2404,7 @@ preset_cur < 0 ? (
 );
 // 29 nov. : motif d'un preset en attente (nouvelle analyse, ou pas encore de boucle) : pose quand les slices sont pretes
 (pp_pend >= 0 && !analysing && !grid_pending && !an_after_wp && trans_count > 0) ? ( preset_apply_pat(pp_pend); pp_pend = -1; );
+(sl_clr_pend && !analysing && !grid_pending && !an_after_wp) ? ( sl_clr_pend = 0; slicer_regen(); sl_i = 0; loop(4, preset_store(sl_i); sl_i += 1; ); );   // 30 nov. : clear all apres la nouvelle analyse
 // 29 nov. : copie du preset Slicer entre loopers. Source : une demande en gmem[SPX + 999] -> elle range son preset courant en SPX..
 // et repond en gmem[SPX + 998]. Cible (commande 41, arg = looper source) : attend la reponse puis recopie dans SON preset courant.
 sp_x = 116000 + inst_idx * 1000;
@@ -2682,6 +2700,7 @@ loop(3,
         preset_cur < 0 ? ( preset_cur = max(0, min(3, floor(slicer_preset + 0.5) - 1)); );
         sp_i = 0; loop(pslot, (preset_mem + preset_cur * pslot)[sp_i] = gmem[125000 + sp_i]; sp_i += 1; );
         (preset_mem + preset_cur * pslot)[0] = 1; preset_load(preset_cur); ); ) :
+    cmd == 44 ? sl_clear_all() :   // 30 nov. : clear all presets du Slicer
     cmd == 39 ? ( dub_raw = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : (dub_raw > 0.5 ? 0 : 1)); slider68 = dub_raw; ) :   // V3.27 : dub A / D (0 bascule, 1 = D brut, 2 = A compense)
     cmd == 34 ? dr_arm_target(cmd_arg) :
     cmd == 35 ? dr_arm_source(cmd_arg) :
@@ -4167,7 +4186,12 @@ ui_text(366, 410, "Pitch", 0.75, 0.68, 0.72, 1, 0);
 ui_en = (smp_mode != 1); ui_btn(362, 428, 36, 16, sampler_pitch_mode ? "Grain" : "Tape", sampler_pitch_mode, 0.95, 0.75, 0.2) ? ( sampler_pitch_mode = 1 - sampler_pitch_mode; slider43 = sampler_pitch_mode; ); ui_en = 1;
 ) : (
 vx = 300; vy = 424; vw = 108; vh = 46; gfx_set(0.12, 0.04, 0.05); gfx_rect(vx, vy, vw, vh); gfx_set(0.30, 0.12, 0.15); gfx_rect(vx, vy, vw, vh, 0); sl_n = get_slicer_len();
-ui_en = 1; pb_i = 0; loop(4, sprintf(#pb_lbl, "%d", pb_i + 1); ui_btn(vx + pb_i * 27, 404, 24, 16, #pb_lbl, (floor(slicer_preset + 0.5) - 1) == pb_i, 0.95, 0.75, 0.2) ? ( slicer_preset = pb_i + 1; slider49 = slicer_preset; ); pb_i += 1; );
+ui_en = 1; pb_i = 0; loop(4, sprintf(#pb_lbl, "%d", pb_i + 1); ui_btn(vx + pb_i * 18, 404, 17, 16, #pb_lbl, (floor(slicer_preset + 0.5) - 1) == pb_i, 0.95, 0.75, 0.2) ? ( slicer_preset = pb_i + 1; slider49 = slicer_preset; ); pb_i += 1; );
+// 30 nov. : c = clear all presets, i = importer un preset (fichier) dans le preset courant, e = exporter le preset courant (fichier).
+// i / e : le dialogue de fichier est ouvert par le Launchpad (gmem 125990 looper, 125991 1 = export / 2 = import, 125992 jeton).
+ui_btn(374, 404, 12, 16, "c", 0, 0.95, 0.75, 0.2) ? sl_clear_all();
+ui_btn(387, 404, 12, 16, "i", 0, 0.95, 0.75, 0.2) ? ( gmem[125990] = inst_idx + 1; gmem[125991] = 2; gmem[125992] += 1; );
+ui_btn(400, 404, 12, 16, "e", 0, 0.95, 0.75, 0.2) ? ( gmem[125990] = inst_idx + 1; gmem[125991] = 1; gmem[125992] += 1; );
 (slicer_mode == 0 || trans_count == 0 || max_len_to_draw <= 0) ? ( sv_msg = trans_count == 0 ? "No slices" : "Random"; gfx_setfont(1); gfx_set(0.65, 0.55, 0.58); gfx_measurestr(sv_msg, tw, th); gfx_x = vx + (vw - tw) * 0.5; gfx_y = vy + (vh - th) * 0.5; gfx_drawstr(sv_msg);
 ) : ( sv_cw = vw / sl_n; sv_i = 0; sv_cur = (slicer_current_step - 1 + sl_n) % sl_n;
   mouse_down && mouse_x >= vx && mouse_x < vx + vw && mouse_y >= vy && mouse_y < vy + vh && trans_count > 0 && slicer_mode > 0 ? ( draw_step = floor((mouse_x - vx) / sv_cw); draw_step = max(0, min(sl_n - 1, draw_step)); rel_y = 1.0 - max(0, min(1, (mouse_y - vy) / vh)); target_trans_idx = floor(rel_y * trans_count); target_trans_idx = max(0, min(trans_count - 1, target_trans_idx)); seq_mem[draw_step] = trans_mem[target_trans_idx]; );

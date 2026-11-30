@@ -503,6 +503,14 @@ function DB.run(c)
   elseif op == "R" then                              -- preset k (1..4) du looper n
     local n, k = tonumber(sc), tonumber(id)
     if n and k and n >= 1 and n <= 8 then DB.param(n, 49, math.max(1, math.min(4, math.floor(k)))) end
+  elseif op == "X" then                              -- 30 nov. : clear all presets du Slicer du looper n (commande 44)
+    local n = tonumber(sc); if n and n >= 1 and n <= 8 then DB.cmd(n, 44) end
+  elseif op == "E" or op == "I" then                 -- export / import en fichier : dialogue ouvert par le Launchpad (sur le PC)
+    local n = tonumber(sc)
+    if n and n >= 1 and n <= 8 then
+      local q = reaper.GetExtState("NowUndo_VLcmd", "q")
+      reaper.SetExtState("NowUndo_VLcmd", "q", q .. (op == "E" and "slexp_" or "slimp_") .. n .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\n", false)
+    end
   elseif op == "O" then                              -- Slicer on / off du looper n
     local n = tonumber(sc); if n and n >= 1 and n <= 8 then DB.cmd(n, 6) end
   elseif op == "M" then

@@ -235,6 +235,7 @@ body.dash-wide #nav2 { display: none; }
 .sl-row .btn { min-height: 44px; }
 .sl-row .sl-p { min-width: 44px; }
 .sl-row .sl-st { min-width: 64px; opacity: .7; font-size: 12px; }
+.sl-row .sl-f { min-width: 34px; padding: 0 8px; font-weight: 700; }
 .sl-row .sl-src { outline: 2px dashed #9ccc65; }
 #db-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0 8px; flex-shrink: 0; }
 #db-bar select { background: #252530; color: var(--text); border: 1px solid #333; border-radius: 6px; padding: 7px 8px; font-size: 12px; font-weight: 700; max-width: 180px; }
@@ -301,7 +302,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.3 · 30/11 grille fine</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.4 · 30/11 slicer c/i/e</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1395,7 +1396,10 @@ body.dash-wide #nav2 { display: none; }
       h += '<div class="sl-row" data-i="' + i + '"><div class="sl-l" style="background:' + LOOPER_COL[i - 1] + '">L' + i + '</div>' +
         '<button class="btn" data-a="O">SLICER</button>' +
         [1, 2, 3, 4].map(function (k) { return '<button class="btn sl-p" data-a="R" data-k="' + k + '">' + k + '</button>'; }).join("") +
-        '<span class="sl-st"></span></div>';
+        '<span class="sl-st"></span>' +
+        '<button class="btn sl-f" data-a="X" title="Effacer les 4 presets">c</button>' +
+        '<button class="btn sl-f" data-a="I" title="Importer un preset (fichier, sur le PC)">i</button>' +
+        '<button class="btn sl-f" data-a="E" title="Exporter le preset courant (fichier, sur le PC)">e</button></div>';
     }
     slRows.innerHTML = h;
   }
@@ -1406,6 +1410,7 @@ body.dash-wide #nav2 { display: none; }
     const a = b.dataset.a;
     if (a === "R") { const k = parseInt(b.dataset.k, 10); slInfo.L[i - 1].pre = k; dbSend("slR" + i, "R," + i + "," + k); }
     else if (a === "O") dbSend(null, "O," + i);
+    else if (a === "X" || a === "I" || a === "E") dbSend(null, a + "," + i);
     slUpdate();
   });
   document.getElementById("sl-pall").addEventListener("click", function () { dbSend(null, "P,a"); });

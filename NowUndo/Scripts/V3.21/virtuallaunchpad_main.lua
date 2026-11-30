@@ -1214,6 +1214,91 @@ function VL.aux_cmd(name)
 end
 
 -- tick : fondus a chaque passage, regles 10 fois par seconde
+-- 30 nov. : PRESETS DU SLICER EN FICHIERS. Export = le looper copie son preset courant dans le presse-papiers gmem (cmd 42,
+-- 125000..125539, jeton 125999), puis on l'ecrit dans un fichier choisi (dialogue). Import = fichier -> presse-papiers -> cmd 43
+-- (colle dans le preset courant du looper vise). Demandes : boutons i / e du JSFX (gmem 125990 looper, 125991 1 = export /
+-- 2 = import, 125992 jeton), page web / rushes (file NowUndo_VLcmd/q : slexp_<n>, slimp_<n>, slclr_<n>).
+VL.SLF = { N = 540, ext = "dslicer", tok = nil, job = nil }
+function VL.slf_dir()
+  local d = reaper.GetResourcePath() .. "/Data/NowUndo_Slicer"
+  if reaper.RecursiveCreateDirectory then reaper.RecursiveCreateDirectory(d, 0) end
+  return d
+end
+function VL.slf_export(n)
+  if not (n and n >= 1 and n <= NLOOP) then return end
+  VL.SLF.job = { n = n, t0 = now(), tok = reaper.gmem_read(125999) or 0 }
+  gmem_write_cmd(n, 42)
+end
+function VL.slf_write(n)
+  local F = VL.SLF
+  local vals = {}
+  for k = 0, F.N - 1 do vals[#vals + 1] = string.format("%.10g", reaper.gmem_read(125000 + k) or 0) end
+  local pr = math.floor((reaper.gmem_read(125997) or 1) + .5)
+  local dir = VL.slf_dir()
+  local def = string.format("L%d preset %d.%s", n, pr, F.ext)
+  local path
+  if reaper.JS_Dialog_BrowseForSaveFile then
+    local ok, f = reaper.JS_Dialog_BrowseForSaveFile("Exporter le preset Slicer du looper " .. n, dir, def,
+      "Preset Slicer Dripsody (*." .. F.ext .. ")\0*." .. F.ext .. "\0\0")
+    if ok ~= 1 or not f or f == "" then return end
+    path = f
+  else
+    local ok, nm = reaper.GetUserInputs("Exporter le preset Slicer du looper " .. n, 1, "Nom du fichier :,extrawidth=200", def:gsub("%." .. F.ext .. "$", ""))
+    if not ok or nm == "" then return end
+    path = dir .. "/" .. nm
+  end
+  if not path:lower():match("%." .. F.ext .. "$") then path = path .. "." .. F.ext end
+  local fh = io.open(path, "w"); if not fh then return end
+  fh:write("DRIPSODY_SLICER_PRESET 1\n", string.format("looper %d preset %d\n", n, pr), F.N, "\n", table.concat(vals, " "), "\n")
+  fh:close()
+  log("info", "preset Slicer de L%d exporte : %s", n, path)
+end
+function VL.slf_import(n)
+  if not (n and n >= 1 and n <= NLOOP) then return end
+  local F = VL.SLF
+  local dir = VL.slf_dir()
+  local path
+  if reaper.JS_Dialog_BrowseForOpenFiles then
+    local ok, f = reaper.JS_Dialog_BrowseForOpenFiles("Importer un preset Slicer dans le looper " .. n, dir, "",
+      "Preset Slicer Dripsody (*." .. F.ext .. ")\0*." .. F.ext .. "\0\0", false)
+    if ok ~= 1 or not f or f == "" then return end
+    path = f
+  else
+    local ok, f = reaper.GetUserFileNameForRead(dir .. "/", "Importer un preset Slicer dans le looper " .. n, F.ext)
+    if not ok or not f or f == "" then return end
+    path = f
+  end
+  local fh = io.open(path, "r"); if not fh then return end
+  local txt = fh:read("*a"); fh:close()
+  if not txt:match("^DRIPSODY_SLICER_PRESET") then log("warn", "pas un preset Slicer : %s", path); return end
+  local vals, i = {}, 0
+  local body = txt:gsub("^[^\n]*\n[^\n]*\n[^\n]*\n", "")
+  for v in body:gmatch("[^%s]+") do i = i + 1; vals[i] = tonumber(v) or 0 end
+  if i < 20 then return end
+  for k = 0, F.N - 1 do reaper.gmem_write(125000 + k, vals[k + 1] or 0) end
+  reaper.gmem_write(125000, 1)
+  reaper.gmem_write(125998, 0)
+  reaper.gmem_write(125999, (reaper.gmem_read(125999) or 0) + 1)
+  gmem_write_cmd(n, 43)
+  log("info", "preset Slicer importe dans L%d : %s", n, path)
+end
+function VL.slf_tick(t)
+  if VL.mirror_mode or not (reaper and reaper.gmem_read) then return end
+  local F = VL.SLF
+  local tk = reaper.gmem_read(125992) or 0
+  if F.tok == nil then F.tok = tk end
+  if tk ~= F.tok then                                  -- boutons i / e du JSFX
+    F.tok = tk
+    local n, what = math.floor((reaper.gmem_read(125990) or 0) + .5), math.floor((reaper.gmem_read(125991) or 0) + .5)
+    if what == 1 then VL.slf_export(n) elseif what == 2 then VL.slf_import(n) end
+  end
+  local J = F.job
+  if J then
+    if (reaper.gmem_read(125999) or 0) > J.tok and math.floor((reaper.gmem_read(125998) or 0) + .5) == J.n then
+      F.job = nil; VL.slf_write(J.n)
+    elseif (t or now()) - J.t0 > 2 then F.job = nil; log("warn", "export du preset Slicer : L%d n'a pas repondu", J.n) end
+  end
+end
 function VL.aux_tick(t)
   if VL.mirror_mode or not (reaper and reaper.CountTracks) then return end
   VL.aux_ramps(t)
@@ -3308,6 +3393,10 @@ function VL.ext_cmd_poll()
       -- suivants, Ctrl toujours tenu : L i entre / sort de ce groupe (meme geste que Ctrl + clic sur la rangee du haut)
       local si = tonumber(name:match("^sel_(%d+)$"))
       if si and si >= 1 and si <= NLOOP and S.sel_looper ~= si then VL.select_looper(si) end
+      local fe, fn_ = name:match("^sl(%a%a%a)_(%d+)$")                    -- 30 nov. : slexp_n / slimp_n / slclr_n (presets du Slicer)
+      fn_ = tonumber(fn_)
+      if fe == "exp" then VL.slf_export(fn_) elseif fe == "imp" then VL.slf_import(fn_)
+      elseif fe == "clr" and fn_ and fn_ >= 1 and fn_ <= NLOOP then gmem_write_cmd(fn_, 44) end
       local sk = tonumber(name:match("^selin_(%d+)$"))                    -- 30 nov. (8 Waves) : selectionner l'entree k (source FX)
       if sk and sk >= 1 and sk <= NIN then VL.select_input(sk) end
       local ti = tonumber(name:match("^stap_(%d+)$"))
@@ -4174,6 +4263,7 @@ function VL.tick(t)
   if VL.poll_looper_feedback then VL.poll_looper_feedback() end
   VL.rec_dub_tick(); VL.ext_cmd_poll()   -- [REC>DUB]
   VL.aux_tick(t)                          -- sends vers les pistes aux (26 nov.)
+  VL.slf_tick(t)                          -- presets du Slicer en fichiers (30 nov.)
   VL.drop_tick(t)                         -- drop de groupe (V3.24)
   VL.excl_poll(t)
   if VL.macros_poll then VL.macros_poll(t) end
