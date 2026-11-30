@@ -1178,6 +1178,12 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - Web (onglet Slicer, v4.4) : boutons c / i / e par ligne (`X,n` → cmd 44, `E,n` / `I,n` → Launchpad : le dialogue s'ouvre sur le PC).
   Rush **`slclear`** (cmd 44, cibles habituelles). Tests `tools/tslpreset_all.py` (43), `tools/tlp_slfile.lua` (9).
 
+## 30 nov. : changer la fraction Quantize In / Out ne bouge plus In / Out (JSFX V3.27, non testé dans REAPER)
+
+- Demandé : « que la fraction ne s'applique que lorsque je change le In ou le Out ». Param 59, commande 23 et menu « Quant » du JSFX ne recalent plus
+  In / Out ; la grille s'applique au **prochain réglage** de In (commandes 1 / 5) ou de Out / Width (2 / 3). **Beat Repeat** inchangé : la fraction reste la
+  taille de sa fenêtre (`br_refresh`). Test `tools/tquantio.py` (5). L'idée « Quantize global » (plus bas) gardait déjà cette contrainte.
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
