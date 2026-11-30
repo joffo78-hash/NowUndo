@@ -437,6 +437,7 @@ last_slicer_mode = slicer_mode; last_grid_sub = grid_sub; last_pitch_spread = sl
 last_slicer_src = -1;
 slicer_sample_counter = 0; slicer_current_step = 0; auto_rep_hold_counter = 0; auto_rep_active = 0; input_env = 0; ping_pong_dir = 1;  last_slicer_step = -1;
 one_shot_playing = 0; one_shot_pp_state = 0;
+pt_prev = 0; pt_fast = 0; pt_slow = 0.0005;
 os_on = 0; os_play = 0; os_g = 1; os_gs = 0.01; os_trav = 0; os_cnt = 0; os_req = 0; prev_os_on = 0;   // 30 nov. : ONE-SHOT (mode a part, combinable avec le Slicer)
 analysing = 0; ana_k = 0; ana_end = 0; ana_max_peak = 0.0001; ana_min_dist = 0; ana_win_size = 0; ana_env = 0; ana_last_trig = 0;
 ui_en = 1; ui_chg = 0; ui_hov = 0; ui_ar = 1; ui_ag = 1; ui_ab = 1; last_mouse_cap = 0; last_mouse_y = 0;
@@ -2317,6 +2318,7 @@ gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 
 smp_ev_n = 0; smp_ev_i = 0;
 // 30 nov. : One-Shot : fondu de 3 ms ; boutons de la fenetre (os_req 1 = une passe, 2 = sortie) ; ancien mode 2 (projet, automation) = une passe
 os_gs = 1 / max(1, srate * 0.003);
+pt_slow = 1 - exp(-1 / max(1, srate * 0.05));   // 30 nov. : glissement du Pitch en Scaler Free (~50 ms)
 play_mode == 2 ? ( play_mode = 0; slider6 = 0; os_req = 1; );
 os_req == 1 ? os_fire() : os_req == 2 ? os_leave(); os_req = 0;
 // V3.23 : latence aller-retour (ecrite par le script Launchpad : 955 auto, 956 decalage ms, 957 = 2 -> coupee)
@@ -3166,7 +3168,11 @@ curr_peak = max(abs(in0), abs(in1));
 ih_n += 1; ih_n >= 1073741824 ? ih_wrap(); ih_l[ih_n & ih_mask] = in0; ih_r[ih_n & ih_mask] = in1;
 curr_peak >= trans_sens ? ( input_signal_active = 1; hold_samples_left = srate * (trans_hold_ms * 0.001); ) : ( hold_samples_left > 0 ? ( hold_samples_left -= 1; input_signal_active = 1; ) : ( input_signal_active = 0; ); );
 init_done == 0 ? ( sm_pitch = pitch; sm_speed = speed; init_done = 1; );
-sm_pitch += (pitch - sm_pitch) * 0.005; sm_speed += (speed - sm_speed) * 0.005;
+// 30 nov. : Scaler sur Free = Pitch le plus lisse possible : glissement de ~50 ms (les crans des knobs MIDI ne s'entendent plus) ;
+// un saut de plus de 2 demi-tons (note du clavier, x2 / /2, rush, gamme) reste rapide (4 ms) comme avant
+pitch != pt_prev ? ( abs(pitch - pt_prev) > 2 ? pt_fast = 1; pt_prev = pitch; );
+pt_fast && abs(pitch - sm_pitch) < 0.01 ? pt_fast = 0;
+sm_pitch += (pitch - sm_pitch) * ((pitch_scale < 0.5 && !pt_fast) ? pt_slow : 0.005); sm_speed += (speed - sm_speed) * 0.005;
 pitch_ratio = 2 ^ (sm_pitch / 12); varispeed = sm_speed * pitch_ratio;
 // V3.7: en Slicer et Cloud le moteur granulaire pitch/speed est inactif -> vari-speed applique meme si Link est Off
 link_eff = (link_on || play_mode == 1 || cloud_on);

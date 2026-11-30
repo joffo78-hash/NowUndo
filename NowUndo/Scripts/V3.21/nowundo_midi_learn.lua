@@ -249,7 +249,7 @@ end
 -- Push : { id, libelle, famille, cmd (+48), arg (+49), wr, valeur ("tog" = bascule lue a l'offset tog_off), tog_off }
 CU_KNOBS = {
   { "speed",     "Speed",              "pitch",  3,  3,   0.01,  100,  1,    "log" },
-  { "pitch",     "Pitch",              "pitch",  4,  4,   -48,   48,   0 },
+  { "pitch",     "Pitch",              "pitch",  4,  4,   -24,   24,   0 },
   { "scale",     "Scaler (gamme)",     "pitch",  70, "x3", 0,     9,    0,    nil, 1 },   -- V3.27 : lu en 112000 + (l*3+part)*20 + 3
   { "grain",     "Grain (ms)",         "pitch",  6,  6,   20,    200,  80 },
   { "grain_fade","Grain Fade %",       "pitch",  13, 13,  5,     50,   25 },
@@ -1119,7 +1119,7 @@ local function tw_apply_knob(idx, norm)
   elseif page == 2 then
     local looper = (idx % 8) + 1
     if not alive(looper) then return end
-    if idx < 8 then write_param(looper, 4, norm * 96 - 48)
+    if idx < 8 then write_param(looper, 4, norm * 48 - 24)
     else write_param(looper, 3, 2 ^ (norm * 4 - 2)) end
   elseif page == 3 then
     local looper = (idx % 8) + 1

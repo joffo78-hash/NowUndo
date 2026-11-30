@@ -180,9 +180,9 @@ end
 --------------------------------------------------------------------------
 local function clamp(v, a, b) if v < a then return a elseif v > b then return b end return v end
 
--- Pitch -48..48, centre 0
-local function pitch_to_n(p) return clamp((p + 48) / 96, 0, 1) end
-local function n_to_pitch(n) return n * 96 - 48 end
+-- Pitch -24..24 au knob (30 nov. : plus de valeurs intermediaires ; le JSFX accepte -48..48 par les rushes), centre 0
+local function pitch_to_n(p) return clamp((p + 24) / 48, 0, 1) end
+local function n_to_pitch(n) return n * 48 - 24 end
 
 -- Speed log 0.01..100 (vraies bornes du JSFX), centre 1 a n = 0.5 (plage symetrique en log)
 local SPEED_MIN, SPEED_MAX = 0.01, 100
@@ -712,7 +712,7 @@ end
 -- Push : { id, libelle, famille, cmd (+48), arg (+49), wr, valeur ("tog" = bascule lue a l'offset tog_off), tog_off }
 CU_KNOBS = {
   { "speed",     "Speed",              "pitch",  3,  3,   0.01,  100,  1,    "log" },
-  { "pitch",     "Pitch",              "pitch",  4,  4,   -48,   48,   0 },
+  { "pitch",     "Pitch",              "pitch",  4,  4,   -24,   24,   0 },
   { "scale",     "Scaler (gamme)",     "pitch",  70, "x3", 0,     9,    0,    nil, 1 },   -- V3.27 : lu en 112000 + (l*3+part)*20 + 3
   { "grain",     "Grain (ms)",         "pitch",  6,  6,   20,    200,  80 },
   { "grain_fade","Grain Fade %",       "pitch",  13, 13,  5,     50,   25 },
@@ -1676,7 +1676,7 @@ local function read_knob_norm(page, idx, now_t)
       -- published at gmem_base offsets - pitch typically slider
       local b = gbase(looper, active_part(looper))
       local pitch = reaper.gmem_read(b + 4) or 0 -- may need correct offset
-      return clamp((pitch + 48) / 96, 0, 1)
+      return clamp((pitch + 24) / 48, 0, 1)
     else
       local b = gbase(looper, active_part(looper))
       local speed = reaper.gmem_read(b + 3) or 1
@@ -1929,7 +1929,7 @@ function SCN.knob(idx, norm, page)
     looper = math.floor(idx / 2) + 1; key = (idx % 2 == 0) and "in" or "out"; v = norm
   elseif page == 2 then
     looper = (idx % 8) + 1
-    if idx < 8 then key = "pitch"; v = norm * 96 - 48 else key = "speed"; v = n_to_speed(norm) end
+    if idx < 8 then key = "pitch"; v = norm * 48 - 24 else key = "speed"; v = n_to_speed(norm) end
   elseif page == 3 then
     looper = (idx % 8) + 1; key = (idx < 8) and "vol" or "fb"; v = norm * 2
   elseif page == 5 and SCN.P5[idx] then
@@ -2006,7 +2006,7 @@ local function midi_apply_knob(idx, norm, page)
     local looper = (idx % 8) + 1
     if not looper_alive(looper, now_t) then return end
     local is_pitch = idx < 8
-    local newv = is_pitch and (norm * 96 - 48) or n_to_speed(norm)
+    local newv = is_pitch and (norm * 48 - 24) or n_to_speed(norm)
     local g = gesture("p2:" .. idx, now_t, function() return scalar_snapshot(looper, is_pitch and 4 or 3, now_t) end)
     write_param(looper, is_pitch and 4 or 3, newv)
     for peer, base in pairs(g.peers) do

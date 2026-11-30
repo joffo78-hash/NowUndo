@@ -1184,6 +1184,20 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   In / Out ; la grille s'applique au **prochain réglage** de In (commandes 1 / 5) ou de Out / Width (2 / 3). **Beat Repeat** inchangé : la fraction reste la
   taille de sa fenêtre (`br_refresh`). Test `tools/tquantio.py` (5). L'idée « Quantize global » (plus bas) gardait déjà cette contrainte.
 
+## 30 nov. : ONE-SHOT refait + Pitch lisse en Scaler Free (non testé dans REAPER)
+
+- **One-Shot** (demandé : « chaque appui = une seule lecture d'un cycle depuis le début, ou la fin en reverse, ou un cycle du Slicer ; l'horloge peut se
+  désynchroniser ; au retour en boucle, synchronisé avec le bon déphasage ») : mode à part `os_on` (plus `play_mode` 2, **combinable avec le Slicer**).
+  Commande **18** = `os_fire` (entre dans le mode et joue UNE passe : tête au début / à la fin en reverse, s'arrête après une longueur de fenêtre ; en Slicer
+  horloge propre `os_cnt` depuis 0, un cycle = tous les pas une fois) ; silence entre deux passes par `os_g` (fondu 3 ms, `g_main *= os_g`) ; depuis l'arrêt
+  ça joue aussi. **Sortie** : Play (cmd 3 en One-Shot = `os_leave`, ne stoppe pas), bouton Normal du JSFX, **commande 45** (rush `oneshot off`) → recalage
+  habituel sur l'horloge (`leave_oneshot` = `prev_os_on && !os_on`). Stop / Clear coupent aussi le mode. Publication : `+8` = 2 si One-Shot hors Slicer,
+  **`112000 + (i*3+part)*20 + 7` = os_on** (Launchpad `L.oneshot`, Scenario `F.oneshot`). Ancien `play_mode` 2 (projet / slider) = converti en une passe.
+  Rush `oneshot` = une passe à chaque fois ; gate = appui une passe / relâchement retour ; toggle = une fois sur deux retour. Test `tools/toneshot.py` (15).
+- **Pitch en Scaler Free** (demandé : « on entend les crans ») : glissement ~50 ms (`pt_slow`) quand la gamme est Free ; saut > 2 demi-tons (clavier, x2, rush)
+  ou gamme ≠ Free = rapide comme avant (0,005 / sample). **Knob Pitch du Twister / MIDI Learn / SL25 / Dashboard = -24..+24** (2× plus fin ; `CU_KNOBS`
+  identiques dans les deux fichiers ; le JSFX accepte toujours ±48 par rush / fenêtre du JSFX). Test `tools/tpitchglide.py` (4).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :

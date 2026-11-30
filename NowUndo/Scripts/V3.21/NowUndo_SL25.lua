@@ -48,7 +48,7 @@ local function clamp(v, a, b) if v < a then return a elseif v > b then return b 
 ----------------------------------------------------------------------------------------------------------------
 local K = {}
 for _, k in ipairs({
-  { "speed", "Speed", 3, 3, 0.01, 100, 1, "log" },          { "pitch", "Pitch", 4, 4, -48, 48, 0 },
+  { "speed", "Speed", 3, 3, 0.01, 100, 1, "log" },          { "pitch", "Pitch", 4, 4, -24, 24, 0 },
   { "scale", "Scaler", 70, "x3", 0, 9, 0, nil, 1 },         { "grain", "Grain", 6, 6, 20, 200, 80 },
   { "grain_fade", "GrnFade", 13, 13, 5, 50, 25 },          { "mix", "Mix", 5, 5, 0, 1, 1 },
   { "out_vol", "Out Vol", 22, 22, 0, 2, 1 },               { "feedback", "Feedbck", 19, 19, 0, 2, 1 },
