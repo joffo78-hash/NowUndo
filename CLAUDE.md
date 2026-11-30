@@ -1372,6 +1372,13 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   parallèle dans le container). Les boucles gardent leur canal = leur instrument. SL25 pareil.
   Instrument sans réglage de canal : **`NowUndo/NU_MidiChan.jsfx`** (filtre : ne laisse passer que son canal) dans un sous-container
   [NU_MidiChan n + instrument n], sous-containers en parallèle (à vérifier dans REAPER : MIDI reçu par chaque branche parallèle).
+  **Rangement automatique** (« ça devient compliqué », l'utilisateur veut le multitimbral sans plomberie) : **`instru multi`** appelle
+  `VL.instr_wrap` : chaque instrument du container est mis dans un sous-container [MIDI Canal (canal = sa position) + instrument], renommé
+  comme l'instrument, en **parallèle** (`parallel` = 1, sauf le 1er) ; un MIDI Canal posé seul est retiré ; un sous-container qui contient
+  déjà un MIDI Canal (n'importe où : rangement fait à la main) n'est **jamais** re-rangé, seul son canal est remis à sa position. Un bloc
+  d'annulation. Container rangé = le clavier joue **toujours** sur le canal de l'instrument courant (même en `instru solo`). Adresses
+  imbriquées en base mixte (`0x2000000 + (c+1) + i·(nfx+1) + j·(nfx+1)·(k+1)`) : **non vérifié dans REAPER** (insertion dans un container vide,
+  `TrackFX_CopyToTrack` vers un sous-container, nom `JS:NU_MidiChan.jsfx` pour `TrackFX_AddByName`). Test `tools/tinstr_wrap.lua` (8).
 - Tests : `tools/tmidi.py` (17 : rejeu, durée, position, dub / undo / redo, pitch, stop, replace + undo, tap en retard, speed ×2, clear),
   `tools/tmidi_al.py` (note et clic audio joués ensemble = même position), `tools/tinstr.lua` (11, multi / solo).
 - Reste (étape 2) : vrai reverse (note jouée depuis sa fin), Multiply, dub A (compensé) pour le MIDI, CC / pitch bend, notes de la tête Cloud,

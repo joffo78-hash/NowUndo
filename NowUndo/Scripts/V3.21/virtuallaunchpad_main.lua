@@ -769,6 +769,62 @@ function VL.instr_ctn(tr)                                  -- 1er container de l
     if k then return c, k, nfx end
   end
 end
+-- 30 nov. : RANGEMENT AUTOMATIQUE du container pour le multitimbral (instru multi) : chaque instrument n est mis dans un
+-- sous-container [Dripsody MIDI Canal (canal n) + instrument], sous-containers en parallele (le son de chacun s'additionne,
+-- chacun n'entend que son canal). Deja range = seulement canal / parallele remis. Un "MIDI Canal" pose seul dans le container est
+-- retire. Adresse d'un effet dans des containers (base mixte REAPER) : 0x2000000 + (c+1) + i*(nfx+1) [+ j*(nfx+1)*(k+1)].
+-- Un seul bloc d'annulation (Ctrl+Z). Renvoie le nombre d'instruments ranges.
+function VL.instr_is_chan(tr, a)
+  local _, nm = reaper.TrackFX_GetFXName(tr, a, "")
+  nm = (nm or ""):lower()
+  return nm:find("midi canal", 1, true) or nm:find("nu_midichan", 1, true)
+end
+function VL.instr_wrapped(tr, a)                              -- sous-container qui contient un filtre de canal (n'importe ou : rangement fait a la main)
+  local ok, n = reaper.TrackFX_GetNamedConfigParm(tr, a, "container_count")
+  n = ok and tonumber(n) or 0
+  for j = 0, n - 1 do
+    local ok2, f = reaper.TrackFX_GetNamedConfigParm(tr, a, "container_item." .. j)
+    if ok2 and tonumber(f) and VL.instr_is_chan(tr, tonumber(f)) then return tonumber(f) end
+  end
+  return false
+end
+function VL.instr_wrap(tr)
+  local c, k, nfx = VL.instr_ctn(tr)
+  if not c or k < 1 then return 0 end
+  local function A(i, kk) return 0x2000000 + (c + 1) + i * (nfx + 1) end
+  local function A2(i, j, kk) return 0x2000000 + (c + 1) + i * (nfx + 1) + j * (nfx + 1) * (kk + 1) end
+  reaper.Undo_BeginBlock(); reaper.PreventUIRefresh(1)
+  for i = k, 1, -1 do                                         -- filtres poses seuls dans le container : retires
+    if VL.instr_is_chan(tr, A(i)) and not reaper.TrackFX_GetNamedConfigParm(tr, A(i), "container_count") then reaper.TrackFX_Delete(tr, A(i)) end
+  end
+  c, k, nfx = VL.instr_ctn(tr)
+  local done = 0
+  for i = 1, k do
+    local ch = VL.instr_wrapped(tr, A(i))
+    if not ch then
+      local _, nm = reaper.TrackFX_GetFXName(tr, A(i), "")
+      local en = reaper.TrackFX_GetEnabled(tr, A(i))
+      reaper.TrackFX_AddByName(tr, "Container", false, -1000 - A(i))       -- sous-container insere avant l'instrument
+      local _, k2 = VL.instr_ctn(tr); k2 = tonumber(k2) or k
+      if k2 == k + 1 then
+        reaper.TrackFX_CopyToTrack(tr, A(i + 1), tr, A2(i, 1, k2), true)    -- instrument deplace dedans
+        local cand = { "JS:NU_MidiChan.jsfx", "JS:Dripsody/NowUndo/NU_MidiChan.jsfx", "JS:NowUndo/NU_MidiChan.jsfx", "NU_MidiChan", "Dripsody MIDI Canal" }
+        for _, nmc in ipairs(cand) do
+          if reaper.TrackFX_AddByName(tr, nmc, false, -1000 - A2(i, 1, k)) >= 0 then break end
+        end
+        ch = VL.instr_wrapped(tr, A(i))
+        reaper.TrackFX_SetEnabled(tr, A2(i, 2, k), true)
+        reaper.TrackFX_SetEnabled(tr, A(i), en)
+        nm = (nm or ""):gsub("^%w+:%s*", ""):gsub("%s*%(.-%)%s*$", "")
+        if nm ~= "" then reaper.TrackFX_SetNamedConfigParm(tr, A(i), "renamed_name", nm) end
+      end
+    end
+    if ch then reaper.TrackFX_SetParam(tr, ch, 0, math.min(i, 16)); done = done + 1 end
+    if i >= 2 then reaper.TrackFX_SetNamedConfigParm(tr, A(i), "parallel", "1") end
+  end
+  reaper.PreventUIRefresh(-1); reaper.Undo_EndBlock("Dripsody : instruments en multitimbral", -1)
+  return done
+end
 -- 30 nov. : MULTITIMBRAL (ExtState persistant NowUndo_Instr/multi = "1", rushes instru multi / instru solo) : tous les slots
 -- restent actifs (chacun ecoute son canal MIDI), instru n = le clavier joue sur le CANAL n (gmem 130996, applique par NU_MidiTap) ;
 -- les boucles MIDI gardent leur canal = leur instrument. Mode solo (defaut) : slot n seul actif, canal inchange.
@@ -779,9 +835,11 @@ function VL.instr(arg)
   if not c or k < 1 then return end
   local function addr(i) return 0x2000000 + i * (nfx + 1) + c + 1 end   -- effet i (1..k) d'un container de 1er niveau (doc REAPER)
   if arg == "multi" or arg == "solo" then reaper.SetExtState("NowUndo_Instr", "multi", arg == "multi" and "1" or "0", true) end
+  if arg == "multi" then VL.instr_wrap(tr); c, k, nfx = VL.instr_ctn(tr); if not c or k < 1 then return end end
   local multi = reaper.GetExtState("NowUndo_Instr", "multi") == "1"
+  local wrapped = VL.instr_wrapped(tr, addr(1)) and true or false   -- range : le clavier joue toujours sur le canal de l'instrument
   local cur = 0
-  if multi or arg == "solo" then cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5) end   -- solo : garde l'instrument joue en multi
+  if multi or wrapped or arg == "solo" then cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5) end   -- solo : garde l'instrument joue en multi
   if cur < 1 or cur > k then cur = 0 for i = 1, k do if reaper.TrackFX_GetEnabled(tr, addr(i)) then cur = i break end end end
   local n
   if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1
@@ -790,7 +848,7 @@ function VL.instr(arg)
   n = ((n - 1) % k) + 1
   reaper.TrackFX_SetEnabled(tr, c, true)
   for i = 1, k do reaper.TrackFX_SetEnabled(tr, addr(i), multi or i == n) end
-  reaper.gmem_write(130996, (multi and n <= 16) and n or 0)
+  reaper.gmem_write(130996, ((multi or wrapped) and n <= 16) and n or 0)
   if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1) end
   if reaper.GetMediaTrackInfo_Value(tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", 1) end
   return n, k
