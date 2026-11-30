@@ -299,6 +299,7 @@ DB.K = {
   { "warp_grid", "Warp Grille", 65, 157, 0, 5, 3, nil, "L:1/4_1/8_1/12_1/16_1/24_1/32", nil, "inout", 1 },
   { "warp_force", "Warp Force", 66, 158, 0, 100, 100, nil, "n", nil, "inout" },
   { "sl_mix", "Slicer Dry/Wet", 61, 193, 0, 1, 1, nil, "pct", nil, "slicer" },
+  { "sl_dens", "Slice Density", 71, "x8", 0, 100, 100, nil, "n", nil, "slicer" },   -- 30 nov. : slices jouees (Rec Density a part)
   { "sl_steps", "Slicer Steps", 47, 167, 1, 32, 8, nil, "int", nil, "slicer", 1 },
   { "sl_rate", "Slicer Rate", 15, 15, 0, 5, 3, nil, "int", nil, "slicer", 1 },
   { "sl_grid", "Slicer Grid", 33, 33, 0, 9, 3, nil, "L:1/4_1/8_1/12_1/16_1/24_1/32_1/48_1/64_1/96_1/128", nil, "slicer", 1 },

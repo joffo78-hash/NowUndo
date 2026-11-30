@@ -1198,6 +1198,15 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   ou gamme ≠ Free = rapide comme avant (0,005 / sample). **Knob Pitch du Twister / MIDI Learn / SL25 / Dashboard = -24..+24** (2× plus fin ; `CU_KNOBS`
   identiques dans les deux fichiers ; le JSFX accepte toujours ±48 par rush / fenêtre du JSFX). Test `tools/tpitchglide.py` (4).
 
+## 30 nov. : SLICE DENSITY séparée de REC DENSITY (Quantize Replace façon Echoplex, non testé dans REAPER)
+
+- Avant : en Slicer, Rec Density (`dens_occ`, param 29) réglait à la fois les slices **jouées** et les slices **enregistrées**. Maintenant :
+  **Slice Density** (`slc_dens`, slider74, **param 71**, publiée en `112000 + (i*3+part)*20 + 8`) = % de slices jouées (lecture) ;
+  **Rec Density** = seulement l'écriture (en Slicer : une slice sur deux enregistrée à 50 % en Replace / overdub = Quantize Replace).
+- JSFX : petit slider « Dens » après Dry/Wet du panneau Slicer (Dry/Wet raccourci à 68 px) ; gardée dans les presets du Slicer (`st[17]`, `st[18]` = 1 ;
+  ancien preset = 100 %), remise à 100 par Reset / clear all. Twister page 4 : **C4 = S.Dens** (push = Link Rate, comme avant). Catalogue `CU_KNOBS` /
+  Dashboard : `sl_dens` (lecture `"x8"`). Rushes **`sdens`** (0..100) et **`rdens`** (Rec Density 0..100). Test `tools/tslcdens.py` (5).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :

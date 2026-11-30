@@ -354,6 +354,8 @@ H.srelease = param_h(44, 0,     0,     3000, idc, "srelease")
 H.spitch   = param_h(34, 0,     0,     100,  idc, "spitch")
 H["in"]  = inout_h("in")
 H["out"] = inout_h("out")
+H.sdens    = param_h(71, 100, 0, 100, c100, "sdens")   -- 30 nov. : Slice Density (% de slices jouees)
+H.rdens    = param_h(29, 100, 0, 100, c100, "rdens")   -- 30 nov. : Rec Density (% enregistre : en Slicer, slices enregistrees)
 H.smix     = param_h(61, 1, 0, 1, idc, "smix")        -- slicer dry/wet : 0 = boucle d'origine, 1 = slicer
 H.brmix    = param_h(60, 1, 0, 1, idc, "brmix")      -- beat repeat dry/wet : 0 = boucle d'origine, 1 = beat repeat
 
@@ -385,7 +387,7 @@ end
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
   tempo = "speed", ["1shot"] = "oneshot" }
-local VALKEYS = { ["in"] = 1, out = 1, brf = 1, brmix = 1, smix = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
+local VALKEYS = { ["in"] = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
   sroot = 1, srelease = 1, spitch = 1, scale = 1 }
@@ -1119,6 +1121,7 @@ local HELP = {
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
+  { "sdens rdens", "slice density (0..100 : % de slices jouees) | rec density (0..100 : % enregistre ; en slicer = slices enregistrees). ex : l1 sdens 50, rdens 25" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
   { "scale", "gamme du Pitch : free demi ton penta maj mharm mmel dim aug oct (ou 0..9) ; pitch d'un rush = valeur exacte" },
@@ -1217,20 +1220,20 @@ local RANGE = { pitch = { -48, 48 }, speed = { 0.01, 100 }, vol = { 0, 2 }, fb =
   clfo = { 0.1, 4 }, clfodepth = { 0, 100 }, clfoshape = { 0, 3 },
   sattack = { 0, 100 }, sdecay = { 4, 2000 }, ssteps = { 1, 32 }, srate = { 0, 5 }, smode = { 0, 5 }, sgrid = { 0, 9 },
   spreset = { 1, 4 }, smax = { 0, 32 }, sdetect = { 0.001, 0.8 }, sdhold = { 30, 1000 }, sroot = { 0, 127 },
-  srelease = { 0, 3000 }, spitch = { 0, 100 }, scale = { 0, 9 } }
+  srelease = { 0, 3000 }, spitch = { 0, 100 }, scale = { 0, 9 }, sdens = { 0, 100 }, rdens = { 0, 100 } }
 local SNAP = { pitch = 1, speed = 0.01, vol = 0.05, fb = 0.05, ["in"] = 0.01, out = 0.01, cdens = 0.01, cchaos = 0.01,
   cspread = 0.01, cpitch = 1, cpos = 1, clfo = 0.05, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 0.001, sdhold = 10,
-  sroot = 1, srelease = 5, spitch = 1 }
+  sroot = 1, srelease = 5, spitch = 1, sdens = 1, rdens = 1 }
 local RESETV = { pitch = 0, speed = 1, vol = 1, fb = 1, ["in"] = 0, out = 1, cdens = 0.5, cchaos = 0, cspread = 0.1,
   cpitch = 0, cpos = 50, clfo = 1, clfodepth = 0, clfoshape = 0,
   sattack = 0, sdecay = 150, ssteps = 8, srate = 3, smode = 5, sgrid = 3, spreset = 1, smax = 16, sdetect = 0.002, sdhold = 120,
-  sroot = 48, srelease = 0, spitch = 0 }
+  sroot = 48, srelease = 0, spitch = 0, sdens = 100, rdens = 100 }
 -- offsets de lecture du feedback (comme le Twister : pitch 4, speed 3, vol 22, fb 19, slicer 14..174)
 VPID = { pitch = 4, speed = 3, vol = 22, fb = 19, cdens = 26, cchaos = 27, cspread = 28, cpitch = 35, cpos = 38,
   clfo = 40, clfodepth = 41, clfoshape = 39,
   sattack = 174, sdecay = 16, ssteps = 167, srate = 15, smode = 14, sgrid = 33, spreset = 169, smax = 168, sdetect = 165,
-  sdhold = 166, sroot = 150, srelease = 170, spitch = 34 }
+  sdhold = 166, sroot = 150, srelease = 170, spitch = 34, rdens = 29 }
 -- ce qu'on relit sur les loopers au moment de valider (souris, groupes...) ; cloud exclu (offsets non confirmes)
 local SAFE = { "pitch", "speed", "vol", "fb", "sattack", "sdecay", "ssteps", "srate", "smode", "sgrid", "spreset", "smax",
   "sdetect", "sdhold", "sroot", "srelease", "spitch" }
@@ -2115,7 +2118,7 @@ ED.CATS = {
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth..." } },
-  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "slclear" } },
+  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs" } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
@@ -2123,7 +2126,7 @@ ED.CATS = {
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },
   pitch = { "-12", "-7", "-5", "5", "7", "12", "reset" }, fb = { "0", "0.5", "1", "1.5", "reset" },
-  smix = { "0", "25%", "50%", "75%", "1", "reset" }, brmix = { "0", "25%", "50%", "75%", "1", "reset" },
+  smix = { "0", "25%", "50%", "75%", "1", "reset" }, sdens = { "0", "25", "50", "75", "100", "reset" }, rdens = { "0", "25", "50", "75", "100", "reset" }, brmix = { "0", "25%", "50%", "75%", "1", "reset" },
   ["in"] = { "0", "0.25", "0.5", "0.75", "reset" }, out = { "0.25", "0.5", "0.75", "1", "reset" },
   brf = { "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64", "free" }, part = { "1", "2", "3" },
   cdens = { "0", "0.25", "0.5", "0.75", "1", "reset" }, cchaos = { "0", "0.25", "0.5", "0.75", "1", "reset" },

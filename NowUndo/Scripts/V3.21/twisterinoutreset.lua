@@ -416,7 +416,7 @@ end
 -- PAGE 4 SLICER (Twister) : lignes A(haut) B C D(bas), colonnes 1..4 de gauche a droite
 --   A : Attack | Decay | Steps | Rate
 --   B : Mode | Grid (fractions) | Preset | Max slices
---   C : Detect | Detect Hold | Pitch | Link Rate (push seulement)
+--   C : Detect | Detect Hold | Pitch | Slice Density (push = Link Rate, 30 nov.)
 --   D : Root note | Release | - | Dry/Wet
 -- Push : remet la valeur d'init, sauf B2 (bascule Trans/Grid), B3 (Regen), D1 (Tape/Pitch si moteur arrete).
 -- V3.27 : case SCALER (gamme du Pitch / clavier / Pitch Spread), en ROSE (famille Pitch), posee en D3 des pages Slicer et
@@ -614,15 +614,20 @@ local function make_slicer_page()
   })
 
   -- ===== Ligne D : D1-D2 libres, D3 = Link Rate (push), D4 = Pitch spread =====
-  put(2, 3, {                                              -- Link Rate : slice = duree boucle / subdivision Grid
-    label = "Link", pid = 58,
-    get = function() return tgt_get(177) end,
-    set = function() end,                                  -- le knob ne fait rien : seul le push bascule
-    to_n = function(v) return v > 0.5 and 1 or 0 end,      -- anneau plein = ON, vide = OFF
-    from_n = function(n) return n end,
-    def = 0,
+  -- 30 nov. : C4 = SLICE DENSITY (proportion de slices jouees, param 71, lue en 112000 + (looper*3 + part)*20 + 8),
+  -- separee de Rec Density (Quantize Replace facon Echoplex) ; push = Link Rate (comme avant : la case ne faisait que le push)
+  put(2, 3, {
+    label = "S.Dens", pid = 71,
+    get = function()
+      local li = page_targets()[1]
+      return reaper.gmem_read(112000 + ((li - 1) * 3 + active_part(li) - 1) * 20 + 8) or 100
+    end,
+    set = function(_, v) tgt_set_param(71, clamp(v, 0, 100)) end,
+    to_n = function(v) return clamp(v / 100, 0, 1) end,
+    from_n = function(n) return math.floor(clamp(n, 0, 1) * 100 + 0.5) end,
+    def = 100,
     push = function() tgt_set_param(PID.slicer_link, tgt_get(177) > 0.5 and 0 or 1) end,
-    disp = function(v) return v > 0.5 and "ON" or "OFF" end,
+    disp = function(v) return string.format("%.0f%%", v) .. (tgt_get(177) > 0.5 and " L" or "") end,
   })
   cell_lin(2, 2, "Pitch", 34, 34, 0, 100, 0, 1,
     function(v) return string.format("%.0fst", v) end)
@@ -745,6 +750,7 @@ CU_KNOBS = {
   { "cl_pitch",  "Cloud Pitch Spread", "cloud",  35, 35,  0,     100,  0 },
   { "cl_mix",    "Cloud Dry/Wet",      "cloud",  36, 36,  0,     1,    1 },
   { "sl_mix",    "Slicer Dry/Wet",     "slicer", 61, 193, 0,     1,    1 },
+  { "sl_dens",   "Slice Density",      "slicer", 71, "x8", 0,     100,  100 },   -- 30 nov. : slices jouees (Rec Density a part)
   { "br_mix",    "Beat Repeat Dry/Wet","inout",  60, 194, 0,     1,    1 },
   { "cl_pos",    "Cloud Pos",          "cloud",  38, 38,  0,     100,  50 },
   { "cl_diff",   "Cloud Diffuse",      "cloud",  64, 192, 0,     1,    0 },

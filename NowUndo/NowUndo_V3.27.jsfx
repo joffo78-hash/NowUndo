@@ -74,6 +74,7 @@ slider70:lat_own=-1<-1,150,1>-Latence (ms, -1 = Auto : calibration CAL, sinon La
 slider71:cal_sv_ms=0<0,500,0.01>-Calibration partagee : latence mesuree (ms, 0 = aucune)
 slider72:cal_sv_d=0<0,4000000000,1>-Calibration partagee : date
 slider73:pitch_scale=0<0,9,1{Free,Demi-ton,Par ton,Pentatonique,Majeure,Mineure harmonique,Mineure melodique,Diminuee,Augmentee,Octave}>-Scaler : gamme du Pitch / clavier / Pitch Spread
+slider74:slc_dens=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density = fragments enregistres)
 
 @init
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
@@ -1450,7 +1451,7 @@ function preset_store(k) local(pm, n, i, st) (
   st = pm + 4 + max_transients * 2;
   st[0] = slicer_sub; st[1] = slice_decay_pos; st[2] = slicer_src; st[3] = grid_sub; st[4] = slicer_pitch_spread; st[5] = clk_src;
   st[6] = max_slices; st[7] = det_thresh; st[8] = det_hold_ms; st[9] = slice_attack_ms; st[10] = src_auto; st[11] = slicer_link;
-  st[12] = det_strict; st[13] = slx_mix; st[14] = sampler_root; st[15] = sampler_release; st[16] = 1;
+  st[12] = det_strict; st[13] = slx_mix; st[14] = sampler_root; st[15] = sampler_release; st[16] = 1; st[17] = slc_dens; st[18] = 1;
 );
 function preset_apply_pat(k) local(pm, n, i, ln) (
   pm = preset_mem + k * pslot; n = pm[1];
@@ -1474,6 +1475,7 @@ function preset_load(k) local(pm, st, re) (
     slice_attack_ms = st[9]; slider55 = slice_attack_ms; src_auto = st[10]; slider56 = src_auto; slicer_link = st[11]; slider57 = slicer_link;
     det_strict = st[12]; slider58 = det_strict; slx_mix = st[13]; slider60 = slx_mix;
     sampler_root = st[14]; slider42 = sampler_root; sampler_release = st[15]; slider44 = sampler_release;
+    slc_dens = st[18] > 0.5 ? st[17] : 100; slider74 = slc_dens;   // 30 nov. : Slice Density (ancien preset = 100 %)
     last_slicer_src = slicer_src; last_grid_sub = grid_sub; last_pitch_spread = slicer_pitch_spread; last_max_sl = max_slices;
     last_det_t = det_thresh; last_det_h = det_hold_ms; last_link = slicer_link;
   );
@@ -1507,7 +1509,7 @@ function reset_all_params() (
       ((slicer_mode != 5) || (slicer_sub != 3)) ? ( slicer_mode = 5; slider13 = 5; slicer_sub = 3; slider14 = 3; slicer_regen(); );
       slice_decay_ms = 150; slice_decay_pos = 75; slider15 = slice_decay_pos; slice_attack_ms = 0; slider55 = slice_attack_ms;
       rev_on = 0; slider16 = rev_on; pingpong_on = 0; slider17 = pingpong_on;
-      feedback = 1.0; slider18 = feedback; degradation = 1.0; slider19 = degradation; stereo_width = 0.0; slider20 = stereo_width; br_mix = 1.0; slider59 = br_mix; slx_mix = 1.0; slider60 = slx_mix;
+      feedback = 1.0; slider18 = feedback; degradation = 1.0; slider19 = degradation; stereo_width = 0.0; slider20 = stereo_width; br_mix = 1.0; slider59 = br_mix; slx_mix = 1.0; slider60 = slx_mix; slc_dens = 100; slider74 = 100;
       cloud_on = 0; slider23 = cloud_on; loop_quant = 0; slider24 = loop_quant;
       cloud_density = 0.5; slider25 = cloud_density; cloud_chaos = 0.0; slider26 = cloud_chaos; cloud_spread = 0.1; slider27 = cloud_spread;
       dens_occ = 100; slider28 = dens_occ; dens_len = 2; slider29 = dens_len; loop_beats = 0; slider30 = loop_beats;
@@ -1536,7 +1538,7 @@ function sl_clear_all() local(k, re) (
   slicer_src = 0; slider31 = 0; src_auto = 1; slider56 = 1; slicer_link = 0; slider57 = 0; grid_sub = 3; slider32 = 3;
   slicer_pitch_spread = 0; slider33 = 0; last_pitch_spread = 0; clk_src = 0; slider46 = 0;
   slicer_steps = 8; slider47 = 8; last_steps = 8; max_slices = 16; slider48 = 16; det_thresh = 0.01; slider50 = 0.01; det_hold_ms = 120; slider51 = 120;
-  det_strict = 1; slider58 = 1; slx_mix = 1; slider60 = 1; sampler_root = 48; slider42 = 48; sampler_release = 0; slider44 = 0;
+  det_strict = 1; slider58 = 1; slx_mix = 1; slider60 = 1; slc_dens = 100; slider74 = 100; sampler_root = 48; slider42 = 48; sampler_release = 0; slider44 = 0;
   last_slicer_src = slicer_src; last_grid_sub = grid_sub; last_max_sl = max_slices; last_det_t = det_thresh; last_det_h = det_hold_ms; last_link = slicer_link;
   slicer_preset = 1; slider49 = 1; last_preset = 1; preset_cur = 0; pp_pend = -1;
   (re && length > 0) ? ( start_analysis_ex(1); sl_clr_pend = 1; ) : ( slicer_regen(); update_slicer_pitches(get_slicer_len()); );
@@ -2811,6 +2813,7 @@ loop(3,
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); slider1 = speed; ) :
     wr_id == 4  ? ( pitch = sc_snap(wr_v); slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
     wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme
+    wr_id == 71 ? ( slc_dens = max(0, min(100, wr_v)); slider74 = slc_dens; ) :   // 30 nov. : Slice Density
     wr_id == 70 ? ( pitch_scale = max(0, min(9, floor(wr_v + 0.5))); slider73 = pitch_scale; ) :   // V3.27 : gamme du Scaler
     wr_id == 5  ? ( mix = max(0, min(1, wr_v)); slider3 = mix; ) :
     wr_id == 6  ? ( grain_ms = max(20, min(200, wr_v)); slider4 = grain_ms; ) :
@@ -2977,7 +2980,8 @@ loop(3,
     //   +0 = lissage du LFO Random du Cloud (lu par le Twister)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 0] = cloud_lfo_smooth;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 3] = pitch_scale;
-    gmem[112000 + ((inst_idx * 3) + p) * 20 + 7] = os_on;   // 30 nov. : mode One-Shot (aussi en Slicer)
+    gmem[112000 + ((inst_idx * 3) + p) * 20 + 7] = os_on;
+    gmem[112000 + ((inst_idx * 3) + p) * 20 + 8] = slc_dens;   // 30 nov. : Slice Density (%)   // 30 nov. : mode One-Shot (aussi en Slicer)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 4] = length > 0 ? 0 : pre_L;              // 27 nov. : longueur fictive d'un looper vide (In / Out pre-reglables)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 5] = length > 0 ? 0 : pre_s * pre_L;      //   In pre-regle (unites fictives)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 6] = length > 0 ? 0 : (pre_e - pre_s) * pre_L;   //   Width pre-regle   // V3.27 : gamme du Scaler (+1 / +2 de la part 1 = mesure CPU)
@@ -3211,8 +3215,8 @@ state >= 2 && play_mode == 1 && trans_count > 0 ? (
   (current_step_calc != last_slicer_step) ? (
     last_slicer_step = current_step_calc;
     play_this_slice = 1;
-    (dens_occ < 100) ? (
-      play_this_slice = (rand(1.0) < (dens_occ * 0.01));
+    (slc_dens < 100) ? (   // 30 nov. : Slice Density (lecture) separee de Rec Density (fragments enregistres, dens_next)
+      play_this_slice = (rand(1.0) < (slc_dens * 0.01));
     );
     slice_mute_target = play_this_slice ? 1.0 : 0.0;
     slice_mute_step = 1.0 / max(2, srate * 0.003);
@@ -4187,7 +4191,9 @@ ana_mode == 0 && slicer_src == 0 ? sprintf(#ana_lbl, "Trans. %d fortes / %d moy.
 ui_en = (slicer_src == 0 || src_auto); v = ui_hbar_log(63, 18, 462, 92, 4, det_thresh, 0.001, 0.8, 0.01, "Seuil slices %.3f"); ui_chg ? ( det_thresh = v; slider50 = det_thresh; ); ui_en = 1;
 ui_btn(18, 470, 56, 16, det_strict ? "Strict ON" : "Strict", det_strict > 0.5, 0.95, 0.75, 0.2) ? ( det_strict = det_strict > 0.5 ? 0 : 1; slider58 = det_strict; det_chg = 1; );
 // Slicer Dry/Wet : petit slider (0 = boucle d'origine, 1 = slicer)
-ui_text(128, 471, "Dry/Wet", 0.75, 0.68, 0.72, 1, 0); v = ui_hbar(64, 172, 477, 120, 4, slx_mix, 0, 1, 1, "Slicer Dry/Wet %.2f"); ui_chg ? ( slx_mix = v; slider60 = slx_mix; );
+ui_text(128, 471, "Dry/Wet", 0.75, 0.68, 0.72, 1, 0); v = ui_hbar(64, 172, 477, 68, 4, slx_mix, 0, 1, 1, "Slicer Dry/Wet %.2f"); ui_chg ? ( slx_mix = v; slider60 = slx_mix; );
+// 30 nov. : Slice Density (proportion de slices jouees), separee de Rec Density (fragments enregistres) : Quantize Replace facon Echoplex
+ui_text(248, 471, "Dens", 0.75, 0.68, 0.72, 1, 0); v = ui_hbar(74, 276, 477, 68, 4, slc_dens, 0, 100, 100, "Slice Density %.0f%%"); ui_chg ? ( slc_dens = v; slider74 = slc_dens; );
 // Attack (ms, plafonne par le Decay)
 att_max = slice_decay_ms > 1950 ? 100 : min(100, slice_decay_ms);
 v = ui_knob(56, kx0, 438, kr, slice_attack_ms, 0, 100, "Attack", kf_ms, 0); ui_chg ? ( slice_attack_ms = min(floor(v + 0.5), att_max); slider55 = slice_attack_ms; );

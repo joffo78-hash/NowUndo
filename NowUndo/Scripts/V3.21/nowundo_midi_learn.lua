@@ -282,6 +282,7 @@ CU_KNOBS = {
   { "cl_pitch",  "Cloud Pitch Spread", "cloud",  35, 35,  0,     100,  0 },
   { "cl_mix",    "Cloud Dry/Wet",      "cloud",  36, 36,  0,     1,    1 },
   { "sl_mix",    "Slicer Dry/Wet",     "slicer", 61, 193, 0,     1,    1 },
+  { "sl_dens",   "Slice Density",      "slicer", 71, "x8", 0,     100,  100 },   -- 30 nov. : slices jouees (Rec Density a part)
   { "br_mix",    "Beat Repeat Dry/Wet","inout",  60, 194, 0,     1,    1 },
   { "cl_pos",    "Cloud Pos",          "cloud",  38, 38,  0,     100,  50 },
   { "cl_diff",   "Cloud Diffuse",      "cloud",  64, 192, 0,     1,    0 },
