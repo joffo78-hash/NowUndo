@@ -1238,6 +1238,9 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Replace = chaque slice ; **Auto-Replace = seulement si l'entrée dépasse Auto Thresh dans la fenêtre de la slice** (scan progressif, pas le hold de la porte) ;
   **Rec Density** = probabilité par slice (`sq_ok`). Entrée en Replace au milieu d'une slice = départ à la slice suivante (quantisé). Overdub inchangé.
   Test `tools/tqrep.py` (salve courte = une slice exacte calée ; Replace + Rec Density 50 = slices entières) ; tautorep / tslcgrid_keep / tslcdens OK.
+- **Correctif (signalé : « replace n'écrase plus rien en slicer »)** : la longueur d'un fragment n'était pas entière dans REAPER (vitesse lissée ≈ 1, bords de slice
+  fractionnaires) → la file `sq_q` restait bloquée sur une fraction de sample après le 1er fragment. Longueur arrondie (`floor`), fondus réparés (`F` / `f` = même variable
+  en EEL2 → renommé `fl`). Test `tools/tqrep2.py . frac` (avant : file bloquée, 1 seul fragment ; après : OK).
 
 ## Idées en suspens (proposées, pas faites)
 

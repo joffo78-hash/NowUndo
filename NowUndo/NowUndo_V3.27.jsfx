@@ -1245,7 +1245,7 @@ function sq_close() local(q, N, off) (
     ((sq_hit || sq_auto) && sq_ok && N > 16 && length > 0 && ((sq_qt - sq_qh) < 16)) ? (
       N = min(N, sq_sz - off - 2048);
       q = sq_q + (sq_qt % 16) * 8;
-      q[0] = sq_n0 + off; q[1] = N; q[2] = min(N * sq_rr, sq_lim); q[3] = sq_d0; q[4] = sq_dir; q[5] = sq_rr; q[6] = sq_auto; q[7] = 0;
+      q[0] = sq_n0 + off; q[1] = N; q[2] = floor(min(N * sq_rr, sq_lim)); q[3] = sq_d0; q[4] = sq_dir; q[5] = sq_rr; q[6] = sq_auto; q[7] = 0;
       sq_qt += 1;
     );
     sq_on = 0;
@@ -1259,25 +1259,25 @@ function sq_step() (
     sq_hit = (state == 4); sq_auto = (state == 5); sq_ok = (dens_occ >= 99.99) || (rand(1.0) < dens_occ * 0.01);
   );
 );
-function sq_tick() local(q, src, N, ln, d0, dir, rr, F, k, d, s, i0, fr, vL, vR, f) (
+function sq_tick() local(q, src, N, ln, d0, dir, rr, fl, k, d, s, i0, fr, vL, vR, f) (
   sq_qh < sq_qt ? (
     q = sq_q + (sq_qh % 16) * 8; src = q[0]; N = q[1];
     sq_n >= src + N + 2 ? (
-      ln = q[2]; d0 = q[3]; dir = q[4]; rr = q[5]; F = max(1, floor(srate * 0.002));
+      ln = floor(q[2]); d0 = q[3]; dir = q[4]; rr = q[5]; fl = max(1, floor(srate * 0.002));   // ln ENTIER (sinon la file restait bloquee sur une fraction de sample) ; fl (pas F : EEL2 confond F et f)
       // Auto-Replace : la slice n'est ecrite que si l'entree a depasse Auto Thresh PENDANT cette slice (fenetre de la slice, latence comprise)
       (q[6] > 0.5 && sq_k == 0) ? (
-        k = q[7]; loop(min(1024, N - k), (max(abs(sq_l[(src + k) & sq_mask]), abs(sq_r[(src + k) & sq_mask])) >= trans_sens) ? ( q[6] = 0; k = N; ) : k += 1; );
+        k = q[7]; loop(min(1024, N - k), (max(abs(sq_l[(src + k) & sq_mask]), abs(sq_r[(src + k) & sq_mask])) >= trans_sens) ? ( q[6] = 0; k = N; ) : ( k += 1; ); );
         q[7] = k; (q[6] > 0.5 && k >= N) ? ( ln = 0; q[2] = 0; );
       );
       (q[6] < 0.5) ? loop(min(256, ln - sq_k),
         k = sq_k; d = floor(d0 + dir * k); s = src + k / rr; i0 = floor(s); fr = s - i0;
         vL = sq_l[i0 & sq_mask] * (1 - fr) + sq_l[(i0 + 1) & sq_mask] * fr;
         vR = sq_r[i0 & sq_mask] * (1 - fr) + sq_r[(i0 + 1) & sq_mask] * fr;
-        f = min(1, min((k + 1) / F, (ln - k) / F));
+        f = min(1, min((k + 1) / fl, (ln - k) / fl));
         (d >= 0 && d < length) ? ( left_buf[d] = left_buf[d] * (1 - f) + vL * f; right_buf[d] = right_buf[d] * (1 - f) + vR * f; );
         sq_k += 1;
       );
-      ((sq_k >= ln && q[6] < 0.5) || ln <= 0) ? ( sq_k = 0; sq_qh += 1; );
+      ((sq_k >= ln && q[6] < 0.5) || ln < 1) ? ( sq_k = 0; sq_qh += 1; );
     );
   );
 );
