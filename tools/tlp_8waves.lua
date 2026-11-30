@@ -26,3 +26,4 @@ cmd("ctrlgrp_6_0"); print("L6 ressort :", table.concat(S.group_of, " "))
 for i = 0, 7 do GM[1000 + i * 600 + 48] = 0 end
 pcall(VL.tick, CLOCK); print("L4 playing", S.loopers[4].playing, S.loopers[4].length); for i = 0, 7 do GM[1000 + i * 600 + 48] = 0 end; cmd("stap_4"); local c = {}; for i = 0, 7 do local v = GM[1000 + i * 600 + 48]; if v and v > 0 then c[#c + 1] = "L" .. (i + 1) .. ":cmd" .. v end end
 print("stap_4 (L4 en lecture) :", table.concat(c, " "), " sel =", S.sel_looper)
+cmd("selin_4"); print("selin_4 -> sel_input =", S.sel_input, " fx_source =", S.fx_source, (S.sel_input == 4 and S.fx_source == 4) and "OK" or "FAIL")

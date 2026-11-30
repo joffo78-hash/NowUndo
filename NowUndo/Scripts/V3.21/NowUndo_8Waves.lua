@@ -74,6 +74,28 @@ end
 -- Une pastille par aux, en colonne a droite de la ligne (apres le VU de sortie), les unes au-dessus des autres : nom de la piste aux + niveau ; < devant le nom (cadre orange) = l'aux revient dans ce looper.
 -- Souris : clic = ouvrir / fermer, glisser a gauche / a droite = niveau, clic droit = aux -> ce looper (on / off).
 VIS.AUXN = { t = -10, n = {} }
+-- 30 nov. : nom de l'EFFET de la piste aux (1er effet actif ; dans un container : son 1er effet) ; sans effet = nom de la piste
+function VIS.fx_clean(n)
+  n = (n or ""):gsub("^%u+%d?i?:%s*", "")                           -- "VST3: ", "JS: ", "CLAP: "...
+  n = n:gsub("%s*%b()%s*$", ""):gsub("^.*[/\\]", ""):gsub("%.jsfx$", ""):gsub("^%-+", "")
+  return (n:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+function VIS.track_fx_name(tr)
+  if not reaper.TrackFX_GetCount then return nil end
+  local n = reaper.TrackFX_GetCount(tr)
+  for f = 0, n - 1 do
+    if reaper.TrackFX_GetEnabled(tr, f) then
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
+      local ok, cc = false, nil
+      if reaper.TrackFX_GetNamedConfigParm then ok, cc = reaper.TrackFX_GetNamedConfigParm(tr, f, "container_count") end
+      if ok and tonumber(cc) and tonumber(cc) > 0 then
+        local ok2, ci = reaper.TrackFX_GetNamedConfigParm(tr, f, "container_item.0")
+        if ok2 and tonumber(ci) then local _, n2 = reaper.TrackFX_GetFXName(tr, tonumber(ci), ""); nm = n2 end
+      end
+      nm = VIS.fx_clean(nm); if nm ~= "" then return nm end
+    end
+  end
+end
 function VIS.aux_names(now_t)
   local A = VIS.AUXN
   if now_t - A.t < 1 then return A.n end
@@ -82,11 +104,10 @@ function VIS.aux_names(now_t)
   for a = 1, 8 do A.n[a] = nil end
   for a = 1, math.min(8, cnt) do
     local tr = first > 0 and reaper.GetTrack(0, first + a - 2)
-    local nm = ""
-    if tr then local _, n = reaper.GetTrackName(tr); nm = n or "" end
-    nm = nm:gsub("^%s+", ""):gsub("%s+$", "")
-    if nm == "" or nm:match("^Track %d+$") or nm:match("^Piste %d+$") then nm = "aux" .. a end
-    A.n[a] = (#nm > 8) and nm:sub(1, 8) or nm
+    local nm = tr and VIS.track_fx_name(tr) or ""
+    if nm == "" and tr then local _, n = reaper.GetTrackName(tr); nm = (n or ""):gsub("^%s+", ""):gsub("%s+$", "") end
+    if nm == "" or nm:match("^Track %d+$") or nm:match("^Piste %d+$") then nm = "Send " .. a end
+    A.n[a] = nm
   end
   return A.n
 end
@@ -107,7 +128,7 @@ function VIS.aux_badges(i, ds, bx, by0, bw, bht)
     local lvl = math.abs(v)
     local by = by0 + (a - 1) * (bh + gap)
     local pct = (v == 0) and "-" or string.format("%d%%", math.floor(lvl * 100 + .5))
-    local nm = (rx and "<" or "") .. "Send " .. a
+    local nm = (rx and "<" or "") .. a .. " " .. (names[a] or ("Send " .. a))   -- 30 nov. : nom de l'effet de l'aux
     while #nm > 1 and gfx.measurestr(nm .. " " .. pct) > bw - 8 do nm = nm:sub(1, -2) end
     if v > 0 then rect(bx, by, bw, bh, .10, .42, .48, .92, 1); rect(bx, by + bh - 3, bw * math.min(1, lvl), 3, .35, .95, 1, 1, 1)
     else rect(bx, by, bw, bh, .12, .12, .14, .80, 1) end
@@ -147,6 +168,125 @@ function VIS.ins_badges(i, ds, bx, by0, bw, bht)
     R.fb[#R.fb + 1] = { x = x0, y = by, w = sq, h = sq, slot = k }
   end
   VIS.s = vs
+end
+
+-- 30 nov. : COLONNE DES ENTREES (pistes 2..9 = IN1..IN8), a gauche des loopers. Ce sont les 8 ENTREES du projet, pas ce
+-- qui entre dans un looper : colonne a part (titre « ENTREES », cadre vert), cartes plus basses que les lignes des loopers et
+-- serrees en haut (IN n n'est pas en face de L n), destination ecrite « -> L1 L3 ». Par carte : VU de la piste, nom, OUVERT /
+-- MUTE (sortie vers le parent coupee, comme l'appui long du Launchpad, gmem 6050+k), slots FX 1..4 (6040+k), sends 1..4
+-- (6164+(k-1)*8+(a-1)) ; cadre jaune = entree selectionnee (6062). Souris : clic sur le nom = selectionner l'entree (source FX),
+-- clic sur OUVERT / MUTE = bascule, clic sur un FX = on / off, clic sur un send = ouvrir / fermer, glisser = niveau.
+VIS.IN = { n = 8, first = 2, cards = {}, names = {}, nt = -10 }
+function VIS.in_names(now_t)
+  local I = VIS.IN
+  if now_t - I.nt < 1 then return I.names end
+  I.nt = now_t
+  for k = 1, I.n do
+    local tr = reaper.GetTrack(0, I.first + k - 2)
+    local nm = ""
+    if tr then local _, n = reaper.GetTrackName(tr); nm = (n or ""):gsub("^%s+", ""):gsub("%s+$", "") end
+    if nm:match("^Track %d+$") or nm:match("^Piste %d+$") then nm = "" end
+    I.names[k] = tr and nm or nil
+  end
+  return I.names
+end
+function VIS.inputs(x, y, w, h, now_t)
+  local I = VIS.IN; I.cards = {}
+  VIS.s = 1
+  local names = VIS.in_names(now_t)
+  local aux = VIS.aux_names(now_t)
+  local na = #aux
+  rect(x, y, w, h, .045, .075, .055, 1, 1)
+  rect(x, y, w, h, .25, .62, .35, 1, 0)                             -- cadre vert : c'est un autre monde que les loopers
+  text(x + 8, y + 5, "ENTREES", 13, .45, .92, .55, true)
+  setfont(10, false); text(x + 8 + gfx.measurestr("ENTREES ") + 18, y + 7, "(pistes " .. I.first .. "-" .. (I.first + I.n - 1) .. ")", 10, .40, .60, .45, false)
+  local top, gap = y + 26, 6
+  local chh = math.floor(math.min(62, (h - 30 - gap * (I.n - 1)) / I.n))   -- cartes plus basses que les lignes des loopers
+  if chh < 22 then return end
+  local selk = math.floor(read(6062, 0) + .5)
+  for k = 1, I.n do
+    local cy = top + (k - 1) * (chh + gap)
+    local cx, cw = x + 6, w - 12
+    local tr = reaper.GetTrack(0, I.first + k - 2)
+    if not names[k] and not tr then
+      rect(cx, cy, cw, chh, .07, .08, .075, 1, 1); text(cx + 6, cy + 3, "IN" .. k .. "  (pas de piste)", 10, .40, .45, .42, false)
+    else
+      local mute = read(DASH_BASE, 50 + k) > .5
+      local fxm = math.floor(read(DASH_BASE, 40 + k) + .5)
+      local dst = {}
+      for L = 1, 8 do if (math.floor(read(DASH_BASE, 10 + L) + .5) >> (k - 1)) & 1 == 1 then dst[#dst + 1] = "L" .. L end end
+      rect(cx, cy, cw, chh, mute and .07 or .08, mute and .08 or .13, mute and .13 or .09, 1, 1)
+      if k == selk then rect(cx - 1, cy - 1, cw + 2, chh + 2, .98, .83, .22, 1, 0); rect(cx - 2, cy - 2, cw + 4, chh + 4, .98, .83, .22, .5, 0) end
+      -- VU de la piste d'entree (pic, avant le mute vers le parent)
+      local pk = 0
+      if tr and reaper.Track_GetPeakInfo then pk = math.max(reaper.Track_GetPeakInfo(tr, 0) or 0, reaper.Track_GetPeakInfo(tr, 1) or 0) end
+      VIS.vmeter(cx + 2, cy + 2, 5, chh - 4, pk)
+      local fs = math.max(9, math.min(12, math.floor(chh * .28)))
+      local line1 = cy + 2
+      -- pastille « INk » verte, puis nom
+      setfont(fs, true); local lb = "IN" .. k; local lw = gfx.measurestr(lb) + 8
+      rect(cx + 10, line1, lw, fs + 4, .16, .55, .26, 1, 1); text(cx + 14, line1 + 2, lb, fs, .92, 1, .92, true)
+      -- OUVERT / MUTE a droite
+      setfont(fs - 1, true)
+      local ms = mute and "MUTE" or "OUVERT"; local mw = gfx.measurestr(ms) + 10
+      local mx0 = cx + cw - mw - 2
+      if mute then rect(mx0, line1, mw, fs + 4, .18, .36, 1, 1, 1) else rect(mx0, line1, mw, fs + 4, .12, .40, .20, 1, 1) end
+      text(mx0 + 5, line1 + 3, ms, fs - 1, 1, 1, 1, true)
+      I.cards[#I.cards + 1] = { k = k, kind = "inmute", x = mx0, y = line1, w = mw, h = fs + 4 }
+      -- nom de la piste (coupe a la place restante)
+      local nx = cx + 14 + lw; local room = mx0 - nx - 6
+      local nm = names[k] or ""
+      setfont(fs, false)
+      while #nm > 0 and gfx.measurestr(nm) > room do nm = nm:sub(1, -2) end
+      text(nx, line1 + 2, nm, fs, .80, .88, .82, false)
+      I.cards[#I.cards + 1] = { k = k, kind = "insel", x = cx, y = cy, w = mx0 - cx, h = fs + 6 }
+      -- ligne 2 : destination
+      local line2 = line1 + fs + 6
+      local ds = "-> " .. (#dst > 0 and table.concat(dst, " ") or "aucun looper")
+      setfont(fs - 1, false)
+      text(cx + 10, line2, ds, fs - 1, #dst > 0 and .98 or .50, #dst > 0 and .85 or .52, #dst > 0 and .40 or .50, #dst > 0)
+      -- ligne 3 (ou suite de la ligne 2 si la carte est basse) : FX 1..4 puis sends
+      local sq = math.max(10, math.min(18, chh - (line2 - cy) - (fs + 2) - 4))
+      local ry = cy + chh - sq - 3
+      local rx = cx + 10
+      if ry < line2 + fs then                                           -- carte basse : carres a droite de la destination
+        ry = line2 - 1; sq = math.max(9, fs + 1); rx = cx + 14 + gfx.measurestr(ds) + 8
+      end
+      setfont(math.max(7, sq - 6), false)
+      text(rx, ry + (sq - select(2, gfx.measurestr("FX"))) / 2, "FX", math.max(7, sq - 6), .85, .55, .75, false)   -- slots FX de l'entree
+      rx = rx + gfx.measurestr("FX") + 3
+      for sl = 1, 4 do
+        local on = (fxm >> (sl - 1)) & 1 == 1
+        local bx = rx + (sl - 1) * (sq + 2)
+        if on then rect(bx, ry, sq, sq, .98, .45, .78, .95, 1) else rect(bx, ry, sq, sq, .14, .12, .15, .85, 1); rect(bx, ry, sq, sq, .45, .32, .42, 1, 0) end
+        local tw, th = gfx.measurestr(tostring(sl)); text(bx + (sq - tw) / 2, ry + (sq - th) / 2, sl, math.max(7, sq - 6), on and .12 or .70, on and .05 or .55, on and .10 or .66, false)
+        I.cards[#I.cards + 1] = { k = k, kind = "infx", slot = sl, x = bx, y = ry, w = sq, h = sq }
+      end
+      local sx0 = rx + 4 * (sq + 2) + 8
+      local swd = math.floor(math.max(sq, math.min(46, (cx + cw - 4 - sx0 - 2 * math.max(0, na - 1)) / math.max(1, na))))
+      for a = 1, na do
+        local v = read(6164 + (k - 1) * 8 + (a - 1), 0)
+        local bx = sx0 + (a - 1) * (swd + 2)
+        if bx + swd > cx + cw - 2 then break end
+        if v > 0 then rect(bx, ry, swd, sq, .10, .42, .48, .92, 1); rect(bx, ry + sq - 2, swd * math.min(1, math.abs(v)), 2, .35, .95, 1, 1, 1)
+        else rect(bx, ry, swd, sq, .12, .12, .14, .80, 1); rect(bx, ry, swd, sq, .30, .36, .38, 1, 0) end
+        local lbs = aux[a] or ("S" .. a)
+        local f2 = math.max(7, sq - 6); setfont(f2, false)
+        while #lbs > 1 and gfx.measurestr(lbs) > swd - 3 do lbs = lbs:sub(1, -2) end
+        local tw, th = gfx.measurestr(lbs)
+        text(bx + (swd - tw) / 2, ry + (sq - th) / 2, lbs, f2, v > 0 and .90 or .55, v > 0 and 1 or .57, v > 0 and 1 or .62, false)
+        I.cards[#I.cards + 1] = { k = k, kind = "inaux", a = a, v = v, x = bx, y = ry, w = swd, h = sq }
+      end
+    end
+  end
+end
+function VIS.in_hit(mx, my)
+  for _, c in ipairs(VIS.IN.cards) do
+    if c.kind ~= "insel" and mx >= c.x and mx < c.x + c.w and my >= c.y and my < c.y + c.h then return c end
+  end
+  for _, c in ipairs(VIS.IN.cards) do
+    if c.kind == "insel" and mx >= c.x and mx < c.x + c.w and my >= c.y and my < c.y + c.h then return c end
+  end
 end
 
 -- Fenetre : position / taille / dock memorises (comme le 8 Looper Panel)
@@ -206,7 +346,7 @@ local function draw_row(i, x, y, w, h, now_t, s)
   if is_stop then rect(x, y, w, h, .07 + hc[1] * .07, .07 + hc[2] * .07, .08 + hc[3] * .07, 1, 1)
   else rect(x, y, w, h, .075 + hc[1] * .13, .075 + hc[2] * .13, .085 + hc[3] * .13, 1, 1) end
   local VW = math.max(4, math.min(8, math.floor(h * .07)))       -- VU d'entree (avant) / de sortie (apres)
-  local AW = (read(6099, 0) >= 1) and math.floor(math.max(62, math.min(96, w * .07))) or 0   -- 27 nov. : colonne des SENDS (aux), a droite
+  local AW = (read(6099, 0) >= 1) and math.floor(math.max(80, math.min(140, w * .09))) or 0   -- 27 nov. : colonne des SENDS (aux), a droite
   local FW = math.floor(math.max(30, math.min(42, w * .03)))                                  -- 27 nov. : colonne des FX d'insert, juste avant
   local wx, wy, ww, wh = x + 6 + VW, y + 3, w - 12 - 2 * VW - (AW > 0 and AW + 4 or 0) - FW - 4, h - 6
   local vs = VIS.s; VIS.s = 1; VIS.vmeter(x + 5, wy, VW, wh, read(gb, 172)); VIS.s = vs; VIS.vmeter(wx + ww + 4, wy, VW, wh, read(gb, 173))
@@ -471,7 +611,11 @@ function UI.tick(ch)
     end
   end
   local D = UI.drag
-  if down and not UI.down then                                        -- appui
+  if down and not UI.down and VIS.in_hit(mx, my) then                -- 30 nov. : colonne des ENTREES
+    local c = VIS.in_hit(mx, my)
+    D = { inp = c, x0 = mx, moved = false, v0 = math.abs(c.v or 0) }; D.last = D.v0
+    UI.drag = D
+  elseif down and not UI.down then                                    -- appui
     local i, R = UI.row_at(mx, my)
     if R then
       if ctrl then
@@ -485,6 +629,16 @@ function UI.tick(ch)
         if kind == "fxi" then D.slot = UI.fxbadge(R, mx, my).slot end
         if R.ds ~= SEL_LOOPER then UI.lp("sel_" .. R.ds); SEL_LOOPER = R.ds end
         UI.drag = D
+      end
+    end
+  elseif down and D and D.inp then                                    -- entree : glisser un send = niveau
+    if math.abs(mx - D.x0) > 4 then D.moved = true end
+    if D.moved and D.inp.kind == "inaux" then
+      local lvl = math.max(0, math.min(1, D.v0 + (mx - D.x0) / 200))
+      local now = reaper.time_precise()
+      if math.abs(lvl - D.last) >= .01 and now - (D.st or 0) > .03 or (lvl == 0 and D.last > 0) or (lvl == 1 and D.last < 1) then
+        D.last, D.st = lvl, now
+        UI.lp(string.format("aux_in_%d_%d_%d", D.inp.k, D.inp.a, math.floor(lvl * 1000 + .5)))
       end
     end
   elseif down and D then                                              -- glisser
@@ -516,6 +670,13 @@ function UI.tick(ch)
         UI.param(D.gb, 180, 28, math.max(0, math.min(1, half / (D.zw * .5))))
       end
     end
+  elseif not down and UI.down and D and D.inp then                    -- entree : clic
+    local c = D.inp
+    if c.kind == "insel" then UI.lp("selin_" .. c.k)
+    elseif c.kind == "inmute" then UI.lp("inmute_" .. c.k .. "_tog")
+    elseif c.kind == "infx" then UI.lp(string.format("fxin_%d_%d_tog", c.k, c.slot))
+    elseif c.kind == "inaux" and not D.moved then UI.lp(string.format("aux_in_%d_%d_tog", c.k, c.a)) end
+    UI.drag = nil
   elseif not down and UI.down and D then                              -- relachement : clic rapide = tap de statut
     if not D.moved and D.kind == "aux" then UI.lp(string.format("aux_l_%d_%d_tog", D.ds, D.a))   -- clic = ouvrir / fermer
     elseif D.kind == "fxi" then UI.lp(string.format("fxg_%d_%d_tog", D.ds, D.slot))           -- clic = FX d'insert on / off
@@ -526,7 +687,8 @@ function UI.tick(ch)
   UI.down = down
   -- curseur selon ce qui est sous la souris
   local _, R = UI.row_at(mx, my)
-  local want = (UI.drag and CURSOR[UI.drag.kind]) or (R and not ctrl and CURSOR[UI.hit(R, mx, my)]) or 32512
+  local ic = VIS.in_hit(mx, my)
+  local want = (UI.drag and (UI.drag.inp and (UI.drag.inp.kind == "inaux" and 32644 or 32649) or CURSOR[UI.drag.kind])) or (ic and (ic.kind == "inaux" and 32644 or 32649)) or (R and not ctrl and CURSOR[UI.hit(R, mx, my)]) or 32512
   if want ~= UI.cur then UI.cur = want; if gfx.setcursor then gfx.setcursor(want) end end
 end
 
@@ -750,7 +912,12 @@ local function main()
   rect(0, 0, w, h, .055, .06, .075, 1, 1)
   local m, gap = 6, 4
   local rh = (h - 2 * m - gap * (MAX_INST - 1)) / MAX_INST
-  for i = 0, MAX_INST - 1 do draw_row(i, m, m + i * (rh + gap), w - 2 * m, rh, now_t) end
+  local IW = (w >= 640) and math.floor(math.max(170, math.min(250, w * .17))) or 0   -- 30 nov. : colonne des ENTREES a gauche
+  VIS.IN.cards = {}
+  if not (reaper.GetTrack and reaper.GetTrackName) then IW = 0 end
+  if IW > 0 then VIS.inputs(m, m, IW, h - 2 * m, now_t) end
+  local lx = m + (IW > 0 and IW + 10 or 0)
+  for i = 0, MAX_INST - 1 do draw_row(i, lx, m + i * (rh + gap), w - lx - m, rh, now_t) end
   IMP.tick(now_t, w, h)
   gfx.update(); reaper.defer(main)
 end

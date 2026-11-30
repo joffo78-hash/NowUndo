@@ -3308,6 +3308,8 @@ function VL.ext_cmd_poll()
       -- suivants, Ctrl toujours tenu : L i entre / sort de ce groupe (meme geste que Ctrl + clic sur la rangee du haut)
       local si = tonumber(name:match("^sel_(%d+)$"))
       if si and si >= 1 and si <= NLOOP and S.sel_looper ~= si then VL.select_looper(si) end
+      local sk = tonumber(name:match("^selin_(%d+)$"))                    -- 30 nov. (8 Waves) : selectionner l'entree k (source FX)
+      if sk and sk >= 1 and sk <= NIN then VL.select_input(sk) end
       local ti = tonumber(name:match("^stap_(%d+)$"))
       if ti and ti >= 1 and ti <= NLOOP then VL.status_pad_tap(ti) end
       local ci, cfirst = name:match("^ctrlgrp_(%d+)_([01])$")

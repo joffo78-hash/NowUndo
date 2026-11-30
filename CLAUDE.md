@@ -523,6 +523,13 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   aux → looper (le refus d'ouvrir un envoi qui ferait une boucle de feedback reste dans `VL.aux_cmd`). Restent : pads C5-C8, rushes, MIDI Learn, 8Waves,
   fondus, publication 6100.., réglage fait dans REAPER adopté. `aux_auto = true` = ancien comportement (bancs `taux.lua`, `tinmode.lua`) ; banc du mode manuel
   `tools/tauxman.lua`. **Ne plus rien automatiser sur les sends sans demande explicite.**
+- **30 nov. : 8Waves = noms d'effets des sends + COLONNE DES ENTRÉES** (non testé dans REAPER) : pastilles des sends = « n Nom » où Nom = **1er effet actif de la
+  piste aux** (dans un container : son 1er effet ; préfixe `VST3:` / `JS:` / chemin / `(éditeur)` retirés, `VIS.track_fx_name`) ; sans effet = nom de la piste, sinon « Send n » ;
+  colonne des sends élargie (80..140 px). **Colonne « ENTRÉES » à gauche** (choix de l'utilisateur : colonne à part, fond / cadre verts, cartes plus basses que les
+  lignes des loopers et serrées en haut pour que IN n ne soit pas en face de L n ; masquée sous 640 px) : par entrée (pistes 2-9) VU de la piste, pastille INk + nom,
+  **OUVERT / MUTE** (6050+k, clic = `inmute_k_tog`), **destination « -> L1 L3 »** (bits des masques 6010+L, affichage seul), **FX 1..4** (6040+k, clic = `fxin_k_s_tog`),
+  **sends** nommés par l'effet (6164.., clic = `aux_in_k_a_tog`, glisser = niveau), cadre jaune = entrée sélectionnée (6062) ; clic sur le nom = **`selin_k`** (nouvelle
+  commande du Launchpad → `VL.select_input`). `VIS.inputs`, `VIS.in_hit`. Test `tools/t8waves_inputs.lua` (14, écrit aussi `/tmp/w8/8waves.svg`).
 - **Effet d'insert activé par une commande** (rush de la page 4 / scénario `fx_` / `fxin_`, web et 8Waves `fxg_`) : Twister → page Effets sur cet effet comme le pad
   (`VL.fx_nav_on`, sauf pages verrouillées `tw_lock`) ; désactiver par une commande ne change pas de page.
 - `VL.BUILD = "27nov-manuel"` (une 2e ligne `VL.BUILD = "0.9.24…"` écrasait le marqueur depuis le début : retirée).
