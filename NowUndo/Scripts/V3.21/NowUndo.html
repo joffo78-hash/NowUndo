@@ -385,6 +385,7 @@ body.dash-wide #nav2 { display: none; }
           <button class="btn" id="db-model">Modèle</button>
           <span class="sep"></span>
           <button class="btn" id="db-multi" title="Toucher les objets pour les ajouter / retirer (au PC : Ctrl ou Maj + clic)">Sélection multiple</button>
+          <button class="btn" id="db-props-b" title="Réglages de l'objet sélectionné (ou double appui sur l'objet)">Réglages</button>
           <button class="btn" id="db-all">Tout</button>
           <button class="btn" id="db-copy">Copier</button>
           <button class="btn" id="db-paste">Coller</button>
@@ -1580,7 +1581,7 @@ body.dash-wide #nav2 { display: none; }
     dbSend("v" + o.uid, "V," + o.s + "," + o.f + "," + (Math.abs(v) < 1e-4 ? 0 : +v.toPrecision(5)));
   }
   // ── gestes ──
-  const dbTap = {};
+  const dbTap = {}, dbEdTap = {};
   function dbWire(o, e) {
     let g = null;
     e.el.addEventListener("pointerdown", function (ev) {
@@ -1631,7 +1632,12 @@ body.dash-wide #nav2 { display: none; }
       if (gg.ed) {
         if (gg.moved) { dbSave(); return; }
         if (gg.add) { if (dbMsel.has(o.uid)) dbMsel.delete(o.uid); else dbMsel.add(o.uid); dbMselShow(); return; }
-        dbMsel.clear(); dbMselShow(); dbOpenProps(o); return;
+        // 30 nov. : toucher = selectionner cet objet ; double appui (ou bouton Reglages) = ses reglages
+        const t = Date.now(), dbl = t - (dbEdTap[o.uid] || 0) < 400;
+        dbEdTap[o.uid] = dbl ? 0 : t;
+        dbMsel.clear(); dbMsel.add(o.uid); dbMselShow();
+        if (dbl) dbOpenProps(o);
+        return;
       }
       if (o.t === "btn" && o.down) { o.down = false; dbSend(null, "B," + o.s + "," + o.f + ",0," + (o.m || "n")); dbUpdate(); }
     }
@@ -1670,6 +1676,7 @@ body.dash-wide #nav2 { display: none; }
     dbMultiBtn.classList.toggle("on", dbMulti);
     dbMultiBtn.textContent = dbMulti ? "Sélection multiple (" + dbMsel.size + ")" : "Sélection multiple";
     document.getElementById("db-copy").disabled = !dbMsel.size;
+    document.getElementById("db-props-b").disabled = dbMsel.size !== 1;
     document.getElementById("db-mdel").disabled = !dbMsel.size;
     document.getElementById("db-paste").disabled = !dbClipGet().length;
   }
@@ -1712,6 +1719,12 @@ body.dash-wide #nav2 { display: none; }
   document.getElementById("db-paste").addEventListener("click", dbPaste);
   document.getElementById("db-mdel").addEventListener("click", dbDelSel);
   document.getElementById("db-undo").addEventListener("click", dbUndo);
+  document.getElementById("db-props-b").addEventListener("click", function () {
+    const o = dbPages[dbPg].objs.find(function (x) { return dbMsel.has(x.uid); }); if (o) dbOpenProps(o);
+  });
+  dbSurf.addEventListener("pointerdown", function (ev) {               // toucher une case vide = plus rien de selectionne
+    if (dbEdit && ev.target === dbSurf && dbMsel.size) { dbMsel.clear(); dbMselShow(); }
+  });
   document.addEventListener("keydown", function (ev) {                // au PC : Ctrl+C / Ctrl+V / Suppr / Ctrl+A / Echap
     if (!dbEdit || !dbView.classList.contains("active") || dbProps.classList.contains("show")) return;
     if (/^(INPUT|SELECT|TEXTAREA)$/.test((ev.target && ev.target.tagName) || "")) return;

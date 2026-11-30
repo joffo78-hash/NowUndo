@@ -340,6 +340,9 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   disposition et l'a écrite dans le projet. Garde-fous : le pont publie **`db_ver` = 2** ; sans lui la page envoie la disposition d'un bloc (ancien format) ;
   la page ignore une disposition sans `~` ou qui commence par `@` ; le pont aussi au chargement. **↶ Annuler** (édition, Ctrl+Z) : 30 dispositions d'avant
   gardées dans le navigateur (`localStorage dripsody_db_hist`), y compris une disposition reçue de REAPER. Test `tools/tdash_multi.js` (19).
+- **30 nov. 12h05 (retour : « quand je clique sur un objet en édition il m'ouvre direct une fenêtre »)** : en Édition, **toucher = sélectionner** l'objet
+  (remplace la sélection ; Ctrl / Maj ou mode Sélection multiple = ajouter / retirer), **double appui ou bouton Réglages** = fenêtre des réglages, toucher une
+  case vide = plus rien de sélectionné. Un nouvel objet ouvre toujours ses réglages.
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 

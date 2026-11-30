@@ -58,8 +58,15 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.keyboard.press('Control+a');
   check('Ctrl+A = tout', await pg.locator('.db-obj.msel').count() === 5);
   await pg.keyboard.press('Escape');
-  await objs.nth(0).locator('.db-in').click();
-  check('clic simple = proprietes', await pg.locator('#db-props.show').count() === 1);
+  await objs.nth(0).locator('.db-in').click(); await pg.waitForTimeout(500);
+  check('clic simple = selectionne seulement', await pg.locator('#db-props.show').count() === 0 && await pg.locator('.db-obj.msel').count() === 1);
+  await objs.nth(1).locator('.db-in').click(); await pg.waitForTimeout(500);
+  check('autre clic = remplace la selection', await pg.locator('.db-obj.msel').count() === 1 && await objs.nth(1).evaluate(e => e.classList.contains('msel')));
+  await pg.click('#db-props-b');
+  check('bouton Reglages = proprietes', await pg.locator('#db-props.show').count() === 1);
+  await pg.click('#dbp-ok');
+  await objs.nth(2).locator('.db-in').dblclick();
+  check('double clic = proprietes', await pg.locator('#db-props.show').count() === 1);
   // 40 objets : rien ne disparait, chaque requete reste courte
   await pg.keyboard.press('Escape'); await pg.click('#dbp-ok');
   for (let r = 0; r < 4; r++) { await pg.keyboard.press('Control+a'); await pg.keyboard.press('Control+c'); await pg.keyboard.press('Control+v'); await pg.waitForTimeout(80); }
