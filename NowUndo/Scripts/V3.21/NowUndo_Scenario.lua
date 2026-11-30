@@ -510,8 +510,8 @@ local function compile(text, forced, toggle, gate_off)
     local inw = act:lower():match("^inputs%s*(%a*)$")   -- 27 nov. : inputs [on|off] = rangee du haut du Launchpad en mode ENTREES
     local isw = act:lower():match("^instru%s+(%w+)$")   -- 30 nov. : instru 3 (slot 3 du container de la piste instrument) | instru next | instru prev
     if act:lower():match("^instru%f[%A]") then
-      if not isw or not (isw == "next" or isw == "prev" or isw == "multi" or isw == "solo" or (tonumber(isw) and tonumber(isw) >= 1 and math.floor(tonumber(isw)) == tonumber(isw))) then
-        errs[#errs + 1] = "[" .. act .. "] instru 3, instru next, instru prev, instru multi, instru solo attendu"
+      if not isw or not (isw == "next" or isw == "prev" or (tonumber(isw) and tonumber(isw) >= 1 and math.floor(tonumber(isw)) == tonumber(isw))) then
+        errs[#errs + 1] = "[" .. act .. "] instru 3, instru next, instru prev attendu"
       elseif not H._omode then items[#items + 1] = { glob = "go", qname = "instru_" .. isw } end
     elseif inw then
       if inw ~= "" and onoff(inw) == nil then errs[#errs + 1] = "[" .. act .. "] inputs, inputs on, inputs off attendu"
@@ -1129,7 +1129,7 @@ local HELP = {
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
   { "midi", "MIDI Rec du looper : enregistre les notes de l'instrument (NU_MidiTap) et les rejoue ; midi off" },
-  { "instru", "instrument : instru 3 = slot 3 du container de la piste 25 ; instru next / prev ; instru multi = tous actifs, le clavier joue sur le canal 3 (multitimbral) ; instru solo = les autres bypasses" },
+  { "instru", "instrument : instru 3 = le clavier joue l'instrument 3 (3e piste d'instrument) ; instru next / instru prev" },
   { "sdens rdens", "slice density (0..100 : % de slices jouees) | rec density (0..100 : % enregistre ; en slicer = slices enregistrees). ex : l1 sdens 50, rdens 25" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },

@@ -1321,8 +1321,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   **Page des encodeurs contextuelle** (`context_tick`, d'après le looper SÉLECTIONNÉ, pas la fenêtre ouverte) : changement de sélection = Cloud actif (`+24`) → CLOUD,
   Slicer actif (`+8`) → SLICER, sinon LOOPER ; Cloud / Slicer qui s'allume → sa page, qui s'éteint → recalcul ; slot FX qui s'allume (masque `6030+L`) → FX 1-2 / 3-4 ;
   Shift + sélection = page manuelle jusqu'au prochain évènement.
-- Instruments (**30 nov., remplace l'ancien « une piste par instrument »**) = **UNE piste (25, `CFG.instr_track`) avec UN container** : instrument n = **slot n
-  du container** (les autres bypassés), piste 25 armée en monitoring ; instrument courant = 1er slot actif, relu (`ins_read`) → suit aussi le rush `instru n`.
+- Instruments (**30 nov. soir**) = **une piste par instrument** (`CFG.instr_first..instr_last` = 25..40, pistes qui ont un tap NU_MidiTap) ; instrument
+  choisi = gmem 130996 (voir « MIDI DANS LE LOOPER »).
 - **Bouton CC 0x55 = Beat Repeat en GATE** (appui = on, relâchement = off, demandé ; cmd 33 seulement si l'état diffère, LED = `+189`) ; **tant que le BR est actif, l'encodeur 7 = Dry/Wet du BR (param 60, `+194`) et l'encodeur 8 = fréquence du BR** (param 59 = fraction 0..9, lue en `+25`, quelle que soit la page ; 29 nov., demandé).
 - **Pad XY** (CC 0x44 = X, 0x45 = Y, absolus, pas de message de toucher) : 2 réglages de la page affichée (`xy` de chaque page ; FX = réglages 1 / 2 du 1er effet de la page). Molette de modulation = port 1 (`B0 01`), ne pas cocher « Control » sur ce port.
 - Test `tools/tsl25.lua` (lupa, faux REAPER) : 13 contrôles OK.
@@ -1338,7 +1338,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   le Twister affiche aussi une case vide pour un rush qui n'existe plus (`CU.rush_load`, cache remis à zéro quand `NowUndo_Macros/rev` change).
 - Test `tools/trush_tw.lua` (11 contrôles OK).
 
-## 30 nov. : rush INSTRU (non testé dans REAPER)
+## 30 nov. : rush INSTRU (non testé dans REAPER) — REMPLACÉ le soir même par « une piste par instrument » (voir MIDI DANS LE LOOPER)
 
 - Demandé (simplifié par l'utilisateur : « une seule piste, 1 container ») : **piste 25** (`VL.config.instr_track`) = un container qui contient tous les instruments.
   Rush **`instru 3`** = slot 3 du container **allumé, les autres bypassés** (exclusif), container allumé, piste 25 armée en monitoring ; **`instru next`** /
@@ -1352,10 +1352,12 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - Décision (l'utilisateur) : plus de looper MIDI séparé (`NowundoMidi.jsfx` abandonné) : le looper audio enregistre AUSSI les notes de l'instrument,
   **en MIDI seulement** (l'audio de l'instrument peut toujours entrer par une entrée si l'utilisateur la route : son choix) ; capture **après
   l'arpégiateur** ; plus tard : éditer dans le piano roll / déposer la boucle dans la timeline ; transformations (reverse, slicer, pitch…).
-- **`NowUndo/NU_MidiTap.jsfx`** sur la piste de l'instrument (25), après l'arpégiateur, avant le container : notes en direct → instrument + publiées
-  (gmem **130000** compteur, 512 × 5 : heure du bloc, offset, status, d1, d2) ; notes rejouées lues dans **132000 + looper·1300** (compteur, 256 × 5)
-  et jouées **un bloc après** le bloc où le looper les a écrites (même retard quel que soit l'ordre de calcul des pistes) ; `130995` battement ;
-  **`130996` = canal forcé des notes en direct** (0 = inchangé, multitimbral).
+- **`NowUndo/NU_MidiTap.jsfx`** = un par **piste d'instrument** (30 nov. soir, décidé : « une piste par instrument », l'ancien container
+  multitimbral / `NU_MidiChan` / `instru multi` est **supprimé**), juste avant l'instrument (après un arpégiateur). slider1 = **numéro
+  d'instrument** (posé par le Launchpad). Notes en direct : passent **seulement si l'instrument est choisi** (gmem **130996** = son numéro ;
+  0 = tout passe) — le **canal du clavier n'a aucune importance** (claviers qui n'émettent que sur le canal 1) ; publiées en gmem **130000**
+  (compteur, 512 × **6** : heure du bloc, offset, status, d1, d2, **instrument**) ; changer d'instrument relâche les notes tenues.
+  Rejeu : lit **134000 + looper·1600** (compteur, 256 × 6) et ne joue que les notes de **son** instrument, un bloc après l'écriture ; `130995` battement.
 - **JSFX V3.27** : slider75 `mx_on` (**MIDI Rec**, bouton **M** au-dessus du carré A / D ; commande **46** arg 0 bascule / 1 on / 2 off ;
   publié `112000 + (i*3+part)*20` **+9** (on) / **+10** (nb de notes)). Notes rangées à leur **position dans le buffer** (`mx_*`, mémoire
   127 300 000..127 362 000) : 10 couches (parts 1-3 + historique 1..7), 1200 notes / couche ; note = début, longueur (chemin de la tête), clé
@@ -1367,19 +1369,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   (note posée 10 ms avant le point d'arrivée jouée quand même) ; Stop / Mute / One-Shot muet = coupées ; **Replace** efface les notes croisées
   (Auto-Replace : seulement porte ouverte ou note tenue). Reverse : ordre des notes inversé, chaque note jouée à l'endroit (étape 2). MIDI Rec on =
   pas de transposition / sampler par le clavier sur ce looper. Rush **`midi`** / `midi off` (palette Modes). **Témoin** dans le bandeau du looper quand M est allumé : « MIDI : tap OK | recues n | boucle n notes | jouees n » ou « PAS DE TAP » (`mx_nrcv`, `mx_nsent`).
-- **Multitimbral** : `instru multi` (ExtState persistant `NowUndo_Instr/multi`) = tous les slots du container actifs, `instru n` = le clavier joue
-  sur le **canal n** (gmem 130996 → tap) ; `instru solo` = ancien mode (slot n seul). Chaque instrument doit écouter son canal (instruments en
-  parallèle dans le container). Les boucles gardent leur canal = leur instrument. SL25 pareil.
-  Instrument sans réglage de canal : **`NowUndo/NU_MidiChan.jsfx`** (filtre : ne laisse passer que son canal) dans un sous-container
-  [NU_MidiChan n + instrument n], sous-containers en parallèle (à vérifier dans REAPER : MIDI reçu par chaque branche parallèle).
-  **Rangement automatique** (« ça devient compliqué », l'utilisateur veut le multitimbral sans plomberie) : **`instru multi`** appelle
-  `VL.instr_wrap` : chaque instrument du container est mis dans un sous-container [MIDI Canal (canal = sa position) + instrument], renommé
-  comme l'instrument, en **parallèle** (`parallel` = 1, sauf le 1er) ; un MIDI Canal posé seul est retiré ; un sous-container qui contient
-  déjà un MIDI Canal (n'importe où : rangement fait à la main) n'est **jamais** re-rangé, seul son canal est remis à sa position. Un bloc
-  d'annulation. **Container rangé (même à la main) = multitimbral d'office** : `instru n` suffit (tous les slots restent actifs, clavier sur le canal n) ; seul `instru solo` tapé exprès l'en sort (ExtState `multi` = "0"). Adresses
-  imbriquées en base mixte (`0x2000000 + (c+1) + i·(nfx+1) + j·(nfx+1)·(k+1)`) : **non vérifié dans REAPER** (insertion dans un container vide,
-  `TrackFX_CopyToTrack` vers un sous-container, nom `JS:NU_MidiChan.jsfx` pour `TrackFX_AddByName`). Test `tools/tinstr_wrap.lua` (8).
-- Tests : `tools/tmidi.py` (17 : rejeu, durée, position, dub / undo / redo, pitch, stop, replace + undo, tap en retard, speed ×2, clear),
-  `tools/tmidi_al.py` (note et clic audio joués ensemble = même position), `tools/tinstr.lua` (11, multi / solo).
+- **Instruments = une piste chacun** (Launchpad `VL.instr_tick`, toutes les 2 s) : pistes `instr_first..instr_last` (25..40) ; toute piste
+  qui a un instrument (`TrackFX_GetInstrument`) reçoit un tap **juste avant l'instrument** s'il n'en a pas (`TrackFX_AddByName(...,-1000-inst)`),
+  les taps sont numérotés 1, 2, 3… dans l'ordre des pistes, les pistes sont **armées en monitoring** (jamais désarmées). `VL.instr_list`.
+  `instru n` / `next` / `prev` (rush, commande `instru_…`) = gmem 130996 = n (`VL.instr`) ; **SL25** pareil (bouton INSTRUMENT, `ins_read` liste
+  les pistes qui ont un tap, nom = nom de la piste). Les boucles gardent **l'instrument d'origine** (clé = instrument·128 + note, vélocité +
+  128·canal d'origine). **Routage** : les pistes d'instruments vont au master (pas dans une entrée), sinon l'audio entre aussi dans le looper
+  (choix de l'utilisateur). Le son d'une boucle MIDI sort sur la piste de l'instrument (effets / Out Vol / Mute du looper ne s'y appliquent pas).
+- Tests : `tools/tmidi.py` (19 : rejeu, durée, position, dub / undo / redo, pitch, stop, replace + undo, tap en retard, speed ×2, clear, 2 instruments / canal d'origine),
+  `tools/tmidi_al.py` (note et clic audio joués ensemble = même position), `tools/tinstr.lua` (13 : taps posés / numérotés, armement, instru n / next / prev).
 - Reste (étape 2) : vrai reverse (note jouée depuis sa fin), Multiply, dub A (compensé) pour le MIDI, CC / pitch bend, notes de la tête Cloud,
   export vers la timeline / piano roll et réimport.

@@ -16,8 +16,8 @@ def step(k=1, ev=(), click=False):
         n0 = N[0]; m._clock[0] = T0 + n0 / SR
         if j == 0 and ev:
             for (o, a, b, c) in ev:
-                cnt = int(GM[130000]); e = 130001 + (cnt & 511) * 5
-                GM[e] = m._clock[0]; GM[e + 1] = o; GM[e + 2] = a; GM[e + 3] = b; GM[e + 4] = c; GM[130000] = cnt + 1
+                cnt = int(GM[130000]); e = 130001 + (cnt & 511) * 6
+                GM[e] = m._clock[0]; GM[e + 1] = o; GM[e + 2] = a; GM[e + 3] = b; GM[e + 4] = c; GM[e + 5] = 1; GM[130000] = cnt + 1
         m.sec_block()
         for i in range(BLK):
             x = 0.9 if (click and j == 0 and i == 100) else 0.0

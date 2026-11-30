@@ -31,7 +31,7 @@ local CFG = {
   port = "sl mkii",                 -- nom du port (minuscules, recherche partielle)
   looper_track = 11,                -- piste du looper 1 (loopers 11..18)
   input_track = 2,                  -- piste de l'entree 1 (entrees 2..9)
-  instr_track = 25,                 -- 30 nov. : piste des instruments : UN container, instrument n = slot n (21-24 = effets aux)
+  instr_first = 25, instr_last = 40, -- 30 nov. : pistes d'instruments (une par instrument, tap NU_MidiTap pose par le Launchpad)
   leds = true,                      -- allume les boutons de selection / transport (si le SL le gere)
   cc_tr = 0x30, cc_sel = 0x28, cc_fader = 0x10, cc_knob = 0x08, cc_enc = 0x38, cc_ring = 0x70, cc_ringmode = 0x78,
   cc_x = 0x44, cc_y = 0x45, cc_inst = 0x57, cc_br = 0x55,
@@ -269,33 +269,32 @@ local function fx_cell(enc, first)   -- encodeur 1..8 -> slot, numero de paramet
 end
 
 ----------------------------------------------------------------------------------------------------------------
--- 30 nov. : Instruments = UNE piste (CFG.instr_track = 25) avec UN container : instrument n = slot n du container (les autres
--- bypasses), comme le rush "instru n". L'instrument courant = 1er slot actif (relu : suit aussi les rushes).
+-- 30 nov. (soir) : UNE PISTE PAR INSTRUMENT (pistes CFG.instr_first..instr_last) : les pistes qui ont un tap NU_MidiTap (pose
+-- par le Launchpad) sont les instruments 1, 2, 3... ; instrument choisi = gmem 130996 (seul lui recoit le clavier, canal
+-- indifferent), comme le rush "instru n".
 ----------------------------------------------------------------------------------------------------------------
-local INS = { t = -1 }
+local INS = { t = -1, L = {}, k = 0, cur = 0 }
 local function ins_read(force)
   local now = reaper.time_precise()
   if not force and now - INS.t < 0.3 then return INS end
-  INS.t, INS.tr, INS.c, INS.k, INS.cur = now, reaper.GetTrack(0, CFG.instr_track - 1), nil, 0, 0
-  if not INS.tr then return INS end
-  INS.nfx = reaper.TrackFX_GetCount(INS.tr)
-  for c = 0, INS.nfx - 1 do
-    local ok, k = reaper.TrackFX_GetNamedConfigParm(INS.tr, c, "container_count")
-    k = ok and tonumber(k)
-    if k then INS.c, INS.k = c, k break end
-  end
-  if INS.c then
-    INS.multi = reaper.GetExtState("NowUndo_Instr", "multi") == "1"   -- 30 nov. : multitimbral = instrument courant = canal du clavier
-    local a1 = 0x2000000 + (INS.nfx + 1) + INS.c + 1                 -- container range par instru multi : [MIDI Canal + instrument]
-    local okw, f1 = reaper.TrackFX_GetNamedConfigParm(INS.tr, a1, "container_item.0")
-    local _, n1 = reaper.TrackFX_GetFXName(INS.tr, okw and tonumber(f1) or a1, "")
-    INS.wrapped = okw and tonumber(f1) and (n1 or ""):lower():find("midi canal", 1, true) and true or false
-    INS.multi = INS.multi or (INS.wrapped and reaper.GetExtState("NowUndo_Instr", "multi") ~= "0")   -- range : multitimbral d'office (sauf instru solo)
-    local ch = (INS.multi or INS.wrapped) and math.floor((reaper.gmem_read(130996) or 0) + 0.5) or 0
-    if ch >= 1 and ch <= INS.k then INS.cur = ch else
-      for i = 1, INS.k do if reaper.TrackFX_GetEnabled(INS.tr, 0x2000000 + i * (INS.nfx + 1) + INS.c + 1) then INS.cur = i break end end
+  INS.t, INS.L = now, {}
+  for ti = CFG.instr_first, CFG.instr_last do
+    local tr = reaper.GetTrack(0, ti - 1)
+    if tr then
+      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+        local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
+        nm = (nm or ""):lower()
+        if nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true) then
+          local _, tn = reaper.GetTrackName(tr)
+          INS.L[#INS.L + 1] = { tr = tr, name = tn }
+          break
+        end
+      end
     end
   end
+  INS.k = #INS.L
+  INS.cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5)
+  if INS.cur < 1 or INS.cur > INS.k then INS.cur = 0 end
   SL.inst = INS.cur
   return INS
 end
@@ -304,21 +303,16 @@ local function tname(tr)
   local _, n = reaper.GetTrackName(tr)
   return n
 end
-local function ins_name(i)                    -- nom de l'instrument du slot i (prefixe VST3: / JS: retire)
+local function ins_name(i)                    -- nom de la piste de l'instrument i
   local I = ins_read()
-  if not I.c or not i or i < 1 or i > I.k then return "-" end
-  local _, n = reaper.TrackFX_GetFXName(I.tr, 0x2000000 + i * (I.nfx + 1) + I.c + 1, "")
-  return (n:gsub("^%u+i?:%s*", ""))
+  if not i or i < 1 or i > I.k then return "-" end
+  return I.L[i].name
 end
 local function pick_instrument(n)
   local I = ins_read(true)
-  if not I.c or I.k < 1 then SL.popup("Aucun instrument", "container piste " .. CFG.instr_track) return end
+  if I.k < 1 then SL.popup("Aucun instrument", "pistes " .. CFG.instr_first .. "-" .. CFG.instr_last) return end
   n = ((n - 1) % I.k) + 1
-  reaper.TrackFX_SetEnabled(I.tr, I.c, true)
-  for i = 1, I.k do reaper.TrackFX_SetEnabled(I.tr, 0x2000000 + i * (I.nfx + 1) + I.c + 1, I.multi or i == n) end
-  reaper.gmem_write(130996, ((I.multi or I.wrapped) and n <= 16) and n or 0)   -- 30 nov. : multitimbral = le clavier joue sur le canal n
-  if reaper.GetMediaTrackInfo_Value(I.tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(I.tr, "I_RECARM", 1) end
-  if reaper.GetMediaTrackInfo_Value(I.tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(I.tr, "I_RECMON", 1) end
+  reaper.gmem_write(130996, n)
   ins_read(true)
   SL.popup("Instrument " .. n .. "/" .. I.k, ins_name(n))
 end
@@ -616,7 +610,7 @@ reaper.gmem_attach(GMEM)
 SL.lastseq = reaper.MIDI_GetRecentInputEvent(0) or 0
 sx("\x01\x01")                                         -- ecran en ligne
 for e = 0, 7 do cc(CFG.cc_ringmode + e, 0x00) end     -- anneaux en bande continue
-ins_read(true)   -- instrument de depart = slot actif du container
+ins_read(true)   -- instrument de depart = celui choisi (gmem 130996)
 SL.popup("Dripsody SL25", "Shift = bouton 8 du transport")
 
 local function loop()

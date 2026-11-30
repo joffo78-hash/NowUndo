@@ -1,14 +1,13 @@
 desc:Dripsody MIDI Tap (notes de l'instrument -> loopers, boucles MIDI -> instrument)
-// 30 nov. 2026. A placer sur la piste de l'instrument (25), APRES l'arpegiateur et AVANT l'instrument (ou son container).
-// - Les notes qui arrivent (clavier, arpegiateur) passent telles quelles vers l'instrument et sont publiees aux loopers
-//   (gmem 130000 = compteur, puis 512 evenements x 5 : heure du bloc, offset, status, d1, d2). Un looper en "MIDI Rec"
-//   (bouton M du looper, commande 46) les enregistre a leur position dans sa boucle.
-// - Les notes rejouees par les loopers (gmem 132000 + looper*1300 : compteur, puis 256 x 5) sont jouees dans l'instrument
-//   UN BLOC apres le bloc ou le looper les a ecrites (toujours le meme retard, quel que soit l'ordre de calcul des pistes :
-//   le looper vise un bloc en avance).
-// - Multitimbral : gmem 130996 = canal force des notes jouees en direct (0 = inchange, 1..16). Les notes gardent leur canal
-//   dans la boucle : chaque instrument du container ecoute son canal.
-// gmem 130995 = battement du tap (heure).
+// 30 nov. 2026. UNE PISTE PAR INSTRUMENT : ce tap est pose sur chaque piste d'instrument, juste avant l'instrument (apres un
+// arpegiateur eventuel). Le Launchpad le pose tout seul sur les pistes qui ont un instrument et lui donne son numero (slider1).
+// - Notes en direct : seul l'instrument CHOISI (gmem 130996 = son numero, rush instru n / bouton INSTRUMENT du SL25) les joue et
+//   les publie aux loopers (gmem 130000 = compteur, puis 512 evenements x 6 : heure du bloc, offset, status, d1, d2, instrument).
+//   Le canal du clavier n'a aucune importance. 130996 = 0 (rien de choisi) = tout passe, comme une piste normale.
+// - Notes rejouees par les loopers (gmem 134000 + looper*1600 : compteur, puis 256 x 6) : seulement celles de CET instrument,
+//   jouees un bloc apres le bloc ou le looper les a ecrites (le looper vise un bloc en avance).
+// gmem 130995 = battement d'un tap (heure).
+slider1:inst=0<0,32,1>Instrument n (pose par Dripsody)
 options:gmem=nowundo_sync
 in_pin:left
 in_pin:right
@@ -17,43 +16,55 @@ out_pin:right
 
 @init
 ext_noinit = 1;
-TC = 130000; TR = 132000; RS = 1300;
+TC = 130000; TR = 134000; RS = 1600;
 rd = 0;            // compteur de lecture par looper (8)
 pd = 16;           // notes reportees au bloc suivant : 4 valeurs x 1024
 ob = 4200;         // sortie du bloc : 4 valeurs x 2048
-pn = 0; on = 0;
+hl = 12500;        // notes en direct tenues (canal*128 + note)
+pn = 0; on = 0; was_sel = 1;
 i = 0; loop(8, rd[i] = gmem[TR + i * RS]; i += 1; );
+memset(hl, 0, 2048);
 function add(o, a, b, c) ( on < 2048 ? ( ob[on * 4] = o; ob[on * 4 + 1] = a; ob[on * 4 + 2] = b; ob[on * 4 + 3] = c; on += 1; ); );
 
 @block
 bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[130995] = bt;
-lch = floor(gmem[130996] + 0.5);
+me = floor(inst + 0.5);
+cur = floor(gmem[130996] + 0.5);
+sel = cur == 0 || cur == me;
 on = 0;
-// 1. en direct : vers l'instrument + publie aux loopers
+// instrument plus choisi : les notes tenues au clavier sont relachees
+(!sel && was_sel) ? ( i = 0; loop(2048, hl[i] ? ( add(0, 128 + (i >> 7), i & 127, 0); hl[i] = 0; ); i += 1; ); );
+was_sel = sel;
+// 1. en direct : seulement l'instrument choisi (vers l'instrument + publie aux loopers)
 while (midirecv(o, m1, m2, m3)) (
   t = m1 & 240;
-  (lch >= 1 && lch <= 16 && t >= 128 && t < 240) ? m1 = t + lch - 1;
-  add(o, m1, m2, m3);
-  (t >= 128 && t < 240) ? (
-    c = gmem[TC]; e = TC + 1 + (c & 511) * 5;
-    gmem[e] = bt; gmem[e + 1] = o; gmem[e + 2] = m1; gmem[e + 3] = m2; gmem[e + 4] = m3; gmem[TC] = c + 1;
+  (t < 128 || t >= 240) ? add(o, m1, m2, m3) : (
+    k = ((m1 & 15) << 7) + m2;
+    (t == 144 && m3 > 0) ? ( sel ? hl[k] = 1; ) : ( (t == 128 || t == 144) ? hl[k] = 0; );
+    sel ? (
+      add(o, m1, m2, m3);
+      c = gmem[TC]; e = TC + 1 + (c & 511) * 6;
+      gmem[e] = bt; gmem[e + 1] = o; gmem[e + 2] = m1; gmem[e + 3] = m2; gmem[e + 4] = m3; gmem[e + 5] = me; gmem[TC] = c + 1;
+    );
   );
 );
 // 2. notes des loopers reportees du bloc precedent
 i = 0; loop(pn, add(pd[i * 4], pd[i * 4 + 1], pd[i * 4 + 2], pd[i * 4 + 3]); i += 1; );
 pn = 0;
-// 3. notes des loopers : ecrites dans CE bloc (le looper a ete calcule avant le tap) = reportees au suivant ; sinon jouees
+// 3. notes des loopers pour CET instrument : ecrites dans ce bloc = reportees au suivant ; sinon jouees maintenant
 k = 0;
 loop(8,
   b = TR + k * RS; c = gmem[b];
   c < rd[k] ? rd[k] = c;
   c - rd[k] > 256 ? rd[k] = c - 256;
   while (rd[k] < c) (
-    e = b + 1 + (rd[k] & 255) * 5;
-    o = max(0, min(samplesblock - 1, gmem[e + 1]));
-    (bt - gmem[e]) < half ? (
-      pn < 1024 ? ( pd[pn * 4] = o; pd[pn * 4 + 1] = gmem[e + 2]; pd[pn * 4 + 2] = gmem[e + 3]; pd[pn * 4 + 3] = gmem[e + 4]; pn += 1; );
-    ) : add(o, gmem[e + 2], gmem[e + 3], gmem[e + 4]);
+    e = b + 1 + (rd[k] & 255) * 6;
+    (me > 0 && floor(gmem[e + 5] + 0.5) == me) ? (
+      o = max(0, min(samplesblock - 1, gmem[e + 1]));
+      (bt - gmem[e]) < half ? (
+        pn < 1024 ? ( pd[pn * 4] = o; pd[pn * 4 + 1] = gmem[e + 2]; pd[pn * 4 + 2] = gmem[e + 3]; pd[pn * 4 + 3] = gmem[e + 4]; pn += 1; );
+      ) : add(o, gmem[e + 2], gmem[e + 3], gmem[e + 4]);
+    );
     rd[k] += 1;
   );
   k += 1;

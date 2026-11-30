@@ -519,7 +519,7 @@ VL.config = {
   unrouted_mode = "parent",        -- "parent" : coupe l'envoi au parent (B_MAINSEND) | "mute" : mute de piste (B_MUTE)
   follow_aux_sends = true,         -- les sources d'un looper suivent ses sends vers les pistes d'effets auxiliaires
   aux_auto = false,                              -- 27 nov. : sends aux 100 % manuels (true = ancien suivi automatique)
-  instr_track = 25,   -- 30 nov. : piste des instruments (un container ; rush instru 3 = slot 3, les autres bypasses)
+  instr_first = 25, instr_last = 40,   -- 30 nov. : pistes d'instruments (une par instrument ; tap pose tout seul ; rush instru 3)
   aux_track_first = 21, aux_track_count = 4,   -- pistes d'effets auxiliaires : numeros REAPER 21 a 24 (27 nov. : 4 aux)
   aux_follow_chain = true,         -- inclut les sources qui atteignent le looper via des routes looper -> looper
   sync_fx_patterns = { "master sync", "master_synchro", "central timebase" },   -- nom du JSFX Master Sync (minuscules)
@@ -758,101 +758,69 @@ VL.AUX.KEY = "P_EXT:nowundo_aux_own"
 VL.AUX.FADE = 0.06
 
 function LPF.aux_count() return math.max(0, math.min(8, VL.config.aux_track_count or 4)) end
--- 30 nov. : INSTRUMENTS = UNE piste (instr_track = 25) avec UN container qui contient autant d'instruments qu'on veut.
--- Rush "instru 3" -> commande instru_3 : slot 3 du container ALLUME, les autres BYPASSES (exclusif) ; "instru next" / "instru prev" =
--- slot suivant / precedent (courant = 1er slot actif). La piste est armee (monitoring) pour que le clavier la joue. Le SL25 fait pareil.
-function VL.instr_ctn(tr)                                  -- 1er container de la piste : index, nombre de slots, nombre d'effets de la piste
-  local nfx = reaper.TrackFX_GetCount(tr)
-  for c = 0, nfx - 1 do
-    local ok, k = reaper.TrackFX_GetNamedConfigParm(tr, c, "container_count")
-    k = ok and tonumber(k)
-    if k then return c, k, nfx end
-  end
-end
--- 30 nov. : RANGEMENT AUTOMATIQUE du container pour le multitimbral (instru multi) : chaque instrument n est mis dans un
--- sous-container [Dripsody MIDI Canal (canal n) + instrument], sous-containers en parallele (le son de chacun s'additionne,
--- chacun n'entend que son canal). Deja range = seulement canal / parallele remis. Un "MIDI Canal" pose seul dans le container est
--- retire. Adresse d'un effet dans des containers (base mixte REAPER) : 0x2000000 + (c+1) + i*(nfx+1) [+ j*(nfx+1)*(k+1)].
--- Un seul bloc d'annulation (Ctrl+Z). Renvoie le nombre d'instruments ranges.
-function VL.instr_is_chan(tr, a)
-  local _, nm = reaper.TrackFX_GetFXName(tr, a, "")
+-- 30 nov. (soir, decide par l'utilisateur) : UNE PISTE PAR INSTRUMENT. Pistes instr_first..instr_last (25..40) : chaque piste qui a
+-- un instrument recoit automatiquement un tap NU_MidiTap juste AVANT l'instrument (apres un arpegiateur eventuel) ; les taps sont
+-- numerotes 1, 2, 3... dans l'ordre des pistes (slider1 du tap). Ces pistes sont armees en monitoring (jamais desarmees).
+-- "instru 3" / bouton INSTRUMENT du SL25 = gmem 130996 = 3 : seul l'instrument 3 recoit le clavier (canal indifferent) ; les boucles
+-- MIDI rejouent toujours sur l'instrument qui les a jouees. instru next / prev = suivant / precedent.
+function VL.instr_is_tap(tr, fx)
+  local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
   nm = (nm or ""):lower()
-  return nm:find("midi canal", 1, true) or nm:find("nu_midichan", 1, true)
+  return nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true)
 end
-function VL.instr_wrapped(tr, a)                              -- sous-container qui contient un filtre de canal (n'importe ou : rangement fait a la main)
-  local ok, n = reaper.TrackFX_GetNamedConfigParm(tr, a, "container_count")
-  n = ok and tonumber(n) or 0
-  for j = 0, n - 1 do
-    local ok2, f = reaper.TrackFX_GetNamedConfigParm(tr, a, "container_item." .. j)
-    if ok2 and tonumber(f) and VL.instr_is_chan(tr, tonumber(f)) then return tonumber(f) end
-  end
-  return false
-end
-function VL.instr_wrap(tr)
-  local c, k, nfx = VL.instr_ctn(tr)
-  if not c or k < 1 then return 0 end
-  local function A(i, kk) return 0x2000000 + (c + 1) + i * (nfx + 1) end
-  local function A2(i, j, kk) return 0x2000000 + (c + 1) + i * (nfx + 1) + j * (nfx + 1) * (kk + 1) end
-  reaper.Undo_BeginBlock(); reaper.PreventUIRefresh(1)
-  for i = k, 1, -1 do                                         -- filtres poses seuls dans le container : retires
-    if VL.instr_is_chan(tr, A(i)) and not reaper.TrackFX_GetNamedConfigParm(tr, A(i), "container_count") then reaper.TrackFX_Delete(tr, A(i)) end
-  end
-  c, k, nfx = VL.instr_ctn(tr)
-  local done = 0
-  for i = 1, k do
-    local ch = VL.instr_wrapped(tr, A(i))
-    if not ch then
-      local _, nm = reaper.TrackFX_GetFXName(tr, A(i), "")
-      local en = reaper.TrackFX_GetEnabled(tr, A(i))
-      reaper.TrackFX_AddByName(tr, "Container", false, -1000 - A(i))       -- sous-container insere avant l'instrument
-      local _, k2 = VL.instr_ctn(tr); k2 = tonumber(k2) or k
-      if k2 == k + 1 then
-        reaper.TrackFX_CopyToTrack(tr, A(i + 1), tr, A2(i, 1, k2), true)    -- instrument deplace dedans
-        local cand = { "JS:NU_MidiChan.jsfx", "JS:Dripsody/NowUndo/NU_MidiChan.jsfx", "JS:NowUndo/NU_MidiChan.jsfx", "NU_MidiChan", "Dripsody MIDI Canal" }
-        for _, nmc in ipairs(cand) do
-          if reaper.TrackFX_AddByName(tr, nmc, false, -1000 - A2(i, 1, k)) >= 0 then break end
+function VL.instr_list()                                   -- { {tr, fx (tap), name}, ... } dans l'ordre des pistes
+  local L = {}
+  local a, b = VL.config.instr_first or 25, VL.config.instr_last or 40
+  for ti = a, b do
+    local tr = reaper.GetTrack(0, ti - 1)
+    if tr then
+      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+        if VL.instr_is_tap(tr, fx) then
+          local _, tn = reaper.GetTrackName(tr)
+          L[#L + 1] = { tr = tr, fx = fx, name = tn, idx = ti }
+          break
         end
-        ch = VL.instr_wrapped(tr, A(i))
-        reaper.TrackFX_SetEnabled(tr, A2(i, 2, k), true)
-        reaper.TrackFX_SetEnabled(tr, A(i), en)
-        nm = (nm or ""):gsub("^%w+:%s*", ""):gsub("%s*%(.-%)%s*$", "")
-        if nm ~= "" then reaper.TrackFX_SetNamedConfigParm(tr, A(i), "renamed_name", nm) end
       end
     end
-    if ch then reaper.TrackFX_SetParam(tr, ch, 0, math.min(i, 16)); done = done + 1 end
-    if i >= 2 then reaper.TrackFX_SetNamedConfigParm(tr, A(i), "parallel", "1") end
   end
-  reaper.PreventUIRefresh(-1); reaper.Undo_EndBlock("Dripsody : instruments en multitimbral", -1)
-  return done
+  return L
 end
--- 30 nov. : MULTITIMBRAL (ExtState persistant NowUndo_Instr/multi = "1", rushes instru multi / instru solo) : tous les slots
--- restent actifs (chacun ecoute son canal MIDI), instru n = le clavier joue sur le CANAL n (gmem 130996, applique par NU_MidiTap) ;
--- les boucles MIDI gardent leur canal = leur instrument. Mode solo (defaut) : slot n seul actif, canal inchange.
+-- pose / numerote les taps, arme les pistes d'instruments (toutes les 2 s, pas en miroir)
+function VL.instr_tick(t)
+  if VL.mirror_mode or (t - (VL._ins_t or 0)) < 2 then return end
+  VL._ins_t = t
+  local a, b = VL.config.instr_first or 25, VL.config.instr_last or 40
+  for ti = a, b do
+    local tr = reaper.GetTrack(0, ti - 1)
+    local inst = tr and reaper.TrackFX_GetInstrument(tr) or -1
+    if tr and inst >= 0 then
+      local has = false
+      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do if VL.instr_is_tap(tr, fx) then has = true break end end
+      if not has then
+        for _, nm in ipairs({ "JS:NU_MidiTap.jsfx", "JS:Dripsody/NowUndo/NU_MidiTap.jsfx", "JS:NowUndo/NU_MidiTap.jsfx", "Dripsody MIDI Tap" }) do
+          if reaper.TrackFX_AddByName(tr, nm, false, -1000 - inst) >= 0 then break end
+        end
+      end
+    end
+  end
+  for n, it in ipairs(VL.instr_list()) do
+    if math.floor((reaper.TrackFX_GetParam(it.tr, it.fx, 0)) + 0.5) ~= n then reaper.TrackFX_SetParam(it.tr, it.fx, 0, n) end
+    if reaper.GetMediaTrackInfo_Value(it.tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(it.tr, "I_RECARM", 1) end
+    if reaper.GetMediaTrackInfo_Value(it.tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(it.tr, "I_RECMON", 1) end
+  end
+end
 function VL.instr(arg)
-  local tr = reaper.GetTrack(0, (VL.config.instr_track or 25) - 1)
-  if not tr then return end
-  local c, k, nfx = VL.instr_ctn(tr)
-  if not c or k < 1 then return end
-  local function addr(i) return 0x2000000 + i * (nfx + 1) + c + 1 end   -- effet i (1..k) d'un container de 1er niveau (doc REAPER)
-  if arg == "multi" or arg == "solo" then reaper.SetExtState("NowUndo_Instr", "multi", arg == "multi" and "1" or "0", true) end
-  if arg == "multi" then VL.instr_wrap(tr); c, k, nfx = VL.instr_ctn(tr); if not c or k < 1 then return end end
-  local wrapped = VL.instr_wrapped(tr, addr(1)) and true or false   -- range (a la main ou pas) : multitimbral d'office, rien a taper
-  local mx = reaper.GetExtState("NowUndo_Instr", "multi")                -- "1" multi, "0" solo choisi, "" jamais choisi
-  local multi = mx == "1" or (wrapped and mx ~= "0")
-  local cur = 0
-  if multi or wrapped or arg == "solo" then cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5) end   -- solo : garde l'instrument joue en multi
-  if cur < 1 or cur > k then cur = 0 for i = 1, k do if reaper.TrackFX_GetEnabled(tr, addr(i)) then cur = i break end end end
+  local L = VL.instr_list()
+  local k = #L
+  if k < 1 then return end
+  local cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5)
+  if cur < 1 or cur > k then cur = 0 end
   local n
-  if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1
-  elseif arg == "multi" or arg == "solo" then n = math.max(cur, 1) else n = tonumber(arg) end
+  if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1 else n = tonumber(arg) end
   if not n or (tonumber(arg) and (n < 1 or n > k)) then return end
   n = ((n - 1) % k) + 1
-  reaper.TrackFX_SetEnabled(tr, c, true)
-  for i = 1, k do reaper.TrackFX_SetEnabled(tr, addr(i), multi or i == n) end
-  reaper.gmem_write(130996, ((multi or wrapped) and n <= 16) and n or 0)
-  if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1) end
-  if reaper.GetMediaTrackInfo_Value(tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", 1) end
-  return n, k
+  reaper.gmem_write(130996, n)
+  return n, k, L[n].name
 end
 function LPF.aux_track(a) return LPF.track_by_index_1based((VL.config.aux_track_first or 21) + a - 1) end
 
@@ -4363,6 +4331,7 @@ function VL.tick(t)
   VL.rec_dub_tick(); VL.ext_cmd_poll()   -- [REC>DUB]
   VL.aux_tick(t)                          -- sends vers les pistes aux (26 nov.)
   VL.slf_tick(t)                          -- presets du Slicer en fichiers (30 nov.)
+  VL.instr_tick(t)                        -- pistes d'instruments : taps poses / numerotes (30 nov.)
   VL.drop_tick(t)                         -- drop de groupe (V3.24)
   VL.excl_poll(t)
   if VL.macros_poll then VL.macros_poll(t) end

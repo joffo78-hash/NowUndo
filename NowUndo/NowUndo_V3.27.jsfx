@@ -572,13 +572,13 @@ function start_analysis_ex(keep) local(j) (
 );
 function start_analysis() ( start_analysis_ex(0); );
 // ---- 30 nov. : MIDI DANS LE LOOPER ----
-// Les notes de l'instrument arrivent par le "tap" (NU_MidiTap.jsfx sur la piste de l'instrument, apres l'arpegiateur :
-// gmem 130000 = compteur, puis 512 evenements x 5 = heure du bloc du tap, offset, status, d1, d2). Elles sont rangees a leur
+// Les notes arrivent par les "taps" (NU_MidiTap.jsfx, un par piste d'instrument, juste avant l'instrument : gmem 130000 =
+// compteur, puis 512 evenements x 6 = heure du bloc du tap, offset, status, d1, d2, numero d'instrument). Elles sont rangees a leur
 // POSITION dans le buffer, comme l'audio : une couche de notes par couche d'historique (undo / redo / parts suivent).
 // La tete de lecture les rejoue en passant dessus (speed, In / Out, Beat Repeat, Slicer : la tete les porte) et les envoie
-// au tap (gmem 132000 + looper*1300 : compteur, puis 256 x 5), qui les joue dans l'instrument UN BLOC plus tard ; la lecture
-// vise donc un bloc en avance (hors Slicer / ping-pong). Note = debut, longueur (samples du buffer), cle (canal*128 + note),
-// velocite (0 = effacee par un Replace). Pedale de sustain : repliee dans la longueur des notes a l'enregistrement.
+// aux taps (gmem 134000 + looper*1600 : compteur, puis 256 x 6), le tap de l'instrument d'origine la joue UN BLOC plus tard ; la
+// lecture vise donc un bloc en avance (hors Slicer / ping-pong). Note = debut, longueur (samples du buffer), cle (instrument*128 +
+// note), velocite + 128*canal d'origine (0 = effacee par un Replace). Pedale de sustain : repliee dans la longueur des notes.
 function mx_ci() ( active_history_idx == 0 ? active_part - 1 : 2 + active_history_idx; );
 function mx_sl0(ci) ( mx_base + ci * mx_sz; );
 function mx_copy(a, b) ( a != b ? ( memcpy(mx_sl0(b), mx_sl0(a), mx_n[a] * 4); mx_n[b] = mx_n[a]; ); mx_pci = -1; );
@@ -587,21 +587,23 @@ function mx_lb(b, n, x) local(lo, hi, md) (
   while (lo < hi) ( md = (lo + hi) >> 1; b[md * 4] < x ? ( lo = md + 1; ) : ( hi = md; ); );
   lo;
 );
-function mx_emit(st, d1, d2) local(b, c, e) (
-  b = 132000 + inst_idx * 1300; c = gmem[b]; e = b + 1 + (c & 255) * 5;
-  gmem[e] = mx_bt; gmem[e + 1] = mx_s; gmem[e + 2] = st; gmem[e + 3] = d1; gmem[e + 4] = d2; gmem[b] = c + 1;
+function mx_emit(st, d1, d2, ins) local(b, c, e) (
+  b = 134000 + inst_idx * 1600; c = gmem[b]; e = b + 1 + (c & 255) * 6;
+  gmem[e] = mx_bt; gmem[e + 1] = mx_s; gmem[e + 2] = st; gmem[e + 3] = d1; gmem[e + 4] = d2; gmem[e + 5] = ins; gmem[b] = c + 1;
 );
+// note qui sonne : mx_son[cle] = 1 + note jouee + 256*canal (0 = muette)
+function mx_noff(ky) local(v) ( v = mx_son[ky] - 1; mx_emit(128 + (v >> 8), v & 255, 0, ky >> 7); mx_son[ky] = 0; );
 function mx_off_all() local(i, ky) (
-  i = 0; loop(mx_sc, ky = mx_sl[i]; mx_son[ky] > 0 ? mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; i += 1; );
+  i = 0; loop(mx_sc, ky = mx_sl[i]; mx_son[ky] > 0 ? mx_noff(ky); i += 1; );
   mx_sc = 0;
 );
-function mx_trig(b, k) local(ky, nt, ok) (
-  ky = b[k * 4 + 2]; nt = (ky & 127) + mx_tr;
-  (b[k * 4 + 3] > 0 && nt >= 0 && nt <= 127) ? (
-    mx_son[ky] > 0 ? ( mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; ok = 1; ) : (
+function mx_trig(b, k) local(ky, nt, ok, v, ch) (
+  ky = b[k * 4 + 2]; nt = (ky & 127) + mx_tr; v = b[k * 4 + 3]; ch = (v >> 7) & 15;
+  (v > 0 && nt >= 0 && nt <= 127) ? (
+    mx_son[ky] > 0 ? ( mx_noff(ky); ok = 1; ) : (
       ok = mx_sc < 64; ok ? ( mx_sl[mx_sc] = ky; mx_sc += 1; );
     );
-    ok ? ( mx_emit(144 + (ky >> 7), nt, b[k * 4 + 3]); mx_son[ky] = nt + 1; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
+    ok ? ( mx_emit(144 + ch, nt, max(1, v & 127), ky >> 7); mx_son[ky] = 1 + nt + 256 * ch; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
   );
 );
 function mx_insert(st, ln, ky, vl) local(ci, b, n, k) (
@@ -626,13 +628,13 @@ function mx_close(ky) local(a, tr, st, ln, i) (
 );
 function mx_close_all() ( while (mx_oc > 0) ( mx_close(mx_ol[0]); ); mx_ped = 0; );
 function mx_forget() local(i) ( i = 0; loop(mx_oc, mx_ost[mx_ol[i]] = 0; mx_prel[mx_ol[i]] = 0; i += 1; ); mx_oc = 0; mx_ped = 0; );
-// evenement recu du tap, a la position p du buffer
-function mx_in(st, d1, d2, p) local(t, ky, i) (
-  t = st & 240; ky = ((st & 15) << 7) + d1;
+// evenement recu du tap de l'instrument ins (1..15), a la position p du buffer
+function mx_in(st, d1, d2, p, ins) local(t, ky, i) (
+  t = st & 240; ky = ((ins & 15) << 7) + d1;
   (t == 144 && d2 > 0) ? (
     mx_rec ? (
       mx_ost[ky] > 0 ? mx_close(ky);
-      mx_oc < 64 ? ( mx_ol[mx_oc] = ky; mx_oc += 1; mx_ost[ky] = max(0, p) + 1; mx_otr[ky] = 0; mx_ovl[ky] = d2; mx_prel[ky] = 0; );
+      mx_oc < 64 ? ( mx_ol[mx_oc] = ky; mx_oc += 1; mx_ost[ky] = max(0, p) + 1; mx_otr[ky] = 0; mx_ovl[ky] = d2 + 128 * (st & 15); mx_prel[ky] = 0; );
     );
   ) : (t == 128 || t == 144) ? (
     mx_ost[ky] > 0 ? ( mx_ped ? ( mx_prel[ky] = 1; ) : mx_close(ky); );
@@ -684,9 +686,9 @@ function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, 
     abs(dd) > max(64, 8 * abs(pos_step) + 8) ? dd = 0 : ( abs(dd) > 0.000001 ? mx_dpos = dd; );
     mx_rec = mx_on && (state == 1 || state == 8 || state == 3 || state == 4 || state == 5 || state == 6);
     // notes du tap arrivees pendant ce bloc (late = le tap a ete traite au bloc d'avant : position reculee d'un bloc)
-    while (mx_qi < mx_qn && mx_q[mx_qi * 5] <= mx_s) (
-      p = pos - mx_q[mx_qi * 5 + 4] * samplesblock * mx_dpos;
-      mx_in(mx_q[mx_qi * 5 + 1], mx_q[mx_qi * 5 + 2], mx_q[mx_qi * 5 + 3], p);
+    while (mx_qi < mx_qn && mx_q[mx_qi * 6] <= mx_s) (
+      p = pos - mx_q[mx_qi * 6 + 4] * samplesblock * mx_dpos;
+      mx_in(mx_q[mx_qi * 6 + 1], mx_q[mx_qi * 6 + 2], mx_q[mx_qi * 6 + 3], p, mx_q[mx_qi * 6 + 5]);
       mx_qi += 1;
     );
     i = 0; loop(mx_oc, mx_otr[mx_ol[i]] += dd; i += 1; );
@@ -724,7 +726,7 @@ function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, 
       ad > 0 ? (
         while (i < mx_sc) (
           ky = mx_sl[i]; mx_srem[ky] -= ad;
-          mx_srem[ky] <= 0 ? ( mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; mx_sc -= 1; mx_sl[i] = mx_sl[mx_sc]; ) : ( i += 1; );
+          mx_srem[ky] <= 0 ? ( mx_noff(ky); mx_sc -= 1; mx_sl[i] = mx_sl[mx_sc]; ) : ( i += 1; );
         );
       );
       d > 0 ? (
@@ -2558,17 +2560,18 @@ pf_fl = analysing ? 1 : (frz_copying ? 2 : (wp_busy ? 3 : (dr_mode ? 4 : (ld_act
       : ((state == 3 || state == 4 || state == 5 || state == 6) ? 8 : (state == 1 ? 9 : 0))))))));
 gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 2] = pf_tag;
 smp_ev_n = 0; smp_ev_i = 0;
-// 30 nov. : notes de l'instrument publiees par le tap (NU_MidiTap) depuis le dernier bloc -> file triee par offset (mx_q)
+// 30 nov. : notes des instruments publiees par les taps (NU_MidiTap) depuis le dernier bloc -> file triee par offset (mx_q, 6 valeurs)
 mx_bt = time_precise(); mx_s = 0; mx_qn = 0; mx_qi = 0;
 mx_c = gmem[130000];
 mx_c < mx_rd ? mx_rd = mx_c;            // tap recharge
 mx_c - mx_rd > 512 ? mx_rd = mx_c - 512;
 while (mx_rd < mx_c) (
-  mx_e = 130001 + (mx_rd & 511) * 5;
-  (mx_on && mx_qn < 256) ? (
-    mx_q[mx_qn * 5] = max(0, min(samplesblock - 1, gmem[mx_e + 1]));
-    mx_q[mx_qn * 5 + 1] = gmem[mx_e + 2]; mx_q[mx_qn * 5 + 2] = gmem[mx_e + 3]; mx_q[mx_qn * 5 + 3] = gmem[mx_e + 4];
-    mx_q[mx_qn * 5 + 4] = (mx_bt - gmem[mx_e]) > 0.5 * samplesblock / srate ? 1 : 0;   // tap traite au bloc d'avant
+  mx_e = 130001 + (mx_rd & 511) * 6;
+  (mx_on && mx_qn < 256 && gmem[mx_e + 5] >= 1 && gmem[mx_e + 5] <= 15) ? (
+    mx_q[mx_qn * 6] = max(0, min(samplesblock - 1, gmem[mx_e + 1]));
+    mx_q[mx_qn * 6 + 1] = gmem[mx_e + 2]; mx_q[mx_qn * 6 + 2] = gmem[mx_e + 3]; mx_q[mx_qn * 6 + 3] = gmem[mx_e + 4];
+    mx_q[mx_qn * 6 + 4] = (mx_bt - gmem[mx_e]) > 0.5 * samplesblock / srate ? 1 : 0;   // tap traite au bloc d'avant
+    mx_q[mx_qn * 6 + 5] = floor(gmem[mx_e + 5] + 0.5);
     mx_qn += 1; mx_nrcv += 1;
   );
   mx_rd += 1;
@@ -2576,8 +2579,8 @@ while (mx_rd < mx_c) (
 mx_qn > 1 ? (
   mx_i = 1;
   loop(mx_qn - 1,
-    mx_j = mx_i; while (mx_j > 0 && mx_q[(mx_j - 1) * 5] > mx_q[mx_j * 5]) (
-      mx_k = 0; loop(5, mx_t = mx_q[(mx_j - 1) * 5 + mx_k]; mx_q[(mx_j - 1) * 5 + mx_k] = mx_q[mx_j * 5 + mx_k]; mx_q[mx_j * 5 + mx_k] = mx_t; mx_k += 1; );
+    mx_j = mx_i; while (mx_j > 0 && mx_q[(mx_j - 1) * 6] > mx_q[mx_j * 6]) (
+      mx_k = 0; loop(6, mx_t = mx_q[(mx_j - 1) * 6 + mx_k]; mx_q[(mx_j - 1) * 6 + mx_k] = mx_q[mx_j * 6 + mx_k]; mx_q[mx_j * 6 + mx_k] = mx_t; mx_k += 1; );
       mx_j -= 1;
     );
     mx_i += 1;
