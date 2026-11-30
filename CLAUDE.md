@@ -1366,7 +1366,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   pitch = transposition arrondie), un bloc d'avance (sauf Slicer / ping-pong), longueur décomptée sur le chemin de la tête ; saut = notes coupées
   (note posée 10 ms avant le point d'arrivée jouée quand même) ; Stop / Mute / One-Shot muet = coupées ; **Replace** efface les notes croisées
   (Auto-Replace : seulement porte ouverte ou note tenue). Reverse : ordre des notes inversé, chaque note jouée à l'endroit (étape 2). MIDI Rec on =
-  pas de transposition / sampler par le clavier sur ce looper. Rush **`midi`** / `midi off` (palette Modes).
+  pas de transposition / sampler par le clavier sur ce looper. Rush **`midi`** / `midi off` (palette Modes). **Témoin** dans le bandeau du looper quand M est allumé : « MIDI : tap OK | recues n | boucle n notes | jouees n » ou « PAS DE TAP » (`mx_nrcv`, `mx_nsent`).
 - **Multitimbral** : `instru multi` (ExtState persistant `NowUndo_Instr/multi`) = tous les slots du container actifs, `instru n` = le clavier joue
   sur le **canal n** (gmem 130996 → tap) ; `instru solo` = ancien mode (slot n seul). Chaque instrument doit écouter son canal (instruments en
   parallèle dans le container). Les boucles gardent leur canal = leur instrument. SL25 pareil.

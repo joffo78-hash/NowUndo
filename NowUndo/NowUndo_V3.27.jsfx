@@ -288,7 +288,7 @@ mx_n = mx_base + 48000; mx_son = mx_n + 16; mx_srem = mx_son + 2048; mx_ost = mx
 mx_ovl = mx_otr + 2048; mx_prel = mx_ovl + 2048; mx_sl = mx_prel + 2048; mx_ol = mx_sl + 64; mx_q = mx_ol + 64;
 memset(mx_n, 0, 16); memset(mx_son, 0, 2048); memset(mx_ost, 0, 2048); memset(mx_prel, 0, 2048);
 mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx_lp = 0; mx_dpos = 1; mx_ped = 0; mx_s = 0; mx_bt = 0;
-mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_rd = gmem[130000];   // pas de rejeu des notes d'avant le chargement
+mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000];   // pas de rejeu des notes d'avant le chargement
 sq_auto = 0; sq_mask = sq_sz - 1; sq_r = sq_l + sq_sz; sq_q = sq_r + sq_sz; memset(sq_l, 0, sq_sz * 2); sq_n = 0; sq_on = 0; sq_hit = 0; sq_ok = 0; sq_qh = 0; sq_qt = 0; sq_k = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
 DR_BASE = 300; dr_mode = 0; dr_tok = 0; dr_j = 0; dr_t0 = 0; dr_t1 = 0; dr_cnt = 0; dr_blk = 0; dr_L = 0; rx_seen = gmem[398];
 det_cap = 32; LD_BASE = 1000000; LD_MAXN = 3500000; ld_active = 0; ld_i = 0; ld_n = 0; ld_ref = 0; ld_qid = 0; ld_part = 1; rec_force_free = 0; x_free = 0; xarm = 0; x_part = 1; x_ph_prev = -1; x_event = 0; x_mode = 0; x_ms = 0; x_per = 0; an_keep = 0; ana_mode = 0; sel_n = 0; cand_n = 0; an_N = 0; an_nr = 0; an_ne = 0; an_done = 0; an_dmin = 1; an_ns = 0;
@@ -601,7 +601,7 @@ function mx_trig(b, k) local(ky, nt, ok) (
     mx_son[ky] > 0 ? ( mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; ok = 1; ) : (
       ok = mx_sc < 64; ok ? ( mx_sl[mx_sc] = ky; mx_sc += 1; );
     );
-    ok ? ( mx_emit(144 + (ky >> 7), nt, b[k * 4 + 3]); mx_son[ky] = nt + 1; mx_srem[ky] = max(1, b[k * 4 + 1]); );
+    ok ? ( mx_emit(144 + (ky >> 7), nt, b[k * 4 + 3]); mx_son[ky] = nt + 1; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
   );
 );
 function mx_insert(st, ln, ky, vl) local(ci, b, n, k) (
@@ -2569,7 +2569,7 @@ while (mx_rd < mx_c) (
     mx_q[mx_qn * 5] = max(0, min(samplesblock - 1, gmem[mx_e + 1]));
     mx_q[mx_qn * 5 + 1] = gmem[mx_e + 2]; mx_q[mx_qn * 5 + 2] = gmem[mx_e + 3]; mx_q[mx_qn * 5 + 3] = gmem[mx_e + 4];
     mx_q[mx_qn * 5 + 4] = (mx_bt - gmem[mx_e]) > 0.5 * samplesblock / srate ? 1 : 0;   // tap traite au bloc d'avant
-    mx_qn += 1;
+    mx_qn += 1; mx_nrcv += 1;
   );
   mx_rd += 1;
 );
@@ -4157,6 +4157,11 @@ len_show = state == 1 || state == 8 ? pos / srate : length / srate; cycles = bas
 sprintf(#hdr_info, "%.2f / %.0f s   |   x%d   |   %d slices   |   %d undo layers", len_show, buf_len / srate, cycles, trans_count, history_count);
 // 30 nov. : AUTO-REPLACE = diagnostic de la porte (combien de fois elle s'est ouverte, a quel niveau d'entree, seuil)
 state == 5 ? sprintf(#hdr_info, "entree %.0f dB  |  seuil %.0f dB  |  ouvert %dx (%.0f dB)", 20 * log10(max(ar_in, 0.00001)), 20 * log10(trans_sens), ar_nopen, ar_nopen > 0 ? 20 * log10(max(ar_olvl, 0.00001)) : -100);
+// 30 nov. : MIDI Rec = temoin du MIDI a la place des infos (tap present ? notes recues / dans la boucle / rejouees)
+mx_on > 0.5 && state != 5 ? (
+  time_precise() - gmem[130995] > 1 ? sprintf(#hdr_info, "MIDI : PAS DE TAP (NU_MidiTap sur la piste instrument ?)")
+  : sprintf(#hdr_info, "MIDI : tap OK  |  recues %d  |  boucle %d notes  |  jouees %d", mx_nrcv, mx_n[mx_ci()], mx_nsent);
+);
 gfx_measurestr(#hdr_info, tw, th); gfx_measurestr(sname, sw, sh); hx = 748 - tw - 22 - sw;
 
 // --- Menu déroulant Looper ID ---
