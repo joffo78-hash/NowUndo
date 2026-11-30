@@ -925,12 +925,18 @@ function VL.clav_tracks()
     if fx and math.floor(reaper.TrackFX_GetParam(tr, fx, 0) + 0.5) ~= n then reaper.TrackFX_SetParam(tr, fx, 0, n) end
     for k = 1, NIN do                                           -- MIDI seulement (pas d'audio), bus d'origine garde
       local it = tracks.inputs[k]
-      if it and not LPF.find_send(tr, it) then
-        local idx = reaper.CreateTrackSend(tr, it)
+      local idx = it and LPF.find_send(tr, it)
+      if it and not idx then
+        idx = reaper.CreateTrackSend(tr, it)
         if idx and idx >= 0 then
           reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_SRCCHAN", -1)
           reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS", 0)
-        end
+        else idx = nil end
+      end
+      -- 30 nov. : les envois arrivaient MUETS dans REAPER (capture de l'utilisateur) : on les ouvre toujours
+      if idx and reaper.GetTrackSendInfo_Value(tr, 0, idx, "B_MUTE") ~= 0 then reaper.SetTrackSendInfo_Value(tr, 0, idx, "B_MUTE", 0) end
+      if idx and (math.floor(reaper.GetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS") or 0) & 31) == 31 then
+        reaper.SetTrackSendInfo_Value(tr, 0, idx, "I_MIDIFLAGS", 0)
       end
     end
   end
