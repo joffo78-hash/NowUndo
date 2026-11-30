@@ -1370,6 +1370,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - **Multitimbral** : `instru multi` (ExtState persistant `NowUndo_Instr/multi`) = tous les slots du container actifs, `instru n` = le clavier joue
   sur le **canal n** (gmem 130996 → tap) ; `instru solo` = ancien mode (slot n seul). Chaque instrument doit écouter son canal (instruments en
   parallèle dans le container). Les boucles gardent leur canal = leur instrument. SL25 pareil.
+  Instrument sans réglage de canal : **`NowUndo/NU_MidiChan.jsfx`** (filtre : ne laisse passer que son canal) dans un sous-container
+  [NU_MidiChan n + instrument n], sous-containers en parallèle (à vérifier dans REAPER : MIDI reçu par chaque branche parallèle).
 - Tests : `tools/tmidi.py` (17 : rejeu, durée, position, dub / undo / redo, pitch, stop, replace + undo, tap en retard, speed ×2, clear),
   `tools/tmidi_al.py` (note et clic audio joués ensemble = même position), `tools/tinstr.lua` (11, multi / solo).
 - Reste (étape 2) : vrai reverse (note jouée depuis sa fin), Multiply, dub A (compensé) pour le MIDI, CC / pitch bend, notes de la tête Cloud,
