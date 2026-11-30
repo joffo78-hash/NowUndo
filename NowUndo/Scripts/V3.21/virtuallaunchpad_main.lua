@@ -1832,7 +1832,7 @@ function VL.publish_fx_source()
   reaper.SetExtState("nowundo_vl", "fx_source", tostring(source), false)
   if source <= NIN then S.sel_input = source end            -- 27 nov. : derniere entree choisie = ENTREE SELECTIONNEE
   if reaper.gmem_write and not VL.mirror_mode then
-    reaper.gmem_write(6062, VL.sel_in())
+    reaper.gmem_write(6062, S.kb_off and 0 or VL.sel_in())   -- 30 nov. : 0 = aucune entree (le clavier ne joue rien)
     reaper.gmem_write(6063, S.top_in and 1 or 0)          -- 27 nov. : 1 = rangee du haut en mode ENTREES
   end
 end
@@ -1965,7 +1965,15 @@ function VL.in_dissolve(g)
   VL._in_chord[g] = nil
   if #m == 1 then VL.in_assign(m[1], 0, true) end
 end
+-- 30 nov. : re-tap sur l'entree deja selectionnee = plus d'entree selectionnee (pad eteint, le clavier ne joue rien) ;
+-- elle reste la source des FX / sends. Un tap sur une entree (la meme ou une autre) la reselectionne.
+function VL.select_input_tog(k)
+  if k == VL.sel_in() and not S.kb_off then
+    S.kb_off = true; VL.publish_fx_source(); log("info", "plus d'entree selectionnee (clavier coupe)")
+  else VL.select_input(k) end
+end
 function VL.select_input(k)
+  S.kb_off = false
   S.sel_input = clamp(k, 1, NIN)
   S.sel_in_group = S.in_group_of[S.sel_input] or 0
   S.fx_source = S.sel_input
@@ -3702,7 +3710,7 @@ function VL.ext_cmd_poll()
         if kl then VL.set_clav_loop(kl) end
       end
       local sk = tonumber(name:match("^selin_(%d+)$"))                    -- 30 nov. (8 Waves) : selectionner l'entree k (source FX)
-      if sk and sk >= 1 and sk <= NIN then VL.select_input(sk) end
+      if sk and sk >= 1 and sk <= NIN then VL.select_input_tog(sk) end
       local ti = tonumber(name:match("^stap_(%d+)$"))
       if ti and ti >= 1 and ti <= NLOOP then VL.status_pad_tap(ti) end
       local ci, cfirst = name:match("^ctrlgrp_(%d+)_([01])$")
@@ -4359,7 +4367,7 @@ function VL.in_top_press(k, t, key, b)
     end
     VL._held_in[k] = t
     if anchor then VL.in_chord(anchor, k)
-    else VL.select_input(k); down[key].in_long = k; down[key].long_fired = false end   -- appui long = in mute (VL.tick)
+    else VL.select_input_tog(k); down[key].in_long = k; down[key].long_fired = false end   -- appui long = in mute (VL.tick)
   end
   VL.sync_out()
 end
@@ -4371,6 +4379,7 @@ function VL.on_pad_pressed(row, col, t)
   -- Seuls les pads 1..8 x 1..8 de la matrice d'entrees peuvent changer la source FX.
   -- Les boutons lateraux (colonne 9 : pages/groupes) ne doivent jamais etre lus comme une entree.
   if S.page == 2 and row >= 1 and row <= NIN and col >= 1 and col <= 8 then
+    S.kb_off = false
     S.sel_input = row
     S.fx_source = row
     VL.publish_fx_source()
@@ -5005,7 +5014,7 @@ function VL.build_frame()
       local g = S.in_group_of[k] or 0
       local base = (g > 0) and GROUP_COL[g] or 0x99FF66   -- entree sans groupe : vert (loopers : jaune)
       if VL.input_parent_cut and VL.input_parent_cut(k) then base = 0x2D5BFF end   -- in mute : bleu, comme la page 2
-      local sel = VL.sel_in() == k
+      local sel = VL.sel_in() == k and not S.kb_off      -- 30 nov. : re-tap = plus d'entree jouee par le clavier (pad eteint)
       if hg then put(0, k, base, (g == hg) and "on" or "idle")
       elseif sg then
         if g == sg then put(0, k, base, sel and "member_cursor" or "on") else put(0, k, base, sel and "cursor" or "idle") end

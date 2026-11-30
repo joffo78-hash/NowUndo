@@ -100,3 +100,7 @@ local cx = TR[#TR]
 cx.sends[1].B_MUTE = 1
 CLOCK = CLOCK + 5; VL.instr_tick(CLOCK)
 print((cx.sends[1].B_MUTE == 1) and "OK  \tenvoi coupe a la main : respecte" or "FAIL\tenvoi coupe a la main : rouvert")
+-- re-tap sur l'entree selectionnee = plus d'entree jouee par le clavier
+q("selin_2"); q("selin_2")
+print((GM[6062] == 0 and VL.sel_in() == 2) and "OK  \tre-tap IN2 : 6062 = 0 (clavier coupe), IN2 reste la source FX" or ("FAIL\tre-tap : 6062 = " .. tostring(GM[6062])))
+q("selin_2"); print(GM[6062] == 2 and "OK  \tnouveau tap : IN2 reselectionnee" or "FAIL\tnouveau tap")
