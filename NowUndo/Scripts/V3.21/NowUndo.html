@@ -1199,9 +1199,9 @@ body.dash-wide #nav2 { display: none; }
   let lvLast = 0;
   setInterval(function () {
     const el = document.getElementById("lv-diag");
-    if (cmdLegacy) { el.style.color = "#f39c12"; el.textContent = "web v4.0 · Launchpad ancienne version : remplacez virtuallaunchpad_main.lua et relancez-le (boutons ci-dessous inactifs)"; }
-    else if (Date.now() - lvLast < 2000) { el.style.color = "#2ecc71"; el.textContent = "web v4.0 · bridge OK (" + lv.filter(l => l.alive).length + " looper(s) détecté(s))"; }
-    else { el.style.color = "#f39c12"; el.textContent = "web v4.0 · aucune donnée looper : remplacez et relancez NowUndo_Twister_Web.lua (version Loopers)"; }
+    if (cmdLegacy) { el.style.color = "#f39c12"; el.textContent = "web v4.1 · Launchpad ancienne version : remplacez virtuallaunchpad_main.lua et relancez-le (boutons ci-dessous inactifs)"; }
+    else if (Date.now() - lvLast < 2000) { el.style.color = "#2ecc71"; el.textContent = "web v4.1 · bridge OK (" + lv.filter(l => l.alive).length + " looper(s) détecté(s))"; }
+    else { el.style.color = "#f39c12"; el.textContent = "web v4.1 · aucune donnée looper : remplacez et relancez NowUndo_Twister_Web.lua (version Loopers)"; }
   }, 1000);
   function parseLvFast(str) {
     if (!str) return;
