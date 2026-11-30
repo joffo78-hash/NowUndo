@@ -87,6 +87,7 @@ propre page Launchpad** (`VL.web_with_page`).
   `VL.*`, `LPF.*`), `NowUndo_Scenario.lua` ≈ 193 (**presque plein** : ranger le neuf dans la table `ED` ou `H._xxx`),
   `twisterinoutreset.lua` ≈ 172. Vérifier avec `python3 tools/lualoc.py <fichier>` après chaque modif.
 - Lua : une `local function` n'est visible qu'après sa déclaration ; pour un appel « en avant », passer par un champ de table.
+- **EEL2 : pas d'écriture scientifique** (`1e12` = erreur de syntaxe dans REAPER, arrivé le 30 nov. ; le banc Python l'accepte) : écrire `1000000000000`.
 - **EEL2 (JSFX) : `min()` / `max()` prennent exactement 2 arguments** (erreur de compilation sinon ; le traducteur Python
   ne le détecte pas). Mettre des parenthèses autour des branches d'un `? :` qui contiennent des affectations.
 - `CU_KNOBS` / `CU_BTNS` / `CU_FAM_NAME` doivent rester **identiques** dans `nowundo_midi_learn.lua` et `twisterinoutreset.lua`.

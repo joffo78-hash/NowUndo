@@ -1426,7 +1426,7 @@ function slicer_resize(old_n, new_n) local(i) (
 // [4..] numero de slice de chaque pas (pas la position : le motif suit la boucle / un autre looper), [4+MT..] pitch de chaque pas,
 // [4+2MT..] reglages du Slicer (rate, decay, source, grille, pitch spread, horloge, max slices, detection, attack, auto source, link,
 // strict, dry/wet, root, release ; [16] = 1 : reglages presents). Sauves avec le projet (@serialize) ; copie entre loopers (commande 41).
-function sp_idx(p) local(j, b, d, bd) ( b = 0; bd = 1e12; j = 0; loop(trans_count, d = abs(trans_mem[j] - p); d < bd ? ( bd = d; b = j; ); j += 1; ); b; );
+function sp_idx(p) local(j, b, d, bd) ( b = 0; bd = 1000000000000; j = 0; loop(trans_count, d = abs(trans_mem[j] - p); d < bd ? ( bd = d; b = j; ); j += 1; ); b; );
 function preset_store(k) local(pm, n, i, st) (
   pm = preset_mem + k * pslot; n = min(get_slicer_len(), max_transients);
   pm[0] = 1; pm[1] = n; pm[2] = slicer_mode; pm[3] = slicer_steps;
