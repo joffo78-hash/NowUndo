@@ -2573,8 +2573,10 @@ analysing == 1 ? (
     an_N = (slicer_src == 0 || src_auto) ? min(det_cap, floor(max_slices + 0.5)) : 0;
     an_wasg = (slicer_src == 1);
     sel_n = 0; ana_mode = 0;
-    (det_strict ? an_ne < 1 : (an_ne < 2 || (an_N >= 1 && an_ne < 0.12 * an_N))) ? (
-      det_strict ? (
+    // 30 nov. : AUTO = grille des que les attaques sont rares (< 3, ou < 25 % des slices voulues), Strict ou pas (note tenue : avant, Strict = jamais de grille)
+    an_ag = src_auto && (an_ne < 3 || (an_N >= 1 && an_ne < 0.25 * an_N));
+    (an_ag || (det_strict ? an_ne < 1 : (an_ne < 2 || (an_N >= 1 && an_ne < 0.12 * an_N)))) ? (
+      (det_strict && !an_ag) ? (
         src_auto && an_wasg ? ( slicer_src = 0; slider31 = 0; last_slicer_src = 0; );
         an_keep ? ( analysing = 0; ) : ( an_keep = 0; an_commit(); );   // V3.17 : rien de detecte pendant un re-scan -> on garde les slices actuels (jamais de coupure)
       ) : src_auto ? (

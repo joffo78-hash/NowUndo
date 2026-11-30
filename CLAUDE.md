@@ -1242,6 +1242,13 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   fractionnaires) → la file `sq_q` restait bloquée sur une fraction de sample après le 1er fragment. Longueur arrondie (`floor`), fondus réparés (`F` / `f` = même variable
   en EEL2 → renommé `fl`). Test `tools/tqrep2.py . frac` (avant : file bloquée, 1 seul fragment ; après : OK).
 
+## 30 nov. : Slicer AUTO = grille sur une note tenue (non testé dans REAPER)
+
+- Signalé : « avec une note tenue Auto choisit presque toujours Transitoires même s'il ne détecte qu'un ou deux slices ». Cause : **Strict ON (défaut)**
+  = jamais de grille de secours, même en Auto (et sans Strict, seuil < 2 attaques). Maintenant en **Auto** : grille dès que les attaques sont rares
+  (**< 3, ou < 25 % du nombre de Slices voulu**), Strict ou pas (`an_ag`). Trans / Grid choisis à la main : inchangés. Test `tools/tslcauto.py`
+  (avant : note tenue = 0 slice, 2 attaques = 3 slices en transitoires ; après : grille ; batterie = toujours transitoires).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
