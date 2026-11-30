@@ -2320,7 +2320,7 @@ smp_ev_n = 0; smp_ev_i = 0;
 os_gs = 1 / max(1, srate * 0.003);
 pt_slow = 1 - exp(-1 / max(1, srate * 0.05));   // 30 nov. : glissement du Pitch en Scaler Free (~50 ms)
 play_mode == 2 ? ( play_mode = 0; slider6 = 0; os_req = 1; );
-os_req == 1 ? os_fire() : os_req == 2 ? os_leave(); os_req = 0;
+os_req == 1 ? os_fire() : os_req == 2 ? ( os_on ? ( os_leave(); state_target = 0; ); ); os_req = 0;   // 30 nov. : quitter le One-Shot = boucle ARRETEE (seul Play relance)
 // V3.23 : latence aller-retour (ecrite par le script Launchpad : 955 auto, 956 decalage ms, 957 = 2 -> coupee)
 // V3.27 (23 nov.) : CALIBRATION PARTAGEE. gmem[958] = latence mesuree par CAL (ms, 0 = aucune), gmem[959] = sa date (time()).
 // Chaque looper garde la plus recente dans ses sliders 71/72 (sauvee avec le projet) et la republie au chargement :
@@ -2675,7 +2675,7 @@ loop(3,
     cmd == 15 ? redo_state() :
     cmd == 16 ? trigger_restart() :
     cmd == 17 ? ( do_clear(0); state_target = 1; rx_announce(); ) : // Re-Rec
-    cmd == 45 ? ( os_leave(); state < 2 && length > 0 ? state_target = 2; ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off")
+    cmd == 45 ? ( os_on ? ( os_leave(); state_target = 0; ); ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off") = boucle ARRETEE, seul Play relance
     cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :
     cmd == 20 ? ( // relative speed step: arg in semitones-ish ratio factors via 2^(st/12)

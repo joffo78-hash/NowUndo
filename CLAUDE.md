@@ -1193,7 +1193,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   ça joue aussi. **Sortie** : Play (cmd 3 en One-Shot = `os_leave`, ne stoppe pas), bouton Normal du JSFX, **commande 45** (rush `oneshot off`) → recalage
   habituel sur l'horloge (`leave_oneshot` = `prev_os_on && !os_on`). Stop / Clear coupent aussi le mode. Publication : `+8` = 2 si One-Shot hors Slicer,
   **`112000 + (i*3+part)*20 + 7` = os_on** (Launchpad `L.oneshot`, Scenario `F.oneshot`). Ancien `play_mode` 2 (projet / slider) = converti en une passe.
-  Rush `oneshot` = une passe à chaque fois ; gate = appui une passe / relâchement retour ; toggle = une fois sur deux retour. Test `tools/toneshot.py` (15).
+  **Le One-Shot ne relance JAMAIS la boucle : seul Play (cmd 3) le fait** (30 nov., demandé) : commande 45 / bouton Normal du JSFX = quitter le mode, boucle **arrêtée** ; rush `oneshot` = une passe à chaque appui (toggle aussi), relâchement d'un gate = rien, `oneshot off` = commande 45. Test `tools/toneshot.py` (15).
 - **Pitch en Scaler Free** (demandé : « on entend les crans ») : glissement ~50 ms (`pt_slow`) quand la gamme est Free ; saut > 2 demi-tons (clavier, x2, rush)
   ou gamme ≠ Free = rapide comme avant (0,005 / sample). **Knob Pitch du Twister / MIDI Learn / SL25 / Dashboard = -24..+24** (2× plus fin ; `CU_KNOBS`
   identiques dans les deux fichiers ; le JSFX accepte toujours ±48 par rush / fenêtre du JSFX). Test `tools/tpitchglide.py` (4).

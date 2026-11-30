@@ -151,17 +151,14 @@ H.cloud    = tog(7,  function(F) return F.cloud end)
 H.link     = tog(8,  function(F) return F.link end)
 H.auto     = tog(19, function(F) return F.auto end)
 -- 30 nov. : One-Shot = chaque "oneshot" joue UNE passe (cmd 18) ; "oneshot off" = retour a la boucle synchronisee (cmd 45) ;
--- gate : appui = une passe, relachement = retour a la boucle ; toggle : un appui sur deux = retour a la boucle
-H.oneshot = function(v)
+-- gate : appui = une passe, relachement = rien ; toggle : chaque appui = une passe ; off = quitter le One-Shot (boucle arretee : seul Play relance)
+H.oneshot = function(v)   -- 30 nov. : One-Shot ne relance JAMAIS la boucle (seul Play) : off = quitter, boucle arretee
   local want = true
-  if v ~= nil then
-    want = onoff(v)
-    if want == nil then return nil, "on/off attendu" end
-  end
-  if H._omode then want = not want end
+  if v ~= nil then want = onoff(v); if want == nil then return nil, "on/off attendu" end end
+  if H._omode then return { { ch = "cmd", f = function() end } } end   -- relachement gate = rien (toggle : chaque appui = une passe)
+  if tmode then want = true end
   return { { ch = "cmd", f = function(i)
     local F = fb(i)
-    if tmode and F.oneshot then return F.b, 45 end
     if want then return F.b, 18 elseif F.oneshot then return F.b, 45 end
   end } }
 end
@@ -1091,7 +1088,7 @@ local HELP = {
   { "cloud", "mode cloud" },
   { "link", "link pitch/speed" },
   { "auto", "auto-rec" },
-  { "oneshot", "one-shot : joue la boucle une fois (chaque appel) ; oneshot off = retour a la boucle" },
+  { "oneshot", "one-shot : joue la boucle une fois (chaque appel) ; oneshot off = quitter le One-Shot (boucle arretee, Play relance)" },
   { "a  d", "mode d'overdub : a = A (compense, la couche reste telle que jouee) | d = D (brut, transformee comme la boucle)" },
   { "" },
   { "COMMANDES" },
