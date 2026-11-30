@@ -301,7 +301,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.1</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.2 · 30/11 12h30</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1214,9 +1214,9 @@ body.dash-wide #nav2 { display: none; }
   let lvLast = 0;
   setInterval(function () {
     const el = document.getElementById("lv-diag");
-    if (cmdLegacy) { el.style.color = "#f39c12"; el.textContent = "web v4.1 · Launchpad ancienne version : remplacez virtuallaunchpad_main.lua et relancez-le (boutons ci-dessous inactifs)"; }
-    else if (Date.now() - lvLast < 2000) { el.style.color = "#2ecc71"; el.textContent = "web v4.1 · bridge OK (" + lv.filter(l => l.alive).length + " looper(s) détecté(s))"; }
-    else { el.style.color = "#f39c12"; el.textContent = "web v4.1 · aucune donnée looper : remplacez et relancez NowUndo_Twister_Web.lua (version Loopers)"; }
+    if (cmdLegacy) { el.style.color = "#f39c12"; el.textContent = "web v4.2 · Launchpad ancienne version : remplacez virtuallaunchpad_main.lua et relancez-le (boutons ci-dessous inactifs)"; }
+    else if (Date.now() - lvLast < 2000) { el.style.color = "#2ecc71"; el.textContent = "web v4.2 · bridge OK (" + lv.filter(l => l.alive).length + " looper(s) détecté(s))"; }
+    else { el.style.color = "#f39c12"; el.textContent = "web v4.2 · aucune donnée looper : remplacez et relancez NowUndo_Twister_Web.lua (version Loopers)"; }
   }, 1000);
   function parseLvFast(str) {
     if (!str) return;
