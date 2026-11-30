@@ -272,7 +272,7 @@ body.dash-wide #nav2 { display: none; }
 .db-obj.ed.pick .db-in { outline: 2px solid var(--accent); }
 .db-obj.ed.msel .db-in { outline: 3px solid #f1c40f; background-color: rgba(241,196,15,.12); }
 #db-edtools .btn:disabled { opacity: .35; }
-.db-rs { display: none; position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px; border-radius: 4px;
+.db-rs { display: none; position: absolute; right: 2px; bottom: 2px; width: min(20px, 45%); height: min(20px, 45%); border-radius: 4px;
   background: var(--accent); cursor: nwse-resize; touch-action: none; }
 .db-obj.ed .db-rs { display: block; }
 #db-props { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 120; align-items: center; justify-content: center; }
@@ -301,7 +301,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.2 · 30/11 12h30</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.3 · 30/11 grille fine</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -375,7 +375,7 @@ body.dash-wide #nav2 { display: none; }
       <div id="db-bar">
         <select id="db-page" title="Page de cet appareil"></select>
         <div id="db-sel"></div>
-        <span id="db-zoom" style="margin-left:auto" title="Taille des objets sur CET appareil"><button class="btn" id="db-zm">A−</button><button class="btn" id="db-zp">A+</button></span>
+        <span id="db-zoom" style="margin-left:auto" title="Taille des objets sur CET appareil"><button class="btn" id="db-zm">Zoom −</button><span id="db-zl" style="min-width:42px;text-align:center;font-size:12px;opacity:.8"></span><button class="btn" id="db-zp">Zoom +</button></span>
         <button class="btn" id="db-mode">ÉDITION</button>
         <div id="db-edtools">
           <button class="btn" data-add="btn">+ Bouton</button>
@@ -1253,8 +1253,11 @@ body.dash-wide #nav2 { display: none; }
   // de 24 colonnes. Disposition gardee dans le PROJET REAPER par le pont NowUndo_Twister_Web.lua (db_layout / db_save) ;
   // chaque appareil choisit sa page (memorisee dans le navigateur). Mode JEU / mode EDITION separes.
   // ═══════════════════════════════════════════
-  const DB_COLS = 24;
-  const DB_DEF = { btn: [4, 3, "rec"], knob: [4, 5, "out_vol"], hs: [8, 2, "in"], vs: [2, 8, "out_vol"] };
+  // 30 nov. 12h35 : grille 2 fois plus fine (« format 2 », marque « #2| » en tete de la disposition) ; objet mini = 1 case ;
+  // nombre de colonnes = largeur de l'ecran de CET appareil (plus de place perdue a droite) ; un ecran plus etroit fait defiler.
+  const DB_COLS = 48;                                  // colonnes minimum (la surface s'elargit avec l'ecran)
+  const DB_DEF = { btn: [6, 4, "rec"], knob: [6, 8, "out_vol"], hs: [12, 3, "in"], vs: [3, 12, "out_vol"] };
+  function dbCols() { return Math.max(DB_COLS, Math.floor(((dbView.clientWidth || window.innerWidth) - 4) / Math.max(dbUnit(), 1))); }
   const DB_BCOL = { rec: "#FF3030", rerec: "#FF3333", stop_play: "#2ecc71", clear: "#CCCCCC", clear_full: "#FF8040", undo: "#CCCCCC",
     redo: "#CCCCCC", restart: "#CCCCCC", replace: "#FF6040", multiply: "#a55eea", full_loop: "#DDDDDD", reverse: "#FFD320",
     pingpong: "#FFD320", slicer: "#FFB020", cloud: "#66CCFF", beat_rep: "#52C78C", mute: "#FF4060", auto: "#9999FF" };
@@ -1281,13 +1284,16 @@ body.dash-wide #nav2 { display: none; }
   function dbClean(t) { return String(t || "").replace(/[|~;,\t\r\n]/g, " ").trim(); }
   function dbParse(str) {
     const pages = [];
-    (str || "").split("|").forEach(function (pp) {
+    str = str || "";
+    const v2 = str.slice(0, 3) === "#2|", k2 = v2 ? 1 : 2;              // ancien format (24 colonnes) : tout x 2
+    if (v2) str = str.slice(3);
+    str.split("|").forEach(function (pp) {
       if (!pp) return;
       const k = pp.indexOf("~"), name = k >= 0 ? pp.slice(0, k) : pp, rest = k >= 0 ? pp.slice(k + 1) : "";
       const objs = [];
       rest.split(";").forEach(function (o) {
         const f = o.split(","); if (f.length < 7 || !DB_DEF[f[0]]) return;
-        objs.push({ uid: ++dbUid, t: f[0], x: +f[1] || 0, y: +f[2] || 0, w: Math.max(2, +f[3] || 2), h: Math.max(2, +f[4] || 2),
+        objs.push({ uid: ++dbUid, t: f[0], x: (+f[1] || 0) * k2, y: (+f[2] || 0) * k2, w: Math.max(1, (+f[3] || 2) * k2), h: Math.max(1, (+f[4] || 2) * k2),
                     f: f[5], s: f[6] || "s", m: f[7] || "", lab: f[8] || "", n: null, hold: 0 });
       });
       pages.push({ name: dbClean(name) || ("Page " + (pages.length + 1)), objs: objs });
@@ -1295,7 +1301,7 @@ body.dash-wide #nav2 { display: none; }
     return pages.length ? pages : [{ name: "Page 1", objs: [] }];
   }
   function dbSer() {
-    return dbPages.map(function (p) {
+    return "#2|" + dbPages.map(function (p) {
       return dbClean(p.name) + "~" + p.objs.map(function (o) {
         return [o.t, o.x, o.y, o.w, o.h, o.f, o.s, o.m, dbClean(o.lab)].join(",");
       }).join(";");
@@ -1501,12 +1507,11 @@ body.dash-wide #nav2 { display: none; }
   // ── rendu ──
   // 30 nov. : taille d'une case = celle de CET appareil (A− / A+, memorisee dans le navigateur) ; par defaut la largeur / 24
   // bornee a 30..52 px : plus de knobs geants sur un grand ecran, ni minuscules sur un telephone (on fait defiler)
-  function dbZoomGet() { try { return parseFloat(localStorage.getItem("dripsody_db_zoom")) || 0; } catch (e) { return 0; } }
+  function dbZoomGet() { try { return parseFloat(localStorage.getItem("dripsody_db_zoom2")) || 0; } catch (e) { return 0; } }
   function dbUnit() {
     const z = dbZoomGet();
     if (z > 0) return z;
-    const w = (dbView.clientWidth || window.innerWidth) - 4;
-    return Math.max(30, Math.min(52, w / DB_COLS));
+    return window.innerWidth < 700 ? 20 : 26;             // case par defaut (grille fine)
   }
   function dbPlace(o) {
     const e = dbEls[o.uid]; if (!e) return;
@@ -1519,7 +1524,8 @@ body.dash-wide #nav2 { display: none; }
     let bot = 0; objs.forEach(function (o) { bot = Math.max(bot, o.y + o.h); });
     const rows = Math.max(dbEdit ? bot + 6 : bot + 1, dbEdit ? Math.ceil((window.innerHeight - 160) / Math.max(u, 1)) : 0);
     dbSurf.style.height = (rows * u) + "px";
-    dbSurf.style.width = (DB_COLS * u) + "px";
+    let right = 0; objs.forEach(function (o) { right = Math.max(right, o.x + o.w); });
+    dbSurf.style.width = (Math.max(dbCols(), right + (dbEdit ? 2 : 0)) * u) + "px";
     dbSurf.style.setProperty("--u", u + "px");
   }
   function dbRender() {
@@ -1641,11 +1647,11 @@ body.dash-wide #nav2 { display: none; }
         if (Math.abs(ev.clientX - g.px) > 4 || Math.abs(ev.clientY - g.py) > 4) g.moved = true;
         if (g.ed === "move" && g.grp) {
           let mx = dx, my = dy;                                  // le groupe reste dans la grille, ecarts gardes
-          g.grp.forEach(function (a) { mx = Math.max(-a[1], Math.min(DB_COLS - a[0].w - a[1], mx)); my = Math.max(-a[2], my); });
+          g.grp.forEach(function (a) { mx = Math.max(-a[1], Math.min(dbCols() - a[0].w - a[1], mx)); my = Math.max(-a[2], my); });
           g.grp.forEach(function (a) { a[0].x = a[1] + mx; a[0].y = a[2] + my; dbPlace(a[0]); });
         }
-        else if (g.ed === "move") { o.x = Math.max(0, Math.min(DB_COLS - o.w, g.x + dx)); o.y = Math.max(0, g.y + dy); }
-        else { o.w = Math.max(2, Math.min(DB_COLS - o.x, g.w + dx)); o.h = Math.max(2, g.h + dy); }
+        else if (g.ed === "move") { o.x = Math.max(0, Math.min(Math.max(dbCols(), g.x + o.w) - o.w, g.x + dx)); o.y = Math.max(0, g.y + dy); }
+        else { o.w = Math.max(1, Math.min(Math.max(dbCols(), g.x + g.w) - o.x, g.w + dx)); o.h = Math.max(1, g.h + dy); }
         dbPlace(o); dbHeight();
         return;
       }
@@ -1679,7 +1685,8 @@ body.dash-wide #nav2 { display: none; }
   // ── edition ──
   function dbFree(w, h) {
     const objs = dbPages[dbPg].objs;
-    for (let y = 0; y < 400; y++) for (let x = 0; x + w <= DB_COLS; x++) {
+    const C = dbCols();
+    for (let y = 0; y < 400; y++) for (let x = 0; x + w <= C; x++) {
       if (!objs.some(function (o) { return x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h; })) return [x, y];
     }
     return [0, 0];
@@ -1692,16 +1699,25 @@ body.dash-wide #nav2 { display: none; }
     });
   });
   function dbZoom(f) {
-    const u = Math.max(22, Math.min(110, dbUnit() * f));
-    try { localStorage.setItem("dripsody_db_zoom", u.toFixed(1)); } catch (e) {}
+    const u = Math.max(10, Math.min(70, dbUnit() * f));
+    try { localStorage.setItem("dripsody_db_zoom2", u.toFixed(1)); } catch (e) {}
+    dbZoomLab();
     dbHeight(); (dbPages[dbPg] ? dbPages[dbPg].objs : []).forEach(dbPlace);
   }
+  function dbZoomLab() { const e = document.getElementById("db-zl"); if (e) e.textContent = Math.round(dbUnit() / (window.innerWidth < 700 ? 20 : 26) * 100) + "%"; }
+  dbZoomLab();
   document.getElementById("db-zm").addEventListener("click", function () { dbZoom(1 / 1.15); });
   document.getElementById("db-zp").addEventListener("click", function () { dbZoom(1.15); });
   dbModeBtn.addEventListener("click", function () { dbEdit = !dbEdit; dbPick = null; dbMsel.clear(); if (!dbEdit) dbFlushSave(); dbRender(); });
   // 30 nov. : selection multiple, copier / coller / supprimer (presse-papiers garde dans l'appareil : coller sur une autre page marche)
   const dbMultiBtn = document.getElementById("db-multi");
-  function dbClipGet() { try { return JSON.parse(localStorage.getItem("dripsody_db_clip") || "[]"); } catch (e) { return []; } }
+  function dbClipGet() {                                             // presse-papiers : { v: 2, o: [...] } ; ancien tableau = grille de 24 (x 2)
+    try {
+      const c = JSON.parse(localStorage.getItem("dripsody_db_clip") || "[]");
+      if (Array.isArray(c)) return c.map(function (o) { return Object.assign({}, o, { x: o.x * 2, y: o.y * 2, w: o.w * 2, h: o.h * 2 }); });
+      return c.o || [];
+    } catch (e) { return []; }
+  }
   function dbMselShow() {
     const dbMultiBtn = document.getElementById("db-multi"), objs = dbPages[dbPg] ? dbPages[dbPg].objs : [];
     Array.from(dbMsel).forEach(function (u) { if (!objs.some(function (o) { return o.uid === u; })) dbMsel.delete(u); });
@@ -1718,7 +1734,7 @@ body.dash-wide #nav2 { display: none; }
     if (!sel.length) return;
     const x0 = Math.min.apply(null, sel.map(function (o) { return o.x; })), y0 = Math.min.apply(null, sel.map(function (o) { return o.y; }));
     const clip = sel.map(function (o) { return { t: o.t, x: o.x - x0, y: o.y - y0, w: o.w, h: o.h, f: o.f, s: o.s, m: o.m, lab: o.lab }; });
-    try { localStorage.setItem("dripsody_db_clip", JSON.stringify(clip)); } catch (e) {}
+    try { localStorage.setItem("dripsody_db_clip", JSON.stringify({ v: 2, o: clip })); } catch (e) {}
     dbMselShow();
   }
   function dbPaste() {
@@ -1730,11 +1746,12 @@ body.dash-wide #nav2 { display: none; }
         return !objs.some(function (o) { return x < o.x + o.w && o.x < x + c.w && y < o.y + o.h && o.y < y + c.h; }); });
     }
     let at = null;                                              // 1re place libre ou tout le bloc tient, formes et ecarts gardes
-    for (let y = 0; y < 400 && !at; y++) for (let x = 0; x + bw <= DB_COLS; x++) if (fits(x, y)) { at = [x, y]; break; }
+    const C = dbCols();
+    for (let y = 0; y < 400 && !at; y++) for (let x = 0; x + bw <= Math.max(C, bw); x++) if (fits(x, y)) { at = [x, y]; break; }
     if (!at) at = [0, objs.reduce(function (m, o) { return Math.max(m, o.y + o.h); }, 0)];
     dbMsel.clear();
     clip.forEach(function (c) {
-      const o = { uid: ++dbUid, t: c.t, x: Math.min(DB_COLS - c.w, at[0] + c.x), y: at[1] + c.y, w: c.w, h: c.h, f: c.f, s: c.s, m: c.m || "", lab: c.lab || "", n: null, hold: 0 };
+      const o = { uid: ++dbUid, t: c.t, x: at[0] + c.x, y: at[1] + c.y, w: c.w, h: c.h, f: c.f, s: c.s, m: c.m || "", lab: c.lab || "", n: null, hold: 0 };
       objs.push(o); dbMsel.add(o.uid);
     });
     dbSave(); dbRender(); dbMselShow();

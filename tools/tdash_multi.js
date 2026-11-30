@@ -24,7 +24,7 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   check('2 objets selectionnes', await pg.locator('.db-obj.msel').count() === 2 && (await pg.textContent('#db-multi')).includes('(2)'));
   check('pas de fenetre de proprietes', !(await pg.locator('#db-props.show').count()));
   // deplacer le groupe
-  const u = await pg.evaluate(() => document.getElementById('db-surf').clientWidth / 24);
+  const u = 26;
   const bb = await objs.nth(1).locator('.db-in').boundingBox();
   await pg.mouse.move(bb.x + 10, bb.y + 10); await pg.mouse.down(); await pg.mouse.move(bb.x + 10 + 8 * u, bb.y + 10 + 3 * u, { steps: 8 }); await pg.mouse.up();
   await pg.waitForTimeout(900);
@@ -33,10 +33,10 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
     const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return '';
     const m = sv.match(/@(\w+):(\d+)$/); let out = '';
     for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); out += v.split('/' + m[1] + ':' + k + ':')[1]; }
-    return 'db_save/' + out;
+    return 'db_save/' + out.replace(/^#2\|/, '');
   });
   let L = await lay();
-  check('groupe deplace (+8,+3) ensemble', L.includes('knob,8,3,4,5,out_vol') && L.includes('knob,12,3,4,5,feedback') && L.includes('btn,0,5,4,3,rec'), L.split('db_save/').pop());
+  check('groupe deplace (+8,+3) ensemble', L.includes('knob,8,3,8,10,out_vol') && L.includes('knob,16,3,8,10,feedback') && L.includes('btn,0,10,8,6,rec'), L.split('db_save/').pop());
   await pg.click('#db-copy');
   await pg.click('#db-paste'); await pg.waitForTimeout(900);
   L = await lay();
@@ -46,7 +46,7 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.selectOption('#db-page', '1'); await pg.waitForTimeout(100);
   await pg.click('#db-paste'); await pg.waitForTimeout(900);
   L = await lay();
-  check('coller sur la page 2', /Page 2~knob,0,0,4,5,out_vol,s,,;knob,4,0,4,5,feedback/.test(L), L.split('db_save/').pop());
+  check('coller sur la page 2', /Page 2~knob,0,0,8,10,out_vol,s,,;knob,8,0,8,10,feedback/.test(L), L.split('db_save/').pop());
   await pg.click('#db-mdel'); await pg.waitForTimeout(900);
   L = await lay();
   check('supprimer la selection', /Page 2~$/.test(L), L.split('|').pop());
@@ -97,7 +97,7 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.evaluate(() => { SENT.length = 0; wwr_onreply('EXTSTATE\tnowundo_tw\tdb_ver\t\n'); });
   await pg.click('#db-undo'); await pg.waitForTimeout(400);
   const old = await pg.evaluate(() => SENT.filter(x => x.includes('db_save/')).pop() || '');
-  check('ancien pont : disposition entiere, pas de morceaux', old.includes('db_save/Page') && !old.includes('db_save/@'), old.slice(0, 60));
+  check('ancien pont : disposition entiere, pas de morceaux', old.includes('db_save/#2|Page') && !old.includes('db_save/@'), old.slice(0, 60));
   await pg.screenshot({ path: 'tools/dash_multi.png' });
   check('pas d\'erreur JS', errs.length === 0, errs.join(' | '));
   console.log(fails ? fails + ' ECHEC(S) sur ' + n : 'TOUT OK (' + n + ')');

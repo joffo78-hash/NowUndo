@@ -84,21 +84,22 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.selectOption('#dbp-f', 'pitch'); await pg.selectOption('#dbp-s', '2');
   await pg.click('#dbp-ok'); await pg.waitForTimeout(900);
   let sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
-  check('sauvegarde : knob Pitch L2 en case libre (16,0)', sv.includes('knob,16,0,4,5,pitch,2,,'), sv.slice(-60));
+  check('sauvegarde : knob Pitch L2 en case libre (32,0) grille fine', sv.includes('knob,32,0,6,8,pitch,2,,'), sv.slice(-60));
   check('11 objets', await pg.locator('.db-obj').count() === 11);
   // deplacer un objet de 2 cases vers la droite
   const ob = await pg.locator('.db-obj').nth(10).boundingBox();
-  const u = (await pg.locator('#db-surf').boundingBox()).width / 24;
+  const u = 26;
   await pg.mouse.move(ob.x + 30, ob.y + 30); await pg.mouse.down(); await pg.mouse.move(ob.x + 30 + 2 * u, ob.y + 30 + u, { steps: 5 }); await pg.mouse.up();
   await pg.waitForTimeout(900);
   sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
-  check('deplace -> 18,1', sv.includes('knob,18,1,4,5,pitch,2,,'), sv.slice(-60));
+  check('deplace -> 34,1', sv.includes('knob,34,1,6,8,pitch,2,,'), sv.slice(-60));
   // redimensionner (poignee)
+  await pg.locator('.db-obj').nth(10).locator('.db-rs').scrollIntoViewIfNeeded();
   const rs = await pg.locator('.db-obj').nth(10).locator('.db-rs').boundingBox();
   await pg.mouse.move(rs.x + 8, rs.y + 8); await pg.mouse.down(); await pg.mouse.move(rs.x + 8 + 2 * u, rs.y + 8 + 2 * u, { steps: 5 }); await pg.mouse.up();
   await pg.waitForTimeout(900);
   sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
-  check('agrandi -> 6x7', sv.includes('knob,18,1,6,7,pitch,2,,'), sv.slice(-60));
+  check('agrandi -> 8x10', sv.includes('knob,34,1,8,10,pitch,2,,'), sv.slice(-60));
   // en edition, un knob ne change pas de valeur (on acquitte d'abord ce qui attend)
   await pg.evaluate(a => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_ack\t' + a + ':9999\n'), sid);
   await pg.evaluate(() => { SENT.length = 0; });

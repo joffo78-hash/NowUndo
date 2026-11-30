@@ -354,6 +354,9 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
 - **30 nov. 12h25 (captures PC / téléphone : knobs géants sur le PC, minuscules et tronqués sur le téléphone)** : la case ne dépend plus seulement de la largeur :
   par défaut largeur / 24 **bornée à 30..52 px**, surface de 24 × case (défilement horizontal sur un téléphone) ; boutons **A− / A+** (barre du Dashboard, aussi en
   Jeu) = taille de case de CET appareil (`localStorage dripsody_db_zoom`, 22..110 px).
+- **30 nov. après-midi : GRILLE FINE (format 2)** (demandé : objet plus fin entre deux knobs, toute la largeur, zoom global) : disposition préfixée `#2|`
+  (sans préfixe = ancienne, x / y / l / h multipliés par 2 au chargement) ; colonnes = max(48, largeur de l'écran / case) ; taille mini 1 × 1 ; case par défaut
+  26 px (20 px téléphone) ; **Zoom − / Zoom +** (10..70 px, `localStorage dripsody_db_zoom2`, % affiché) ; presse-papiers `{v:2,o:[…]}`. Pont inchangé.
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 
