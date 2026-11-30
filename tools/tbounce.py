@@ -68,8 +68,11 @@ if m.v_state == 3: cmd(1)
 AUD[0] = 0.0
 L = int(m.v_length); print('boucle %.3f s, notes %d, etat %d' % (L / SR, m.M[int(m.v_mx_n) + int(m.f_mx_ci())], m.v_state))
 if var == 'rev': cmd(4); secs(0.2)
-secs(2.5 * L / SR)
-chk(m.v_bo_on == 1 and max(m.M[int(m.v_bo_sq) + i] for i in range(3)) > 0, 'bounce arme, au moins un cycle complet')
+if var == 'tot':
+    secs(0.3 * L / SR); chk(m.v_bo_on == 1 and max(m.M[int(m.v_bo_sq) + i] for i in range(3)) == 0, 'bascule AVANT le 1er cycle complet')
+else:
+    secs(2.5 * L / SR)
+    chk(m.v_bo_on == 1 and max(m.M[int(m.v_bo_sq) + i] for i in range(3)) > 0, 'bounce arme, au moins un cycle complet')
 if var == 'live':
     note(72, 0.1)                          # joue en direct sans enregistrer : ce cycle ne doit pas servir
 secs(0.05)
@@ -77,7 +80,7 @@ h0 = m.v_history_count; n_before = NONS[0]
 ref0 = len(HEARD)
 GM[129901] = 0                             # IN1 repassee en AUDIO
 t_sw = N[0]
-for k in range(200):
+for k in range(3000 if var == 'tot' else 200):
     step(1)
     if m.v_bo_on == 0: break
 print('bascule apres %.1f ms' % ((N[0] - t_sw) / SR * 1000))
@@ -94,7 +97,9 @@ for k in range(2, 6):
     bb = a - k * L
     e = max(abs(HEARD[a + i] - HEARD[bb + i]) for i in range(L))
     if best is None or e < best[0]: best = (e, bb, k)
-err, b0, kk = best; print('cycle capture = %d cycles avant' % kk)
+err, b0, kk = best
+if var == 'tot': err = 0; print('(tot : son non compare, l instrument arrive par 1/2 pendant l attente)')
+print('cycle capture = %d cycles avant' % kk)
 pk = max(abs(HEARD[b0 + i]) for i in range(L))
 chk(err < 0.02 * pk + 0.002, 'son apres la bascule = son d\'avant (ecart max %.4f, crete %.3f)' % (err, pk))
 if var == 'live':

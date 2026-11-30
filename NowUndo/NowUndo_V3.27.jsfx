@@ -294,7 +294,7 @@ mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; 
 // s'arrete vers 88 M, le Cloud commence a 120 M).
 nr_t = 0;   // 30 nov. : publication des notes (piano roll de 8Waves)
 bo_mem = 92000000; bo_cap = single_buf_len; bo_n = bo_mem - 32; bo_dt = bo_n + 4; bo_sq = bo_dt + 4; memset(bo_n, 0, 12);
-bo_on = 0; bo_req = 0; bo_frz = 0; bo_L = 0; bo_c = 0; bo_cur = 0; bo_seq = 0; bo_dty = 0; bo_done = 0; bo_i4 = 0; bo_i5 = 0; bo_cp = 0;   // pas de rejeu des notes d'avant le chargement
+bo_on = 0; bo_req = 0; bo_frz = 0; bo_L = 0; bo_c = 0; bo_cur = 0; bo_seq = 0; bo_dty = 0; bo_done = 0; bo_i4 = 0; bo_i5 = 0; bo_cp = 0; bo_wt = 0; bo_wseq = 0; bo_x0 = 0; bo_x1 = 0;   // pas de rejeu des notes d'avant le chargement
 sq_auto = 0; sq_mask = sq_sz - 1; sq_r = sq_l + sq_sz; sq_q = sq_r + sq_sz; memset(sq_l, 0, sq_sz * 2); sq_n = 0; sq_on = 0; sq_hit = 0; sq_ok = 0; sq_qh = 0; sq_qt = 0; sq_k = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
 DR_BASE = 300; dr_mode = 0; dr_tok = 0; dr_j = 0; dr_t0 = 0; dr_t1 = 0; dr_cnt = 0; dr_blk = 0; dr_L = 0; rx_seen = gmem[398];
 det_cap = 32; LD_BASE = 1000000; LD_MAXN = 3500000; ld_active = 0; ld_i = 0; ld_n = 0; ld_ref = 0; ld_qid = 0; ld_part = 1; rec_force_free = 0; x_free = 0; xarm = 0; x_part = 1; x_ph_prev = -1; x_event = 0; x_mode = 0; x_ms = 0; x_per = 0; an_keep = 0; ana_mode = 0; sel_n = 0; cand_n = 0; an_N = 0; an_nr = 0; an_ne = 0; an_done = 0; an_dmin = 1; an_ns = 0;
@@ -612,6 +612,50 @@ function mx_trig(b, k) local(ky, nt, ok, v, ch) (
     ok ? ( mx_emit(144 + ch, nt, max(1, v & 127), ky >> 7); mx_son[ky] = 1 + nt + 256 * ch; mx_sst[ky] = b[k * 4]; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
   );
 );
+// 30 nov. : point ou la tete qui recule RENCONTRE la note (sa vraie fin) ; -1 = jamais dans la fenetre.
+// Note qui deborde de Out : fin repliee au debut de la fenetre (comme la lecture avant) ; note plus longue que la fenetre ou
+// commencee avant In et finie apres Out : rencontree en haut de la fenetre (a chaque passage).
+function mx_rent(s, L) local(e) (
+  e = s + L;
+  (s >= eff_start && s < eff_end) ? (
+    e >= eff_end ? ( L < eff_len ? ( e -= eff_len; ) : ( e = eff_end - 0.001; ); );
+  ) : s < eff_start ? (
+    e >= eff_end ? ( e = eff_end - 0.001; ) : e <= eff_start ? ( e = -1; );
+  ) : ( e = -1; );
+  e;
+);
+// reverse : notes dont l'entree est dans [lo, hi) (la tete est passee par la) : jouees (Replace : effacees)
+function mx_rscan(b, n, lo, hi, era) local(k, e) (
+  k = 0;
+  loop(n,
+    b[k * 4 + 3] > 0 ? (
+      e = mx_rent(b[k * 4], b[k * 4 + 1]);
+      (e >= lo && e < hi) ? ( era ? ( b[k * 4 + 3] = 0; ) : mx_trig(b, k); );
+    );
+    k += 1;
+  );
+);
+// saut (Beat Repeat, slice, restart) ou depart : les notes qui COUVRENT le point d'arrivee h sonnent tout de suite, pour ce
+// qu'il leur reste (meme si leur debut est hors de la zone). skp = ne pas relancer une cle qui sonne deja (changement de couche).
+function mx_span(b, n, h, dir, tol, skp) local(k, s, L, e, r, ky) (
+  k = 0;
+  loop(n,
+    s = b[k * 4]; L = b[k * 4 + 1]; e = s + L; r = -1; ky = b[k * 4 + 2];
+    b[k * 4 + 3] > 0 ? (
+      dir > 0 ? (
+        (s < h - tol && e > h) ? ( r = e - h; ) :
+        (s >= eff_start && s < eff_end && e > eff_end && L < eff_len && s - eff_len < h - tol && e - eff_len > h) ? ( r = e - eff_len - h; );
+      ) : (
+        (s < h && e + tol >= h) ? ( r = h - s; ) :
+        (s >= eff_start && s < eff_end && e > eff_end && L < eff_len && s - eff_len < h && e - eff_len + tol >= h) ? ( r = h - s + eff_len; );
+      );
+      (r > 0 && (!skp || mx_son[ky] <= 0)) ? (
+        mx_trig(b, k); mx_son[ky] > 0 ? ( mx_srem[ky] = max(1, min(L, r)); );
+      );
+    );
+    k += 1;
+  );
+);
 function mx_insert(st, ln, ky, vl) local(ci, b, n, k) (
   ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci];
   n < mx_maxn ? (
@@ -677,7 +721,7 @@ function mx_clear(full) local(i) (
   mx_pci = -1;
 );
 // par sample (fin de @sample) : entrees du tap a leur offset, notes ouvertes, lecture
-function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, era, ad, act) (
+function mx_tick() local(ci, b, n, dd, i, k, ky, p, play, dir, la, h, d, thr, tol, era, ad, act, sk, rw) (
   ci = mx_ci(); n = mx_n[ci];
   // entree en REC = nouvelle boucle : sa couche de notes repart de zero ; fin du 1er REC = debuts ramenes dans la boucle
   act = (state == 1 || state == 8);
@@ -710,20 +754,28 @@ function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, 
       h = pos + dir * la; h -= eff_start; h -= eff_len * floor(h / eff_len); h += eff_start;
       thr = max(64, 8 * abs(pos_step) + 8);
       era = state == 4 || (state == 5 && (auto_rep_active || mx_oc > 0));   // Replace : les notes croisees sont effacees
-      ci != mx_pci ? ( mx_p = mx_lb(b, n, h); mx_pci = ci; d = 0; ) : (
+      sk = 0; rw = 0;
+      ci != mx_pci ? ( mx_p = mx_lb(b, n, h); mx_pci = ci; d = 0; era ? 0 : mx_span(b, n, h, dir, 0, 1); ) : (
         d = h - mx_hp;
         abs(d) > thr ? (
           (dir > 0 && d < 0 && (eff_end - mx_hp) < thr && (h - eff_start) < thr) ? (
             // bouclage : fin de la fenetre, puis on repart de son debut
             while (mx_p < n && b[mx_p * 4] < eff_end) ( era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); mx_p += 1; );
             mx_p = mx_lb(b, n, eff_start); d = (eff_end - mx_hp) + (h - eff_start);
+            // 30 nov. : note commencee AVANT In qui couvre le debut de la fenetre (Beat Repeat) : rejouee a chaque tour
+            !era ? ( k = 0; while (k < n && b[k * 4] < eff_start) (
+              (b[k * 4 + 3] > 0 && b[k * 4] + b[k * 4 + 1] > h) ? (
+                ky = b[k * 4 + 2]; mx_trig(b, k); mx_son[ky] > 0 ? ( mx_srem[ky] = max(1, b[k * 4] + b[k * 4 + 1] - h); );
+              );
+              k += 1;
+            ); );
           ) : (dir < 0 && d > 0 && (mx_hp - eff_start) < thr && (eff_end - h) < thr) ? (
-            while (mx_p > 0 && b[(mx_p - 1) * 4] >= eff_start) ( mx_p -= 1; era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); );
-            mx_p = mx_lb(b, n, eff_end); d = -((mx_hp - eff_start) + (eff_end - h));
+            rw = 1; d = -((mx_hp - eff_start) + (eff_end - h));
           ) : (
             // saut (slice, restart, Beat Repeat, recalage) : notes coupees, une note posee juste avant (10 ms) part quand meme
             mx_off_all(); tol = srate * 0.01 * max(1, abs(pos_step));
-            mx_p = mx_lb(b, n, dir > 0 ? h - tol : h); d = dir;
+            mx_p = mx_lb(b, n, dir > 0 ? h - tol : h); d = dir; sk = dir < 0;
+            !era ? mx_span(b, n, h, dir, tol, 0);
           );
         );
       );
@@ -738,7 +790,9 @@ function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, 
       d > 0 ? (
         while (mx_p < n && b[mx_p * 4] <= h) ( era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); mx_p += 1; );
       ) : d < 0 ? (
-        while (mx_p > 0 && b[(mx_p - 1) * 4] >= h) ( mx_p -= 1; era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); );
+        // 30 nov. : en reverse la note part quand la tete rencontre sa VRAIE fin (elle sonne jusqu'a son debut)
+        !sk ? ( rw ? ( mx_rscan(b, n, eff_start, mx_hp, era); mx_rscan(b, n, h, eff_end, era); ) : mx_rscan(b, n, h, mx_hp, era); );
+        mx_p = mx_lb(b, n, h + 0.0001);
       );
       mx_hp = h;
     );
@@ -2317,13 +2371,14 @@ function bo_geom() local(s, w, r, slc, sp) (
 );
 function bo_arm() (
   bo_on = 1; bo_req = 0; bo_frz = 0; bo_L = bo_gL; bo_c = floor(bo_gt); bo_spn = bo_gsp; bo_part = active_part; bo_slen = length;
-  bo_cur = 0; memset(bo_n, 0, 12); bo_seq = 0;
+  bo_cur = 0; memset(bo_n, 0, 12); bo_seq = 0; bo_wt = 0;
 );
 function bo_write() local(a, g) (
   !bo_frz ? (
     g = max(0.05, wet_gain * out_vol);
     a = bo_mem + bo_cur * 2 * bo_cap + bo_c;
-    a[0] = wet_s0 + bo_i4 / g; a[bo_cap] = wet_s1 + bo_i5 / g;
+    // attente du 1er cycle complet apres le passage en AUDIO : l'instrument arrive par l'entree normale (canaux 1/2)
+    bo_wt ? ( a[0] = wet_s0 + bo_x0 / g; a[bo_cap] = wet_s1 + bo_x1 / g; ) : ( a[0] = wet_s0 + bo_i4 / g; a[bo_cap] = wet_s1 + bo_i5 / g; );
     bo_n[bo_cur] += 1;
   );
   bo_c += 1;
@@ -2339,7 +2394,9 @@ function bo_request() local(i, bs) (
   bo_src = -1; bs = 0;
   i = 0; loop(3, (bo_sq[i] > bs && bo_dt[i] == 0) ? ( bo_src = i; bs = bo_sq[i]; ); i += 1; );
   bo_src < 0 ? ( i = 0; loop(3, bo_sq[i] > bs ? ( bo_src = i; bs = bo_sq[i]; ); i += 1; ); );
-  bo_src < 0 ? ( bo_on = 0; ) : (
+  // 30 nov. : pas encore de cycle complet = on ATTEND la fin du cycle en cours (le bounce se fait toujours)
+  bo_src < 0 ? ( bo_on ? ( bo_wt = 1; bo_wseq = bo_seq; ) : ( bo_wt = 0; ); ) : (
+    bo_wt = 0;
     // suite du cycle choisi (pour le raccord) : le tampon ecrit juste apres (complet, ou celui en cours)
     bo_nx = bo_cur; bo_nxn = bo_n[bo_cur];
     i = 0; loop(3, bo_sq[i] == bs + 1 ? ( bo_nx = i; bo_nxn = bo_L; ); i += 1; );
@@ -2395,12 +2452,22 @@ function bo_step() local(d, n, sl, sr) (
       bo_cp >= bo_L ? bo_install();
     );
   ) : (
+    (bo_wt && (!bo_play || mx_live)) ? bo_wt = 0;   // attente annulee : arret, ou entree revenue en MIDI
+    (bo_wt && bo_on && bo_seq > bo_wseq) ? bo_request() :
+    bo_wt ? (
+      d = bo_gt - bo_c; d -= bo_L * floor(d / bo_L + 0.5);
+      (abs(d) > 64 || abs(bo_gL - bo_L) > 1 || length != bo_slen) ? ( bo_on = 0; bo_wt = 0; );
+    ) :
     (mx_sw && bo_on) ? bo_request() : (
       (mx_live && bo_play && bo_ok && mx_n[mx_ci()] > 0) ? (
         !bo_on ? bo_arm() : (
           // geometrie changee ou tete recalee : on repart de zero
           d = bo_gt - bo_c; d -= bo_L * floor(d / bo_L + 0.5);
-          (abs(bo_gL - bo_L) > 1 || active_part != bo_part || length != bo_slen || abs(d) > 64) ? bo_arm();
+          (abs(bo_gL - bo_L) > 1 || active_part != bo_part || length != bo_slen || abs(d) > srate * 0.02) ? bo_arm() :
+          abs(d) > 64 ? (
+            // 30 nov. : petit recalage de la tete (synchro) : on se recale sans jeter les cycles deja complets
+            bo_c = floor(bo_gt); bo_n[bo_cur] = 0; bo_sq[bo_cur] = 0;
+          );
         );
         bo_dty ? bo_dt[bo_cur] = 1;
       ) : ( bo_on = 0; );
@@ -3541,7 +3608,7 @@ loop_start != prev_loop_start || loop_width != prev_loop_width ? sync_hard_resyn
 
 @sample
 in0 = spl0; in1 = spl1; wet_s0 = 0; wet_s1 = 0;
-bo_i4 = spl4; bo_i5 = spl5; spl4 = 0; spl5 = 0;   // 30 nov. : audio des instruments en mode MIDI (canaux 5/6) : pour le bounce, pas entendu ici
+bo_i4 = spl4; bo_i5 = spl5; bo_x0 = spl0; bo_x1 = spl1; spl4 = 0; spl5 = 0;   // 30 nov. : audio des instruments en mode MIDI (canaux 5/6) : pour le bounce, pas entendu ici
 // V3.27 : calibration -> ecoute du retour (bruit de fond avant le clic, pic dans la fenetre apres)
 cal_on ? (
   cal_x = max(abs(in0), abs(in1));
@@ -4319,10 +4386,10 @@ sprintf(#hdr_info, "%.2f / %.0f s   |   x%d   |   %d slices   |   %d undo layers
 // 30 nov. : AUTO-REPLACE = diagnostic de la porte (combien de fois elle s'est ouverte, a quel niveau d'entree, seuil)
 state == 5 ? sprintf(#hdr_info, "entree %.0f dB  |  seuil %.0f dB  |  ouvert %dx (%.0f dB)", 20 * log10(max(ar_in, 0.00001)), 20 * log10(trans_sens), ar_nopen, ar_nopen > 0 ? 20 * log10(max(ar_olvl, 0.00001)) : -100);
 // 30 nov. : MIDI Rec = temoin du MIDI a la place des infos (tap present ? notes recues / dans la boucle / rejouees)
-(mx_live || bo_req) && state != 5 ? (
+(mx_live || bo_req || bo_wt) && state != 5 ? (
   time_precise() - gmem[129900] > 1 ? sprintf(#hdr_info, "MIDI : PAS DE TAP (instrument sur la piste d'entree ?)")
   : sprintf(#hdr_info, "MIDI : recues %d  |  boucle %d notes  |  jouees %d  |  bounce %s", mx_nrcv, mx_n[mx_ci()], mx_nsent,
-            bo_req ? "en cours" : (bo_on ? (bo_sq[0] + bo_sq[1] + bo_sq[2] > 0 ? "pret" : "1er cycle") : "-"));
+            bo_req ? "en cours" : bo_wt ? "attend la fin du cycle" : (bo_on ? (bo_sq[0] + bo_sq[1] + bo_sq[2] > 0 ? "pret" : "1er cycle") : "-"));
 );
 gfx_measurestr(#hdr_info, tw, th); gfx_measurestr(sname, sw, sh); hx = 748 - tw - 22 - sw;
 

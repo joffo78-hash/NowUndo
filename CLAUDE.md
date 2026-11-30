@@ -1295,6 +1295,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   contour sombre, raccord de boucle coupe en 2), **blanches quand elles sonnent** ; etiquette « MIDI n ». **Entree en mode MIDI = bleu** (demande) : carte de
   8Waves bleue + pastilles IN / MIDI bleues ; Launchpad : rangee du haut (mode entrees) et rangee de la page 2 en **bleu ciel 0x1EC8FF** (le « in mute » reste
   bleu fonce 0x2D5BFF). Tests `tools/t8waves_piano.lua` (+ `/tmp/w8/piano.svg`), `tools/tmidi.py` (20).
+- **23h30 : rejeu MIDI en reverse / Beat Repeat / Slicer + bounce fiable** (non teste dans REAPER) : en **reverse** une note part quand la tete
+  rencontre sa **vraie fin** (`mx_rent`, `mx_rscan` : entree = fin, repliee au debut de la fenetre si elle deborde de Out, haut de la fenetre si la note
+  couvre toute la zone) et sonne jusqu'a son debut ; **saut** (BR, slice, restart) et depart = les notes qui **couvrent** le point d'arrivee sonnent tout de
+  suite pour ce qu'il leur reste (`mx_span`, pas de relance d'une cle qui sonne deja au changement de couche) ; **bouclage** d'une fenetre In / Out : une note
+  commencee avant In et qui couvre le debut de la zone est rejouee a chaque tour. Test `tools/trevmidi.py` (6). **Bounce** (signale « il drop quand il veut ») :
+  passage en AUDIO **avant le 1er cycle complet** = attente de la fin du cycle (`bo_wt`, l'instrument est alors pris sur les canaux 1/2 de l'entree ; bandeau
+  « attend la fin du cycle ») au lieu de ne rien faire ; petit recalage de la tete (64 echantillons a 20 ms) = recalage sans jeter les cycles complets
+  (avant : tout repartait de zero). `tools/tbounce.py` variante `tot`.
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
 ## Idées en suspens (proposées, pas faites)
