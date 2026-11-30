@@ -488,6 +488,22 @@ end
 function DB.poll_save()
   local s = reaper.GetExtState(SECTION, "db_save")
   if s == "" then return end
+  local id, cnt = s:match("^@([%w]+):(%d+)$")          -- 30 nov. : disposition envoyee en morceaux db_sv_1..n
+  if id then
+    if DB.svid ~= id then DB.svid = id; DB.svt = reaper.time_precise() end
+    local parts = {}
+    for k = 1, tonumber(cnt) do
+      local v = reaper.GetExtState(SECTION, "db_sv_" .. k)
+      local pid, pk, data = v:match("^([%w]+):(%d+):(.*)$")
+      if pid ~= id or tonumber(pk) ~= k then
+        if reaper.time_precise() - (DB.svt or 0) < 3 then return end   -- morceau pas encore arrive : on attend
+        reaper.SetExtState(SECTION, "db_save", "", false); return     -- envoi incomplet abandonne
+      end
+      parts[k] = data
+    end
+    s = table.concat(parts)
+  end
+  DB.svt = nil
   reaper.SetExtState(SECTION, "db_save", "", false)
   s = DB.clean(s)
   if s == DB.lay then return end

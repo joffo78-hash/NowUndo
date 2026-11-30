@@ -82,22 +82,22 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.click('[data-add="knob"]');
   check('proprietes ouvertes', await pg.locator('#db-props.show').count() === 1);
   await pg.selectOption('#dbp-f', 'pitch'); await pg.selectOption('#dbp-s', '2');
-  await pg.click('#dbp-ok'); await pg.waitForTimeout(400);
-  let sv = await pg.evaluate(() => SENT.filter(x => x.includes('db_save')).pop() || '');
+  await pg.click('#dbp-ok'); await pg.waitForTimeout(900);
+  let sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
   check('sauvegarde : knob Pitch L2 en case libre (16,0)', sv.includes('knob,16,0,4,5,pitch,2,,'), sv.slice(-60));
   check('11 objets', await pg.locator('.db-obj').count() === 11);
   // deplacer un objet de 2 cases vers la droite
   const ob = await pg.locator('.db-obj').nth(10).boundingBox();
   const u = (await pg.locator('#db-surf').boundingBox()).width / 24;
   await pg.mouse.move(ob.x + 30, ob.y + 30); await pg.mouse.down(); await pg.mouse.move(ob.x + 30 + 2 * u, ob.y + 30 + u, { steps: 5 }); await pg.mouse.up();
-  await pg.waitForTimeout(400);
-  sv = await pg.evaluate(() => SENT.filter(x => x.includes('db_save')).pop() || '');
+  await pg.waitForTimeout(900);
+  sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
   check('deplace -> 18,1', sv.includes('knob,18,1,4,5,pitch,2,,'), sv.slice(-60));
   // redimensionner (poignee)
   const rs = await pg.locator('.db-obj').nth(10).locator('.db-rs').boundingBox();
   await pg.mouse.move(rs.x + 8, rs.y + 8); await pg.mouse.down(); await pg.mouse.move(rs.x + 8 + 2 * u, rs.y + 8 + 2 * u, { steps: 5 }); await pg.mouse.up();
-  await pg.waitForTimeout(400);
-  sv = await pg.evaluate(() => SENT.filter(x => x.includes('db_save')).pop() || '');
+  await pg.waitForTimeout(900);
+  sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
   check('agrandi -> 6x7', sv.includes('knob,18,1,6,7,pitch,2,,'), sv.slice(-60));
   // en edition, un knob ne change pas de valeur (on acquitte d'abord ce qui attend)
   await pg.evaluate(a => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_ack\t' + a + ':9999\n'), sid);
@@ -111,8 +111,8 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.click('#db-pnew'); await pg.waitForTimeout(300);
   check('page Batterie choisie', await pg.$eval('#db-page', e => e.options[e.selectedIndex].text) === 'Batterie');
   check('memorisee dans le navigateur', await pg.evaluate(() => localStorage.getItem('dripsody_db_page')) === 'Batterie');
-  await pg.click('#db-mode'); await pg.waitForTimeout(400);
-  sv = await pg.evaluate(() => SENT.filter(x => x.includes('db_save')).pop() || '');
+  await pg.click('#db-mode'); await pg.waitForTimeout(900);
+  sv = await pg.evaluate((() => { const sv = SENT.filter(x => x.includes('db_save/@')).pop(); if (!sv) return ''; const m = sv.match(/@(\w+):(\d+)$/); let out = ''; for (let k = 1; k <= +m[2]; k++) { const v = SENT.filter(x => x.indexOf('db_sv_' + k + '/' + m[1] + ':' + k + ':') >= 0).pop(); if (!v) return 'INCOMPLET'; out += v.split('/' + m[1] + ':' + k + ':')[1]; } return 'SET/EXTSTATE/nowundo_tw/db_save/' + out; }));
   check('2 pages sauvegardees', sv.includes('|Batterie~'));
   // disposition recue d'un autre appareil : la page de CET appareil reste
   const other = sv.replace(/^.*db_save\//, '') + ';btn,0,0,4,3,undo,s,,';

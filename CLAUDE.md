@@ -329,6 +329,13 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
   (`sel_group`) sinon looper sélectionné + son groupe, `1..8` = looper + son groupe, `a` = tous les vivants. Format de la disposition : pages
   `nom~objets` séparées par `|`, objets `type,x,y,l,h,fonction,cible,mode,nom` séparés par `;`. Tests `tools/tdash_bridge.lua` (27, lupa) et
   `tools/tdash.js` (23, Playwright ; catalogue lu dans `/tmp/dbcat.txt`, généré depuis le banc Lua).
+- **30 nov. : sélection multiple + copier / coller** (édition) : bouton **Sélection multiple** (toucher = ajouter / retirer ; au PC Ctrl / Maj + clic), **Tout**,
+  **Copier**, **Coller** (1re place libre où tout le bloc tient, écarts gardés ; presse-papiers dans le navigateur `localStorage dripsody_db_clip` = coller sur une
+  autre page), **Supprimer** ; glisser un objet sélectionné = tout le groupe bouge ; clavier Ctrl+C / V / A, Suppr, Échap. Test `tools/tdash_multi.js` (14).
+  **Bug « au-delà de 14 objets ils disparaissent »** : le `main.js` de REAPER met TOUTES les requêtes de la page dans une seule adresse (avec les GET de
+  polling) → disposition coupée. Maintenant la disposition part en **morceaux de 150 caractères** (`db_sv_1..n` = `id:k:texte`, un par 60 ms) puis
+  `db_save = @id:n` ; le pont recolle (attend 3 s un morceau manquant, sinon abandon ; ancien format accepté). `db_cmd` limité à ~360 caractères par envoi
+  (les plus anciennes d'abord). **Règle : ne jamais envoyer de longue valeur en une requête web.**
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 
