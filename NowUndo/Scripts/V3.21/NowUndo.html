@@ -1744,6 +1744,9 @@ body.dash-wide #nav2 { display: none; }
   }
   [dbpF, dbpS, dbpM].forEach(function (x) { x.addEventListener("change", dbPropChange); });
   dbpLab.addEventListener("input", dbPropChange);
+  dbpLab.addEventListener("keydown", function (ev) {                  // Entree = valider le nom et fermer (clavier de la tablette aussi)
+    if (ev.key === "Enter") { ev.preventDefault(); dbPropChange(); dbpLab.blur(); dbCloseProps(); }
+  });
   function dbCloseProps() { dbProps.classList.remove("show"); dbPick = null; dbRender(); }
   document.getElementById("dbp-ok").addEventListener("click", dbCloseProps);
   dbProps.addEventListener("click", function (ev) { if (ev.target === dbProps) dbCloseProps(); });
