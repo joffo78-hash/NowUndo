@@ -1207,6 +1207,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   ancien preset = 100 %), remise à 100 par Reset / clear all. Twister page 4 : **C4 = S.Dens** (push = Link Rate, comme avant). Catalogue `CU_KNOBS` /
   Dashboard : `sl_dens` (lecture `"x8"`). Rushes **`sdens`** (0..100) et **`rdens`** (Rec Density 0..100). Test `tools/tslcdens.py` (5).
 
+## 30 nov. : Slicer en GRILLE = l'ordre des slices ne bouge plus après un overdub (non testé dans REAPER)
+
+- Signalé : « chaque overdub change les slices, pas de vrai Quantize Replace ». Cause : à la sortie d'un overdub (et au bouclage pendant), re-scan →
+  `grid_build` mettait toujours `grid_pending` → `generate_slicer_sequence` = nouvel ordre aléatoire (mode Steps / Random). Maintenant : `grid_build` ne
+  refait la séquence que si la grille change (signature longueur / In / Out / tempo / fraction / link, ou nombre de slices) ; `an_commit` (transitoires)
+  remet `grid_sig = -1` ; Slicer actif en grille (Grid ou Auto qui a choisi la grille) = **pas de re-scan après un overdub / undo**. En **Auto avec
+  transitoires** les slices suivent toujours le contenu (choisir **Grid**). Test `tools/tslcgrid_keep.py` (avant : ordre changé ; après : identique, undo compris).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
