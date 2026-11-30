@@ -1623,7 +1623,10 @@ function VL.update_input_mutes()
       elseif real == active then
         VL._mm[k] = nil
       end
-      local ch = LPF.set_input_silent(tr, not active)
+      -- 30 nov. : une entree qui contient un instrument n'est jamais coupee (les boucles MIDI le jouent meme quand l'entree
+      -- n'est plus affectee a un looper)
+      local inst = reaper.TrackFX_GetInstrument and reaper.TrackFX_GetInstrument(tr) >= 0
+      local ch = LPF.set_input_silent(tr, not active and not inst)
       if ch then
         changed = true
         log("info", "IN%d : %s", k, active and "demutee (send actif)" or "mutee (aucun send actif)")
