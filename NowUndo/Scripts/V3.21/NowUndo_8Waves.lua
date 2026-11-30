@@ -182,10 +182,10 @@ function VIS.notes(i)
   local nc = VIS.NR[i]
   local cnt = read(nb, 0)
   if nc and nc.c == cnt then return nc end
-  nc = { c = cnt, n = math.max(0, math.min(600, math.floor(read(nb, 1) + .5))), L = read(nb, 2), lo = 127, hi = 0, s = {}, d = {}, k = {} }
+  nc = { c = cnt, n = math.max(0, math.min(600, math.floor(read(nb, 1) + .5))), L = read(nb, 2), lo = 127, hi = 0, s = {}, d = {}, k = {}, v = {} }
   for j = 0, nc.n - 1 do
     local o = 8 + j * 4
-    nc.s[j], nc.d[j] = read(nb, o), read(nb, o + 1)
+    nc.s[j], nc.d[j], nc.v[j] = read(nb, o), read(nb, o + 1), read(nb, o + 3)
     local k = math.floor(read(nb, o + 2) + .5); nc.k[j] = k
     if k < nc.lo then nc.lo = k end; if k > nc.hi then nc.hi = k end
   end
@@ -455,7 +455,7 @@ local function draw_row(i, x, y, w, h, now_t, s)
     for j = 0, nc.n - 1 do
       local k = nc.k[j]
       local yy = wy + wh - (k - lo + 1) * rh + (rh - bh) / 2
-      local on = read(nb, 2410 + k) > .5
+      local on = nc.v[j] >= 1000                                 -- c'est cette note-la qui sonne (pas toutes celles de meme hauteur)
       local a, b = nc.s[j], nc.s[j] + nc.d[j]
       if b <= length then bar(a, b, yy, on) else bar(a, length, yy, on); bar(0, b - length, yy, on) end
     end

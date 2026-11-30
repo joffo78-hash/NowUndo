@@ -46,10 +46,10 @@ local fails = 0
 local function ok(n, c, d) print(c and "OK  " or "FAIL", n, d or ""); if not c then fails = fails + 1 end end
 -- L1 : 6 notes (C E G + basse), boucle de 1000 ; la note 64 sonne ; IN1 en MIDI
 local nb = 150000
-local NT = { {50, 120, 60}, {200, 100, 64}, {350, 150, 67}, {520, 80, 72}, {700, 250, 48}, {950, 120, 60} }   -- la derniere deborde (raccord)
+local NT = { {50, 120, 60}, {200, 100, 64}, {350, 150, 67}, {520, 80, 72}, {700, 250, 48}, {950, 120, 64} }   -- la derniere deborde (raccord)
 M[nb] = 1; M[nb + 1] = #NT; M[nb + 2] = 1000
 for j, n in ipairs(NT) do local o = nb + 8 + (j - 1) * 4; M[o], M[o + 1], M[o + 2], M[o + 3] = n[1], n[2], n[3], 100 end
-M[nb + 2410 + 64] = 1
+M[nb + 8 + 1 * 4 + 3] = 1100   -- la 2e note (64) sonne ; la note 60 du debut et celle de la fin non
 M[129901] = 1
 dofile(arg_path)
 local fails = 0
@@ -60,6 +60,7 @@ local all = table.concat(SVG, "\n")
 local blue = select(2, all:gsub('fill="rgb%(89,173,255%)"', ""))
 local white = select(2, all:gsub('fill="rgb%(255,255,255%)" opacity="1.00"', ""))
 ok("7 barres de notes bleues (une note coupee en 2 au raccord, une qui sonne en blanc)", blue >= 6, blue .. " bleues")
+ok("une seule barre blanche (la note 64 qui sonne, pas l'autre 64)", select(2, all:gsub('fill="rgb%(255,255,255%)" opacity="1.00"', "")) == 1, select(2, all:gsub('fill="rgb%(255,255,255%)" opacity="1.00"', "")))
 ok("etiquette MIDI 6", all:find(">MIDI 6<") ~= nil)
 ok("IN1 en MIDI : pastille MIDI", all:find(">MIDI<") ~= nil)
 os.execute("mkdir -p /tmp/w8")

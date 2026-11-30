@@ -1290,7 +1290,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   dans 8Waves, symbole clavier sur l'entree jouee, « notes → L1 » / « audio → L1 », voyant de notes, sources du looper avec leur type (♪ / ∿),
   « joue le PG-8X (IN1) », « REC : audio IN2 + notes IN1 », temoin du bandeau JSFX recopie ; + procedure de test pas a pas.
 - **PIANO ROLL dans 8Waves (30 nov. 23h, non teste dans REAPER)** : le looper publie les notes de la couche jouee en gmem **150000 + looper*3000**
-  (~23 Hz : +0 compteur, +1 nombre (600 max), +2 longueur, +8.. notes = debut / longueur / note / velocite, +2410+note = 1 si elle sonne).
+  (~23 Hz : +0 compteur, +1 nombre (600 max), +2 longueur, +8.. notes = debut / longueur / note / velocite ; velocite + 1000 = CETTE note sonne : cle qui sonne ET declenchee depuis ce debut, `mx_sst` ; corrige 23h20 : avant toutes les notes de meme hauteur s allumaient).
   8Waves (`VIS.notes`, cache sur le compteur) dessine des barres **bleues** par-dessus la forme d'onde (hauteur = note, plage de la boucle, 1 octave mini,
   contour sombre, raccord de boucle coupe en 2), **blanches quand elles sonnent** ; etiquette « MIDI n ». **Entree en mode MIDI = bleu** (demande) : carte de
   8Waves bleue + pastilles IN / MIDI bleues ; Launchpad : rangee du haut (mode entrees) et rangee de la page 2 en **bleu ciel 0x1EC8FF** (le « in mute » reste
