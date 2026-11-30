@@ -1442,8 +1442,8 @@ body.dash-wide #nav2 { display: none; }
     const c = { K: {}, B: {}, kl: [], bl: [] };
     str.split("|").forEach(function (e) {
       const f = e.split(",");
-      if (f[0] === "K") { const k = { id: f[1], lab: f[2], lo: +f[3], hi: +f[4], def: +f[5], cur: f[6], fmt: f[7] }; c.K[k.id] = k; c.kl.push(k); }
-      else if (f[0] === "B") { const b = { id: f[1], lab: f[2], gate: f[3] === "1" }; c.B[b.id] = b; c.bl.push(b); }
+      if (f[0] === "K") { const k = { id: f[1], lab: f[2], lo: +f[3], hi: +f[4], def: +f[5], cur: f[6], fmt: f[7], fam: f[8] || "", step: f[9] === "1" }; c.K[k.id] = k; c.kl.push(k); }
+      else if (f[0] === "B") { const b = { id: f[1], lab: f[2], gate: f[3] === "1", fam: f[4] || "", si: c.bl.length }; c.B[b.id] = b; c.bl.push(b); }
     });
     dbCat = c; dbRender();
   }
@@ -1458,6 +1458,8 @@ body.dash-wide #nav2 { display: none; }
     if (k.fmt === "st") return (v > 0 ? "+" : "") + v.toFixed(1) + " st";
     if (k.fmt === "ms") return Math.round(v) + " ms";
     if (k.fmt === "f2") return v.toFixed(2);
+    if (k.fmt === "f3") return v.toFixed(3);
+    if (k.fmt && k.fmt.slice(0, 2) === "L:") { const L = k.fmt.slice(2).split("_"); return L[Math.max(0, Math.min(L.length - 1, Math.round(v)))] || String(Math.round(v)); }
     return String(Math.round(v));
   }
   function dbTgt(o) { const n = parseInt(o.s, 10); return (n >= 1 && n <= 8) ? n : dbVals.sel; }
@@ -1477,11 +1479,14 @@ body.dash-wide #nav2 { display: none; }
       const L = dbVals.L[i];
       L.alive = f[1] === "1"; L.st = parseInt(f[2], 10) || 0; L.fl = parseInt(f[3], 10) || 0; L.g = parseInt(f[4], 10) || 0;
       dbCat.kl.forEach(function (k, n) { const v = parseFloat(f[5 + n]); if (!isNaN(v)) L.v[k.id] = v; });
+      L.bm = f.length > 5 + dbCat.kl.length ? (parseFloat(f[5 + dbCat.kl.length]) || 0) : -1;   // etat des boutons (pont du 30 nov.)
     }
     if (dbView.classList.contains("active")) dbUpdate();
   }
   function dbLit(o, L) {
-    const st = L.st, b = { reverse: 1, pingpong: 2, slicer: 4, cloud: 8, beat_rep: 16, mute: 32, auto: 64 }[o.f];
+    const st = L.st, cb = dbCat.B[o.f];
+    if (cb && cb.gate && L.bm >= 0) return Math.floor(L.bm / Math.pow(2, cb.si)) % 2 === 1;   // etat publie par le pont
+    const b = { reverse: 1, pingpong: 2, slicer: 4, cloud: 8, beat_rep: 16, mute: 32, auto: 64 }[o.f];
     if (b) return (L.fl & b) !== 0;
     if (o.f === "rec") return st === 1 || st === 3 || st === 8;
     if (o.f === "stop_play") return st >= 2 && st <= 6;
@@ -1556,7 +1561,7 @@ body.dash-wide #nav2 { display: none; }
       e.el.classList.toggle("dim", o.s !== "a" && !L.alive);
       e.lab.textContent = dbLabel(o);
       if (o.t === "btn") {
-        const col = DB_BCOL[o.f] || "#CCCCCC", on = !!o.down || dbLit(o, L);
+        const cb = dbCat.B[o.f], col = DB_BCOL[o.f] || (cb && DB_FAMC[cb.fam]) || "#CCCCCC", on = !!o.down || dbLit(o, L);
         e.inn.classList.toggle("on", on);
         e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
         return;
@@ -1570,7 +1575,7 @@ body.dash-wide #nav2 { display: none; }
     });
   }
   function dbDrawVal(o, e, k) {
-    const col = DB_FAMC[DB_KFAM[o.f]] || DB_KCOL[k.fmt] || "#888";
+    const col = DB_FAMC[k.fam || DB_KFAM[o.f]] || DB_KCOL[k.fmt] || "#888";
     e.val.textContent = dbFmt(k, dbReal(k, o.n));
     if (o.t === "knob") {
       e.arc.setAttribute("d", o.n > 0.002 ? arcPath(o.n) : ""); e.arc.setAttribute("stroke", col);
@@ -1584,7 +1589,8 @@ body.dash-wide #nav2 { display: none; }
     const k = dbCat.K[o.f]; if (!k) return;
     o.n = Math.max(0, Math.min(1, n)); o.hold = Date.now();
     const e = dbEls[o.uid]; if (e) dbDrawVal(o, e, k);
-    const v = dbReal(k, o.n);
+    let v = dbReal(k, o.n);
+    if (k.step) v = Math.round(v);
     dbSend("v" + o.uid, "V," + o.s + "," + o.f + "," + (Math.abs(v) < 1e-4 ? 0 : +v.toPrecision(5)));
   }
   // ── gestes ──
@@ -1773,7 +1779,15 @@ body.dash-wide #nav2 { display: none; }
     const TN = { btn: "Bouton", knob: "Knob", hs: "Slider horizontal", vs: "Slider vertical" };
     document.getElementById("dbp-title").textContent = TN[o.t];
     dbpF.innerHTML = "";
-    (o.t === "btn" ? dbCat.bl : dbCat.kl).forEach(function (c) { const op = document.createElement("option"); op.value = c.id; op.textContent = c.lab; dbpF.appendChild(op); });
+    const FN = [["play", "Lecture / Sortie / Transport"], ["pitch", "Pitch / Speed / Grain"], ["inout", "In / Out / Rec"], ["slicer", "Slicer"], ["cloud", "Cloud"], ["", "Autres"]];
+    const list = o.t === "btn" ? dbCat.bl : dbCat.kl;
+    FN.forEach(function (fm) {                                             // fonctions rangees par famille
+      const items = list.filter(function (c) { return (c.fam || "") === fm[0] || (fm[0] === "" && !FN.some(function (x) { return x[0] && x[0] === c.fam; })); });
+      if (!items.length) return;
+      const g = document.createElement("optgroup"); g.label = fm[1];
+      items.forEach(function (c) { const op = document.createElement("option"); op.value = c.id; op.textContent = c.lab; g.appendChild(op); });
+      dbpF.appendChild(g);
+    });
     dbpF.value = o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || "";
     dbPropsMode(o);
     dbProps.classList.add("show");

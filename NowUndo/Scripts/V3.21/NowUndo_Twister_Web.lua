@@ -274,37 +274,74 @@ end
 local DB = { sids = {}, vt = 0, ct = 0, pt = 0, proj = "", lay = "", rev = 0, PQ = {} }
 DB.SEC = "Dripsody_Dash"
 -- knobs / sliders : id, libelle, id d'ecriture (+180), offset de lecture, min, max, defaut, courbe, format, fenetre (In / Out / Width)
+-- knob : { id, libelle, wr (param +180), lecture (nombre = bloc + n ; "xN" = 112000 + (l*3+part)*20 + N ; "pN" = 110000 + (l*3+part)*60 + N),
+--          lo, hi, defaut, courbe, format, io, famille (couleur comme le Twister), pas (1 = entier) }
 DB.K = {
-  { "out_vol", "Volume", 22, 22, 0, 2, 1, nil, "pct" },
-  { "feedback", "Feedback", 19, 19, 0, 2, 1, nil, "pct" },
-  { "speed", "Speed", 3, 3, 0.25, 4, 1, "log", "x" },
-  { "pitch", "Pitch", 4, 4, -24, 24, 0, nil, "st" },
-  { "mix", "Mix", 5, 5, 0, 1, 1, nil, "pct" },
-  { "stereo", "Stereo", 21, 21, 0, 1, 0, nil, "pct" },
-  { "degrad", "Degradation", 20, 20, 0, 1, 1, nil, "pct" },
-  { "grain", "Grain", 6, 6, 20, 200, 80, nil, "ms" },
-  { "grain_fade", "Grain Fade", 13, 13, 5, 50, 25, nil, "n" },
-  { "in", "In", 0, 0, 0, 1, 0, nil, "pct", "in" },
-  { "out", "Out", 0, 0, 0, 1, 1, nil, "pct", "out" },
-  { "width", "Width", 0, 0, 0, 1, 1, nil, "pct", "width" },
-  { "fade", "Fade", 7, 7, 0, 500, 10, nil, "ms" },
-  { "br_mix", "BR Dry/Wet", 60, 194, 0, 1, 1, nil, "pct" },
-  { "sl_mix", "Slicer Dry/Wet", 61, 193, 0, 1, 1, nil, "pct" },
-  { "cl_mix", "Cloud Dry/Wet", 36, 36, 0, 1, 1, nil, "pct" },
-  { "cl_dens", "Cloud Density", 26, 26, 0, 1, 0.5, nil, "pct" },
-  { "cl_size", "Cloud Size", 62, 190, 1, 1000, 80, "log", "ms" },
-  { "cl_pos", "Cloud Pos", 38, 38, 0, 100, 50, nil, "n" },
-  { "cl_spread", "Cloud Spread", 28, 28, 0, 1, 0.1, nil, "pct" },
-  { "rec_dens", "Rec Density", 29, 29, 0, 100, 100, nil, "n" },
-  { "auto_thr", "Auto Seuil", 11, 11, 0.01, 0.8, 0.15, "log", "f2" },
+  { "out_vol", "Volume", 22, 22, 0, 2, 1, nil, "pct", nil, "play" },
+  { "feedback", "Feedback", 19, 19, 0, 2, 1, nil, "pct", nil, "play" },
+  { "mix", "Mix", 5, 5, 0, 1, 1, nil, "pct", nil, "play" },
+  { "stereo", "Stereo", 21, 21, 0, 1, 0, nil, "pct", nil, "play" },
+  { "degrad", "Degradation", 20, 20, 0, 1, 1, nil, "pct", nil, "play" },
+  { "auto_thr", "Auto Seuil", 11, 11, 0.01, 0.8, 0.15, "log", "f2", nil, "play" },
+  { "speed", "Speed", 3, 3, 0.25, 4, 1, "log", "x", nil, "pitch" },
+  { "pitch", "Pitch", 4, 4, -24, 24, 0, nil, "st", nil, "pitch" },
+  { "scale", "Scaler", 70, "x3", 0, 9, 0, nil, "L:Free_Demi-ton_Ton_Penta_Majeure_Min harm_Min mel_Diminuee_Augmentee_Octave", nil, "pitch", 1 },
+  { "grain", "Grain", 6, 6, 20, 200, 80, nil, "ms", nil, "pitch" },
+  { "grain_fade", "Grain Fade", 13, 13, 5, 50, 25, nil, "n", nil, "pitch" },
+  { "rec_dens", "Rec Density", 29, 29, 0, 100, 100, nil, "n", nil, "pitch" },
+  { "dens_len", "Rec Dens Long.", 30, 30, 0, 6, 2, nil, "int", nil, "pitch", 1 },
+  { "in", "In", 0, 0, 0, 1, 0, nil, "pct", "in", "inout" },
+  { "out", "Out", 0, 0, 0, 1, 1, nil, "pct", "out", "inout" },
+  { "width", "Width", 0, 0, 0, 1, 1, nil, "pct", "width", "inout" },
+  { "io_frac", "Quantize In/Out", 59, 25, 0, 9, 0, nil, "L:Free_1/2_1/3_1/4_1/6_1/8_1/12_1/16_1/32_1/64", nil, "inout", 1 },
+  { "fade", "Fade", 7, 7, 0, 500, 10, nil, "ms", nil, "inout" },
+  { "br_mix", "BR Dry/Wet", 60, 194, 0, 1, 1, nil, "pct", nil, "inout" },
+  { "warp_grid", "Warp Grille", 65, 157, 0, 5, 3, nil, "L:1/4_1/8_1/12_1/16_1/24_1/32", nil, "inout", 1 },
+  { "warp_force", "Warp Force", 66, 158, 0, 100, 100, nil, "n", nil, "inout" },
+  { "sl_mix", "Slicer Dry/Wet", 61, 193, 0, 1, 1, nil, "pct", nil, "slicer" },
+  { "sl_steps", "Slicer Steps", 47, 167, 1, 32, 8, nil, "int", nil, "slicer", 1 },
+  { "sl_rate", "Slicer Rate", 15, 15, 0, 5, 3, nil, "int", nil, "slicer", 1 },
+  { "sl_grid", "Slicer Grid", 33, 33, 0, 9, 3, nil, "L:1/4_1/8_1/12_1/16_1/24_1/32_1/48_1/64_1/96_1/128", nil, "slicer", 1 },
+  { "sl_decay", "Slice Decay", 16, 16, 4, 2000, 150, "log", "ms", nil, "slicer" },
+  { "sl_attack", "Slice Attack", 55, 174, 0, 100, 0, nil, "int", nil, "slicer", 1 },
+  { "sl_max", "Max Slices", 48, 168, 0, 32, 16, nil, "int", nil, "slicer", 1 },
+  { "sl_pitch", "Slicer PSpread", 34, 34, 0, 100, 0, nil, "n", nil, "slicer" },
+  { "sl_detect", "Slicer Detect", 50, 165, 0.001, 0.8, 0.01, "log", "f3", nil, "slicer" },
+  { "cl_mix", "Cloud Dry/Wet", 36, 36, 0, 1, 1, nil, "pct", nil, "cloud" },
+  { "cl_dens", "Cloud Density", 26, 26, 0, 1, 0.5, nil, "pct", nil, "cloud" },
+  { "cl_size", "Cloud Size", 62, 190, 1, 1000, 80, "log", "ms", nil, "cloud" },
+  { "cl_pos", "Cloud Pos", 38, 38, 0, 100, 50, nil, "n", nil, "cloud" },
+  { "cl_spread", "Cloud Spread", 28, 28, 0, 1, 0.1, nil, "pct", nil, "cloud" },
+  { "cl_agit", "Cloud Agitation", 27, 27, 0, 1, 0, nil, "pct", nil, "cloud" },
+  { "cl_pitch", "Cloud PSpread", 35, 35, 0, 100, 0, nil, "n", nil, "cloud" },
+  { "cl_diff", "Cloud Diffuse", 64, 192, 0, 1, 0, nil, "pct", nil, "cloud" },
+  { "cl_lfo_s", "Cloud LFO forme", 39, 39, 0, 3, 0, nil, "L:Sine_Saw_InvSaw_Random", nil, "cloud", 1 },
+  { "cl_lfo_r", "Cloud LFO Rate", 40, 40, 0.1, 4, 1, nil, "f2", nil, "cloud" },
+  { "cl_lfo_d", "Cloud LFO Depth", 41, 41, 0, 100, 0, nil, "n", nil, "cloud" },
+  { "cl_smooth", "Cloud LFO Smooth", 68, "x0", 0, 1, 0, nil, "pct", nil, "cloud" },
 }
--- boutons : id, libelle, commande (+48), bit d'etat dans les drapeaux (bouton a etat : mode GATE possible)
+-- bouton : { id, libelle, cmd (+48), bit de DB.flags (ancien), arg, famille, etat ("pN"/"xN"/n = lu > 0.5 ; "s5" = etat == 5), tog (param a basculer) }
 DB.B = {
-  { "rec", "REC / DUB", 1 }, { "stop_play", "STOP / PLAY", 3 }, { "clear", "CLEAR", 2 }, { "clear_full", "CLEAR FULL", 11 },
-  { "undo", "UNDO", 14 }, { "redo", "REDO", 15 }, { "restart", "RESTART", 16 }, { "rerec", "RE-REC", 17 },
-  { "replace", "REPLACE", 9 }, { "multiply", "MULTIPLY", 13 }, { "full_loop", "FULL LOOP", 22 },
-  { "reverse", "REVERSE", 4, 1 }, { "pingpong", "PING-PONG", 5, 2 }, { "slicer", "SLICER", 6, 4 }, { "cloud", "CLOUD", 7, 8 },
-  { "beat_rep", "BEAT REPEAT", 33, 16 }, { "mute", "MUTE", 37, 32 }, { "auto", "AUTO REC", 19, 64 },
+  { "rec", "REC / DUB", 1, nil, nil, "play" }, { "stop_play", "STOP / PLAY", 3, nil, nil, "play" },
+  { "clear", "CLEAR", 2, nil, nil, "play" }, { "clear_full", "CLEAR FULL", 11, nil, nil, "play" },
+  { "undo", "UNDO", 14, nil, nil, "play" }, { "redo", "REDO", 15, nil, nil, "play" },
+  { "restart", "RESTART", 16, nil, nil, "play" }, { "rerec", "RE-REC", 17, nil, nil, "play" },
+  { "replace", "REPLACE", 9, nil, nil, "play" }, { "auto_rep", "AUTO-REPLACE", 10, nil, nil, "play", "s5" },
+  { "multiply", "MULTIPLY", 13, nil, nil, "play" }, { "one_shot", "ONE-SHOT", 18, nil, nil, "play" },
+  { "reset", "RESET", 24, nil, nil, "play" },
+  { "reverse", "REVERSE", 4, 1, nil, "play" }, { "pingpong", "PING-PONG", 5, 2, nil, "play" },
+  { "mute", "MUTE", 37, 32, nil, "play" }, { "auto", "AUTO REC", 19, 64, nil, "play" },
+  { "dub_ad", "DUB A / D", 39, nil, nil, "play", "159" },
+  { "link", "LINK P/S", 8, nil, nil, "pitch", "p6" },
+  { "speed_m", "SPEED -1 OCT", 20, nil, -12, "pitch" }, { "speed_p", "SPEED +1 OCT", 20, nil, 12, "pitch" },
+  { "pitch_m12", "PITCH -12", 21, nil, -12, "pitch" }, { "pitch_p12", "PITCH +12", 21, nil, 12, "pitch" },
+  { "pitch_m1", "PITCH -1", 21, nil, -1, "pitch" }, { "pitch_p1", "PITCH +1", 21, nil, 1, "pitch" },
+  { "full_loop", "FULL LOOP", 22, nil, nil, "inout" }, { "quant", "QUANTISE IN/OUT", 23, nil, nil, "inout" },
+  { "beat_rep", "BEAT REPEAT", 33, 16, nil, "inout" }, { "warp", "WARP", 38, nil, nil, "inout", "156" },
+  { "slicer", "SLICER", 6, 4, nil, "slicer" }, { "sl_link", "SLICER LINK", nil, nil, nil, "slicer", "177", 58 },
+  { "sl_src", "SLICER TRANS / GRID", nil, nil, nil, "slicer", "32", 32 },
+  { "cloud", "CLOUD", 7, 8, nil, "cloud" }, { "cl_freeze", "CLOUD FREEZE", nil, nil, nil, "cloud", "191", 63 },
+  { "cl_posmode", "CLOUD POS LINK", nil, nil, nil, "cloud", "37", 37 },
 }
 DB.KI, DB.BI = {}, {}
 for _, k in ipairs(DB.K) do DB.KI[k[1]] = k end
@@ -408,7 +445,25 @@ function DB.kval(i, k)
     if k[10] == "in" then return clamp(s / len, 0, 1) elseif k[10] == "out" then return clamp((s + w) / len, 0, 1) end
     return clamp(w / len, 0, 1)
   end
-  return reaper.gmem_read(b + k[4]) or 0
+  return DB.rd(i, k[4])
+end
+-- lecture : nombre = bloc du looper + n ; "xN" = zone 112000 ; "pN" = zone des 60 parametres (110000)
+function DB.rd(i, off)
+  local b, part = lv_base(i - 1)
+  if type(off) == "number" then return reaper.gmem_read(b + off) or 0 end
+  local z, n = tostring(off):match("^(%a?)(%d+)$"); n = tonumber(n) or 0
+  local slot = (i - 1) * 3 + (part or 1) - 1
+  if z == "x" then return reaper.gmem_read(112000 + slot * 20 + n) or 0 end
+  if z == "p" then return reaper.gmem_read(110000 + slot * 60 + n) or 0 end
+  return reaper.gmem_read(b + n) or 0
+end
+-- etat d'un bouton (nil = pas d'etat)
+function DB.bon(i, b)
+  if b[4] then return (DB.flags(i) & b[4]) ~= 0 end
+  if not b[7] then return nil end
+  local st = b[7]:match("^s(%d+)$")
+  if st then return math.floor((reaper.gmem_read(DB.gb(i) + 2) or 0) + 0.5) == tonumber(st) end
+  return DB.rd(i, b[7]) > 0.5
 end
 -- une commande de la page : V,cible,id,valeur | B,cible,id,1|0,mode (n|g) | M (enregistrer le modele)
 function DB.run(c)
@@ -417,6 +472,7 @@ function DB.run(c)
     local k, x = DB.KI[id], tonumber(v)
     if not k or not x then return end
     x = clamp(x, math.min(k[5], k[6]), math.max(k[5], k[6]))
+    if k[12] then x = math.floor(x + 0.5) end
     for _, i in ipairs(DB.targets(sc)) do
       if k[10] then DB.io(i, k[10], x) else DB.param(i, k[3], x) end
     end
@@ -424,13 +480,18 @@ function DB.run(c)
     local b, down = DB.BI[id], v == "1"
     if not b then return end
     for _, i in ipairs(DB.targets(sc)) do
-      if md == "g" and b[4] then                     -- GATE : allume a l'appui, eteint au relachement (si l'etat differe)
-        local on = (DB.flags(i) & b[4]) ~= 0
-        if on ~= down then
-          if b[1] == "mute" then DB.cmd(i, 37, down and 1 or 2) else DB.cmd(i, b[3]) end
-        end
+      local on = DB.bon(i, b)
+      local function act(want)                         -- want = etat voulu (gate) ou nil (bascule / action)
+        if b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
+        elseif b[1] == "mute" then DB.cmd(i, 37, want == nil and 0 or (want and 1 or 2))
+        elseif b[1] == "warp" and want ~= nil then DB.cmd(i, 38, want and 1 or 2)
+        elseif b[1] == "dub_ad" and want ~= nil then DB.cmd(i, 39, want and 1 or 2)
+        else DB.cmd(i, b[3], b[5]) end
+      end
+      if md == "g" and on ~= nil then                  -- GATE : allume a l'appui, eteint au relachement (si l'etat differe)
+        if on ~= down then act(down) end
       elseif down then
-        DB.cmd(i, b[3], b[1] == "mute" and 0 or nil)
+        act(nil)
       end
     end
   elseif op == "C" then                              -- 30 nov. onglet Slicer : COPIER le preset Slicer courant du looper n
@@ -517,9 +578,9 @@ end
 function DB.cat()
   local p = {}
   for _, k in ipairs(DB.K) do
-    p[#p + 1] = table.concat({ "K", k[1], k[2], k[5], k[6], k[7], k[8] or "lin", k[9] }, ",")
+    p[#p + 1] = table.concat({ "K", k[1], k[2], k[5], k[6], k[7], k[8] or "lin", k[9], k[11] or "", k[12] or "" }, ",")
   end
-  for _, b in ipairs(DB.B) do p[#p + 1] = table.concat({ "B", b[1], b[2], b[4] and 1 or 0 }, ",") end
+  for _, b in ipairs(DB.B) do p[#p + 1] = table.concat({ "B", b[1], b[2], (b[4] or b[7]) and 1 or 0, b[6] or "" }, ",") end
   return table.concat(p, "|")
 end
 function DB.tick(t)
@@ -540,6 +601,9 @@ function DB.tick(t)
     local b = DB.gb(i)
     local r = { i, DB.alive(i) and 1 or 0, math.floor((reaper.gmem_read(b + 2) or 0) + 0.5), DB.flags(i), DB.group_of(i) }
     for _, k in ipairs(DB.K) do r[#r + 1] = string.format("%.4g", DB.kval(i, k)) end
+    local bm, bit = 0, 1                                 -- 30 nov. : etat des boutons (ordre de DB.B), en dernier
+    for _, b in ipairs(DB.B) do if DB.bon(i, b) then bm = bm + bit end; bit = bit * 2 end
+    r[#r + 1] = string.format("%d", bm)
     p[#p + 1] = table.concat(r, ",")
   end
   reaper.SetExtState(SECTION, "db_vals", table.concat(p, ";"), false)

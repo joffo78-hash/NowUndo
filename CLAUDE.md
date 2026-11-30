@@ -343,6 +343,14 @@ Idées proposées pas faites : recherche texte + tags perso dans les rushes ; re
 - **30 nov. 12h05 (retour : « quand je clique sur un objet en édition il m'ouvre direct une fenêtre »)** : en Édition, **toucher = sélectionner** l'objet
   (remplace la sélection ; Ctrl / Maj ou mode Sélection multiple = ajouter / retirer), **double appui ou bouton Réglages** = fenêtre des réglages, toucher une
   case vide = plus rien de sélectionné. Un nouvel objet ouvre toujours ses réglages.
+- **30 nov. 12h20 (« il manque pas mal de paramètres, notamment le link pitch / speed »)** : catalogue du pont élargi (`DB.K` 42 réglages, `DB.B` 36 boutons,
+  repris de `CU_KNOBS` / `CU_BTNS` du Twister, mêmes ids / params / lectures) : Scaler, Rec Dens Long., Quantize In/Out, Warp grille / force, tous les réglages
+  Slicer / Cloud (LFO forme / rate / depth / smooth…) ; boutons LINK P/S, AUTO-REPLACE, ONE-SHOT, RESET, DUB A/D, SPEED ±1 oct, PITCH ±12 / ±1, QUANTISE, WARP,
+  SLICER LINK, SLICER TRANS/GRID, CLOUD FREEZE, CLOUD POS LINK. Knob : 11e champ famille, 12e pas (1 = entier, arrondi) ; lecture `n` = bloc, `"xN"` = 112000,
+  `"pN"` = 110000 (`DB.rd`). Bouton : 5e arg, 6e famille, 7e état (`"pN"`, `"xN"`, n, `"s5"` = état du looper), 8e param à basculer ; état de chaque bouton
+  publié en **dernier champ de chaque ligne de `db_vals`** (masque dans l'ordre de `DB.B`, `DB.bon`) ; gate possible pour tout bouton à état. Catalogue :
+  `K,…,famille,pas` / `B,id,libellé,gate,famille`. Page : couleur = famille, formats `int` / `f3` / `L:nom_nom…` (listes), fonctions rangées par famille dans les
+  réglages d'un objet.
 - **Découpage** : v1 = onglet + grille 8 × 8 + knobs (Pitch, Speed, Feedback, Out vol, In, Out) avec portée par case + sauvegarde projet + modèle.
   v2 = pads et import de rushes. Test d'abord avec faux REAPER + Playwright (`tools/*.js`, `reaper_main.js`), puis essai dans REAPER.
 
