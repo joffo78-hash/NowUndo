@@ -59,6 +59,8 @@ st = m.M[int(m.v_mx_base)]
 print('notes : ', [(round(m.M[int(m.v_mx_base) + k * 4] / SR, 3), round(m.M[int(m.v_mx_base) + k * 4 + 1] / SR, 3), int(m.M[int(m.v_mx_base) + k * 4 + 2]) & 127) for k in range(int(m.M[int(m.v_mx_n)]))])
 OUT.clear(); t0 = now(); secs(2 * L + 0.05)
 o = ons(t0, t0 + 2 * L)
+nb = 150000
+chk(int(GM[nb + 1]) == 2 and int(GM[nb + 8 + 2]) == 60 and int(GM[nb + 12 + 2]) == 64 and abs(GM[nb + 2] - m.v_length) < 1, 'piano roll : 2 notes publiees (60, 64) + longueur')
 print('rejeu (2 tours) :', o)
 p60 = [t for t, d in o if d == 60]; p64 = [t for t, d in o if d == 64]
 chk(len(p60) == 2 and len(p64) == 2, '2 tours : C et E rejouees 2 fois')

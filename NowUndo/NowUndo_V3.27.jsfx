@@ -291,6 +291,7 @@ mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx
 mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000]; mx_live = 0; mx_pmm = 0; mx_sw = 0;
 // 30 nov. (soir) : BOUNCE des instruments (voir bo_*) : 3 tampons d'un cycle (stereo) a partir de 92 000 000 (libre : l'historique
 // s'arrete vers 88 M, le Cloud commence a 120 M).
+nr_t = 0;   // 30 nov. : publication des notes (piano roll de 8Waves)
 bo_mem = 92000000; bo_cap = single_buf_len; bo_n = bo_mem - 32; bo_dt = bo_n + 4; bo_sq = bo_dt + 4; memset(bo_n, 0, 12);
 bo_on = 0; bo_req = 0; bo_frz = 0; bo_L = 0; bo_c = 0; bo_cur = 0; bo_seq = 0; bo_dty = 0; bo_done = 0; bo_i4 = 0; bo_i5 = 0; bo_cp = 0;   // pas de rejeu des notes d'avant le chargement
 sq_auto = 0; sq_mask = sq_sz - 1; sq_r = sq_l + sq_sz; sq_q = sq_r + sq_sz; memset(sq_l, 0, sq_sz * 2); sq_n = 0; sq_on = 0; sq_hit = 0; sq_ok = 0; sq_qh = 0; sq_qt = 0; sq_k = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
@@ -2768,6 +2769,24 @@ xarm != 0 ? x_select_mode();
 ld_active ? ld_step();
 dr_mode ? dr_step();   // V3.25 : drop de groupe
 bo_step();   // 30 nov. : bounce des instruments (entree MIDI -> AUDIO)
+// 30 nov. : PIANO ROLL de 8Waves : notes de la couche jouee publiees en gmem 150000 + looper*3000 (~23 fois / s) :
+// +0 compteur, +1 nombre de notes (600 max), +2 longueur de la boucle, +8.. notes (debut, longueur, note 0..127, velocite),
+// +2410 + note = 1 si cette note sonne en ce moment (rejouee par le looper).
+nr_t += 1;
+nr_t >= 16 ? (
+  nr_t = 0; nr_b = 150000 + inst_idx * 3000; nr_ci = mx_ci(); nr_s = mx_sl0(nr_ci); nr_k = 0; nr_w = 0;
+  loop(min(mx_maxn, mx_n[nr_ci]),
+    nr_e = nr_s + nr_k * 4;
+    (nr_e[3] > 0 && nr_w < 600) ? (
+      nr_o = nr_b + 8 + nr_w * 4; gmem[nr_o] = nr_e[0]; gmem[nr_o + 1] = nr_e[1]; gmem[nr_o + 2] = nr_e[2] & 127; gmem[nr_o + 3] = nr_e[3] & 127;
+      nr_w += 1;
+    );
+    nr_k += 1;
+  );
+  gmem[nr_b + 1] = nr_w; gmem[nr_b + 2] = length; gmem[nr_b] += 1;
+  nr_k = 0; loop(128, gmem[nr_b + 2410 + nr_k] = 0; nr_k += 1; );
+  nr_k = 0; loop(mx_sc, nr_e = mx_sl[nr_k]; mx_son[nr_e] > 0 ? ( gmem[nr_b + 2410 + (nr_e & 127)] = 1; ); nr_k += 1; );
+);
 rx_poll();             // V3.25 : un autre looper lance un nouveau REC -> on termine le notre
 mclk_trk ? (
   mclk_len = gmem[blk_ms + 2]; mclk_m = gmem[blk_ms + 3];

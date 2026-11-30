@@ -25,7 +25,7 @@ local function read(base, off) return reaper.gmem_read(base + off) or 0 end
 -- noir et blanc direct. En gris, le dessin est aussi un peu assombri, mais les textes et la tete de lecture gardent une
 -- luminosite minimale (lisibles). Restent en couleur : VU d'entree (independant du volume de sortie) et cadre de groupe.
 -- VU-metres verticaux : entree (+172) avant la forme d'onde, sortie (+173) apres.
-local VIS = {s = 1, R = {}}
+local VIS = {s = 1, R = {}, NR = {}}   -- NR (30 nov.) : notes MIDI de chaque looper (piano roll)
 function VIS.sat(out_vol, muted)
   if muted then return 0 end
   local db = 20 * math.log(math.max(0.000001, out_vol), 10)
@@ -177,6 +177,21 @@ end
 -- (6164+(k-1)*8+(a-1)) ; cadre jaune = entree selectionnee (6062). Souris : clic sur le nom = selectionner l'entree (source FX),
 -- clic sur OUVERT / MUTE = bascule, clic sur un FX = on / off, clic sur un send = ouvrir / fermer, glisser = niveau.
 VIS.IN = { n = 8, first = 2, cards = {}, names = {}, nt = -10 }
+function VIS.notes(i)
+  local nb = 150000 + i * 3000
+  local nc = VIS.NR[i]
+  local cnt = read(nb, 0)
+  if nc and nc.c == cnt then return nc end
+  nc = { c = cnt, n = math.max(0, math.min(600, math.floor(read(nb, 1) + .5))), L = read(nb, 2), lo = 127, hi = 0, s = {}, d = {}, k = {} }
+  for j = 0, nc.n - 1 do
+    local o = 8 + j * 4
+    nc.s[j], nc.d[j] = read(nb, o), read(nb, o + 1)
+    local k = math.floor(read(nb, o + 2) + .5); nc.k[j] = k
+    if k < nc.lo then nc.lo = k end; if k > nc.hi then nc.hi = k end
+  end
+  VIS.NR[i] = nc
+  return nc
+end
 function VIS.in_names(now_t)
   local I = VIS.IN
   if now_t - I.nt < 1 then return I.names end
@@ -215,7 +230,9 @@ function VIS.inputs(x, y, w, h, now_t)
       local fxm = math.floor(read(DASH_BASE, 40 + k) + .5)
       local dst = {}
       for L = 1, 8 do if (math.floor(read(DASH_BASE, 10 + L) + .5) >> (k - 1)) & 1 == 1 then dst[#dst + 1] = "L" .. L end end
-      rect(cx, cy, cw, chh, mute and .07 or .08, mute and .08 or .13, mute and .13 or .09, 1, 1)
+      local midi = read(129900 + k, 0) > .5                          -- 30 nov. : entree en mode MIDI = carte bleue
+      if midi then rect(cx, cy, cw, chh, .05, .10, .22, 1, 1); rect(cx, cy, cw, chh, .25, .55, 1, 1, 0)
+      else rect(cx, cy, cw, chh, mute and .07 or .08, mute and .08 or .13, mute and .13 or .09, 1, 1) end
       if k == selk then rect(cx - 1, cy - 1, cw + 2, chh + 2, .98, .83, .22, 1, 0); rect(cx - 2, cy - 2, cw + 4, chh + 4, .98, .83, .22, .5, 0) end
       -- VU de la piste d'entree (pic, avant le mute vers le parent)
       local pk = 0
@@ -225,7 +242,8 @@ function VIS.inputs(x, y, w, h, now_t)
       local line1 = cy + 2
       -- pastille « INk » verte, puis nom
       setfont(fs, true); local lb = "IN" .. k; local lw = gfx.measurestr(lb) + 8
-      rect(cx + 10, line1, lw, fs + 4, .16, .55, .26, 1, 1); text(cx + 14, line1 + 2, lb, fs, .92, 1, .92, true)
+      if midi then rect(cx + 10, line1, lw, fs + 4, .20, .45, .95, 1, 1) else rect(cx + 10, line1, lw, fs + 4, .16, .55, .26, 1, 1) end
+      text(cx + 14, line1 + 2, lb, fs, .92, 1, .92, true)
       -- OUVERT / MUTE a droite
       setfont(fs - 1, true)
       local ms = mute and "MUTE" or "OUVERT"; local mw = gfx.measurestr(ms) + 10
@@ -234,10 +252,9 @@ function VIS.inputs(x, y, w, h, now_t)
       text(mx0 + 5, line1 + 3, ms, fs - 1, 1, 1, 1, true)
       I.cards[#I.cards + 1] = { k = k, kind = "inmute", x = mx0, y = line1, w = mw, h = fs + 4 }
       -- 30 nov. (soir) : mode AUDIO / MIDI de l'entree (ce qui entre dans les loopers) ; clic = bascule
-      local midi = read(129900 + k, 0) > .5
       local ml = midi and "MIDI" or "AUDIO"; local mlw = gfx.measurestr(ml) + 10
       mx0 = mx0 - mlw - 4
-      if midi then rect(mx0, line1, mlw, fs + 4, .95, .55, .15, 1, 1) else rect(mx0, line1, mlw, fs + 4, .10, .22, .14, 1, 1); rect(mx0, line1, mlw, fs + 4, .30, .55, .36, 1, 0) end
+      if midi then rect(mx0, line1, mlw, fs + 4, .30, .62, 1, 1, 1) else rect(mx0, line1, mlw, fs + 4, .10, .22, .14, 1, 1); rect(mx0, line1, mlw, fs + 4, .30, .55, .36, 1, 0) end
       text(mx0 + 5, line1 + 3, ml, fs - 1, midi and .10 or .80, midi and .06 or .92, midi and .02 or .82, true)
       I.cards[#I.cards + 1] = { k = k, kind = "inmode", x = mx0, y = line1, w = mlw, h = fs + 4 }
       -- nom de la piste (coupe a la place restante)
@@ -418,6 +435,32 @@ local function draw_row(i, x, y, w, h, now_t, s)
     end
   end
 
+  -- 30 nov. : PIANO ROLL : notes MIDI de la couche jouee (publiees par le looper en 150000 + looper*3000), en bleu par-dessus la
+  -- forme d'onde ; hauteur = note (plage de la boucle, 1 octave mini) ; une note qui sonne (rejouee) s'allume en blanc
+  local nc = VIS.notes(i)
+  if nc.n > 0 and length > 0 and math.abs(nc.L - length) < 2 then
+    local lo, hi = nc.lo, nc.hi
+    if hi - lo < 11 then local c = math.floor((lo + hi) / 2); lo, hi = c - 6, c + 5 end
+    lo, hi = lo - 1, hi + 1
+    local rh = wh / (hi - lo + 1)
+    local bh = math.max(3, math.min(rh - 1, 10))
+    local nb = 150000 + i * 3000
+    local function bar(a, b, yy, on)
+      local x0 = wx + math.max(0, math.min(1, a / length)) * ww; local x1 = wx + math.max(0, math.min(1, b / length)) * ww
+      local bw = math.max(2, x1 - x0)
+      gfx.set(0, 0, 0, .65); gfx.rect(x0 - 1, yy - 1, bw + 2, bh + 2, 1)   -- contour sombre : lisible sur la forme d'onde
+      if on then setc_hi(1, 1, 1, 1) else setc(.35, .68, 1, 1) end
+      gfx.rect(x0, yy, bw, bh, 1)
+    end
+    for j = 0, nc.n - 1 do
+      local k = nc.k[j]
+      local yy = wy + wh - (k - lo + 1) * rh + (rh - bh) / 2
+      local on = read(nb, 2410 + k) > .5
+      local a, b = nc.s[j], nc.s[j] + nc.d[j]
+      if b <= length then bar(a, b, yy, on) else bar(a, length, yy, on); bar(0, b - length, yy, on) end
+    end
+  end
+
   -- parties exclues de In / Out : grisees (voile par-dessus la forme d'onde)
   if length > 0 and lw > 0 then
     local gx0 = wx + math.max(0, math.min(1, ls / length)) * ww
@@ -481,6 +524,7 @@ local function draw_row(i, x, y, w, h, now_t, s)
   if read(gb, 17) > .5 then parts[#parts + 1] = {"REVERSE", .82, .78, .95} end
   if slicer_on then parts[#parts + 1] = {"SLICE", .98, .83, .22} end
   if cloud_on then parts[#parts + 1] = {"CLOUD", .45, .75, 1} end
+  if nc.n > 0 then parts[#parts + 1] = {"MIDI " .. nc.n, .45, .72, 1} end
   local spd, pch = read(gb, 3), read(gb, 4)                       -- vitesse / pitch publies par le looper (+3 / +4)
   if spd > 0 and math.abs(spd - 1) > .005 then parts[#parts + 1] = {string.format("SP x%.2f", spd), .95, .55, .82} end
   if math.abs(pch) > .05 then parts[#parts + 1] = {string.format("PS %+.1f", pch), .95, .55, .82} end

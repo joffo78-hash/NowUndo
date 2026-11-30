@@ -1289,6 +1289,13 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - **Retour de l'utilisateur** : « impossible de faire la correlation entre ce que je joue, ce que j'entends, ce que j'enregistre ». Propose (pas fait) :
   dans 8Waves, symbole clavier sur l'entree jouee, « notes → L1 » / « audio → L1 », voyant de notes, sources du looper avec leur type (♪ / ∿),
   « joue le PG-8X (IN1) », « REC : audio IN2 + notes IN1 », temoin du bandeau JSFX recopie ; + procedure de test pas a pas.
+- **PIANO ROLL dans 8Waves (30 nov. 23h, non teste dans REAPER)** : le looper publie les notes de la couche jouee en gmem **150000 + looper*3000**
+  (~23 Hz : +0 compteur, +1 nombre (600 max), +2 longueur, +8.. notes = debut / longueur / note / velocite, +2410+note = 1 si elle sonne).
+  8Waves (`VIS.notes`, cache sur le compteur) dessine des barres **bleues** par-dessus la forme d'onde (hauteur = note, plage de la boucle, 1 octave mini,
+  contour sombre, raccord de boucle coupe en 2), **blanches quand elles sonnent** ; etiquette « MIDI n ». **Entree en mode MIDI = bleu** (demande) : carte de
+  8Waves bleue + pastilles IN / MIDI bleues ; Launchpad : rangee du haut (mode entrees) et rangee de la page 2 en **bleu ciel 0x1EC8FF** (le « in mute » reste
+  bleu fonce 0x2D5BFF). Tests `tools/t8waves_piano.lua` (+ `/tmp/w8/piano.svg`), `tools/tmidi.py` (20).
+- **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
 ## Idées en suspens (proposées, pas faites)
 

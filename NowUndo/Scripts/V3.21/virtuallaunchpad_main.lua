@@ -5013,6 +5013,7 @@ function VL.build_frame()
     for k = 1, NIN do
       local g = S.in_group_of[k] or 0
       local base = (g > 0) and GROUP_COL[g] or 0x99FF66   -- entree sans groupe : vert (loopers : jaune)
+      if VL.in_is_midi(k) then base = 0x1EC8FF end                     -- 30 nov. : entree en mode MIDI = bleu ciel
       if VL.input_parent_cut and VL.input_parent_cut(k) then base = 0x2D5BFF end   -- in mute : bleu, comme la page 2
       local sel = VL.sel_in() == k and not S.kb_off      -- 30 nov. : re-tap = plus d'entree jouee par le clavier (pad eteint)
       if hg then put(0, k, base, (g == hg) and "on" or "idle")
@@ -5058,7 +5059,7 @@ function VL.build_frame()
             -- entree sortie du parent : toute la rangee en bleu ; routes ouvertes = clignotent, fermees = bleu attenue
             put(row, col, 0x2D5BFF, S.routing.in_l[row][col] and "armed" or "idle")
           else
-            put(row, col, cell_led(S.routing.in_l[row][col], fb["in_l:" .. row .. ":" .. col], base))
+            put(row, col, cell_led(S.routing.in_l[row][col], fb["in_l:" .. row .. ":" .. col], VL.in_is_midi(row) and 0x1EC8FF or base))   -- 30 nov. : entree MIDI = bleu ciel
           end
         else put(row, col, base, "off") end
       elseif page == 3 then
