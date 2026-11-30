@@ -2207,6 +2207,7 @@ ED.VALS = {
   scale = { "free", "demi", "ton", "penta", "maj", "mharm", "mmel", "dim", "aug", "oct" },
   sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" },
   ["to"] = { "g1", "g2", "g3", "g4", "g0" },
+  qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
   aux4 = { "1", "0.5", "-6db", "-12db", "off" }, from = { "aux1", "aux2", "aux3", "aux4" },
   ["go"] = { "lp 1", "lp 2", "lp 3", "4a", "4b", "4c", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t7b", "t7c", "t7d", "t8", "t9" },
@@ -2242,6 +2243,15 @@ function ED.suggest()
   local out = {}
   local pk = prevw and (ALIAS[prevw] or prevw)
   local vals = pk and (ED.VALS[pk] or (ED.ONOFF[pk] and { "off" }))
+  local qa = before:sub(1, #before - #pre):match("qnotes([%w/%%%s]*)%s$")     -- 1er dec. : qnotes 1/16 80% fins (ce qui manque encore)
+  if qa then
+    vals = {}
+    local hg, hs, hf = qa:find("1/%d"), qa:find("%d%%"), qa:find("fin")
+    for _, v in ipairs(ED.VALS.qnotes) do
+      local isg, iss = v:find("^1/") ~= nil, v:find("%%$") ~= nil
+      if (isg and not hg) or (iss and not hs) or (v == "fins" and not hf) then vals[#vals + 1] = v end
+    end
+  end
   if vals and not before:sub(1, #before - #pre):match(",%s*$") then
     for _, v in ipairs(vals) do if v:sub(1, #pre) == pre and v ~= pre then out[#out + 1] = v end end
   elseif #pre >= 1 and pre:match("^%a") and not split_key(pre:lower()) then   -- mot deja complet : rien a proposer
@@ -2256,7 +2266,7 @@ function ED.accept(i)
   local w = ED.sug[i or ED.si]
   if not w then return false end
   local k = ALIAS[w] or w
-  local tail = (VALKEYS[k] or k == "part") and " " or ""
+  local tail = (VALKEYS[k] or k == "part" or k == "qnotes") and " " or ""
   ED.text = ED.text:sub(1, ED.cur - #ED.pre) .. w .. tail .. ED.text:sub(ED.cur + 1)
   ED.cur = ED.cur - #ED.pre + #w + #tail
   ED.si = 1

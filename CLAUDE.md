@@ -1306,7 +1306,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - **1er dec. 0h10 : QUANTIZE DES NOTES** (non teste dans REAPER) : commande **47** (`mx_quant`, fait seulement a l'arret ou en lecture : pendant un REC /
   overdub = en attente `qn_pend`) ; arg 0 = 1/16, 100 %, debuts ; sinon `1 + grille*1000 + fins*200 + force` (grille 0..5 = 1/4 1/8 1/8T 1/16 1/16T 1/32,
   pas = `loop_beat_len()` / 1 2 3 4 6 8, depuis le debut du buffer) ; nouvelle couche d'historique (`push_new_history_state`) : **Undo = notes d'avant**.
-  Rush **`qnotes [1/16] [80%] [fins]`** (`H.qnotes`, valeurs multiples lues apres le mot) ; **8Waves** : clic droit sur une ligne > sous-menus « Quantiser les
+  Rush **`qnotes [1/16] [80%] [fins]`** (`H.qnotes`, valeurs multiples lues apres le mot ; assistant : `ED.VALS.qnotes`, propose ce qui manque encore) ; **8Waves** : clic droit sur une ligne > sous-menus « Quantiser les
   notes MIDI » 100 % / 50 % (items 5..16). Tests `tools/tqnotes.py` (10), `tools/tqn_rush.lua`. Suite prevue : **edition dans le piano roll de REAPER en direct**
   (item MIDI au tempo de la boucle, ignore le tempo du projet, piste « Dripsody edition », changements renvoyes au looper en continu, nouvelle couche a l'ouverture).
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
