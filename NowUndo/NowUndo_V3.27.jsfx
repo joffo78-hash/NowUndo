@@ -75,6 +75,7 @@ slider71:cal_sv_ms=0<0,500,0.01>-Calibration partagee : latence mesuree (ms, 0 =
 slider72:cal_sv_d=0<0,4000000000,1>-Calibration partagee : date
 slider73:pitch_scale=0<0,9,1{Free,Demi-ton,Par ton,Pentatonique,Majeure,Mineure harmonique,Mineure melodique,Diminuee,Augmentee,Octave}>-Scaler : gamme du Pitch / clavier / Pitch Spread
 slider74:slc_dens=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density = fragments enregistres)
+slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (notes de l'instrument via NU_MidiTap, rejouees dans l'instrument)
 
 @init
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
@@ -280,6 +281,14 @@ lp_mute = 0; mute_g = 1; co_rec = 0; co_p = 0; slw_last = -1; sl_rec = 0; sw_on 
 // 30 nov. : QUANTIZE REPLACE en Slicer (facon Echoplex) : un fragment = UNE slice entiere, calee sur la slice (voir sq_step).
 // Entree gardee dans son propre anneau (sq_l / sq_r, ~5 s a 48 kHz) ; file de 16 fragments a ecrire (sq_q, 8 valeurs chacun).
 sq_l = 127400000; sq_sz = 262144;
+// 30 nov. : MIDI DANS LE LOOPER (voir mx_*). Memoire 127 300 000 .. 127 399 999 (entre le Freeze et le Quantize Replace).
+// 10 couches de notes (parts 1-3 = couche 0 de chaque part, puis couches d'historique 1..7), 1200 notes par couche.
+mx_base = 127300000; mx_sz = 4800; mx_maxn = 1200;
+mx_n = mx_base + 48000; mx_son = mx_n + 16; mx_srem = mx_son + 2048; mx_ost = mx_srem + 2048; mx_otr = mx_ost + 2048;
+mx_ovl = mx_otr + 2048; mx_prel = mx_ovl + 2048; mx_sl = mx_prel + 2048; mx_ol = mx_sl + 64; mx_q = mx_ol + 64;
+memset(mx_n, 0, 16); memset(mx_son, 0, 2048); memset(mx_ost, 0, 2048); memset(mx_prel, 0, 2048);
+mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx_lp = 0; mx_dpos = 1; mx_ped = 0; mx_s = 0; mx_bt = 0;
+mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_rd = gmem[130000];   // pas de rejeu des notes d'avant le chargement
 sq_auto = 0; sq_mask = sq_sz - 1; sq_r = sq_l + sq_sz; sq_q = sq_r + sq_sz; memset(sq_l, 0, sq_sz * 2); sq_n = 0; sq_on = 0; sq_hit = 0; sq_ok = 0; sq_qh = 0; sq_qt = 0; sq_k = 0;   // V3.25 : mute du looper (la boucle tourne, sans son)
 DR_BASE = 300; dr_mode = 0; dr_tok = 0; dr_j = 0; dr_t0 = 0; dr_t1 = 0; dr_cnt = 0; dr_blk = 0; dr_L = 0; rx_seen = gmem[398];
 det_cap = 32; LD_BASE = 1000000; LD_MAXN = 3500000; ld_active = 0; ld_i = 0; ld_n = 0; ld_ref = 0; ld_qid = 0; ld_part = 1; rec_force_free = 0; x_free = 0; xarm = 0; x_part = 1; x_ph_prev = -1; x_event = 0; x_mode = 0; x_ms = 0; x_per = 0; an_keep = 0; ana_mode = 0; sel_n = 0; cand_n = 0; an_N = 0; an_nr = 0; an_ne = 0; an_done = 0; an_dmin = 1; an_ns = 0;
@@ -562,10 +571,180 @@ function start_analysis_ex(keep) local(j) (
   );
 );
 function start_analysis() ( start_analysis_ex(0); );
-function switch_history_slot(idx) (
+// ---- 30 nov. : MIDI DANS LE LOOPER ----
+// Les notes de l'instrument arrivent par le "tap" (NU_MidiTap.jsfx sur la piste de l'instrument, apres l'arpegiateur :
+// gmem 130000 = compteur, puis 512 evenements x 5 = heure du bloc du tap, offset, status, d1, d2). Elles sont rangees a leur
+// POSITION dans le buffer, comme l'audio : une couche de notes par couche d'historique (undo / redo / parts suivent).
+// La tete de lecture les rejoue en passant dessus (speed, In / Out, Beat Repeat, Slicer : la tete les porte) et les envoie
+// au tap (gmem 132000 + looper*1300 : compteur, puis 256 x 5), qui les joue dans l'instrument UN BLOC plus tard ; la lecture
+// vise donc un bloc en avance (hors Slicer / ping-pong). Note = debut, longueur (samples du buffer), cle (canal*128 + note),
+// velocite (0 = effacee par un Replace). Pedale de sustain : repliee dans la longueur des notes a l'enregistrement.
+function mx_ci() ( active_history_idx == 0 ? active_part - 1 : 2 + active_history_idx; );
+function mx_sl0(ci) ( mx_base + ci * mx_sz; );
+function mx_copy(a, b) ( a != b ? ( memcpy(mx_sl0(b), mx_sl0(a), mx_n[a] * 4); mx_n[b] = mx_n[a]; ); mx_pci = -1; );
+function mx_lb(b, n, x) local(lo, hi, md) (
+  lo = 0; hi = n;
+  while (lo < hi) ( md = (lo + hi) >> 1; b[md * 4] < x ? ( lo = md + 1; ) : ( hi = md; ); );
+  lo;
+);
+function mx_emit(st, d1, d2) local(b, c, e) (
+  b = 132000 + inst_idx * 1300; c = gmem[b]; e = b + 1 + (c & 255) * 5;
+  gmem[e] = mx_bt; gmem[e + 1] = mx_s; gmem[e + 2] = st; gmem[e + 3] = d1; gmem[e + 4] = d2; gmem[b] = c + 1;
+);
+function mx_off_all() local(i, ky) (
+  i = 0; loop(mx_sc, ky = mx_sl[i]; mx_son[ky] > 0 ? mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; i += 1; );
+  mx_sc = 0;
+);
+function mx_trig(b, k) local(ky, nt, ok) (
+  ky = b[k * 4 + 2]; nt = (ky & 127) + mx_tr;
+  (b[k * 4 + 3] > 0 && nt >= 0 && nt <= 127) ? (
+    mx_son[ky] > 0 ? ( mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; ok = 1; ) : (
+      ok = mx_sc < 64; ok ? ( mx_sl[mx_sc] = ky; mx_sc += 1; );
+    );
+    ok ? ( mx_emit(144 + (ky >> 7), nt, b[k * 4 + 3]); mx_son[ky] = nt + 1; mx_srem[ky] = max(1, b[k * 4 + 1]); );
+  );
+);
+function mx_insert(st, ln, ky, vl) local(ci, b, n, k) (
+  ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci];
+  n < mx_maxn ? (
+    k = mx_lb(b, n, st + 0.0001);   // apres les notes qui commencent au meme endroit
+    k < n ? memcpy(b + (k + 1) * 4, b + k * 4, (n - k) * 4);
+    b[k * 4] = st; b[k * 4 + 1] = ln; b[k * 4 + 2] = ky; b[k * 4 + 3] = vl; mx_n[ci] = n + 1;
+    (ci == mx_pci && k <= mx_p) ? mx_p += 1;   // la nouvelle note est derriere la tete : pas rejouee tout de suite
+  );
+);
+// fermeture d'une note enregistree : longueur = chemin parcouru par la tete (negatif = la tete reculait : reverse)
+function mx_close(ky) local(a, tr, st, ln, i) (
+  a = mx_ost[ky];
+  a > 0 ? (
+    a -= 1; tr = mx_otr[ky]; ln = max(16, abs(tr)); st = tr < 0 ? a + tr : a;
+    length > 0 ? ( st -= length * floor(st / length); ln = min(ln, length); );
+    mx_insert(st, ln, ky, mx_ovl[ky]);
+  );
+  mx_ost[ky] = 0; mx_prel[ky] = 0;
+  i = 0; while (i < mx_oc) ( mx_ol[i] == ky ? ( mx_oc -= 1; mx_ol[i] = mx_ol[mx_oc]; i = mx_oc; ) : ( i += 1; ); );
+);
+function mx_close_all() ( while (mx_oc > 0) ( mx_close(mx_ol[0]); ); mx_ped = 0; );
+function mx_forget() local(i) ( i = 0; loop(mx_oc, mx_ost[mx_ol[i]] = 0; mx_prel[mx_ol[i]] = 0; i += 1; ); mx_oc = 0; mx_ped = 0; );
+// evenement recu du tap, a la position p du buffer
+function mx_in(st, d1, d2, p) local(t, ky, i) (
+  t = st & 240; ky = ((st & 15) << 7) + d1;
+  (t == 144 && d2 > 0) ? (
+    mx_rec ? (
+      mx_ost[ky] > 0 ? mx_close(ky);
+      mx_oc < 64 ? ( mx_ol[mx_oc] = ky; mx_oc += 1; mx_ost[ky] = max(0, p) + 1; mx_otr[ky] = 0; mx_ovl[ky] = d2; mx_prel[ky] = 0; );
+    );
+  ) : (t == 128 || t == 144) ? (
+    mx_ost[ky] > 0 ? ( mx_ped ? ( mx_prel[ky] = 1; ) : mx_close(ky); );
+  ) : (t == 176 && d1 == 64) ? (
+    mx_ped = d2 >= 64;
+    !mx_ped ? ( i = 0; while (i < mx_oc) ( mx_prel[mx_ol[i]] ? ( mx_close(mx_ol[i]); ) : ( i += 1; ); ); );
+  );
+);
+// fin du 1er REC : debuts ramenes dans la boucle, liste retriee
+function mx_norm() local(ci, b, n, i, j, s, ln, ky, vl) (
+  ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci];
+  length > 0 ? (
+    i = 0; loop(n, s = b[i * 4]; s -= length * floor(s / length); b[i * 4] = s; b[i * 4 + 1] = min(b[i * 4 + 1], length); i += 1; );
+    i = 1;
+    loop(max(0, n - 1),
+      s = b[i * 4]; ln = b[i * 4 + 1]; ky = b[i * 4 + 2]; vl = b[i * 4 + 3]; j = i - 1;
+      while (j >= 0 && b[j * 4] > s) ( memcpy(b + (j + 1) * 4, b + j * 4, 4); j -= 1; );
+      b[(j + 1) * 4] = s; b[(j + 1) * 4 + 1] = ln; b[(j + 1) * 4 + 2] = ky; b[(j + 1) * 4 + 3] = vl;
+      i += 1;
+    );
+  );
+  mx_pci = -1;
+);
+// notes effacees par un Replace : retirees de la liste
+function mx_pack() local(ci, b, n, i, j) (
+  ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci]; i = 0; j = 0;
+  loop(n, b[i * 4 + 3] > 0 ? ( i != j ? memcpy(b + j * 4, b + i * 4, 4); j += 1; ); i += 1; );
+  mx_n[ci] = j; mx_pci = -1;
+);
+// Clear : clear_type 1 = les 3 parts, sinon la part active (+ son historique)
+function mx_clear(full) local(i) (
+  mx_off_all(); mx_forget();
+  full ? memset(mx_n, 0, 10) : ( mx_n[active_part - 1] = 0; i = 3; loop(7, mx_n[i] = 0; i += 1; ); );
+  mx_pci = -1;
+);
+// par sample (fin de @sample) : entrees du tap a leur offset, notes ouvertes, lecture
+function mx_tick() local(ci, b, n, dd, i, ky, p, play, dir, la, h, d, thr, tol, era, ad, act) (
+  ci = mx_ci(); n = mx_n[ci];
+  // entree en REC = nouvelle boucle : sa couche de notes repart de zero ; fin du 1er REC = debuts ramenes dans la boucle
+  act = (state == 1 || state == 8);
+  (act && !mx_was1) ? ( mx_forget(); mx_n[ci] = 0; n = 0; mx_pci = -1; );
+  (!act && mx_was1 && length > 0) ? mx_norm();
+  mx_was1 = act;
+  act = (state == 4 || state == 5);
+  (!act && mx_wasr) ? mx_pack();
+  mx_wasr = act;
+  (mx_on || n > 0 || mx_sc > 0 || mx_oc > 0 || mx_qi < mx_qn) ? (
+    dd = pos - mx_lp; mx_lp = pos;
+    abs(dd) > max(64, 8 * abs(pos_step) + 8) ? dd = 0 : ( abs(dd) > 0.000001 ? mx_dpos = dd; );
+    mx_rec = mx_on && (state == 1 || state == 8 || state == 3 || state == 4 || state == 5 || state == 6);
+    // notes du tap arrivees pendant ce bloc (late = le tap a ete traite au bloc d'avant : position reculee d'un bloc)
+    while (mx_qi < mx_qn && mx_q[mx_qi * 5] <= mx_s) (
+      p = pos - mx_q[mx_qi * 5 + 4] * samplesblock * mx_dpos;
+      mx_in(mx_q[mx_qi * 5 + 1], mx_q[mx_qi * 5 + 2], mx_q[mx_qi * 5 + 3], p);
+      mx_qi += 1;
+    );
+    i = 0; loop(mx_oc, mx_otr[mx_ol[i]] += dd; i += 1; );
+    (!mx_rec && mx_oc > 0) ? mx_close_all();
+    ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci];
+    play = length > 0 && state >= 2 && state <= 6 && !lp_mute && (!is_one_shot_mode || os_play) && eff_len > 1;
+    !play ? (
+      mx_sc > 0 ? mx_off_all(); mx_pci = -1;
+    ) : (
+      mx_tr = floor(pitch + 0.5);
+      dir = effective_rev ? -1 : 1;
+      la = (play_mode == 1 || pingpong_on) ? 0 : samplesblock * abs(pos_step);   // un bloc d'avance (le tap joue au bloc suivant)
+      h = pos + dir * la; h -= eff_start; h -= eff_len * floor(h / eff_len); h += eff_start;
+      thr = max(64, 8 * abs(pos_step) + 8);
+      era = state == 4 || (state == 5 && (auto_rep_active || mx_oc > 0));   // Replace : les notes croisees sont effacees
+      ci != mx_pci ? ( mx_p = mx_lb(b, n, h); mx_pci = ci; d = 0; ) : (
+        d = h - mx_hp;
+        abs(d) > thr ? (
+          (dir > 0 && d < 0 && (eff_end - mx_hp) < thr && (h - eff_start) < thr) ? (
+            // bouclage : fin de la fenetre, puis on repart de son debut
+            while (mx_p < n && b[mx_p * 4] < eff_end) ( era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); mx_p += 1; );
+            mx_p = mx_lb(b, n, eff_start); d = (eff_end - mx_hp) + (h - eff_start);
+          ) : (dir < 0 && d > 0 && (mx_hp - eff_start) < thr && (eff_end - h) < thr) ? (
+            while (mx_p > 0 && b[(mx_p - 1) * 4] >= eff_start) ( mx_p -= 1; era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); );
+            mx_p = mx_lb(b, n, eff_end); d = -((mx_hp - eff_start) + (eff_end - h));
+          ) : (
+            // saut (slice, restart, Beat Repeat, recalage) : notes coupees, une note posee juste avant (10 ms) part quand meme
+            mx_off_all(); tol = srate * 0.01 * max(1, abs(pos_step));
+            mx_p = mx_lb(b, n, dir > 0 ? h - tol : h); d = dir;
+          );
+        );
+      );
+      // notes qui sonnent : coupees au bout de leur longueur (chemin parcouru par la tete)
+      ad = abs(d); i = 0;
+      ad > 0 ? (
+        while (i < mx_sc) (
+          ky = mx_sl[i]; mx_srem[ky] -= ad;
+          mx_srem[ky] <= 0 ? ( mx_emit(128 + (ky >> 7), mx_son[ky] - 1, 0); mx_son[ky] = 0; mx_sc -= 1; mx_sl[i] = mx_sl[mx_sc]; ) : ( i += 1; );
+        );
+      );
+      d > 0 ? (
+        while (mx_p < n && b[mx_p * 4] <= h) ( era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); mx_p += 1; );
+      ) : d < 0 ? (
+        while (mx_p > 0 && b[(mx_p - 1) * 4] >= h) ( mx_p -= 1; era ? ( b[mx_p * 4 + 3] = 0; ) : mx_trig(b, mx_p); );
+      );
+      mx_hp = h;
+    );
+  );
+  mx_s += 1;
+);
+// 30 nov. : les notes MIDI suivent la couche (copie de la couche quittee : nouvelle couche, warp, drop) sauf
+// undo / redo / part / clear / nouveau REC (mx_nocarry = 1 juste avant l'appel)
+function switch_history_slot(idx) local(mxa) (
+  mxa = mx_ci();
   active_history_idx = idx;
   idx == 0 ? ( left_buf = active_part == 1 ? buf_part1_l : (active_part == 2 ? buf_part2_l : buf_part3_l); right_buf = active_part == 1 ? buf_part1_r : (active_part == 2 ? buf_part2_r : buf_part3_r);
   ) : ( left_buf = hist_mem_start + (idx - 1) * slot_size; right_buf = left_buf + single_buf_len; );
+  mx_nocarry ? ( mx_nocarry = 0; mx_pci = -1; ) : mx_copy(mxa, mx_ci());
 );
 function transparent_soft_clip(x) local(ax, excess) ( ax = abs(x); ax > 0.95 ? ( excess = ax - 0.95; (x > 0 ? 1 : -1) * (0.95 + 0.05 * (excess / (0.05 + excess))); ) : ( x; ); );
 function wg_splat(a, b, env, sb) local(lo, hi, span, k, k_end, steps, seg_a, seg_b, wgt, tn, vL, vR, kk, w_, mono, yr_b, w_b) (
@@ -1041,12 +1220,13 @@ function switch_part(new_part) local(target_len, target_base_len, idx_old, idx_n
   xf_on = 0; rd_valid = 0; rp_tail_on = 0; frz_ready = 0; frz_copying = 0; frz_prev = -1;
   wp_busy = 0; wp_phase = 0; wp_live = 0; wp_scan = 0; warp_on = 0; slider65 = 0;   // V3.26 : plus de warp
   dub_flush(); state == 1 ? try_finish_rec(2, 0);
+  mx_off_all(); mx_close_all(); active_history_idx != 0 ? mx_copy(mx_ci(), active_part - 1);   // 30 nov. : MIDI
   idx_old = active_part - 1; part_speed[idx_old] = speed; part_pitch[idx_old] = pitch; part_rev[idx_old] = rev_on; part_pingpong[idx_old] = pingpong_on; part_play_mode[idx_old] = play_mode; part_cloud_on[idx_old] = cloud_on; part_link_on[idx_old] = link_on;
   active_part == 1 ? ( master_pos1 = master_pos; clk_cyc1 = clk_cyc; len_part1 = length; base_len_part1 = base_loop_length; left_buf != buf_part1_l ? (memcpy(buf_part1_l, left_buf, length); memcpy(buf_part1_r, right_buf, length);); ) :
   active_part == 2 ? ( master_pos2 = master_pos; clk_cyc2 = clk_cyc; len_part2 = length; base_len_part2 = base_loop_length; left_buf != buf_part2_l ? (memcpy(buf_part2_l, left_buf, length); memcpy(buf_part2_r, right_buf, length);); ) :
                      ( master_pos3 = master_pos; clk_cyc3 = clk_cyc; len_part3 = length; base_len_part3 = base_loop_length; left_buf != buf_part3_l ? (memcpy(buf_part3_l, left_buf, length); memcpy(buf_part3_r, right_buf, length);); );
   active_part = new_part; history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
-  switch_history_slot(0);
+  mx_nocarry = 1; switch_history_slot(0);
   new_part == 1 ? ( target_len = len_part1; target_base_len = base_len_part1; ) : new_part == 2 ? ( target_len = len_part2; target_base_len = base_len_part2; ) : ( target_len = len_part3; target_base_len = base_len_part3; );
   length = target_len; base_loop_length = target_base_len; hist_len[0] = length;
   idx_new = new_part - 1; speed = part_speed[idx_new]; slider1 = speed; pitch = part_pitch[idx_new]; slider2 = pitch; rev_on = part_rev[idx_new]; slider16 = rev_on; pingpong_on = part_pingpong[idx_new]; slider17 = pingpong_on; play_mode = part_play_mode[idx_new]; slider6 = play_mode; cloud_on = part_cloud_on[idx_new]; slider23 = cloud_on; link_on = part_link_on[idx_new]; slider7 = link_on;
@@ -1074,7 +1254,7 @@ function undo_state() (
   rp_tail_on = 0; dub_flush(); 
   hist_undo > 0 ? ( 
     active_history_idx = (active_history_idx - 1 + max_history) % max_history; 
-    switch_history_slot(active_history_idx); 
+    mx_nocarry = 1; switch_history_slot(active_history_idx); 
     hist_undo -= 1; hist_redo += 1; 
     sync_length_from_history(); 
     sync_hard_resync = 1;
@@ -1085,7 +1265,7 @@ function redo_state() (
   rp_tail_on = 0; dub_flush(); 
   hist_redo > 0 ? ( 
     active_history_idx = (active_history_idx + 1) % max_history; 
-    switch_history_slot(active_history_idx); 
+    mx_nocarry = 1; switch_history_slot(active_history_idx); 
     hist_redo -= 1; hist_undo += 1; 
     sync_length_from_history(); 
     sync_hard_resync = 1;
@@ -1614,6 +1794,7 @@ function do_clear(clear_type) local(ms_off, wipe_n, wipe1, wipe2, wipe3, hi) (
   hi = 0; loop(max_history, wipe_n = max(wipe_n, min(max(hist_len[hi], 0), single_buf_len)); hi += 1;);
 
   wp_busy = 0; wp_phase = 0; wp_live = 0; wp_scan = 0; warp_on = 0; slider65 = 0;   // V3.26 : plus de warp
+  mx_clear(clear_type == 1);   // 30 nov. : notes MIDI
   dub_discard(); out_vol = 1.0; slider21 = out_vol; feedback = 1.0; slider18 = feedback; speed = 1.0; slider1 = speed; pitch = 0.0; slider2 = pitch; rev_on = 0; slider16 = rev_on; pingpong_on = 0; slider17 = pingpong_on; grain_ms = 80.0; slider4 = grain_ms; grain_fade = 25; slider12 = grain_fade; wg_fade = 0.25; fade_ms = 10; slider5 = fade_ms; auto_on = 0;
   cloud_on = 0; slider23 = cloud_on; cloud_density = 0.5; slider25 = cloud_density; cloud_chaos = 0.0; slider26 = cloud_chaos; cloud_spread = 0.1; slider27 = cloud_spread; cloud_pitch_spread = 0.0; slider34 = cloud_pitch_spread; cloud_mix = 1.0; slider35 = cloud_mix; cloud_pos_mode = 1; slider36 = cloud_pos_mode; cloud_pos_pct = 50.0; slider37 = cloud_pos_pct; cloud_lfo_shape = 0; slider38 = cloud_lfo_shape; cloud_lfo_rate = 1.0; slider39 = cloud_lfo_rate; cloud_lfo_depth = 0.0; slider40 = cloud_lfo_depth;
   play_mode = 0; slider6 = play_mode; dens_occ = 100; slider28 = dens_occ; loop_beats = 0; slider30 = loop_beats; loop_quant = 0; slider24 = loop_quant; slicer_pitch_spread = 0.0; slider33 = slicer_pitch_spread;
@@ -1641,12 +1822,12 @@ function do_clear(clear_type) local(ms_off, wipe_n, wipe1, wipe2, wipe3, hi) (
 
   clear_type == 1 ? (
     len_part1 = 0; len_part2 = 0; len_part3 = 0; base_len_part1 = 0; base_len_part2 = 0; base_len_part3 = 0; master_pos1 = 0; master_pos2 = 0; master_pos3 = 0; active_part = 1; target_part = 1; pending_part_switch = 0;
-    i = 0; loop(3, part_speed[i] = 1.0; part_pitch[i] = 0.0; part_rev[i] = 0; part_pingpong[i] = 0; part_play_mode[i] = 0; part_cloud_on[i] = 0; part_link_on[i] = 0; i += 1; ); switch_history_slot(0);
+    i = 0; loop(3, part_speed[i] = 1.0; part_pitch[i] = 0.0; part_rev[i] = 0; part_pingpong[i] = 0; part_play_mode[i] = 0; part_cloud_on[i] = 0; part_link_on[i] = 0; i += 1; ); mx_nocarry = 1; switch_history_slot(0);
     history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; active_history_idx = 0;
     ck_keep(0); ck_keep(1); ck_keep(2);   // V3.27 : la synchro reste verrouillee (horloge gardee) s'il reste des boucles
   ) : (
     active_part == 1 ? (len_part1 = 0; base_len_part1 = 0; master_pos1 = 0;) : active_part == 2 ? (len_part2 = 0; base_len_part2 = 0; master_pos2 = 0;) : (len_part3 = 0; base_len_part3 = 0; master_pos3 = 0;);
-    idx_clr = active_part - 1; part_speed[idx_clr] = 1.0; part_pitch[idx_clr] = 0.0; part_rev[idx_clr] = 0; part_pingpong[idx_clr] = 0; part_play_mode[idx_clr] = 0; part_cloud_on[idx_clr] = 0; part_link_on[idx_clr] = 0; switch_history_slot(0);
+    idx_clr = active_part - 1; part_speed[idx_clr] = 1.0; part_pitch[idx_clr] = 0.0; part_rev[idx_clr] = 0; part_pingpong[idx_clr] = 0; part_play_mode[idx_clr] = 0; part_cloud_on[idx_clr] = 0; part_link_on[idx_clr] = 0; mx_nocarry = 1; switch_history_slot(0);
     history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; active_history_idx = 0;
     pending_part_switch = 0;
     ck_keep(active_part - 1);   // V3.27 : la synchro reste verrouillee (horloge gardee) s'il reste des boucles
@@ -1906,7 +2087,8 @@ function ld_begin() local(n) (
     ld_qid = gmem[LD_BASE + 2];
     (length > 0 || state != 0) ? do_clear(0);                   // remplace une boucle existante
     state_target = 0; last_state_target = 0; state = 0;
-    analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
+    analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; mx_nocarry = 1; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0;
+    mx_off_all(); mx_forget(); mx_n[active_part - 1] = 0;   // 30 nov. : fichier importe = pas de notes MIDI
     pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0;
     sy_clear(active_part - 1); rec_ref_kind = 0;
     ld_active = 1; ld_i = 0; ld_n = n; ld_part = active_part;
@@ -2376,6 +2558,31 @@ pf_fl = analysing ? 1 : (frz_copying ? 2 : (wp_busy ? 3 : (dr_mode ? 4 : (ld_act
       : ((state == 3 || state == 4 || state == 5 || state == 6) ? 8 : (state == 1 ? 9 : 0))))))));
 gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 2] = pf_tag;
 smp_ev_n = 0; smp_ev_i = 0;
+// 30 nov. : notes de l'instrument publiees par le tap (NU_MidiTap) depuis le dernier bloc -> file triee par offset (mx_q)
+mx_bt = time_precise(); mx_s = 0; mx_qn = 0; mx_qi = 0;
+mx_c = gmem[130000];
+mx_c < mx_rd ? mx_rd = mx_c;            // tap recharge
+mx_c - mx_rd > 512 ? mx_rd = mx_c - 512;
+while (mx_rd < mx_c) (
+  mx_e = 130001 + (mx_rd & 511) * 5;
+  (mx_on && mx_qn < 256) ? (
+    mx_q[mx_qn * 5] = max(0, min(samplesblock - 1, gmem[mx_e + 1]));
+    mx_q[mx_qn * 5 + 1] = gmem[mx_e + 2]; mx_q[mx_qn * 5 + 2] = gmem[mx_e + 3]; mx_q[mx_qn * 5 + 3] = gmem[mx_e + 4];
+    mx_q[mx_qn * 5 + 4] = (mx_bt - gmem[mx_e]) > 0.5 * samplesblock / srate ? 1 : 0;   // tap traite au bloc d'avant
+    mx_qn += 1;
+  );
+  mx_rd += 1;
+);
+mx_qn > 1 ? (
+  mx_i = 1;
+  loop(mx_qn - 1,
+    mx_j = mx_i; while (mx_j > 0 && mx_q[(mx_j - 1) * 5] > mx_q[mx_j * 5]) (
+      mx_k = 0; loop(5, mx_t = mx_q[(mx_j - 1) * 5 + mx_k]; mx_q[(mx_j - 1) * 5 + mx_k] = mx_q[mx_j * 5 + mx_k]; mx_q[mx_j * 5 + mx_k] = mx_t; mx_k += 1; );
+      mx_j -= 1;
+    );
+    mx_i += 1;
+  );
+);
 // 30 nov. : One-Shot : fondu de 3 ms ; boutons de la fenetre (os_req 1 = une passe, 2 = sortie) ; ancien mode 2 (projet, automation) = une passe
 os_gs = 1 / max(1, srate * 0.003);
 pt_slow = 1 - exp(-1 / max(1, srate * 0.05));   // 30 nov. : glissement du Pitch en Scaler Free (~50 ms)
@@ -2437,6 +2644,7 @@ mclk_trk ? (
 // V3.27 : le clavier ne joue que les loopers de la SELECTION du Launchpad (le looper selectionne ou son groupe :
 // masque gmem 6060, heure 6061). Launchpad absent (rien publie depuis 3 s) = looper seul : tout est accepte.
 kb_ok = (time_precise() - gmem[6061] > 3) ? 1 : ((floor(gmem[6060] + 0.5) & (2 ^ inst_idx)) != 0);
+mx_on ? kb_ok = 0;   // 30 nov. : MIDI Rec = le clavier joue l'instrument (pas de transposition / sampler sur ce looper)
 kb_play = (state >= 2 && state <= 6 && length > 0); kb_chg = 0;
 // changement de gamme : les Pitch Spread se calent dessus (le Pitch actuel n'est recale que par le menu du looper :
 // un rush peut poser un pitch absolu puis changer de gamme sans que sa valeur bouge)
@@ -2739,6 +2947,7 @@ loop(3,
     cmd == 15 ? redo_state() :
     cmd == 16 ? trigger_restart() :
     cmd == 17 ? ( do_clear(0); state_target = 1; rx_announce(); ) : // Re-Rec
+    cmd == 46 ? ( mx_on = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : !mx_on); slider75 = mx_on; ) :   // 30 nov. : MIDI Rec (0 bascule, 1 on, 2 off)
     cmd == 45 ? ( os_on ? ( os_leave(); state_target = 0; ); ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off") = boucle ARRETEE, seul Play relance
     cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :
@@ -3043,6 +3252,8 @@ loop(3,
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 0] = cloud_lfo_smooth;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 3] = pitch_scale;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 7] = os_on;
+    gmem[112000 + ((inst_idx * 3) + p) * 20 + 9] = mx_on;              // 30 nov. : MIDI Rec
+    gmem[112000 + ((inst_idx * 3) + p) * 20 + 10] = p == active_part - 1 ? mx_n[mx_ci()] : mx_n[p];   // nombre de notes MIDI
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 8] = slc_dens;   // 30 nov. : Slice Density (%)   // 30 nov. : mode One-Shot (aussi en Slicer)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 4] = length > 0 ? 0 : pre_L;              // 27 nov. : longueur fictive d'un looper vide (In / Out pre-reglables)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 5] = length > 0 ? 0 : pre_s * pre_L;      //   In pre-regle (unites fictives)
@@ -3369,7 +3580,7 @@ state_target != last_state_target ? (
     state_transition_fade = 0;
   ) : state_target == 1 ? ( 
     state == 1 || state == 8 ? try_finish_rec(2, 0) : ( 
-      analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 1; trans_count = 0; state_transition_fade = 0; 
+      analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; mx_nocarry = 1; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 1; trans_count = 0; state_transition_fade = 0; 
       sy_clear(active_part - 1); rec_ref_capture(); 
       rp_D = 0; rec_start_lag > 0 ? rec_preroll(rec_start_lag);   // V3.22 : depart immediat -> la boucle commence a l'appui
       seam_capture(rp_D > 0 ? ih_n - rp_D : ih_n + 1);   // V3.26 : son qui precede la boucle (raccord)
@@ -3389,7 +3600,7 @@ state_target != last_state_target ? (
     state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mult_len = length; ); dub_pan = (rand(2.0) - 1.0); );
     (state != 6 && state != 8) ? state_target = 2;
   ) : state_target == 7 ? (
-    state == 1 || state == 8 ? try_finish_rec(2, 0) : ( analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 7; trans_count = 0; state_transition_fade = 0; sy_clear(active_part - 1); );
+    state == 1 || state == 8 ? try_finish_rec(2, 0) : ( analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; mx_nocarry = 1; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 7; trans_count = 0; state_transition_fade = 0; sy_clear(active_part - 1); );
   );
   last_state_target = state_target;
   rec_start_lag = 0; rec_stop_lag = 0;
@@ -3902,6 +4113,7 @@ cal_on ? (
     cal_k >= 8 ? cal_finish();
   );
 );
+mx_tick();   // 30 nov. : MIDI du looper
 pf_k += 1; pf_k == samplesblock ? ( pf_d = time_precise() - pf_t0; pf_d > pf_max ? ( pf_max = pf_d; pf_tag = pf_fl; ); );
 
 @gfx 760 630
@@ -4319,6 +4531,7 @@ ui_text(440, 530, "LFO Modulation", 0.75, 0.68, 0.72, 1, 0); ui_btn(445, 552, 64
 
 ui_ar = 0.92; ui_ag = 0.22; ui_ab = 0.24; ui_panel(10, 486, 405, 138, "OUTPUT / TAPE & VU");
 ky_out = 528;
+ui_en = 1; ui_btn(394, 576, 16, 16, "M", mx_on > 0.5, 0.35, 0.8, 0.45) ? ( mx_on = mx_on > 0.5 ? 0 : 1; slider75 = mx_on; );   // 30 nov. : MIDI Rec (notes de l'instrument via NU_MidiTap)
 ui_en = 1; ui_btn(394, 598, 16, 16, dub_raw > 0.5 ? "D" : "A", dub_raw > 0.5, 0.95, 0.55, 0.2) ? ( dub_raw = dub_raw > 0.5 ? 0 : 1; slider68 = dub_raw; );   // V3.27 : mode d'overdub, A = analogique (compense, bande), D = digital (brut, transforme comme la boucle) ; petit carre en bas du panneau OUTPUT
 v = ui_knob(24, 45, ky_out, 15, mix * 100, 0, 100, "Mix", "%.0f%%", 100); ui_chg ? ( mix = v * 0.01; slider3 = mix; );
 v = ui_knob(25, 120, ky_out, 15, degradation * 100, 0, 100, "Degrad", "%.0f%%", 100); ui_chg ? ( degradation = v * 0.01; slider19 = degradation; );

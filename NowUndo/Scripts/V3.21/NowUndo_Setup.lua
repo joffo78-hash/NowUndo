@@ -29,6 +29,7 @@
 --   [webinterface] NowUndo.html
 --   [effect] ../../NowUndo_V3.27.jsfx
 --   [effect] ../../NU_DropCapture.jsfx
+--   [effect] ../../NU_MidiTap.jsfx
 --   [effect] ../../master_synchro
 --   [effect] ../../Effects/NU_BBD_Delay.jsfx
 --   [effect] ../../Effects/NU_Filter.jsfx

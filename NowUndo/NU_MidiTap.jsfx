@@ -1,0 +1,73 @@
+desc:Dripsody MIDI Tap (notes de l'instrument -> loopers, boucles MIDI -> instrument)
+// 30 nov. 2026. A placer sur la piste de l'instrument (25), APRES l'arpegiateur et AVANT l'instrument (ou son container).
+// - Les notes qui arrivent (clavier, arpegiateur) passent telles quelles vers l'instrument et sont publiees aux loopers
+//   (gmem 130000 = compteur, puis 512 evenements x 5 : heure du bloc, offset, status, d1, d2). Un looper en "MIDI Rec"
+//   (bouton M du looper, commande 46) les enregistre a leur position dans sa boucle.
+// - Les notes rejouees par les loopers (gmem 132000 + looper*1300 : compteur, puis 256 x 5) sont jouees dans l'instrument
+//   UN BLOC apres le bloc ou le looper les a ecrites (toujours le meme retard, quel que soit l'ordre de calcul des pistes :
+//   le looper vise un bloc en avance).
+// - Multitimbral : gmem 130996 = canal force des notes jouees en direct (0 = inchange, 1..16). Les notes gardent leur canal
+//   dans la boucle : chaque instrument du container ecoute son canal.
+// gmem 130995 = battement du tap (heure).
+options:gmem=nowundo_sync
+in_pin:left
+in_pin:right
+out_pin:left
+out_pin:right
+
+@init
+ext_noinit = 1;
+TC = 130000; TR = 132000; RS = 1300;
+rd = 0;            // compteur de lecture par looper (8)
+pd = 16;           // notes reportees au bloc suivant : 4 valeurs x 1024
+ob = 4200;         // sortie du bloc : 4 valeurs x 2048
+pn = 0; on = 0;
+i = 0; loop(8, rd[i] = gmem[TR + i * RS]; i += 1; );
+function add(o, a, b, c) ( on < 2048 ? ( ob[on * 4] = o; ob[on * 4 + 1] = a; ob[on * 4 + 2] = b; ob[on * 4 + 3] = c; on += 1; ); );
+
+@block
+bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[130995] = bt;
+lch = floor(gmem[130996] + 0.5);
+on = 0;
+// 1. en direct : vers l'instrument + publie aux loopers
+while (midirecv(o, m1, m2, m3)) (
+  t = m1 & 240;
+  (lch >= 1 && lch <= 16 && t >= 128 && t < 240) ? m1 = t + lch - 1;
+  add(o, m1, m2, m3);
+  (t >= 128 && t < 240) ? (
+    c = gmem[TC]; e = TC + 1 + (c & 511) * 5;
+    gmem[e] = bt; gmem[e + 1] = o; gmem[e + 2] = m1; gmem[e + 3] = m2; gmem[e + 4] = m3; gmem[TC] = c + 1;
+  );
+);
+// 2. notes des loopers reportees du bloc precedent
+i = 0; loop(pn, add(pd[i * 4], pd[i * 4 + 1], pd[i * 4 + 2], pd[i * 4 + 3]); i += 1; );
+pn = 0;
+// 3. notes des loopers : ecrites dans CE bloc (le looper a ete calcule avant le tap) = reportees au suivant ; sinon jouees
+k = 0;
+loop(8,
+  b = TR + k * RS; c = gmem[b];
+  c < rd[k] ? rd[k] = c;
+  c - rd[k] > 256 ? rd[k] = c - 256;
+  while (rd[k] < c) (
+    e = b + 1 + (rd[k] & 255) * 5;
+    o = max(0, min(samplesblock - 1, gmem[e + 1]));
+    (bt - gmem[e]) < half ? (
+      pn < 1024 ? ( pd[pn * 4] = o; pd[pn * 4 + 1] = gmem[e + 2]; pd[pn * 4 + 2] = gmem[e + 3]; pd[pn * 4 + 3] = gmem[e + 4]; pn += 1; );
+    ) : add(o, gmem[e + 2], gmem[e + 3], gmem[e + 4]);
+    rd[k] += 1;
+  );
+  k += 1;
+);
+// 4. envoi dans l'ordre des offsets (tri par insertion, stable)
+i = 1;
+loop(max(0, on - 1),
+  j = i;
+  while (j > 0 && ob[(j - 1) * 4] > ob[j * 4]) (
+    x = 0; loop(4, y = ob[(j - 1) * 4 + x]; ob[(j - 1) * 4 + x] = ob[j * 4 + x]; ob[j * 4 + x] = y; x += 1; );
+    j -= 1;
+  );
+  i += 1;
+);
+i = 0; loop(on, midisend(ob[i * 4], ob[i * 4 + 1], ob[i * 4 + 2], ob[i * 4 + 3]); i += 1; );
+
+@sample

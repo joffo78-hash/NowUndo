@@ -769,20 +769,28 @@ function VL.instr_ctn(tr)                                  -- 1er container de l
     if k then return c, k, nfx end
   end
 end
+-- 30 nov. : MULTITIMBRAL (ExtState persistant NowUndo_Instr/multi = "1", rushes instru multi / instru solo) : tous les slots
+-- restent actifs (chacun ecoute son canal MIDI), instru n = le clavier joue sur le CANAL n (gmem 130996, applique par NU_MidiTap) ;
+-- les boucles MIDI gardent leur canal = leur instrument. Mode solo (defaut) : slot n seul actif, canal inchange.
 function VL.instr(arg)
   local tr = reaper.GetTrack(0, (VL.config.instr_track or 25) - 1)
   if not tr then return end
   local c, k, nfx = VL.instr_ctn(tr)
   if not c or k < 1 then return end
   local function addr(i) return 0x2000000 + i * (nfx + 1) + c + 1 end   -- effet i (1..k) d'un container de 1er niveau (doc REAPER)
+  if arg == "multi" or arg == "solo" then reaper.SetExtState("NowUndo_Instr", "multi", arg == "multi" and "1" or "0", true) end
+  local multi = reaper.GetExtState("NowUndo_Instr", "multi") == "1"
   local cur = 0
-  for i = 1, k do if reaper.TrackFX_GetEnabled(tr, addr(i)) then cur = i break end end
+  if multi or arg == "solo" then cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5) end   -- solo : garde l'instrument joue en multi
+  if cur < 1 or cur > k then cur = 0 for i = 1, k do if reaper.TrackFX_GetEnabled(tr, addr(i)) then cur = i break end end end
   local n
-  if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1 else n = tonumber(arg) end
-  if not n or ((arg ~= "next" and arg ~= "prev") and (n < 1 or n > k)) then return end
+  if arg == "next" then n = cur + 1 elseif arg == "prev" then n = (cur == 0) and k or cur - 1
+  elseif arg == "multi" or arg == "solo" then n = math.max(cur, 1) else n = tonumber(arg) end
+  if not n or (tonumber(arg) and (n < 1 or n > k)) then return end
   n = ((n - 1) % k) + 1
   reaper.TrackFX_SetEnabled(tr, c, true)
-  for i = 1, k do reaper.TrackFX_SetEnabled(tr, addr(i), i == n) end
+  for i = 1, k do reaper.TrackFX_SetEnabled(tr, addr(i), multi or i == n) end
+  reaper.gmem_write(130996, (multi and n <= 16) and n or 0)
   if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(tr, "I_RECARM", 1) end
   if reaper.GetMediaTrackInfo_Value(tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(tr, "I_RECMON", 1) end
   return n, k

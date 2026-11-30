@@ -81,6 +81,7 @@ local function fb(i)
     slicer = (pm > 0.5 and pm < 1.5), oneshot = pm > 1.5 or rd(112000 + ((i - 1) * 3 + part - 1) * 20 + 7) > 0.5,   -- 30 nov. : One-Shot aussi en Slicer
     link = rd(b + 9) > 0.5, auto = rd(b + 43) > 0.5,
     br = rd(b + 189) > 0.5, mute = rd(b + 199) > 0.5, raw = rd(b + 159) > 0.5,
+    midi = rd(112000 + ((i - 1) * 3 + part - 1) * 20 + 9) > 0.5,   -- 30 nov. : MIDI Rec
     len = rd(b + 46), lstart = rd(b + 44), lwidth = rd(b + 45),
     iolen = NU_IO(b, 46), iost = NU_IO(b, 44), iow = NU_IO(b, 45),   -- 27 nov. : looper vide = fenetre fictive (In / Out pre-regles)
   }
@@ -163,6 +164,7 @@ H.oneshot = function(v)   -- 30 nov. : One-Shot ne relance JAMAIS la boucle (seu
   end } }
 end
 H.br       = tog(33, function(F) return F.br end)
+H.midi     = tog(46, function(F) return F.midi end)   -- 30 nov. : MIDI Rec du looper (notes de l'instrument via NU_MidiTap)
 H.mute     = tog(37, function(F) return F.mute end)   -- V3.25 : mute du looper (sans couper la piste)
 do   -- V3.27 : mode d'overdub  a = A (compense, "bande")  |  d = D (brut, transforme comme la boucle) ; "d off" = A
   local function dubm(raw)
@@ -508,8 +510,8 @@ local function compile(text, forced, toggle, gate_off)
     local inw = act:lower():match("^inputs%s*(%a*)$")   -- 27 nov. : inputs [on|off] = rangee du haut du Launchpad en mode ENTREES
     local isw = act:lower():match("^instru%s+(%w+)$")   -- 30 nov. : instru 3 (slot 3 du container de la piste instrument) | instru next | instru prev
     if act:lower():match("^instru%f[%A]") then
-      if not isw or not (isw == "next" or isw == "prev" or (tonumber(isw) and tonumber(isw) >= 1 and math.floor(tonumber(isw)) == tonumber(isw))) then
-        errs[#errs + 1] = "[" .. act .. "] instru 3, instru next, instru prev attendu"
+      if not isw or not (isw == "next" or isw == "prev" or isw == "multi" or isw == "solo" or (tonumber(isw) and tonumber(isw) >= 1 and math.floor(tonumber(isw)) == tonumber(isw))) then
+        errs[#errs + 1] = "[" .. act .. "] instru 3, instru next, instru prev, instru multi, instru solo attendu"
       elseif not H._omode then items[#items + 1] = { glob = "go", qname = "instru_" .. isw } end
     elseif inw then
       if inw ~= "" and onoff(inw) == nil then errs[#errs + 1] = "[" .. act .. "] inputs, inputs on, inputs off attendu"
@@ -1126,7 +1128,8 @@ local HELP = {
   { "sattack sdecay ssteps", "slicer : attack (0..100), decay (4..2000), steps (1..32)" },
   { "srate smode sgrid spreset", "slicer : rate (0..5), mode (0 1 5), grid (0..9), preset (1..4)" },
   { "slclear", "slicer : efface les 4 presets (reglages d'origine)" },
-  { "instru", "instrument : instru 3 = slot 3 du container de la piste 25 (les autres bypasses) ; instru next / instru prev" },
+  { "midi", "MIDI Rec du looper : enregistre les notes de l'instrument (NU_MidiTap) et les rejoue ; midi off" },
+  { "instru", "instrument : instru 3 = slot 3 du container de la piste 25 ; instru next / prev ; instru multi = tous actifs, le clavier joue sur le canal 3 (multitimbral) ; instru solo = les autres bypasses" },
   { "sdens rdens", "slice density (0..100 : % de slices jouees) | rec density (0..100 : % enregistre ; en slicer = slices enregistrees). ex : l1 sdens 50, rdens 25" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
@@ -2119,7 +2122,7 @@ ED.CATS = {
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
   { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto" } },
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
-  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "a", "d" } },
+  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "midi", "a", "d" } },
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },

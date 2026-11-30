@@ -285,7 +285,11 @@ local function ins_read(force)
     if k then INS.c, INS.k = c, k break end
   end
   if INS.c then
-    for i = 1, INS.k do if reaper.TrackFX_GetEnabled(INS.tr, 0x2000000 + i * (INS.nfx + 1) + INS.c + 1) then INS.cur = i break end end
+    INS.multi = reaper.GetExtState("NowUndo_Instr", "multi") == "1"   -- 30 nov. : multitimbral = instrument courant = canal du clavier
+    local ch = INS.multi and math.floor((reaper.gmem_read(130996) or 0) + 0.5) or 0
+    if ch >= 1 and ch <= INS.k then INS.cur = ch else
+      for i = 1, INS.k do if reaper.TrackFX_GetEnabled(INS.tr, 0x2000000 + i * (INS.nfx + 1) + INS.c + 1) then INS.cur = i break end end
+    end
   end
   SL.inst = INS.cur
   return INS
@@ -306,7 +310,8 @@ local function pick_instrument(n)
   if not I.c or I.k < 1 then SL.popup("Aucun instrument", "container piste " .. CFG.instr_track) return end
   n = ((n - 1) % I.k) + 1
   reaper.TrackFX_SetEnabled(I.tr, I.c, true)
-  for i = 1, I.k do reaper.TrackFX_SetEnabled(I.tr, 0x2000000 + i * (I.nfx + 1) + I.c + 1, i == n) end
+  for i = 1, I.k do reaper.TrackFX_SetEnabled(I.tr, 0x2000000 + i * (I.nfx + 1) + I.c + 1, I.multi or i == n) end
+  reaper.gmem_write(130996, (I.multi and n <= 16) and n or 0)   -- 30 nov. : multitimbral = le clavier joue sur le canal n
   if reaper.GetMediaTrackInfo_Value(I.tr, "I_RECARM") ~= 1 then reaper.SetMediaTrackInfo_Value(I.tr, "I_RECARM", 1) end
   if reaper.GetMediaTrackInfo_Value(I.tr, "I_RECMON") == 0 then reaper.SetMediaTrackInfo_Value(I.tr, "I_RECMON", 1) end
   ins_read(true)
