@@ -836,8 +836,9 @@ function VL.instr(arg)
   local function addr(i) return 0x2000000 + i * (nfx + 1) + c + 1 end   -- effet i (1..k) d'un container de 1er niveau (doc REAPER)
   if arg == "multi" or arg == "solo" then reaper.SetExtState("NowUndo_Instr", "multi", arg == "multi" and "1" or "0", true) end
   if arg == "multi" then VL.instr_wrap(tr); c, k, nfx = VL.instr_ctn(tr); if not c or k < 1 then return end end
-  local multi = reaper.GetExtState("NowUndo_Instr", "multi") == "1"
-  local wrapped = VL.instr_wrapped(tr, addr(1)) and true or false   -- range : le clavier joue toujours sur le canal de l'instrument
+  local wrapped = VL.instr_wrapped(tr, addr(1)) and true or false   -- range (a la main ou pas) : multitimbral d'office, rien a taper
+  local mx = reaper.GetExtState("NowUndo_Instr", "multi")                -- "1" multi, "0" solo choisi, "" jamais choisi
+  local multi = mx == "1" or (wrapped and mx ~= "0")
   local cur = 0
   if multi or wrapped or arg == "solo" then cur = math.floor((reaper.gmem_read(130996) or 0) + 0.5) end   -- solo : garde l'instrument joue en multi
   if cur < 1 or cur > k then cur = 0 for i = 1, k do if reaper.TrackFX_GetEnabled(tr, addr(i)) then cur = i break end end end

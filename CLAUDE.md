@@ -1376,7 +1376,7 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   `VL.instr_wrap` : chaque instrument du container est mis dans un sous-container [MIDI Canal (canal = sa position) + instrument], renommé
   comme l'instrument, en **parallèle** (`parallel` = 1, sauf le 1er) ; un MIDI Canal posé seul est retiré ; un sous-container qui contient
   déjà un MIDI Canal (n'importe où : rangement fait à la main) n'est **jamais** re-rangé, seul son canal est remis à sa position. Un bloc
-  d'annulation. Container rangé = le clavier joue **toujours** sur le canal de l'instrument courant (même en `instru solo`). Adresses
+  d'annulation. **Container rangé (même à la main) = multitimbral d'office** : `instru n` suffit (tous les slots restent actifs, clavier sur le canal n) ; seul `instru solo` tapé exprès l'en sort (ExtState `multi` = "0"). Adresses
   imbriquées en base mixte (`0x2000000 + (c+1) + i·(nfx+1) + j·(nfx+1)·(k+1)`) : **non vérifié dans REAPER** (insertion dans un container vide,
   `TrackFX_CopyToTrack` vers un sous-container, nom `JS:NU_MidiChan.jsfx` pour `TrackFX_AddByName`). Test `tools/tinstr_wrap.lua` (8).
 - Tests : `tools/tmidi.py` (17 : rejeu, durée, position, dub / undo / redo, pitch, stop, replace + undo, tap en retard, speed ×2, clear),

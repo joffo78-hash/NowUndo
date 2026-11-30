@@ -290,6 +290,7 @@ local function ins_read(force)
     local okw, f1 = reaper.TrackFX_GetNamedConfigParm(INS.tr, a1, "container_item.0")
     local _, n1 = reaper.TrackFX_GetFXName(INS.tr, okw and tonumber(f1) or a1, "")
     INS.wrapped = okw and tonumber(f1) and (n1 or ""):lower():find("midi canal", 1, true) and true or false
+    INS.multi = INS.multi or (INS.wrapped and reaper.GetExtState("NowUndo_Instr", "multi") ~= "0")   -- range : multitimbral d'office (sauf instru solo)
     local ch = (INS.multi or INS.wrapped) and math.floor((reaper.gmem_read(130996) or 0) + 0.5) or 0
     if ch >= 1 and ch <= INS.k then INS.cur = ch else
       for i = 1, INS.k do if reaper.TrackFX_GetEnabled(INS.tr, 0x2000000 + i * (INS.nfx + 1) + INS.c + 1) then INS.cur = i break end end
