@@ -1100,6 +1100,7 @@ function EDT.stop(msg)
     reaper.UpdateArrange()
     reaper.Undo_EndBlock("Dripsody : fin de l'edition MIDI", -1)
   end
+  if EDT.usercur then reaper.SetEditCurPos(EDT.usercur, false, false); EDT.usercur = nil end
   EDT.on = false; EDT.item = nil; EDT.take = nil; EDT.wait = nil
   if msg then IMP.say(msg) end
 end
@@ -1117,6 +1118,17 @@ function EDT.in_editor()
   end
   local ed = reaper.MIDIEditor_GetActive()
   return ed ~= nil and reaper.MIDIEditor_GetTake(ed) == EDT.take
+end
+-- 1er dec. : TETE DU LOOPER dans l'editeur MIDI = curseur d'edition de REAPER, qui tourne dans l'item comme la tete dans la boucle
+-- (REAPER peut rester a l'arret : rien n'est joue par l'item). Curseur de l'utilisateur remis en place a la fin de l'edition.
+function EDT.head()
+  local gb = IMP.block(EDT.i)
+  local st = read(gb, 2)
+  if st < 1 or st > 6 or not EDT.len or EDT.len <= 0 then return end
+  local t = EDT.pos0 + math.max(0, math.min(100, read(gb, 47))) * .01 * EDT.len / EDT.sr
+  if EDT.lastcur and math.abs(t - EDT.lastcur) < 0.002 then return end
+  EDT.lastcur = t
+  reaper.SetEditCurPos(t, false, false)
 end
 function EDT.tick(now_t)
   if not EDT.on then return end
@@ -1142,7 +1154,10 @@ function EDT.tick(now_t)
       EDT.fill(notes, len, beat, sr)
       reaper.Main_OnCommand(40289, 0)                                -- deselectionne les items
       reaper.SetMediaItemSelected(EDT.item, true)
+      EDT.usercur = reaper.GetCursorPosition(); EDT.lastcur = nil
       reaper.Main_OnCommand(40153, 0)                                -- ouvre l'item dans l'editeur MIDI
+      local me = reaper.MIDIEditor_GetActive()
+      if me then reaper.MIDIEditor_OnCommand(me, 40466) end          -- vue = la boucle seulement (View: zoom to content)
       reaper.Undo_EndBlock("Dripsody : edition MIDI de L" .. (EDT.i + 1), -1)
       EDT.phase = "live"; EDT.t_open = now_t; EDT.t_user = 0
       IMP.say(string.format("L%d : notes dans l'editeur MIDI (%d) - en direct, Undo du looper = notes d'avant", EDT.i + 1, #notes))
@@ -1160,6 +1175,7 @@ function EDT.tick(now_t)
     if EDT.dirty then EDT.send(); return end
     EDT.stop("Editeur MIDI ferme : edition de L" .. (EDT.i + 1) .. " finie"); return
   end
+  EDT.head()
   if (EDT.t_poll or 0) + 0.05 > now_t then return end
   EDT.t_poll = now_t
   local _, h = reaper.MIDI_GetHash(EDT.take, true, "")

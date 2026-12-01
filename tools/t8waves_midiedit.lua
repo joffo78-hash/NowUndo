@@ -56,6 +56,10 @@ reaper.ValidatePtr2 = function(_, it) return it and it.valid end
 reaper.GetMediaItem_Track = function(it) return it.tr end
 reaper.DeleteTrackMediaItem = function(tr, it) it.valid = false; for k, x in ipairs(tr.items) do if x == it then table.remove(tr.items, k) end end end
 reaper.CountTrackMediaItems = function(tr) return #tr.items end
+CUR = 7.5; ZOOM = 0
+reaper.GetCursorPosition = function() return CUR end
+reaper.SetEditCurPos = function(t) CUR = t end
+reaper.MIDIEditor_OnCommand = function(_, c) if c == 40466 then ZOOM = ZOOM + 1 end end
 -- faux looper L2 (i = 1) : boucle 96000 (2 s a 48 kHz), temps 24000 (120 bpm), notes = {s, l, ky, v}
 local SR, LEN, BEAT = 48000, 96000, 24000
 local LP = { notes = { { 1000, 12000, 3 * 128 + 60, 100 + 128 * 2 }, { 48000, 6000, 3 * 128 + 64, 90 + 128 * 2 } }, hist = 0, sig = 1 }
@@ -95,6 +99,11 @@ local n1 = tk.notes[1]
 ok("position / longueur en ppq (960 par temps)", math.abs(n1.a - 1000 / BEAT * 960) < 1e-6 and math.abs(n1.b - 13000 / BEAT * 960) < 1e-6)
 ok("canal d'origine + velocite", n1.ch == 2 and n1.v == 100 and n1.p == 60)
 ok("editeur MIDI ouvert sur l'item", ED == tk)
+ok("vue zoomee sur la boucle", ZOOM == 1)
+M[1000 + 600 + 47] = 25; frame(2)
+ok("tete du looper = curseur d'edition (25 % de 2 s = 0,5 s)", math.abs(CUR - 0.5) < 1e-6, CUR)
+M[1000 + 600 + 47] = 80; frame(1)
+ok("le curseur suit la tete", math.abs(CUR - 1.6) < 1e-6, CUR)
 local c0 = LP.cmds
 frame(10); ok("rien n'est renvoye tant qu'on ne touche a rien", LP.cmds == c0)
 -- l'utilisateur deplace la 1re note d'un temps et ajoute une note 67
@@ -120,6 +129,7 @@ ok("note ajoutee dans le looper (overdub / undo) = item recharge", has72 and #tk
 -- fermeture de l'editeur : fin, item et piste retires
 ED = nil; frame(50)
 ok("editeur ferme = fin de l'edition", not E.on)
+ok("curseur de l'utilisateur remis en place", CUR == 7.5, CUR)
 ok("item et piste d'edition supprimes", not it.valid and TR[#TR].name ~= "Dripsody edition")
 -- looper vide : refus
 E.start(1); LEN = 0

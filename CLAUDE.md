@@ -1390,7 +1390,10 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - JSFX : commande **48** (arg 1 ouverture = nouvelle couche d'historique si arret / lecture, puis envoi ; 2 = notes du script → couche jouee, `mx_xin` + `mx_norm`,
   sans couper les notes qui sonnent ; 3 = renvoi), zone gmem **180000** (+0 accuse = jeton +7, +1 looper, +2 nombre (-1 = pas de boucle), +3 longueur, +4 temps,
   +5 srate, +6 signature, +16.. notes debut / longueur / cle / velocite+128*canal), signature `mx_sig()` aussi en **112000 + (looper*3+part)*20 + 11**.
-  Tests `tools/tmidiedit.py` (17), `tools/t8waves_midiedit.lua` (21). **A verifier dans REAPER** : IGNTEMPO accepte par le chunk (grille calee), `JS_MIDIEditor_ListAll`.
+  Tests `tools/tmidiedit.py` (17), `tools/t8waves_midiedit.lua` (24). **A verifier dans REAPER** : IGNTEMPO accepte par le chunk (grille calee), `JS_MIDIEditor_ListAll`.
+- **17h50 (demandé : « les voir dans une boucle au lieu qu'à l'arrêt dans une timeline globale »)** : **tête du looper = curseur d'édition** (`EDT.head`,
+  `SetEditCurPos` = item + `+47` % × longueur, seulement en états 1..6, REAPER reste à l'arrêt), vue de l'éditeur zoomée sur l'item à l'ouverture
+  (`MIDIEditor_OnCommand` 40466, id à vérifier), curseur de l'utilisateur remis en place à la fin. Limite : Coller dans l'éditeur colle au curseur = à la tête.
 
 ## Idées en suspens (proposées, pas faites)
 
