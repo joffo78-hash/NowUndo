@@ -1333,6 +1333,11 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   `VL.instr_list` et « entrée à instrument jamais coupée » cherchent aussi dans les containers. **Renommer** est permis partout : containers (repérés par
   leur place / leur contenu, jamais par leur nom), VST (nom d origine lu par `fx_name`), tap (fichier lu par `fx_ident`). Test `tools/tinstr_cont.lua` (9) ; FX Router / Twister vérifiés
   par extraction de la fonction.
+- **16h31, signalé : « il me fait de la merde partout, plus aucune cohérence entre ma sélection et le son »** : cause probable = boucle du tap (tap jugé mal placé →
+  supprimé → reposé → encore « mal placé » selon la façon dont REAPER range le déplacement → supprimé… toutes les 2 s : pendant ce temps le VST reçoit tout le
+  MIDI sans filtre). Corrigé : tap accepté **n'importe où avant le VST** dans le même container ; posé en **1re position du container d'instrument** (formule
+  d'adresse déjà utilisée par le FX Router) ; **2 essais maximum** par piste et par lancement du Launchpad, puis plus rien (journal « tap mal placé »).
+  Test `tools/tinstr_cont.lua` (13, dont REAPER qui rangerait le tap après le VST). Capture de la chaîne d'effets demandée à l'utilisateur.
 - **Aux = pistes 20 à 23** (`aux_track_first = 20`, l'utilisateur : « le premier est en 20, pas en 21 ») ; gmem 6098 = 20 ; tests `taux` / `tauxman` mis à jour.
 
 ## 1er dec. : 1re note MIDI mangée au REC + vélocité = Out Vol (JSFX V3.27, non testé dans REAPER)

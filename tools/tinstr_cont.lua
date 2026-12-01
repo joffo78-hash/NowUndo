@@ -112,5 +112,17 @@ ok("IN5 renomme : tap numerote 5", PAR["6:" .. (0x2000000 + 1 * 6 + 1)] == 5)
 for _, x in ipairs(TR[6].fx) do x.off = true end
 rawset(_G, "VL_TEST", nil); VL.apply_fx({ { kind = "input", id = 5, slot = 1, enabled = true, present = true } }); rawset(_G, "VL_TEST", true)
 ok("IN5 renomme : slot 1 = 2e container (Grain)", on(TR[6]) == "Grain")
+-- IN6 (piste 7) : REAPER qui rangerait le tap APRES le VST (cas defavorable) : au plus 2 essais, pas de boucle
+TR[7].fx = { C("Inst", { F("VSTi: Pianoteq") }), C("A"), C("B"), C("C"), C("D") }
+local cp_ok = reaper.TrackFX_CopyToTrack
+reaper.TrackFX_CopyToTrack = function(t, src, t2, dest, move)
+  if t ~= TR[7] then return cp_ok(t, src, t2, dest, move) end
+  local x, lst, i = node(t, src); table.insert(t.fx[1].kids, x); table.remove(lst, i)
+end
+local adds = 0; local ab = reaper.TrackFX_AddByName
+reaper.TrackFX_AddByName = function(t, ...) if t == TR[7] then adds = adds + 1 end return ab(t, ...) end
+for pass = 1, 8 do CLOCK = CLOCK + 5; VL.instr_tick(CLOCK) end
+print("IN6 : " .. dump(TR[7]) .. "  (ajouts : " .. adds .. ")")
+ok("tap mal range par REAPER : 2 essais maximum, puis on n'y touche plus", adds == 2 and #TR[7].fx[1].kids == 2)
 ok("aux = pistes 20 a 23", VL.config.aux_track_first == 20)
 print(string.format("%d / %d OK", n - fails, n))

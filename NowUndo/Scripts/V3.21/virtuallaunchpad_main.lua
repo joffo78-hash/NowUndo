@@ -1039,22 +1039,36 @@ function VL.instr_tick(t)
     local inst, ipar, ipos
     if tr then inst, ipar, ipos = LPF.find_instr(tr) end
     if tr and inst then
-      -- 1er dec. : le tap doit etre JUSTE AVANT l'instrument, au meme niveau (dans le container d'instrument si le VST y est)
+      -- 1er dec. (16h35, corrige) : le tap doit etre AVANT le(s) VST, au meme niveau (dans le container d'instrument : en 1re position,
+      -- il filtre alors tous les VST du container). Un tap deja bien place n'est jamais touche. Un tap absent ou mal place est
+      -- (re)pose AU PLUS 2 FOIS par piste et par lancement du Launchpad : plus jamais de boucle qui supprime / recree le tap
+      -- toutes les 2 s (le VST recevait alors tout le MIDI sans filtre = plus de lien entre l'entree choisie et le son).
       local tap, tpar, tpos = LPF.find_tap(tr)
-      if tap and not (tpar == ipar and tpos == ipos - 1) then
-        reaper.TrackFX_Delete(tr, tap); tap = nil   -- mal place (ex. reste a la fin de la piste) : reposé au prochain passage
-      elseif not tap then
+      VL.IN.tries = VL.IN.tries or {}
+      local ok_place = tap and tpar == ipar and tpos < ipos
+      if ok_place then
+        VL.IN.tries[k] = 0
+      elseif (VL.IN.tries[k] or 0) < 2 then
+        VL.IN.tries[k] = (VL.IN.tries[k] or 0) + 1
+        if tap then reaper.TrackFX_Delete(tr, tap) end
+        tap = nil
         for _, nm in ipairs({ "JS:NU_MidiTap.jsfx", "JS:Dripsody/NowUndo/NU_MidiTap.jsfx", "JS:NowUndo/NU_MidiTap.jsfx", "Dripsody MIDI Tap" }) do
           local r = reaper.TrackFX_AddByName(tr, nm, false, ipar and -1 or (-1000 - inst))
           if r and r >= 0 then
-            if ipar then   -- ajoute a la fin de la piste puis range dans le container, juste avant l'instrument
-              local dest = 0x2000000 + (ipos + 1) * (reaper.TrackFX_GetCount(tr) + 1) + (ipar + 1)
+            if ipar then   -- ajoute a la fin de la piste puis range en 1re position du container d'instrument
+              local cp = ipar
+              local dest = 0x2000000 + 1 * (reaper.TrackFX_GetCount(tr) + 1) + (cp + 1)
               reaper.TrackFX_CopyToTrack(tr, r, tr, dest, true)
-              tap = nil   -- reglé au prochain passage (adresse dans le container)
             else tap = r end
             break
           end
         end
+        log("info", "IN%d : tap Dripsody pose (essai %d)", k, VL.IN.tries[k])
+      elseif VL.IN.tries[k] == 2 then
+        VL.IN.tries[k] = 3
+        log("warn", "IN%d : tap mal place, je n'y touche plus (place-le avant le VST)", k)
+      else
+        tap = tap   -- on laisse le tap ou il est (le numero est quand meme regle)
       end
       if tap and math.floor(reaper.TrackFX_GetParam(tr, tap, 0) + 0.5) ~= k then reaper.TrackFX_SetParam(tr, tap, 0, k) end
     end
