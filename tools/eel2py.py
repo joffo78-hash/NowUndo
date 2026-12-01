@@ -12,18 +12,23 @@ TOK = re.compile(r"""
 |(?P<op>\+=|-=|\*=|/=|%=|\^=|\|=|&=|===|!==|==|!=|<=|>=|&&|\|\||<<|>>|[-+*/%^!<>=?:;,()\[\]&|~])
 """, re.X | re.S)
 
-def lex(src):
+MARKS = False   # 1er dec. : True = chaque instruction porte sa ligne du JSFX (commentaire "# @n" dans le code genere, pour tprof.py)
+def lex(src, line0=0):
     out = []
-    i = 0
+    i = 0; ln = line0
     while i < len(src):
         m = TOK.match(src, i)
         if not m:
             raise SyntaxError("lex error at %r" % src[i:i+40])
-        i = m.end()
+        j = m.end()
         k = m.lastgroup
         if k == 'ws':
+            if MARKS: ln += src.count('\n', i, j)
+            i = j
             continue
-        out.append((k, m.group(k)))
+        out.append((k, m.group(k), ln) if MARKS else (k, m.group(k)))
+        if MARKS: ln += src.count('\n', i, j)
+        i = j
     out.append(('eof', None))
     return out
 
@@ -50,7 +55,9 @@ class P:
                 break
             if s.is_op(';'):
                 s.nx(); continue
-            items.append(s.assign())
+            ln = t[2] if MARKS and len(t) > 2 else None
+            it = s.assign()
+            items.append(('ln', ln, it) if ln is not None else it)
             if s.is_op(';'):
                 s.nx()
             else:
@@ -167,9 +174,9 @@ class P:
         ctx = ' '.join(str(x[1]) for x in s.t[max(0, s.i-12):s.i+4])
         raise SyntaxError("[%s] unexpected token %r near: %s" % (s.name, t, ctx))
 
-def parse_section(src, name):
+def parse_section(src, name, line0=0):
     """returns (funcs, ast) ; function definitions are extracted"""
-    toks = lex(src)
+    toks = lex(src, line0)
     funcs = []
     out = []
     i = 0
@@ -240,6 +247,9 @@ class Gen:
         return re.fullmatch(r"[-\w.]+", e) is not None
     def ex(s, node, blk, ind):
         k = node[0]
+        if k == 'ln':
+            blk.append(ind + '# @%d' % node[1])
+            return s.ex(node[2], blk, ind)
         if k == 'num': return repr(node[1])
         if k == 'var': return s.vname(node[1])
         if k == 'seq':
@@ -447,16 +457,16 @@ def translate(path, sections_wanted=('init', 'slider', 'block', 'sample'), patch
     src = re.sub(r'"[^"\n]*"|(?<![\w$#])[A-Za-z_][A-Za-z_0-9.]*', lambda mm: mm.group(0) if mm.group(0).startswith('"') else mm.group(0).lower(), src)
     lines = src.split('\n')
     aliases = {}
-    secs = {}
+    secs = {}; sec0 = {}
     cur = None
-    for ln in lines:
+    for lno, ln in enumerate(lines):
         m = re.match(r'^slider(\d+):([A-Za-z_][A-Za-z_0-9]*)=', ln)
         if m and cur is None:
             aliases['slider' + m.group(1)] = m.group(2)
             continue
         m = re.match(r'^@(\w+)', ln)
         if m:
-            cur = m.group(1); secs[cur] = []
+            cur = m.group(1); secs[cur] = []; sec0[cur] = lno + 2
             continue
         if cur: secs[cur].append(ln)
     g = Gen(aliases)
@@ -464,7 +474,7 @@ def translate(path, sections_wanted=('init', 'slider', 'block', 'sample'), patch
     asts = {}
     for name in ('init', 'slider', 'block', 'sample', 'gfx'):
         if name not in secs: continue
-        f, a = parse_section('\n'.join(secs[name]), name)
+        f, a = parse_section('\n'.join(secs[name]), name, sec0[name])
         allfuncs += f
         asts[name] = a
     g.userfuncs = set(f[0] for f in allfuncs)

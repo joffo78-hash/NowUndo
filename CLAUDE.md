@@ -1321,6 +1321,17 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Density) = notes coupees et pas de nouvelle note (`mx_slm`, `mx_nt` bloque `mx_trig`). Test `tools/tslcmidi.py` (5, audio muet).
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
+## 1er dec. : audit du @sample (CPU, demandé : « sur les machines un peu anciennes je dépasse vite le RT block max »)
+
+- Outil **`tools/tprof.py . v327.jsfx [top]`** (eel2py `MARKS = True` : chaque instruction générée porte sa ligne du JSFX) : instructions EEL exécutées
+  **par échantillon**, par ligne et par fonction, en 8 situations (vide, 1er REC, lecture, overdub, pitch, Slicer, Cloud, arrêt). Mesure relative, pas un temps CPU.
+- Trouvé et corrigé (travail fait à chaque échantillon pour rien) : (1) **Cloud coupé** = les 32 grains remis à zéro à CHAQUE échantillon (~200 instr.) →
+  une seule fois (`cl_dirty`) ; (2) **sampler** = 16 voix parcourues même sans note (~110) → seulement après une note (`smp_live`) ; (3) **`mx_tick`** (~65)
+  → seulement s'il y a des notes, un tap, des notes ouvertes / en attente ou un changement d'état (`mx_st0`).
+- Résultat : vide 674 → 460 (-32 %), lecture 1787 → 1309 (-27 %), overdub 1952 → 1474, pitch 2526 → 2048, Slicer 1997 → 1519, arrêt avec boucle 722 → 508.
+  Le reste = petites lignes d'environ 10 instructions chacune (synchro, fondus, VU, historique d'entrée) ; prochaine étape possible : sortir en @block ce qui ne change
+  pas dans un bloc. Non mesuré dans REAPER (bandeau « CPU bloc max » du JSFX).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :

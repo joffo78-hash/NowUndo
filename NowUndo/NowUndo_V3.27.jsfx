@@ -440,7 +440,7 @@ ar_hold = floor(srate * 0.03); ar_up = 1.0 / (srate * 0.003); ar_dn = 1.0 / (sra
 //  Stereo (section Output) = largeur stereo des grains ; Freeze = gele le materiau lu (instantane du buffer) et la
 //  position ; Diffuse = diffusion / espace en sortie du Cloud (allpass + boucle de reinjection amortie).
 // Le moteur a son propre pool de 32 grains (le moteur de time-stretch garde le sien).
-cl_mem = 120000500; cl_max = 32; cl_stride = 16; memset(cl_mem, 0, cl_max * cl_stride);
+cl_mem = 120000500; cl_max = 32; cl_stride = 16; memset(cl_mem, 0, cl_max * cl_stride); cl_dirty = 1;   // 1er dec. : 1re remise a zero du nuage
 cl_zspray = 0; cl_zspan = 0;   // V3.26 : zone jouee par les grains (affichage du 8 Panel)
 cl_timer = 0; cl_N = 2; cl_a = 0; cl_center = 0; cl_g = 1; cl_out_l = 0; cl_out_r = 0; cl_act = 0;
 frz_l = 120100000; frz_max = 3600000; frz_r = frz_l + frz_max; frz_len = 0; frz_i = 0; frz_copying = 0; frz_ready = 0; frz_prev = -1; frz_center = 0;
@@ -2095,7 +2095,7 @@ function sampler_note_on(note, vel) local(k, kmode, ok, st, en, v, vb, fr, old, 
         v += 1;
       );
       fr < 0 ? fr = old;
-      vb = smp_voice + fr * smp_vs; smp_age += 1;
+      vb = smp_voice + fr * smp_vs; smp_age += 1; smp_live = 1;
       vb[0] = 1; vb[1] = rev_on ? en - 1 : st; vb[2] = st; vb[3] = en; vb[4] = vel / 127;
       vb[5] = 0; vb[6] = note; vb[7] = rev_on ? -1 : 1; vb[8] = 0; vb[9] = 0;
       vb[10] = kmode ? 2 ^ (k / 12) : 1;
@@ -4183,6 +4183,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     );
     // rendu. V3.26 : EEL2 ne distingue pas majuscules / minuscules -> cl_W (somme des fenetres) etait cl_w (fenetre du
     // grain) et cl_A (attaque) etait cl_a (agitation) : le gain sautait a chaque grain = craquements. Renommes cl_wsum / cl_atk.
+    cl_dirty = 1;   // 1er dec. : la remise a zero du nuage ne se fait qu'une fois apres l'arret du Cloud
     cl_out_l = 0; cl_out_r = 0; cl_act = 0; cl_wsum = 0; cl_ws = eff_start; cl_wl = max(16, eff_end - eff_start); gi = 0;
     loop(cl_max,
       g_base = cl_mem + gi * cl_stride;
@@ -4247,7 +4248,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     cl_out_l = cl_dl * cl_lg; cl_out_r = cl_dr * cl_lg;
     cmx = cloud_mix * cloud_x;
     s0 = s0 * (1.0 - cmx) + cl_out_l * cmx; s1 = s1 * (1.0 - cmx) + cl_out_r * cmx;
-  ) : ( cloud_x <= 0.0001 ? ( cl_timer = 0; gi = 0; loop(cl_max, g_base = cl_mem + gi * cl_stride; g_base[2] = 0; gi += 1; ); memset(cl_lk, 0, 512); cl_lg = 1; cl_lh = 1; cl_lc = 0; ); );
+  ) : ( (cloud_x <= 0.0001 && cl_dirty) ? ( cl_dirty = 0; cl_timer = 0; gi = 0; loop(cl_max, g_base = cl_mem + gi * cl_stride; g_base[2] = 0; gi += 1; ); memset(cl_lk, 0, 512); cl_lg = 1; cl_lh = 1; cl_lc = 0; ); );
   dub_gran && (!is_one_shot_mode || one_shot_playing) ? ( dub_rawm ? dub_raw_tick(state != 5 || auto_rep_active) : dub_grain_tick(pos, effective_rev, state != 5 || auto_rep_active) );
   (!is_one_shot_mode || one_shot_playing) ? (
     old_pos = pos; pos_step_actual = pos_step * (effective_rev ? -1 : 1); pos += pos_step_actual; wrapped = 0; rd_last_st = pos_step_actual;
@@ -4327,7 +4328,8 @@ while (smp_ev_i < smp_ev_n) (
   smp_ev_vel[smp_ev_i] > 0 ? ( smp_armed ? sampler_note_on(smp_ev_note[smp_ev_i], smp_ev_vel[smp_ev_i]); ) : sampler_note_off(smp_ev_note[smp_ev_i]);
   smp_ev_i += 1;
 );
-sampler_render();
+// 1er dec. : les 16 voix du sampler ne sont parcourues que si une note a ete lancee (avant : a chaque echantillon, meme sans rien)
+smp_live ? ( sampler_render(); smp_live = smp_nact > 0; ) : ( smp_l = 0; smp_r = 0; smp_nact = 0; );
 wet_s0 += smp_l; wet_s1 += smp_r;
 // ---- BEAT REPEAT DRY/WET : la boucle d'origine continue dans un buffer a part (tete de lecture independante) ----
 // br_mix = 1 : seulement la fenetre BR (comportement habituel) ; 0 : seulement la boucle d'origine ; entre les deux : equi-puissance.
@@ -4415,7 +4417,9 @@ cal_on ? (
     cal_k >= 8 ? cal_finish();
   );
 );
-mx_tick();   // 30 nov. : MIDI du looper
+// 1er dec. : rien a faire sans notes, sans tap ni changement d'etat (avant : a chaque echantillon)
+(mx_live || mx_sc > 0 || mx_oc > 0 || mx_qi < mx_qn || state != mx_st0 || mx_n[mx_ci()] > 0) ? mx_tick();   // 30 nov. : MIDI du looper
+mx_st0 = state;
 pf_k += 1; pf_k == samplesblock ? ( pf_d = time_precise() - pf_t0; pf_d > pf_max ? ( pf_max = pf_d; pf_tag = pf_fl; ); );
 
 @gfx 760 630
