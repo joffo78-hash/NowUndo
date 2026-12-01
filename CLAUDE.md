@@ -1321,6 +1321,17 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Density) = notes coupees et pas de nouvelle note (`mx_slm`, `mx_nt` bloque `mx_trig`). Test `tools/tslcmidi.py` (5, audio muet).
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
+## 1er dec. : 1re note MIDI mangée au REC + vélocité = Out Vol (JSFX V3.27, non testé dans REAPER)
+
+- Signalé : « il n'est pas rare qu'un rec MIDI me mange la première note ». Cause : le REC arrive au looper quelques blocs APRÈS l'appui (l'audio est repris de
+  l'historique d'entrée, V3.22) mais les notes jouées entre l'appui et l'arrivée du REC n'étaient pas enregistrées. Maintenant : les 32 dernières notes jouées
+  hors REC sont gardées avec leur heure (`mx_h`, `mx_hadd` / `mx_hoff`, heure = `ih_n`, `mx_ht`) ; à l'entrée en REC (`mx_hrec`, origine = `ih_n - pos / rec_speed`
+  = l'appui) : notes jouées depuis l'appui = à leur place ; jouées **moins de 100 ms avant** l'appui = posées au début ; notes encore tenues (débutées < 2 s avant) =
+  ouvertes au début. Test `tools/tmidirec.py` (ancienne version : 5 échecs ; nouvelle : 6 OK).
+- Demandé : « que le volume du looper agisse sur la vélocité des notes » : vélocité rejouée = vélocité × **Out Vol** (arrondie, 1..127 ; Out Vol < 1 % = pas de note ;
+  au-dessus de 100 % elle monte, plafond 127). Fixée au départ de la note (une note tenue ne change pas). Le bounce divisait déjà l'audio de l'instrument par Out Vol :
+  niveau gardé après la bascule (exact pour un synthé à réponse linéaire en vélocité).
+
 ## 1er dec. : audit du @sample (CPU, demandé : « sur les machines un peu anciennes je dépasse vite le RT block max »)
 
 - Outil **`tools/tprof.py . v327.jsfx [top]`** (eel2py `MARKS = True` : chaque instruction générée porte sa ligne du JSFX) : instructions EEL exécutées

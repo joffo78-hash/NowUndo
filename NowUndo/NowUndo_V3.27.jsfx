@@ -286,7 +286,7 @@ sq_l = 127400000; sq_sz = 262144;
 mx_base = 127300000; mx_sz = 4800; mx_maxn = 1200;
 mx_n = mx_base + 48000; mx_son = mx_n + 16; mx_srem = mx_son + 2048; mx_ost = mx_srem + 2048; mx_otr = mx_ost + 2048;
 mx_ovl = mx_otr + 2048; mx_prel = mx_ovl + 2048; mx_sl = mx_prel + 2048; mx_ol = mx_sl + 64; mx_q = mx_ol + 64;
-mx_sst = mx_q + 1600;   // 30 nov. : debut de la note qui sonne (par cle) : piano roll = seule cette note s'allume
+mx_sst = mx_q + 1600; mx_h = mx_sst + 2048; mx_hn = 0; mx_ht = 0;   // 1er dec. : mx_h = 32 dernieres notes jouees hors REC (cle, velocite, debut, fin)   // 30 nov. : debut de la note qui sonne (par cle) : piano roll = seule cette note s'allume
 memset(mx_n, 0, 16); memset(mx_son, 0, 2048); memset(mx_ost, 0, 2048); memset(mx_prel, 0, 2048);
 mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx_lp = 0; mx_dpos = 1; mx_ped = 0; mx_s = 0; mx_bt = 0;
 mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000]; mx_live = 0; mx_pmm = 0; mx_sw = 0; mx_nt = 0; mx_slc = 0; mx_slm = 0; qn_pend = 0; mx_qdone = 0;
@@ -613,11 +613,12 @@ function mx_off_all() local(i, ky) (
 );
 function mx_trig(b, k) local(ky, nt, ok, v, ch) (
   ky = b[k * 4 + 2]; nt = (ky & 127) + mx_tr; v = b[k * 4 + 3]; ch = (v >> 7) & 15;
-  (v > 0 && nt >= 0 && nt <= 127 && !mx_nt) ? (   // mx_nt : slice muette (decay fini / Slice Density)
+  (v > 0 && nt >= 0 && nt <= 127 && !mx_nt && out_vol >= 0.01) ? (   // mx_nt : slice muette (decay fini / Slice Density) ; Out Vol a 0 = pas de note
     mx_son[ky] > 0 ? ( mx_noff(ky); ok = 1; ) : (
       ok = mx_sc < 64; ok ? ( mx_sl[mx_sc] = ky; mx_sc += 1; );
     );
-    ok ? ( mx_emit(144 + ch, nt, max(1, v & 127), ky >> 7); mx_son[ky] = 1 + nt + 256 * ch; mx_sst[ky] = b[k * 4]; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
+    // 1er dec. : Out Vol du looper = velocite des notes rejouees (0 = plus de note ; > 100 % renforce, plafond 127)
+    ok ? ( mx_emit(144 + ch, nt, max(1, min(127, floor((v & 127) * out_vol + 0.5))), ky >> 7); mx_son[ky] = 1 + nt + 256 * ch; mx_sst[ky] = b[k * 4]; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
   );
 );
 // 30 nov. : point ou la tete qui recule RENCONTRE la note (sa vraie fin) ; -1 = jamais dans la fenetre.
@@ -687,14 +688,40 @@ function mx_close(ky) local(a, tr, st, ln, i) (
 function mx_close_all() ( while (mx_oc > 0) ( mx_close(mx_ol[0]); ); mx_ped = 0; );
 function mx_forget() local(i) ( i = 0; loop(mx_oc, mx_ost[mx_ol[i]] = 0; mx_prel[mx_ol[i]] = 0; i += 1; ); mx_oc = 0; mx_ped = 0; );
 // evenement recu du tap de l'instrument ins (1..15), a la position p du buffer
+// 1er dec. : notes jouees hors REC gardees un moment (heure en echantillons, ih_n) : au depart du REC, celles jouees depuis l'appui
+// (le REC demarre quelques blocs apres l'appui, l'audio est repris de l'historique d'entree) ou juste avant (< 100 ms : posees au debut)
+// entrent dans la boucle. Avant : la 1re note etait souvent mangee.
+function mx_hadd(ky, vl) local(e) ( e = mx_h + (mx_hn & 31) * 4; e[0] = ky; e[1] = vl; e[2] = mx_ht; e[3] = -1; mx_hn += 1; );
+function mx_hoff(ky) local(i, e) (
+  i = 0; while (i < 32) ( e = mx_h + ((mx_hn - 1 - i) & 31) * 4; (i < mx_hn && e[0] == ky && e[3] < 0) ? ( e[3] = mx_ht; i = 32; ) : ( i += 1; ); );
+);
+function mx_hwrap() local(i) ( i = 0; loop(32, mx_h[i * 4 + 2] -= 1073741824; mx_h[i * 4 + 3] >= 0 ? mx_h[i * 4 + 3] -= 1073741824; i += 1; ); );
+function mx_hrec() local(org, i, e, ky, p, rs) (
+  rs = max(0.0001, abs(rec_speed)); org = ih_n - pos / rs; i = 0;
+  loop(min(32, mx_hn),
+    e = mx_h + ((mx_hn - 1 - i) & 31) * 4; ky = e[0];
+    (e[3] < 0 ? e[2] >= org - srate * 2 : e[2] >= org - srate * 0.1) ? (
+      p = max(0, e[2] - org) * rs;
+      e[3] < 0 ? (
+        (mx_ost[ky] <= 0 && mx_oc < 64) ? ( mx_ol[mx_oc] = ky; mx_oc += 1; mx_ost[ky] = p + 1; mx_otr[ky] = max(0, pos - p); mx_ovl[ky] = e[1]; mx_prel[ky] = 0; );
+      ) : (
+        mx_insert(p, max(16, (e[3] - max(e[2], org)) * rs), ky, e[1]);
+      );
+    );
+    i += 1;
+  );
+  mx_hn = 0;
+);
 function mx_in(st, d1, d2, p, ins) local(t, ky, i) (
   t = st & 240; ky = ((ins & 15) << 7) + d1;
   (t == 144 && d2 > 0) ? (
+    !mx_rec ? mx_hadd(ky, d2 + 128 * (st & 15));
     mx_rec ? (
       mx_ost[ky] > 0 ? mx_close(ky);
       mx_oc < 64 ? ( mx_ol[mx_oc] = ky; mx_oc += 1; mx_ost[ky] = max(0, p) + 1; mx_otr[ky] = 0; mx_ovl[ky] = d2 + 128 * (st & 15); mx_prel[ky] = 0; );
     );
   ) : (t == 128 || t == 144) ? (
+    mx_hoff(ky);
     mx_ost[ky] > 0 ? ( mx_ped ? ( mx_prel[ky] = 1; ) : mx_close(ky); );
   ) : (t == 176 && d1 == 64) ? (
     mx_ped = d2 >= 64;
@@ -733,7 +760,7 @@ function mx_tick() local(ci, b, n, dd, i, k, ky, p, play, dir, la, h, d, thr, to
   ci = mx_ci(); n = mx_n[ci];
   // entree en REC = nouvelle boucle : sa couche de notes repart de zero ; fin du 1er REC = debuts ramenes dans la boucle
   act = (state == 1 || state == 8);
-  (act && !mx_was1) ? ( mx_forget(); mx_n[ci] = 0; n = 0; mx_pci = -1; );
+  (act && !mx_was1) ? ( mx_forget(); mx_n[ci] = 0; mx_pci = -1; mx_live ? mx_hrec(); n = mx_n[ci]; );
   (!act && mx_was1 && length > 0) ? mx_norm();
   mx_was1 = act;
   act = (state == 4 || state == 5);
@@ -746,6 +773,7 @@ function mx_tick() local(ci, b, n, dd, i, k, ky, p, play, dir, la, h, d, thr, to
     // notes du tap arrivees pendant ce bloc (late = le tap a ete traite au bloc d'avant : position reculee d'un bloc)
     while (mx_qi < mx_qn && mx_q[mx_qi * 6] <= mx_s) (
       p = pos - mx_q[mx_qi * 6 + 4] * samplesblock * mx_dpos;
+      mx_ht = ih_n - mx_q[mx_qi * 6 + 4] * samplesblock;
       mx_in(mx_q[mx_qi * 6 + 1], mx_q[mx_qi * 6 + 2], mx_q[mx_qi * 6 + 3], p, mx_q[mx_qi * 6 + 5]);
       mx_qi += 1;
     );
@@ -860,7 +888,7 @@ function wg_pick(s_nom, t0, Sn, Wn) local(best, bestd, dd, sc, stp, kst, st) (
   );
   bestd;
 );
-function ih_wrap() local(gi, gb) ( ih_n -= 1073741824; wg_prev_src -= 1073741824; wg_prev_n -= 1073741824; gi = 0; loop(max_wgrains, gb = wg_mem + gi * wg_stride; gb[3] -= 1073741824; gi += 1; ); );
+function ih_wrap() local(gi, gb) ( ih_n -= 1073741824; mx_hwrap(); wg_prev_src -= 1073741824; wg_prev_n -= 1073741824; gi = 0; loop(max_wgrains, gb = wg_mem + gi * wg_stride; gb[3] -= 1073741824; gi += 1; ); );
 // V3.6.10 WSOLA LECTURE : le debut de chaque grain de lecture est decale (-Sn..+Sn) pour coller a la suite du grain precedent.
 // 1er dec. : debut / longueur de la fenetre calcules une fois par recherche (rd_s / rd_L, poses par rd_pick) : meme resultat, moins de calcul
 function rd_tp(x) local(k) ( k = floor(x); k -= floor((k - rd_s) / rd_L) * rd_L; k = max(rd_s, min(rd_s + rd_L - 1, k)); left_buf[k] + right_buf[k]; );
