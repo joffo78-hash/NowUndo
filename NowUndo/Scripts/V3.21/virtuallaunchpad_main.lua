@@ -770,7 +770,13 @@ VL.IN = VL.IN or { t = 0 }
 function VL.instr_is_tap(tr, fx)
   local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
   nm = (nm or ""):lower()
-  return nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true)
+  if nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true) then return true end
+  -- 1er dec. : tap RENOMME par l'utilisateur = reconnu par son fichier
+  if reaper.TrackFX_GetNamedConfigParm then
+    local ok, id = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_ident")
+    if ok and type(id) == "string" and id:lower():find("nu_miditap", 1, true) then return true end
+  end
+  return false
 end
 -- 1er dec. : ENTREES = 1er container reserve aux instruments (VST + tap), puis les 4 containers d'effets (slots 1-4).
 -- Instrument = type / nom d'effet en ...i (VSTi, VST3i, CLAPi, AUi, LV2i, DXi).
@@ -779,7 +785,13 @@ function LPF.fx_is_instr(tr, fx)
   if reaper.TrackFX_GetNamedConfigParm then ok, t = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_type") end
   if ok and type(t) == "string" and t:match("i$") then return true end
   local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
-  return (nm or ""):lower():match("^[%w]+i: ") ~= nil
+  if (nm or ""):lower():match("^[%w]+i: ") then return true end
+  -- 1er dec. : VST RENOMME = son nom d'origine (avec le prefixe VSTi: ...)
+  if reaper.TrackFX_GetNamedConfigParm then
+    local ok2, on = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_name")
+    if ok2 and type(on) == "string" and on:lower():match("^[%w]+i: ") then return true end
+  end
+  return false
 end
 -- enfants d'un container (adresses), nil si ce n'est pas un container
 function LPF.fx_kids(tr, fx)

@@ -1330,7 +1330,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   sans instrument reconnu, une piste à 5 containers ou plus garde son 1er container réservé (container d'instrument encore vide). Ancienne disposition
   (4 containers puis tap + VST) : inchangée. **Tap** (`VL.instr_tick`, `LPF.find_instr` / `LPF.find_tap`, 1 niveau de container) : posé **juste avant le VST,
   dans son container** (ajouté en fin de piste puis déplacé par `TrackFX_CopyToTrack`) ; un tap mal placé (ex. resté en fin de piste) est supprimé puis reposé.
-  `VL.instr_list` et « entrée à instrument jamais coupée » cherchent aussi dans les containers. Test `tools/tinstr_cont.lua` (9) ; FX Router / Twister vérifiés
+  `VL.instr_list` et « entrée à instrument jamais coupée » cherchent aussi dans les containers. **Renommer** est permis partout : containers (repérés par
+  leur place / leur contenu, jamais par leur nom), VST (nom d origine lu par `fx_name`), tap (fichier lu par `fx_ident`). Test `tools/tinstr_cont.lua` (9) ; FX Router / Twister vérifiés
   par extraction de la fonction.
 - **Aux = pistes 20 à 23** (`aux_track_first = 20`, l'utilisateur : « le premier est en 20, pas en 21 ») ; gmem 6098 = 20 ; tests `taux` / `tauxman` mis à jour.
 

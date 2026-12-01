@@ -155,6 +155,10 @@ local function get_containers(tr, is_looper)
     if ok and type(t) == "string" and t:match("i$") then return true end
     local _, nm = reaper.TrackFX_GetFXName(tr, fx, ""); nm = (nm or ""):lower()
     if nm:match("^[%w]+i: ") or nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true) then return true end
+    local ok2, on = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_name")   -- 1er dec. : VST / tap renommes
+    if ok2 and type(on) == "string" and on:lower():match("^[%w]+i: ") then return true end
+    local ok3, id = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_ident")
+    if ok3 and type(id) == "string" and id:lower():find("nu_miditap", 1, true) then return true end
     local rv, c = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_count")
     if d < 2 and rv and c ~= nil and c ~= "" then
       for n = 0, (tonumber(c) or 0) - 1 do

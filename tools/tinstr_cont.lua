@@ -43,7 +43,9 @@ reaper.TrackFX_GetNamedConfigParm = function(t, a, k)
   if k == "container_count" then if x.kids then return true, tostring(#x.kids) end return false, "" end
   local n = k:match("^container_item%.(%d+)$")
   if n and x.kids then return true, tostring(0x2000000 + (tonumber(n) + 1) * (#t.fx + 1) + (a + 1)) end
-  if k == "fx_type" then return true, (x.name:match("^(%w+): ") or "") end
+  if k == "fx_type" then return true, ((x.orig or x.name):match("^(%w+): ") or "") end
+  if k == "fx_name" then return true, x.orig or x.name end
+  if k == "fx_ident" then return true, x.ident or "" end
   return false, ""
 end
 reaper.TrackFX_AddByName = function(t, nm, rec, inst)
@@ -76,6 +78,9 @@ TR[3].fx = { C("Synth", { F("VSTi: PG-8X") }), C("FX1"), C("FX2"), C("FX3"), C("
 TR[4].fx = { C("FX1"), C("FX2"), C("FX3"), C("FX4"), F("JS: Dripsody MIDI Tap"), F("VSTi: DX7") }
 -- IN4 (piste 5) : container d'instrument encore vide + 4 containers
 TR[5].fx = { C("Instrument"), C("FX1"), C("FX2"), C("FX3"), C("FX4") }
+-- IN5 (piste 6) : tout RENOMME (container, VST, tap) : rien ne doit bouger
+TR[6].fx = { C("Mon synthe", { { name = "Notes", ident = "C:/REAPER/Effects/Dripsody/NowUndo/NU_MidiTap.jsfx" }, { name = "Lead", orig = "VSTi: Diva (u-he)" } }),
+  C("Grain"), C("Echo"), C("Filtre"), C("Verb") }
 for pass = 1, 3 do CLOCK = CLOCK + 5; VL.instr_tick(CLOCK) end
 print("IN1 : " .. dump(TR[2])); print("IN2 : " .. dump(TR[3])); print("IN3 : " .. dump(TR[4]))
 ok("IN1 : tap pose DANS le container 1, juste avant le VST", TR[2].fx[1].kids[1].name:find("MIDI Tap") and TR[2].fx[1].kids[2].name == "VST3i: OB-Xd" and #TR[2].fx == 5)
@@ -101,5 +106,11 @@ ok("slot 1 de IN1 = FX1 (le container d'instrument est saute)", on(TR[2]) == "FX
 ok("slot 2 de IN2 = FX2", on(TR[3]) == "FX2")
 ok("ancienne disposition : slot 1 = 1er container", on(TR[4]) == "FX1")
 ok("container d'instrument vide (5 containers) : slot 4 = FX4", on(TR[5]) == "FX4")
+print("IN5 : " .. dump(TR[6]))
+ok("IN5 renomme : tap reconnu, pas de 2e tap, rien de deplace", #TR[6].fx == 5 and #TR[6].fx[1].kids == 2 and TR[6].fx[1].kids[1].name == "Notes")
+ok("IN5 renomme : tap numerote 5", PAR["6:" .. (0x2000000 + 1 * 6 + 1)] == 5)
+for _, x in ipairs(TR[6].fx) do x.off = true end
+rawset(_G, "VL_TEST", nil); VL.apply_fx({ { kind = "input", id = 5, slot = 1, enabled = true, present = true } }); rawset(_G, "VL_TEST", true)
+ok("IN5 renomme : slot 1 = 2e container (Grain)", on(TR[6]) == "Grain")
 ok("aux = pistes 20 a 23", VL.config.aux_track_first == 20)
 print(string.format("%d / %d OK", n - fails, n))
