@@ -148,15 +148,32 @@ local function get_containers(tr, is_looper)
   local list = {}
   local fx_count = reaper.TrackFX_GetCount(tr)
   local start_idx = is_looper and 1 or 0 -- Si looper, on commence à l'index 1 (le looper est à l'index 0)
-  
+  -- 1er dec. : ENTREES = 1er container reserve aux instruments (VST + tap) : pas un slot d'effet. Reconnu s'il contient un
+  -- instrument (type / nom en ...i : VSTi, VST3i, CLAPi...) ou le tap ; sinon, avec 5 containers ou plus, le 1er est reserve.
+  local function instr(fx, d)
+    local ok, t = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_type")
+    if ok and type(t) == "string" and t:match("i$") then return true end
+    local _, nm = reaper.TrackFX_GetFXName(tr, fx, ""); nm = (nm or ""):lower()
+    if nm:match("^[%w]+i: ") or nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true) then return true end
+    local rv, c = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_count")
+    if d < 2 and rv and c ~= nil and c ~= "" then
+      for n = 0, (tonumber(c) or 0) - 1 do
+        local _, a = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_item." .. n)
+        if tonumber(a) and instr(tonumber(a), d + 1) then return true end
+      end
+    end
+    return false
+  end
+  local found = false
   for i = start_idx, fx_count - 1 do
     -- On vérifie que la clé existe et que c'est un vrai container
     local retval, cnt = reaper.TrackFX_GetNamedConfigParm(tr, i, "container_count")
     if retval and cnt ~= nil then
-      list[#list + 1] = i
-      if #list >= NB_SLOTS then break end -- On s'arrête à 4 slots
+      if not is_looper and instr(i, 0) then found = true else list[#list + 1] = i end
     end
   end
+  if not is_looper and not found and #list >= 5 then table.remove(list, 1) end
+  while #list > NB_SLOTS do table.remove(list) end -- 4 slots
   return list
 end
 

@@ -37,7 +37,7 @@ local VL = dofile(arg_path)
 local S = VL.S
 local function IN(k) return TR[1 + k] end          -- entrees = pistes 2..9
 local function LP(i) return TR[10 + i] end         -- loopers = pistes 11..18
-local function AUX(a) return TR[20 + a] end        -- aux = pistes 21..24
+local function AUX(a) return TR[19 + a] end        -- aux = pistes 20..23 (1er dec.)
 local function snd(src, dst)
   for _, s in ipairs(src.sends) do if s.dst == dst then return s end end
 end

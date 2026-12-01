@@ -519,7 +519,7 @@ VL.config = {
   unrouted_mode = "parent",        -- "parent" : coupe l'envoi au parent (B_MAINSEND) | "mute" : mute de piste (B_MUTE)
   follow_aux_sends = true,         -- les sources d'un looper suivent ses sends vers les pistes d'effets auxiliaires
   aux_auto = false,                              -- 27 nov. : sends aux 100 % manuels (true = ancien suivi automatique)
-  aux_track_first = 21, aux_track_count = 4,   -- pistes d'effets auxiliaires : numeros REAPER 21 a 24 (27 nov. : 4 aux)
+  aux_track_first = 20, aux_track_count = 4,   -- pistes d'effets auxiliaires : numeros REAPER 20 a 23 (1er dec. : corrige, avant 21)
   aux_follow_chain = true,         -- inclut les sources qui atteignent le looper via des routes looper -> looper
   sync_fx_patterns = { "master sync", "master_synchro", "central timebase" },   -- nom du JSFX Master Sync (minuscules)
   sync_inbox = 96,                 -- gmem[96..98] : boite de commandes du JSFX Master Sync (Main / Chorus / Bridge)
@@ -772,6 +772,64 @@ function VL.instr_is_tap(tr, fx)
   nm = (nm or ""):lower()
   return nm:find("midi tap", 1, true) or nm:find("nu_miditap", 1, true)
 end
+-- 1er dec. : ENTREES = 1er container reserve aux instruments (VST + tap), puis les 4 containers d'effets (slots 1-4).
+-- Instrument = type / nom d'effet en ...i (VSTi, VST3i, CLAPi, AUi, LV2i, DXi).
+function LPF.fx_is_instr(tr, fx)
+  local ok, t = false, nil
+  if reaper.TrackFX_GetNamedConfigParm then ok, t = reaper.TrackFX_GetNamedConfigParm(tr, fx, "fx_type") end
+  if ok and type(t) == "string" and t:match("i$") then return true end
+  local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
+  return (nm or ""):lower():match("^[%w]+i: ") ~= nil
+end
+-- enfants d'un container (adresses), nil si ce n'est pas un container
+function LPF.fx_kids(tr, fx)
+  if not reaper.TrackFX_GetNamedConfigParm then return nil end
+  local ok, cnt = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_count")
+  if not ok or cnt == nil or cnt == "" then return nil end
+  local L = {}
+  for n = 0, (tonumber(cnt) or 0) - 1 do
+    local _, a = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_item." .. n)
+    a = tonumber(a); if a then L[#L + 1] = a end
+  end
+  return L
+end
+-- instrument ou tap, a ce niveau ou dans un container (2 niveaux)
+function LPF.fx_has_instr(tr, fx, depth)
+  if LPF.fx_is_instr(tr, fx) or VL.instr_is_tap(tr, fx) then return true end
+  local kids = (depth or 0) < 2 and LPF.fx_kids(tr, fx)
+  if kids then for _, a in ipairs(kids) do if LPF.fx_has_instr(tr, a, (depth or 0) + 1) then return true end end end
+  return false
+end
+-- effets de 1er niveau d'une entree qui ne sont PAS des slots d'effets : container / effet d'instrument, tap ; et, si la piste
+-- a 5 containers ou plus sans container d'instrument reconnu, le 1er container (reserve, meme vide)
+function LPF.input_skip(tr)
+  local skip, conts, found = {}, {}, false
+  for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+    if LPF.fx_has_instr(tr, fx) then skip[fx] = true; found = true end
+    if LPF.fx_kids(tr, fx) then conts[#conts + 1] = fx end
+  end
+  if not found and #conts >= 5 then skip[conts[1]] = true end
+  return skip
+end
+-- instrument de l'entree : adresse, container parent (index de 1er niveau ou nil) et rang dans ce container
+function LPF.find_instr(tr)
+  for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+    if LPF.fx_is_instr(tr, fx) then return fx, nil, fx end
+    local kids = LPF.fx_kids(tr, fx)
+    if kids then for n, a in ipairs(kids) do if LPF.fx_is_instr(tr, a) then return a, fx, n - 1 end end end
+  end
+  if reaper.TrackFX_GetInstrument then local i = reaper.TrackFX_GetInstrument(tr); if i and i >= 0 then return i, nil, i end end
+  return nil
+end
+-- tap de l'entree : adresse, parent, rang (meme forme que find_instr)
+function LPF.find_tap(tr)
+  for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+    if VL.instr_is_tap(tr, fx) then return fx, nil, fx end
+    local kids = LPF.fx_kids(tr, fx)
+    if kids then for n, a in ipairs(kids) do if VL.instr_is_tap(tr, a) then return a, fx, n - 1 end end end
+  end
+  return nil
+end
 function VL.inm_load()
   local function rd(key)
     local t = {}
@@ -966,14 +1024,24 @@ function VL.instr_tick(t)
   local tracks = VL.resolve_tracks(false)
   for k = 1, NIN do
     local tr = tracks.inputs[k]
-    local inst = tr and reaper.TrackFX_GetInstrument(tr) or -1
-    if tr and inst >= 0 then
-      local tap
-      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do if VL.instr_is_tap(tr, fx) then tap = fx break end end
-      if not tap then
+    local inst, ipar, ipos
+    if tr then inst, ipar, ipos = LPF.find_instr(tr) end
+    if tr and inst then
+      -- 1er dec. : le tap doit etre JUSTE AVANT l'instrument, au meme niveau (dans le container d'instrument si le VST y est)
+      local tap, tpar, tpos = LPF.find_tap(tr)
+      if tap and not (tpar == ipar and tpos == ipos - 1) then
+        reaper.TrackFX_Delete(tr, tap); tap = nil   -- mal place (ex. reste a la fin de la piste) : reposé au prochain passage
+      elseif not tap then
         for _, nm in ipairs({ "JS:NU_MidiTap.jsfx", "JS:Dripsody/NowUndo/NU_MidiTap.jsfx", "JS:NowUndo/NU_MidiTap.jsfx", "Dripsody MIDI Tap" }) do
-          local r = reaper.TrackFX_AddByName(tr, nm, false, -1000 - inst)
-          if r and r >= 0 then tap = r break end
+          local r = reaper.TrackFX_AddByName(tr, nm, false, ipar and -1 or (-1000 - inst))
+          if r and r >= 0 then
+            if ipar then   -- ajoute a la fin de la piste puis range dans le container, juste avant l'instrument
+              local dest = 0x2000000 + (ipos + 1) * (reaper.TrackFX_GetCount(tr) + 1) + (ipar + 1)
+              reaper.TrackFX_CopyToTrack(tr, r, tr, dest, true)
+              tap = nil   -- reglé au prochain passage (adresse dans le container)
+            else tap = r end
+            break
+          end
         end
       end
       if tap and math.floor(reaper.TrackFX_GetParam(tr, tap, 0) + 0.5) ~= k then reaper.TrackFX_SetParam(tr, tap, 0, k) end
@@ -990,12 +1058,10 @@ function VL.instr_list()
   for k = 1, NIN do
     local tr = tracks.inputs[k]
     if tr then
-      for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
-        if VL.instr_is_tap(tr, fx) then
-          local _, tn = reaper.GetTrackName(tr)
-          L[#L + 1] = { tr = tr, fx = fx, name = tn, idx = k }
-          break
-        end
+      local fx = LPF.find_tap(tr)   -- 1er dec. : aussi dans le container d'instrument
+      if fx then
+        local _, tn = reaper.GetTrackName(tr)
+        L[#L + 1] = { tr = tr, fx = fx, name = tn, idx = k }
       end
     end
   end
@@ -1048,7 +1114,7 @@ function VL.clav_menu()
   VL.clav_save(L)
   VL.IN.t = -1e9; VL.instr_tick(reaper.time_precise())
 end
-function LPF.aux_track(a) return LPF.track_by_index_1based((VL.config.aux_track_first or 21) + a - 1) end
+function LPF.aux_track(a) return LPF.track_by_index_1based((VL.config.aux_track_first or 20) + a - 1) end
 
 -- etat REEL d'un envoi : ouvert ?, volume (amplitude), index
 function LPF.aux_get(src, dst)
@@ -1436,7 +1502,7 @@ function VL.aux_publish(tracks)
     if v == nil then return 0 end
     return o and math.max(1e-4, v) or -math.max(1e-4, v)
   end
-  reaper.gmem_write(6098, VL.config.aux_track_first or 21); reaper.gmem_write(6099, LPF.aux_count())
+  reaper.gmem_write(6098, VL.config.aux_track_first or 20); reaper.gmem_write(6099, LPF.aux_count())
   for a = 1, 8 do
     local aux = (a <= LPF.aux_count()) and LPF.aux_track(a) or nil
     for i = 1, NLOOP do
@@ -1463,7 +1529,7 @@ function VL.aux_cmd(name)
   if kind == "in" and n == 0 then n = VL.sel_in() end            -- 27 nov. : in0 = entree selectionnee
   if kind and a and a >= 1 and a <= LPF.aux_count() then
     local aux = LPF.aux_track(a)
-    if not aux then log("warn", "piste aux%d (piste %d) introuvable", a, (VL.config.aux_track_first or 21) + a - 1) return true end
+    if not aux then log("warn", "piste aux%d (piste %d) introuvable", a, (VL.config.aux_track_first or 20) + a - 1) return true end
     local lvl = tonumber(v)
     if kind == "l" and n >= 1 and n <= NLOOP and tracks.loopers[n] then
       local ltr = tracks.loopers[n]
@@ -1625,7 +1691,7 @@ function VL.update_input_mutes()
       end
       -- 30 nov. : une entree qui contient un instrument n'est jamais coupee (les boucles MIDI le jouent meme quand l'entree
       -- n'est plus affectee a un looper)
-      local inst = reaper.TrackFX_GetInstrument and reaper.TrackFX_GetInstrument(tr) >= 0
+      local inst = LPF.find_instr(tr) ~= nil   -- 1er dec. : aussi un VST dans le container d'instrument
       local ch = LPF.set_input_silent(tr, not active and not inst)
       if ch then
         changed = true
@@ -1713,8 +1779,9 @@ function LPF.fx_index_for_slot(tr, slot, skip_nowundo)
   if not tr or slot < 1 then return nil end
   local n = reaper.TrackFX_GetCount(tr)
   local seen = 0
+  local iskip = (not skip_nowundo) and LPF.input_skip(tr) or {}   -- 1er dec. : entree = container d'instrument saute
   for fx = 0, n - 1 do
-    if not (skip_nowundo and LPF.is_nowundo_fx(tr, fx)) then
+    if not (skip_nowundo and LPF.is_nowundo_fx(tr, fx)) and not iskip[fx] then
       seen = seen + 1
       if seen == slot then return fx end
     end

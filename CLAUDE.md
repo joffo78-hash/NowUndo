@@ -1321,6 +1321,19 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   Density) = notes coupees et pas de nouvelle note (`mx_slm`, `mx_nt` bloque `mx_trig`). Test `tools/tslcmidi.py` (5, audio muet).
 - **Demande suivante (30 nov. 23h10)** : enregistrer aussi **CC, pitch bend, aftertouch** ; questions en suspens : agir sur la hauteur des notes, quantize des notes.
 
+## 1er dec. : ENTRÉES = container 1 pour les instruments + aux en 20-23 (non testé dans REAPER)
+
+- Demandé : « les VST sont après les 4 containers d'effets, je ne peux pas appliquer les effets aux VST » → **1er container des entrées réservé aux instruments**
+  (VST + tap Dripsody), les 4 containers d'effets suivent (slots 1-4). Réorganisation des pistes faite **par l'utilisateur** dans REAPER (rien n'est déplacé
+  automatiquement, sauf le tap). Reconnaissance (Launchpad `LPF.input_skip` / `LPF.fx_has_instr`, FX Router `get_containers`, Twister `fx_get_containers`) :
+  un effet / container qui contient un instrument (type ou nom d'effet en ...i : VSTi, VST3i, CLAPi, AUi, LV2i, DXi) ou le tap n'est **pas** un slot d'effet ;
+  sans instrument reconnu, une piste à 5 containers ou plus garde son 1er container réservé (container d'instrument encore vide). Ancienne disposition
+  (4 containers puis tap + VST) : inchangée. **Tap** (`VL.instr_tick`, `LPF.find_instr` / `LPF.find_tap`, 1 niveau de container) : posé **juste avant le VST,
+  dans son container** (ajouté en fin de piste puis déplacé par `TrackFX_CopyToTrack`) ; un tap mal placé (ex. resté en fin de piste) est supprimé puis reposé.
+  `VL.instr_list` et « entrée à instrument jamais coupée » cherchent aussi dans les containers. Test `tools/tinstr_cont.lua` (9) ; FX Router / Twister vérifiés
+  par extraction de la fonction.
+- **Aux = pistes 20 à 23** (`aux_track_first = 20`, l'utilisateur : « le premier est en 20, pas en 21 ») ; gmem 6098 = 20 ; tests `taux` / `tauxman` mis à jour.
+
 ## 1er dec. : 1re note MIDI mangée au REC + vélocité = Out Vol (JSFX V3.27, non testé dans REAPER)
 
 - Signalé : « il n'est pas rare qu'un rec MIDI me mange la première note ». Cause : le REC arrive au looper quelques blocs APRÈS l'appui (l'audio est repris de

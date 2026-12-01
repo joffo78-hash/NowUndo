@@ -234,7 +234,7 @@ for slot = 1, 4 do
   end
 end
 
--- 26 nov. : aux1..aux4 = sends vers les pistes AUX 21..24 (27 nov.) (reverb, delay partages). "l1 aux2 0.5" (niveau 0..1, -6db, 50 %),
+-- 26 nov. : aux1..aux4 = sends vers les pistes AUX 20..23 (1er dec.) (reverb, delay partages). "l1 aux2 0.5" (niveau 0..1, -6db, 50 %),
 -- "l1 aux2" / "on" = ouvre au dernier niveau, "off" = ferme ; "in1 aux2 0.5" = send propre de l'entree 1. Execute par le Launchpad.
 for a = 1, 8 do
   H["aux" .. a] = function(v)
@@ -598,7 +598,7 @@ local function compile(text, forced, toggle, gate_off)
       local tt, te
       if fxs == "" then tt = last_targets or forced; te = "cible manquante (l3 from aux2)"
       else tt, te = parse_target((fxs:gsub("%s+", ""))) end
-      if fxa < 1 or fxa > 8 then errs[#errs + 1] = "[" .. act .. "] aux" .. fxa .. " inexistante (aux1-aux4 = pistes 21-24)"
+      if fxa < 1 or fxa > 8 then errs[#errs + 1] = "[" .. act .. "] aux" .. fxa .. " inexistante (aux1-aux4 = pistes 20-23)"
       elseif fxm ~= "" and onoff(fxm) == nil then errs[#errs + 1] = "[" .. act .. "] on / off attendu apres aux" .. fxa
       elseif not tt then errs[#errs + 1] = "[" .. act .. "] " .. te
       else

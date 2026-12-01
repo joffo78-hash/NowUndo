@@ -38,7 +38,7 @@ local S = VL.S
 VL.config.aux_auto = true   -- 27 nov. : ce banc teste l ancien mode automatique (desactive par defaut)
 local function IN(k) return TR[1 + k] end          -- entrees = pistes 2..9
 local function LP(i) return TR[10 + i] end         -- loopers = pistes 11..18
-local function AUX(a) return TR[20 + a] end        -- aux = pistes 21..24
+local function AUX(a) return TR[19 + a] end        -- aux = pistes 20..23 (1er dec.)
 local function snd(src, dst)
   for _, s in ipairs(src.sends) do if s.dst == dst then return s end end
 end
@@ -128,7 +128,7 @@ check("in aux4 0.7 (entree selectionnee = IN3)", st(IN(3), 4), "OUV0.70")
 VL.S.fx_source = 8 + 2; VL.publish_fx_source()                 -- on selectionne un looper : l'entree selectionnee reste IN3
 check("selection d'un looper : entree selectionnee gardee (gmem 6062)", tostring(GM[6062]), "3")
 -- 14) publication pour 8Waves
-check("gmem 6098/6099 = 1re piste aux / nombre", GM[6098] .. "/" .. GM[6099], "21/4")
+check("gmem 6098/6099 = 1re piste aux / nombre", GM[6098] .. "/" .. GM[6099], "20/4")
 check("gmem : L5 -> aux1 ouvert 0.25", string.format("%.2f", GM[6100 + 4 * 8 + 0]), "0.25")
 cmd("aux_l_5_1_off"); run(0.3)
 check("gmem : L5 -> aux1 ferme (niveau garde, negatif)", string.format("%.2f", GM[6100 + 4 * 8 + 0]), "-0.25")
