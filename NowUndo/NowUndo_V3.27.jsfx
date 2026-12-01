@@ -119,6 +119,12 @@ slider45 = manual_id;
 instance_id = manual_id > 0 ? manual_id : 1;
 instance_alias = instance_id;
 inst_idx = instance_id - 1;
+// 1er dec. : generateur aleatoire PROPRE a chaque looper (Park-Miller, calcul en flottant exact) : rand() d'EEL peut donner
+// la meme suite dans chaque instance -> Slice Density / Rec Density / ordre Random identiques sur 2 loopers (signale).
+function nu_rnd(x) ( nu_rs = nu_rs * 16807; nu_rs -= floor(nu_rs / 2147483647) * 2147483647; nu_rs < 1 ? nu_rs = 1; x * (nu_rs - 1) / 2147483646; );
+nu_rs = floor(time_precise() * 1000003) + floor(rand(1000000)) + instance_id * 7919;
+nu_rs -= floor(nu_rs / 2147483647) * 2147483647; nu_rs < 1 ? nu_rs = 1;
+loop(8, nu_rnd(1););
 max_inst = 8;
 saved_manual_id = manual_id; // miroir pour @serialize (survit mieux aux re-init)
 
@@ -383,7 +389,7 @@ function dens_next() local(i, j, t, want, k) (
       k = min(16, floor(want)); dens_carry = min(1, want - k);
     );
     i = 0; loop(16, dens_bag[i] = (i < k) ? 1 : 0; i += 1;);
-    i = 15; loop(15, j = floor(rand(i + 1)); t = dens_bag[i]; dens_bag[i] = dens_bag[j]; dens_bag[j] = t; i -= 1;);
+    i = 15; loop(15, j = floor(nu_rnd(i + 1)); t = dens_bag[i]; dens_bag[i] = dens_bag[j]; dens_bag[j] = t; i -= 1;);
     dens_bag_i = 0;
   );
   dens_tgt = dens_bag[dens_bag_i]; dens_bag_i += 1;
@@ -396,7 +402,7 @@ function dens_pick() local(p, L, mon, moff, err, ln, r) (
   p = max(0, min(1, dens_occ * 0.01));
   L = max(dens_minlen, loop_beat_len() * 4 * (2 ^ (-floor(dens_len + 0.5))));
   mon = 2 * L * p; moff = 2 * L * (1 - p);
-  r = 0.25 + rand(1.5);
+  r = 0.25 + nu_rnd(1.5);
   err = p * dens_T - dens_Ton;
   p <= 0.001 ? dens_next_on = 0;
   dens_tgt = dens_next_on;
@@ -944,7 +950,7 @@ function dub_merge_cell(k, sb) local(wv, c, dubL, dubR, oldL, oldR, fb, targetL,
       tape_lpf_l += lpf_alpha * (targetL - tape_lpf_l); tape_lpf_l_b += lpf_alpha * (tape_lpf_l - tape_lpf_l_b); tape_lpf_l_c += lpf_alpha * (tape_lpf_l_b - tape_lpf_l_c); tape_lpf_l_d += lpf_alpha * (tape_lpf_l_c - tape_lpf_l_d);
       tape_lpf_r += lpf_alpha * (targetR - tape_lpf_r); tape_lpf_r_b += lpf_alpha * (tape_lpf_r - tape_lpf_r_b); tape_lpf_r_c += lpf_alpha * (tape_lpf_r_b - tape_lpf_r_c); tape_lpf_r_d += lpf_alpha * (tape_lpf_r_c - tape_lpf_r_d);
       targetL = targetL * (1.0 - deg_amt) + tape_lpf_l_d * deg_amt; targetR = targetR * (1.0 - deg_amt) + tape_lpf_r_d * deg_amt;
-      souffle = (rand(2.0) - 1.0) * 0.0001 * deg_amt;
+      souffle = (nu_rnd(2.0) - 1.0) * 0.0001 * deg_amt;
       targetL += souffle; targetR += souffle;
     );
     left_buf[k] = targetL; right_buf[k] = targetR;
@@ -1432,19 +1438,19 @@ function sc_step(p, st) local(c, c0, d) (
 // Pitch Spread en gamme : proportion min(1, 2 x %) des slices / grains, hauteur au hasard dans +-(24 x %) demi-tons
 function sc_spread(spread_val) local(rp, v, j, rr) (
   rp = spread_val * 0.01; v = 0;
-  rp > 0.0001 && rand(1.0) < min(1, rp * 2) ? (
+  rp > 0.0001 && nu_rnd(1.0) < min(1, rp * 2) ? (
     rr = max(3, rp * 24); j = 0;
-    while (v == 0 && j < 6) ( v = sc_snap((rand(2.0) - 1.0) * rr); j += 1; );
+    while (v == 0 && j < 6) ( v = sc_snap((nu_rnd(2.0) - 1.0) * rr); j += 1; );
   );
   v;
 );
 function sc_oct() ( pitch_scale < 0.5 || pitch_scale >= 8.5; );   // Free / Octave : Pitch Spread d'origine (sauts d'octave)
-function update_slicer_pitches_oct(step_len) local(i, ratio_p, impact_pct, ext_pct, idx_norm, active_double) ( i = 0; loop(step_len, ratio_p = slicer_pitch_spread * 0.01; ratio_p <= 0.0001 ? ( slice_pitch_mem[i] = 0.0; ) : ratio_p <= 0.5 ? ( impact_pct = ratio_p * 2.0; (i / step_len) < impact_pct ? ( slice_pitch_mem[i] = (rand(1.0) < 0.5 ? -12.0 : 12.0); ) : ( slice_pitch_mem[i] = 0.0; ); ) : ( ext_pct = (ratio_p - 0.5) * 2.0; idx_norm = i / step_len; idx_norm < 0.5 ? ( slice_pitch_mem[i] = (rand(1.0) < 0.5 ? -12.0 : 12.0); ) : ( active_double = 0.5 + ext_pct * 0.5; idx_norm < active_double ? ( slice_pitch_mem[i] = (rand(1.0) < 0.5 ? -24.0 : 24.0); ) : ( slice_pitch_mem[i] = (rand(1.0) < 0.5 ? -12.0 : 12.0); ); ); ); i += 1; ); );
+function update_slicer_pitches_oct(step_len) local(i, ratio_p, impact_pct, ext_pct, idx_norm, active_double) ( i = 0; loop(step_len, ratio_p = slicer_pitch_spread * 0.01; ratio_p <= 0.0001 ? ( slice_pitch_mem[i] = 0.0; ) : ratio_p <= 0.5 ? ( impact_pct = ratio_p * 2.0; (i / step_len) < impact_pct ? ( slice_pitch_mem[i] = (nu_rnd(1.0) < 0.5 ? -12.0 : 12.0); ) : ( slice_pitch_mem[i] = 0.0; ); ) : ( ext_pct = (ratio_p - 0.5) * 2.0; idx_norm = i / step_len; idx_norm < 0.5 ? ( slice_pitch_mem[i] = (nu_rnd(1.0) < 0.5 ? -12.0 : 12.0); ) : ( active_double = 0.5 + ext_pct * 0.5; idx_norm < active_double ? ( slice_pitch_mem[i] = (nu_rnd(1.0) < 0.5 ? -24.0 : 24.0); ) : ( slice_pitch_mem[i] = (nu_rnd(1.0) < 0.5 ? -12.0 : 12.0); ); ); ); i += 1; ); );
 function update_slicer_pitches(step_len) local(i) (
   sc_oct() ? update_slicer_pitches_oct(step_len) : ( i = 0; loop(step_len, slice_pitch_mem[i] = sc_spread(slicer_pitch_spread); i += 1; ); );
 );
-function generate_slicer_sequence(step_len) local(i, rnd_idx, temp, p) ( pf_ev = 12; trans_count > 0 ? ( slicer_mode == 5 ? ( i = 0; loop(step_len, seq_mem[i] = trans_mem[i % trans_count]; i += 1; ); i = 0; loop(step_len, p = floor(rand(step_len)); temp = seq_mem[i]; seq_mem[i] = seq_mem[p]; seq_mem[p] = temp; i += 1; ); ) : ( i = 0; loop(step_len, rnd_idx = floor(rand(trans_count)); seq_mem[i] = trans_mem[rnd_idx]; i += 1; ); ); update_slicer_pitches(step_len); ); );
-function calc_cloud_pitch_oct(spread_val) local(ratio_p, impact_pct, ext_pct, r) ( ratio_p = spread_val * 0.01; ratio_p <= 0.0001 ? 0.0 : ( ratio_p <= 0.5 ? ( impact_pct = ratio_p * 2.0; rand(1.0) < impact_pct ? (rand(1.0) < 0.5 ? -12.0 : 12.0) : 0.0; ) : ( ext_pct = (ratio_p - 0.5) * 2.0; r = rand(1.0); r < 0.5 ? ( rand(1.0) < 0.5 ? -12.0 : 12.0 ) : ( r < (0.5 + ext_pct * 0.5) ? ( rand(1.0) < 0.5 ? -24.0 : 24.0 ) : ( rand(1.0) < 0.5 ? -12.0 : 12.0 ) ); ); ); );
+function generate_slicer_sequence(step_len) local(i, rnd_idx, temp, p) ( pf_ev = 12; trans_count > 0 ? ( slicer_mode == 5 ? ( i = 0; loop(step_len, seq_mem[i] = trans_mem[i % trans_count]; i += 1; ); i = 0; loop(step_len, p = floor(nu_rnd(step_len)); temp = seq_mem[i]; seq_mem[i] = seq_mem[p]; seq_mem[p] = temp; i += 1; ); ) : ( i = 0; loop(step_len, rnd_idx = floor(nu_rnd(trans_count)); seq_mem[i] = trans_mem[rnd_idx]; i += 1; ); ); update_slicer_pitches(step_len); ); );
+function calc_cloud_pitch_oct(spread_val) local(ratio_p, impact_pct, ext_pct, r) ( ratio_p = spread_val * 0.01; ratio_p <= 0.0001 ? 0.0 : ( ratio_p <= 0.5 ? ( impact_pct = ratio_p * 2.0; nu_rnd(1.0) < impact_pct ? (nu_rnd(1.0) < 0.5 ? -12.0 : 12.0) : 0.0; ) : ( ext_pct = (ratio_p - 0.5) * 2.0; r = nu_rnd(1.0); r < 0.5 ? ( nu_rnd(1.0) < 0.5 ? -12.0 : 12.0 ) : ( r < (0.5 + ext_pct * 0.5) ? ( nu_rnd(1.0) < 0.5 ? -24.0 : 24.0 ) : ( nu_rnd(1.0) < 0.5 ? -12.0 : 12.0 ) ); ); ); );
 function calc_cloud_pitch(spread_val) ( sc_oct() ? calc_cloud_pitch_oct(spread_val) : sc_spread(spread_val); );
 function tape_write_span(w_from, w_to, w_mode) local(k, k_end, seg_a, seg_b, wgt, tn, vL, vR, w2, oldL, oldR, steps, total_span, fb, targetL, targetR, dev, cutoff, lpf_alpha, deg, deg_amt, p_angle, gL, gR, mono_src, clippedL, clippedR, drive, souffle) (
   deg = degradation; w_to > w_from ? ( k = floor(w_from); k_end = floor(w_to); k_end < k ? k_end = k; steps = min(k_end - k + 1, 24); total_span = max(w_to - w_from, 0.0001);
@@ -1461,7 +1467,7 @@ function tape_write_span(w_from, w_to, w_mode) local(k, k_end, seg_a, seg_b, wgt
             tape_lpf_l += lpf_alpha * (targetL - tape_lpf_l); tape_lpf_l_b += lpf_alpha * (tape_lpf_l - tape_lpf_l_b); tape_lpf_l_c += lpf_alpha * (tape_lpf_l_b - tape_lpf_l_c); tape_lpf_l_d += lpf_alpha * (tape_lpf_l_c - tape_lpf_l_d); 
             tape_lpf_r += lpf_alpha * (targetR - tape_lpf_r); tape_lpf_r_b += lpf_alpha * (tape_lpf_r - tape_lpf_r_b); tape_lpf_r_c += lpf_alpha * (tape_lpf_r_b - tape_lpf_r_c); tape_lpf_r_d += lpf_alpha * (tape_lpf_r_c - tape_lpf_r_d); 
             targetL = targetL * (1.0 - deg_amt) + tape_lpf_l_d * deg_amt; targetR = targetR * (1.0 - deg_amt) + tape_lpf_r_d * deg_amt; 
-            souffle = (rand(2.0) - 1.0) * 0.0001 * deg_amt;
+            souffle = (nu_rnd(2.0) - 1.0) * 0.0001 * deg_amt;
             targetL += souffle; targetR += souffle;
           );
           left_buf[k]  = targetL; right_buf[k] = targetR; ); ); k += 1; ); );
@@ -1570,7 +1576,7 @@ function sq_step() (
   (play_mode == 1 && length > 0 && (state == 4 || state == 5) && trans_count > 0) ? (
     sq_on = 1; sq_n0 = sq_n; sq_dir = effective_rev ? -1 : 1; sq_d0 = effective_rev ? sl_hi - 1 : sl_lo; sq_lim = max(16, sl_hi - sl_lo);
     sq_rr = max(0.01, varispeed); sq_off = (effective_rev ? 0 : sl_pre_t) + delay_len + lat_samps;
-    sq_hit = (state == 4); sq_auto = (state == 5); sq_ok = (dens_occ >= 99.99) || (rand(1.0) < dens_occ * 0.01);
+    sq_hit = (state == 4); sq_auto = (state == 5); sq_ok = (dens_occ >= 99.99) || (nu_rnd(1.0) < dens_occ * 0.01);
   );
 );
 function sq_tick() local(q, src, N, ln, d0, dir, rr, fl, k, d, s, i0, fr, vL, vR, f) (
@@ -1636,21 +1642,21 @@ function cl_spawn() local(gi, gb, fs, a, sz, off, r, dir, ws, we, wl, spray, st,
   fs = -1; gi = 0; loop(cl_max, gb = cl_mem + gi * cl_stride; (fs < 0 && gb[2] == 0) ? fs = gi; gi += 1; );
   fs >= 0 ? (
     gb = cl_mem + fs * cl_stride; a = cl_a;
-    sz = max(16, srate * 0.001 * cloud_size * exp(a * 0.7 * (rand(2.0) - 1.0)));          // taille +-x2 a agitation max
-    off = (rand(2.0) - 1.0) * a * 0.35;                                                      // desaccord jusqu'a +-35 cents
-    (a > 0.4 && rand(1.0) < (a - 0.4)) ? ( r = rand(1.0); off += r < 0.35 ? 12 : (r < 0.6 ? -12 : (r < 0.8 ? 7 : -5)); );  // intervalles
+    sz = max(16, srate * 0.001 * cloud_size * exp(a * 0.7 * (nu_rnd(2.0) - 1.0)));          // taille +-x2 a agitation max
+    off = (nu_rnd(2.0) - 1.0) * a * 0.35;                                                      // desaccord jusqu'a +-35 cents
+    (a > 0.4 && nu_rnd(1.0) < (a - 0.4)) ? ( r = nu_rnd(1.0); off += r < 0.35 ? 12 : (r < 0.6 ? -12 : (r < 0.8 ? 7 : -5)); );  // intervalles
     off += calc_cloud_pitch(cloud_pitch_spread);                                             // octaves (Pitch Spread)
     off = max(-36, min(36, off));
-    dir = effective_rev ? -1 : 1; (a > 0.6 && rand(1.0) < (a - 0.6) * 0.75) ? dir = -dir;   // quelques grains a l'envers
+    dir = effective_rev ? -1 : 1; (a > 0.6 && nu_rnd(1.0) < (a - 0.6) * 0.75) ? dir = -dir;   // quelques grains a l'envers
     r = pitch_ratio * (2 ^ (off / 12));
     ws = eff_start; we = eff_end; wl = max(16, we - ws);
     spray = min(wl * 0.5, srate * 0.005 + (cloud_spread + a * a) * wl * 0.5);              // 5 ms mini : anti "bourdonnement" en freeze
-    st = cl_center + (rand(2.0) - 1.0) * spray;
+    st = cl_center + (nu_rnd(2.0) - 1.0) * spray;
     st -= ws; st -= floor(st / wl) * wl; st += ws;
     span = r * sz; cl_zspray = spray; cl_zspan = span;
     span < wl * 0.98 ? ( dir > 0 ? ( st + span >= we ? st = we - span - 1; ) : ( st - span < ws ? st = ws + span + 1; ); st = max(ws, min(we - 1, st)); );  // le grain ne traverse pas la jointure
     sh = max(0, min(1, (a - 0.5) * 2));
-    pn = (rand(2.0) - 1.0) * stereo_width; pa = (pn + 1.0) * 0.25 * $pi;
+    pn = (nu_rnd(2.0) - 1.0) * stereo_width; pa = (pn + 1.0) * 0.25 * $pi;
     fc = r > 1.05 ? 1 - exp(-2 * $pi * min(0.45 * srate / r, 0.45 * srate) / srate) : 1;   // anti-repliement si le grain monte
     gb[0] = st; gb[1] = 0; gb[2] = 1; gb[3] = sz; gb[4] = pn; gb[5] = dir * r;
     gb[6] = cos(pa) * 1.414; gb[7] = sin(pa) * 1.414; gb[8] = 0.5 - 0.45 * sh; gb[9] = 1 + 3 * sh;
@@ -1669,7 +1675,7 @@ function trigger_pos_jump(new_target) (
     slice_att_step = 1.0 / max(1, srate * slice_att_eff_ms * 0.001); 
     slice_decay_samples = max(2, srate * (slice_decay_ms * 0.001)); 
     slice_decay_step = slice_decay_ms > 1950 ? 0 : 1.0 / slice_decay_samples; 
-    slice_pan = (rand(2.0) - 1.0); 
+    slice_pan = (nu_rnd(2.0) - 1.0); 
   ); 
 );
 // V3.20 : coupe precise. La lecture se fait delay_len samples EN AVANCE (ligne a retard) : en 3.18 un slice demarrait donc
@@ -1830,7 +1836,7 @@ function an_commit() local(i, ch) (
   (ch || !an_keep) ? ( step_len = get_slicer_len(); generate_slicer_sequence(step_len); );
   an_keep = 0; analysing = 0; grid_sig = -1;   // 30 nov. : sequence faite sur des transitoires -> une grille la refera
 );
-function slicer_fill(a, b) local(i) ( trans_count > 0 ? ( i = a; while (i < b) ( seq_mem[i] = trans_mem[floor(rand(trans_count))]; i += 1; ); ); );
+function slicer_fill(a, b) local(i) ( trans_count > 0 ? ( i = a; while (i < b) ( seq_mem[i] = trans_mem[floor(nu_rnd(trans_count))]; i += 1; ); ); );
 function slicer_resize(old_n, new_n) local(i) (
   new_n > old_n ? (
     slicer_fill(old_n, new_n);
@@ -3823,14 +3829,14 @@ state >= 2 && play_mode == 1 && trans_count > 0 ? (
     last_slicer_step = current_step_calc;
     play_this_slice = 1;
     (slc_dens < 100) ? (   // 30 nov. : Slice Density (lecture) separee de Rec Density (fragments enregistres, dens_next)
-      play_this_slice = (rand(1.0) < (slc_dens * 0.01));
+      play_this_slice = (nu_rnd(1.0) < (slc_dens * 0.01));
     );
     slice_mute_target = play_this_slice ? 1.0 : 0.0;
     slice_mute_step = 1.0 / max(2, srate * 0.003);
     dens_next();
     slicer_mode == 0 ? ( 
-      rnd_idx = floor(rand(trans_count)); target_pos = trans_mem[rnd_idx]; 
-      rand_pitch_idx = floor(rand(get_slicer_len())); p_off = slice_pitch_mem[rand_pitch_idx]; 
+      rnd_idx = floor(nu_rnd(trans_count)); target_pos = trans_mem[rnd_idx]; 
+      rand_pitch_idx = floor(nu_rnd(get_slicer_len())); p_off = slice_pitch_mem[rand_pitch_idx]; 
       slicer_fire(target_pos, p_off); 
       dub_gran ? dub_slice_restart(!effective_rev); 
     ) : ( 
@@ -3850,7 +3856,7 @@ slice_pitch_mult = play_mode == 1 && trans_count > 0 ? (2 ^ (current_slice_pitch
 
 dens_on = dens_occ < 99.99;
 dens_on ? (
-  state != dens_prev_state ? ( dens_prev_state = state; dens_slot = -1; dens_seg = 0; dens_T = 0; dens_Ton = 0; dens_first = 1; dens_next_on = rand(1.0) < dens_occ * 0.01; );
+  state != dens_prev_state ? ( dens_prev_state = state; dens_slot = -1; dens_seg = 0; dens_T = 0; dens_Ton = 0; dens_first = 1; dens_next_on = nu_rnd(1.0) < dens_occ * 0.01; );
   // V3.20 : REC et overdub hors slicer : fragments aleatoires (dens_pick) ; en slicer : tirage par slice (inchange)
   (state == 1 || state == 8 || (state >= 3 && state <= 6 && length > 0 && !(play_mode == 1 && trans_count > 0))) ? (
     dens_seg -= 1;
@@ -3921,16 +3927,16 @@ state_target != last_state_target ? (
   ) : state_target == 2 ? (
     state == 1 || state == 8 ? try_finish_rec(2, 0) : ( length > 0 ? ( (state < 2 || state == 7) ? state_transition_fade = 0; state = 2; ); );   // V3.20 : Dub/Replace -> Play ne coupe plus la sortie
   ) : state_target == 3 ? (
-    state == 3 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(3, 0) : ( push_new_history_state(); state = 3; ); dub_pan = (rand(2.0) - 1.0); );
+    state == 3 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(3, 0) : ( push_new_history_state(); state = 3; ); dub_pan = (nu_rnd(2.0) - 1.0); );
     (state != 3 && state != 8) ? state_target = 2;
   ) : state_target == 4 ? (
-    state == 4 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(4, 0) : ( push_new_history_state(); state = 4; ); dub_pan = (rand(2.0) - 1.0); );
+    state == 4 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(4, 0) : ( push_new_history_state(); state = 4; ); dub_pan = (nu_rnd(2.0) - 1.0); );
     (state != 4 && state != 8) ? state_target = 2;
   ) : state_target == 5 ? (
-    state == 5 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(5, 0) : ( push_new_history_state(); state = 5; ar_nopen = 0; ar_olvl = 0; ); dub_pan = (rand(2.0) - 1.0); );
+    state == 5 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(5, 0) : ( push_new_history_state(); state = 5; ar_nopen = 0; ar_olvl = 0; ); dub_pan = (nu_rnd(2.0) - 1.0); );
     (state != 5 && state != 8) ? state_target = 2;
   ) : state_target == 6 ? (
-    state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mult_len = length; ); dub_pan = (rand(2.0) - 1.0); );
+    state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mult_len = length; ); dub_pan = (nu_rnd(2.0) - 1.0); );
     (state != 6 && state != 8) ? state_target = 2;
   ) : state_target == 7 ? (
     state == 1 || state == 8 ? try_finish_rec(2, 0) : ( analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; mx_nocarry = 1; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 7; trans_count = 0; state_transition_fade = 0; sy_clear(active_part - 1); );
@@ -4158,7 +4164,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
   grain_mix > 0.001 && play_mode != 1 && (!is_one_shot_mode || one_shot_playing) ? (   // V3.21 : moteur de time-stretch seul (le Cloud a son moteur)
     0 ? (
       d_norm = cloud_density; c_factor = cloud_chaos; target_grain_ms = 2.0 + (d_norm ^ 2.0) * 798.0; grain_dur = srate * target_grain_ms * 0.001;
-      base_gt_ms = 28.0 + (1.0 - d_norm) * 52.0; rnd_factor = (rand(2.0) - 1.0) * c_factor; target_gt_ms = max(28.0, base_gt_ms + rnd_factor * 26.0);
+      base_gt_ms = 28.0 + (1.0 - d_norm) * 52.0; rnd_factor = (nu_rnd(2.0) - 1.0) * c_factor; target_gt_ms = max(28.0, base_gt_ms + rnd_factor * 26.0);
       d_norm > 0.5 ? ( num_active_voices = 1.0 + (d_norm - 0.5) * 2.0 * 15.0; target_gt_ms = min(target_gt_ms, (target_grain_ms / num_active_voices)); );
       gT = srate * target_gt_ms * 0.001; cloud_lfo_rate > 0.001 && cloud_lfo_depth > 0.001 ? ( cloud_lfo_phase += cloud_lfo_rate / srate; cloud_lfo_phase >= 1.0 ? cloud_lfo_phase -= 1.0; );
       lfo_val = cloud_lfo_shape == 0 ? sin(2 * $pi * cloud_lfo_phase) : ( cloud_lfo_shape == 1 ? (cloud_lfo_phase * 2.0 - 1.0) : (1.0 - cloud_lfo_phase * 2.0) );
@@ -4166,9 +4172,9 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     ) : ( grain_dur = srate * grain_ms * 0.001; gT = grain_dur * effective_pitch_ratio / max(pos_step, 0.0001); gT = max(min(gT, grain_dur * 0.5), grain_dur * 0.15); );
     spawn_timer += 1;
     spawn_timer >= gT ? ( spawn_timer = 0; gi = 0; loop(max_grains, g_base = grain_mem + (gi * grain_data_size); g_base[2] == 0 ? (
-          0 ? ( spread_offset = (rand(2.0) - 1.0) * (cloud_spread * eff_len * 0.5); spawn_target_pos = cloud_center + spread_offset; c_factor > 0.001 ? spawn_target_pos += (rand(2.0) - 1.0) * (cloud_spread * eff_len * 0.5 * c_factor);
+          0 ? ( spread_offset = (nu_rnd(2.0) - 1.0) * (cloud_spread * eff_len * 0.5); spawn_target_pos = cloud_center + spread_offset; c_factor > 0.001 ? spawn_target_pos += (nu_rnd(2.0) - 1.0) * (cloud_spread * eff_len * 0.5 * c_factor);
             spawn_target_pos -= eff_start; spawn_target_pos -= floor(spawn_target_pos / eff_len) * eff_len; spawn_target_pos += eff_start;
-            g_base[0] = spawn_target_pos; g_base[1] = 0; g_base[2] = 1; g_base[3] = grain_dur; g_base[4] = (rand(2.0) - 1.0) * stereo_width;   // V3.20 : largeur stereo du Cloud = Stereo (section Output)
+            g_base[0] = spawn_target_pos; g_base[1] = 0; g_base[2] = 1; g_base[3] = grain_dur; g_base[4] = (nu_rnd(2.0) - 1.0) * stereo_width;   // V3.20 : largeur stereo du Cloud = Stereo (section Output)
             g_base[5] = cloud_density; g_base[6] = spawn_target_pos; g_base[7] = calc_cloud_pitch(cloud_pitch_spread);
           ) : ( rd_dl = 0; rd_Sn = floor(read_align_ms * 0.001 * srate + 0.5); rd_Wn = min(512, floor(0.4 * grain_dur));
           // V3.27 : au-dela de x2,5 pas de recherche (les grains sautent loin, elle coutait cher : craquements a x10 sur 4 loopers)
@@ -4199,7 +4205,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     cl_N = 0.5 * (16 ^ max(0, min(1, cloud_density)));                // 0.5 .. 8 grains simultanes
     // V3.27 : forme 3 = Random (sample & hold : nouvelle valeur au hasard a chaque periode) ; Smooth 0..1 = glissement vers
     // la valeur suivante (constante de temps = Smooth x demi-periode : 0 = sauts nets, 1 = derive continue)
-    cloud_lfo_rate > 0.001 && cloud_lfo_depth > 0.001 ? ( cloud_lfo_phase += cloud_lfo_rate / srate; cloud_lfo_phase >= 1.0 ? ( cloud_lfo_phase -= 1.0; cl_lfo_rnd = rand(2.0) - 1.0; ); );
+    cloud_lfo_rate > 0.001 && cloud_lfo_depth > 0.001 ? ( cloud_lfo_phase += cloud_lfo_rate / srate; cloud_lfo_phase >= 1.0 ? ( cloud_lfo_phase -= 1.0; cl_lfo_rnd = nu_rnd(2.0) - 1.0; ); );
     cloud_lfo_shape == 3 ? ( cloud_lfo_smooth < 0.001 ? ( cl_lfo_sm = cl_lfo_rnd; )
       : ( cl_lfo_sm += (cl_lfo_rnd - cl_lfo_sm) * (1 - exp(-max(cloud_lfo_rate, 0.001) / (srate * cloud_lfo_smooth * 0.5))); ); );
     lfo_val = cloud_lfo_shape == 0 ? sin(2 * $pi * cloud_lfo_phase) : ( cloud_lfo_shape == 1 ? (cloud_lfo_phase * 2.0 - 1.0) : ( cloud_lfo_shape == 2 ? (1.0 - cloud_lfo_phase * 2.0) : cl_lfo_sm ) );
@@ -4210,7 +4216,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     cl_timer <= 0 ? (
       cl_spawn();
       cl_mean = max(1, srate * 0.001 * cloud_size / cl_N);
-      cl_timer += max(1, cl_mean * ((1 - cl_a) * (0.95 + rand(0.1)) + cl_a * (-log(max(0.000001, 1 - rand(1.0))))));
+      cl_timer += max(1, cl_mean * ((1 - cl_a) * (0.95 + nu_rnd(0.1)) + cl_a * (-log(max(0.000001, 1 - nu_rnd(1.0))))));
       cl_timer < 1 ? cl_timer = 1;
     );
     // rendu. V3.26 : EEL2 ne distingue pas majuscules / minuscules -> cl_W (somme des fenetres) etait cl_w (fenetre du
@@ -4311,16 +4317,16 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
              ? min(lat_samps * abs(pos_step), eff_len * 0.25) * (effective_rev ? 1 : -1) : 0;
     state == 3 ? (
       dub_gran ? (
-        wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = rand(2.0) - 1.0; rw_on = 0; )
+        wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = nu_rnd(2.0) - 1.0; rw_on = 0; )
                : ( (!effective_rev && !dub_rawm) ? dub_merge_behind(pos) : 0 );
-      ) : ( sw_on = 0; dub_pf = min(1, dub_pf + dub_pfk); dub_g = dub_pf; sl_rec ? slw_move(1) : write_move(old_pos, pos, wrapped, effective_rev, 1); dub_g = 1; wrapped ? dub_pan = rand(2.0) - 1.0; );
+      ) : ( sw_on = 0; dub_pf = min(1, dub_pf + dub_pfk); dub_g = dub_pf; sl_rec ? slw_move(1) : write_move(old_pos, pos, wrapped, effective_rev, 1); dub_g = 1; wrapped ? dub_pan = nu_rnd(2.0) - 1.0; );
       (rp_tail_on && replace_fade > 0 && !dub_gran && !sl_rec) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : rp_tail_on = 0;   // V3.20 : queue de replace
       replace_fade = max(0, replace_fade - replace_fade_coeff);
       wet_s0 = s0; wet_s1 = s1;
     ) : state == 4 ? (
       dub_pf = 0;
-      dub_gran ? ( wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = rand(2.0) - 1.0; rw_on = 0; ) : 0 )
-               : ( sl_rec ? 0 : write_move(old_pos, pos, wrapped, effective_rev, 2); wrapped ? dub_pan = rand(2.0) - 1.0; );   // 30 nov. : Slicer = slices entieres (sq_step)
+      dub_gran ? ( wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = nu_rnd(2.0) - 1.0; rw_on = 0; ) : 0 )
+               : ( sl_rec ? 0 : write_move(old_pos, pos, wrapped, effective_rev, 2); wrapped ? dub_pan = nu_rnd(2.0) - 1.0; );   // 30 nov. : Slicer = slices entieres (sq_step)
       replace_fade = min(1.0, replace_fade + replace_fade_coeff); rp_tail_on = 1;
       wet_s0 = s0; wet_s1 = s1;
     ) : state == 5 ? (
@@ -4335,14 +4341,14 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
         // la boucle ni de plancher de bruit (il fallait jouer de plus en plus fort). Seul le seuil Auto Thresh compte (hysteresis -3 dB, 30 ms).
         ar_in < trans_sens * 0.7 ? ( ar_cnt += 1; ar_cnt >= ar_hold ? ( auto_rep_active = 0; ar_cnt = 0; ); ) : ar_cnt = 0;
       ) : (
-        ar_in >= trans_sens ? ( auto_rep_active = 1; ar_cnt = 0; dub_pan = rand(2.0) - 1.0; ar_nopen += 1; ar_olvl = ar_in; );   // 30 nov. : diagnostic (bandeau)
+        ar_in >= trans_sens ? ( auto_rep_active = 1; ar_cnt = 0; dub_pan = nu_rnd(2.0) - 1.0; ar_nopen += 1; ar_olvl = ar_in; );   // 30 nov. : diagnostic (bandeau)
       );
       dub_gran && wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); rw_on = 0; );
       replace_fade = auto_rep_active ? min(1.0, replace_fade + ar_up) : max(0, replace_fade - ar_dn);
       (!dub_gran && replace_fade > 0 && !sl_rec) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : ( sw_on = 0; );
       rp_tail_on = !sl_rec;
       wet_s0 = s0; wet_s1 = s1;
-    ) : state == 6 ? ( dub_pf = 0; write_move(old_pos, pos, wrapped, effective_rev, 1); wrapped ? dub_pan = rand(2.0) - 1.0; (rp_tail_on && replace_fade > 0 && !dub_gran) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : rp_tail_on = 0; replace_fade = max(0, replace_fade - replace_fade_coeff); wet_s0 = s0; wet_s1 = s1;
+    ) : state == 6 ? ( dub_pf = 0; write_move(old_pos, pos, wrapped, effective_rev, 1); wrapped ? dub_pan = nu_rnd(2.0) - 1.0; (rp_tail_on && replace_fade > 0 && !dub_gran) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : rp_tail_on = 0; replace_fade = max(0, replace_fade - replace_fade_coeff); wet_s0 = s0; wet_s1 = s1;
     ) : ( (rp_tail_on && replace_fade > 0 && !dub_gran) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : rp_tail_on = 0;   // V3.20 : sortie de (auto-)replace en fondu
           // V3.26 : sortie d'overdub en fondu (on continue d'ecrire 5 ms en baissant le niveau de l'entree)
           (dub_pf > 0 && !dub_gran && state == 2) ? ( dub_pf = max(0, dub_pf - dub_pfk); dub_g = dub_pf; write_move(old_pos, pos, wrapped, effective_rev, 1); dub_g = 1; ) : ( dub_pf = 0; );

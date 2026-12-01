@@ -1370,6 +1370,13 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   histo (nouvelle couche d'historique), grille / sequence (Slicer), lecture (rien de spécial) ; clic = tout remettre à zéro.
   Reste possible : étaler la recherche WSOLA d'un grain sur les échantillons qui précèdent sa naissance (pointe x1,4 en pitch).
 
+## 1er dec. : hasard PROPRE a chaque looper (JSFX V3.27, non teste dans REAPER)
+
+- Signale : « 2 slicers avec la meme Slice Density s'interrompent en meme temps ». Cause : `rand()` d'EEL donne la meme suite dans chaque instance
+  (le banc le reproduit : 32 / 32 slices coupees pareil). Maintenant **tous les tirages du @init / @block / @sample** passent par `nu_rnd(x)` (Park-Miller
+  en flottant, graine = heure + `instance_id`, juste apres `inst_idx`) : Slice Density, Rec Density, ordre Random du Slicer, pan / pitch des slices,
+  grains du Cloud, souffle de la degradation. `@gfx` garde `rand()`. Test `tools/tslcindep.py` (avant : 32 / 32 identiques ; apres : 15 / 32).
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
