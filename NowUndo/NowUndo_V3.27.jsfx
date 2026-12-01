@@ -1388,6 +1388,46 @@ function mx_quant(a) local(g, r, e, s, st, ci, b, n, i, x, q, y, ln) (
     (play_mode == 1 && (slicer_src == 0 || src_auto)) ? start_analysis_ex(1);   // Slicer sur les notes : slices recalees
   );
 );
+// 1er dec. : EDITION des notes dans l'editeur MIDI de REAPER, en direct (script 8Waves). Zone d'echange gmem 180000 (une edition a la
+// fois) : +0 accuse (= jeton de la demande), +1 looper vise (1..8, pour le script), +2 nombre de notes (-1 = refuse : pas de boucle),
+// +3 longueur de la boucle, +4 duree d'un temps (samples), +5 srate, +6 signature des notes, +7 jeton de la demande,
+// +16.. notes (debut, longueur, cle = instrument*128 + note, velocite + 128*canal) x 1200. Commande 48 : arg 1 = ouverture (nouvelle
+// couche d'historique : UNDO = notes d'avant l'edition) + envoi des notes, 2 = notes du script -> couche jouee, 3 = renvoi des notes.
+// Signature (publiee aussi en 112000 + (looper*3 + part)*20 + 11) : le script voit qu'une note a change dans le looper (overdub, undo).
+function mx_sig() local(ci, b, n, k, s) (
+  ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci]; s = (n * 31 + ci * 7 + floor(length)) % 9999991; k = 0;
+  loop(n,
+    s = (s * 31 + floor(b[k * 4] + 0.5)) % 9999991; s = (s * 31 + floor(b[k * 4 + 1] + 0.5)) % 9999991;
+    s = (s * 31 + floor(b[k * 4 + 2])) % 9999991; s = (s * 31 + floor(b[k * 4 + 3])) % 9999991;
+    k += 1;
+  );
+  s;
+);
+function mx_xout() local(ci, b, n, k, o, w) (
+  ci = mx_ci(); b = mx_sl0(ci); n = mx_n[ci]; o = 180016; k = 0; w = 0;
+  loop(n,
+    (b[k * 4 + 3] & 127) > 0 ? ( gmem[o] = b[k * 4]; gmem[o + 1] = b[k * 4 + 1]; gmem[o + 2] = b[k * 4 + 2]; gmem[o + 3] = b[k * 4 + 3]; o += 4; w += 1; );
+    k += 1;
+  );
+  gmem[180002] = w; gmem[180003] = length; gmem[180004] = loop_beat_len(); gmem[180005] = srate;
+);
+function mx_xin() local(ci, b, n, k, o) (
+  n = min(mx_maxn, max(0, floor(gmem[180002] + 0.5)));
+  ci = mx_ci(); b = mx_sl0(ci); o = 180016; k = 0;
+  loop(n,
+    b[k * 4] = gmem[o]; b[k * 4 + 1] = max(16, min(length, gmem[o + 1])); b[k * 4 + 2] = floor(gmem[o + 2] + 0.5);
+    b[k * 4 + 3] = max(1, floor(gmem[o + 3] + 0.5)); o += 4; k += 1;
+  );
+  mx_n[ci] = n; mx_norm();   // tri + debuts ramenes dans la boucle ; mx_pci = -1 : les notes qui couvrent la tete repartent (sans couper celles qui sonnent)
+);
+function mx_edit(a) (
+  length > 0 ? (
+    a == 1 ? ( ((state == 0 || state == 2) && !bo_req) ? push_new_history_state(); mx_xout(); ) :
+    a == 2 ? ( mx_xin(); mx_xout(); ) : mx_xout();
+  ) : ( gmem[180002] = -1; );
+  gmem[180006] = mx_sig(); gmem[112000 + ((inst_idx * 3) + active_part - 1) * 20 + 11] = gmem[180006];
+  gmem[180000] = gmem[180007];
+);
 function sync_length_from_history() local(nl) ( nl = hist_len[active_history_idx]; nl > 0 && nl != length ? ( length = nl; loop_start = 0; loop_width = length; smooth_start = 0; smooth_width = length; pos >= length ? pos = 0; master_pos = min(master_pos, length); xfade_pos_active = 0; start_analysis(); ); );
 function undo_state() ( 
   wp_phase == 7 ? ( memcpy(wp_wl, wp_tl, wp_len); memcpy(wp_wl + single_buf_len, wp_trr, wp_len); switch_history_slot(wp_wsl); wp_busy = 0; wp_phase = 0; wp_sig = wp_sig_job; ); wp_busy ? ( wp_busy = 0; wp_phase = 0; wp_scan ? ( wp_scan = 0; analysing = 0; an_after_wp = 1; ); );
@@ -2960,6 +3000,7 @@ nr_t >= 16 ? (
     nr_k += 1;
   );
   gmem[nr_b + 1] = nr_w; gmem[nr_b + 2] = length; gmem[nr_b] += 1;
+  gmem[112000 + ((inst_idx * 3) + active_part - 1) * 20 + 11] = mx_sig();   // 1er dec. : signature des notes (edition dans REAPER)
 );
 rx_poll();             // V3.25 : un autre looper lance un nouveau REC -> on termine le notre
 mclk_trk ? (
@@ -3285,6 +3326,7 @@ loop(3,
     cmd == 17 ? ( do_clear(0); state_target = 1; rx_announce(); ) : // Re-Rec
     cmd == 46 ? ( mx_on = cmd_arg == 1 ? 1 : (cmd_arg == 2 ? 0 : !mx_on); slider75 = mx_on; ) :   // 30 nov. : MIDI Rec (0 bascule, 1 on, 2 off)
     cmd == 47 ? ( qn_pend = cmd_arg + 1; ) :   // 1er dec. : quantize des notes MIDI (fait en lecture / a l'arret, voir mx_quant)
+    cmd == 48 ? mx_edit(floor(cmd_arg + 0.5)) :   // 1er dec. : edition des notes dans l'editeur MIDI de REAPER (voir mx_edit)
     cmd == 45 ? ( os_on ? ( os_leave(); state_target = 0; ); ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off") = boucle ARRETEE, seul Play relance
     cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :

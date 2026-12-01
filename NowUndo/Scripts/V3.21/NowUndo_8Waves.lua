@@ -18,6 +18,7 @@ local STATE_COL = {[1]={.92,.20,.22},[2]={.95,.55,.82},[3]={.96,.56,.16},[4]={.8
 local PART_NAME = {"MAIN","CHORUS","BRIDGE"}
 local SEL_LOOPER = 0
 local WV_CACHE, SL_CACHE = {}, {}
+local EDT = { Z = 180000, on = false }                           -- 1er dec. : edition MIDI dans REAPER (voir EDT.tick)
 
 local function read(base, off) return reaper.gmem_read(base + off) or 0 end
 -- Saturation de TOUT le cadre d'un looper (fond, forme d'onde, reperes, etiquettes, VU de sortie) : Out Vol 0 dB (ou
@@ -935,6 +936,8 @@ function IMP.tick(now_t, w, h)
           items[#items + 1] = s
         end
       end
+      items[#items + 1] = (EDT.on and EDT.i == i) and "!Editer les notes MIDI dans REAPER (en cours : refermer l'editeur pour finir)"
+                          or "Editer les notes MIDI dans REAPER (en direct)"   -- 17
       gfx.x, gfx.y = mx, my
       local c = gfx.showmenu(table.concat(items, "|"))
       if c == 1 then
@@ -945,6 +948,8 @@ function IMP.tick(now_t, w, h)
         local gb = IMP.block(i)
         reaper.gmem_write(gb + 49, 1 + g * 1000 + f); reaper.gmem_write(gb + 48, 47)
         IMP.say(string.format("L%d : notes calees sur %s (%d %%) - Undo = notes d'avant", i + 1, QG[g + 1], f))
+      elseif c == 17 then
+        if EDT.on and EDT.i == i then EDT.stop("Edition MIDI de L" .. (i + 1) .. " finie") else EDT.start(i) end
       elseif c >= 2 and c <= 4 then
         IMP.mode = c - 1; reaper.SetExtState(EXT, "load_mode", tostring(IMP.mode), true)
         IMP.say("Fichier : " .. IMP.NAMES[IMP.mode])
@@ -969,6 +974,201 @@ function IMP.tick(now_t, w, h)
   end
 end
 
+-- 1er dec. : EDITION des notes d'un looper dans l'editeur MIDI de REAPER, EN DIRECT (clic droit sur une ligne).
+-- Le looper envoie ses notes (zone gmem 180000, commande 48, voir mx_edit dans le JSFX) ; le script les met dans un item MIDI
+-- (piste "Dripsody edition", sans sortie) dont la grille suit le tempo de la boucle (option d'item "ignorer le tempo du projet") ;
+-- chaque changement dans l'editeur est renvoye au looper (~0,1 s apres) ; une note changee DANS le looper (overdub, undo) recharge
+-- l'item. Ouverture = nouvelle couche d'historique du looper : UNDO du looper = notes d'avant l'edition. Fermer l'editeur = fin.
+function EDT.req(i, arg)
+  EDT.tok = (EDT.tok or (math.floor(reaper.time_precise() * 10) % 100000)) + 1
+  reaper.gmem_write(EDT.Z + 1, i + 1); reaper.gmem_write(EDT.Z + 7, EDT.tok)
+  local gb = IMP.block(i); reaper.gmem_write(gb + 49, arg); reaper.gmem_write(gb + 48, 48)
+  EDT.wait = { tok = EDT.tok, arg = arg, t = reaper.time_precise() }
+end
+function EDT.pubsig(i)
+  local ap = math.floor(read(1000 + i * 600, 42) + .5); if ap < 1 or ap > 3 then ap = 1 end
+  return reaper.gmem_read(112000 + (i * 3 + ap - 1) * 20 + 11)
+end
+function EDT.track()
+  for t = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, t)
+    local _, v = reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:dripsody_edit", "", false)
+    if v == "1" then return tr end
+  end
+  local n = reaper.CountTracks(0)
+  reaper.InsertTrackAtIndex(n, false)
+  local tr = reaper.GetTrack(0, n)
+  reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "Dripsody edition", true)
+  reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:dripsody_edit", "1", true)
+  reaper.SetMediaTrackInfo_Value(tr, "B_MAINSEND", 0)
+  return tr
+end
+-- lit les notes envoyees par le looper (zone 180016..)
+function EDT.read_zone()
+  local n = math.floor(reaper.gmem_read(EDT.Z + 2) + .5)
+  local t = {}
+  for k = 0, n - 1 do
+    local o = EDT.Z + 16 + k * 4
+    t[#t + 1] = { s = reaper.gmem_read(o), l = reaper.gmem_read(o + 1), ky = math.floor(reaper.gmem_read(o + 2) + .5), v = math.floor(reaper.gmem_read(o + 3) + .5) }
+  end
+  return t, reaper.gmem_read(EDT.Z + 3), reaper.gmem_read(EDT.Z + 4), reaper.gmem_read(EDT.Z + 5)
+end
+-- echantillons du buffer <-> ppq de l'item (tempo propre = 1 temps de la boucle par noire), sinon conversions de REAPER
+function EDT.ppq(smp)
+  if EDT.ign then return smp / EDT.beat * EDT.ppqn end
+  return reaper.MIDI_GetPPQPosFromProjTime(EDT.take, EDT.pos0 + smp / EDT.sr)
+end
+function EDT.smp(ppq)
+  if EDT.ign then return ppq / EDT.ppqn * EDT.beat end
+  return (reaper.MIDI_GetProjTimeFromPPQPos(EDT.take, ppq) - EDT.pos0) * EDT.sr
+end
+-- tempo de l'item = tempo de la boucle (grille du piano roll calee sur la boucle, quel que soit le tempo du projet)
+function EDT.set_tempo()
+  EDT.ign = false
+  local ok, ch = reaper.GetItemStateChunk(EDT.item, "", false)
+  if not ok or not ch then return end
+  local bpm = 60 * EDT.sr / EDT.beat
+  if bpm < 10 or bpm > 960 then return end
+  ch = ch:gsub("\nIGNTEMPO [^\n]*", "")
+  local c2, nrep = ch:gsub("(<SOURCE MIDI[^\n]*\n)", "%1IGNTEMPO 1 " .. string.format("%.8f", bpm) .. " 4 4\n", 1)
+  if nrep ~= 1 then return end
+  if reaper.SetItemStateChunk(EDT.item, c2, false) then
+    EDT.take = reaper.GetActiveTake(EDT.item)
+    local q = c2:match("HASDATA %d+ (%d+)")
+    EDT.ppqn = tonumber(q) or 960
+    EDT.ign = true
+  end
+end
+-- remplit l'item avec les notes du looper (ouverture et rechargement)
+function EDT.fill(notes, len, beat, sr)
+  local newlen = (len ~= EDT.len) or (beat ~= EDT.beat)
+  EDT.len, EDT.beat, EDT.sr = len, beat, sr
+  reaper.PreventUIRefresh(1)
+  local _, nn = reaper.MIDI_CountEvts(EDT.take)
+  for k = nn - 1, 0, -1 do reaper.MIDI_DeleteNote(EDT.take, k) end
+  if newlen then
+    reaper.SetMediaItemInfo_Value(EDT.item, "D_LENGTH", len / sr)
+    EDT.set_tempo()
+    reaper.SetMediaItemInfo_Value(EDT.item, "D_LENGTH", len / sr)
+  end
+  local cnt, best = {}, nil
+  EDT.insch = {}
+  for _, n in ipairs(notes) do
+    local ins, ch = n.ky >> 7, (n.v >> 7) & 15
+    cnt[ins] = (cnt[ins] or 0) + 1; if not best or cnt[ins] > cnt[best] then best = ins end
+    EDT.insch[ch] = EDT.insch[ch] or ins
+    local a = EDT.ppq(n.s)
+    reaper.MIDI_InsertNote(EDT.take, false, false, a, EDT.ppq(n.s + n.l), ch, n.ky & 127, math.max(1, n.v & 127), true)
+  end
+  EDT.ins0 = best or EDT.ins0 or 0
+  reaper.MIDI_Sort(EDT.take)
+  reaper.PreventUIRefresh(-1)
+  reaper.UpdateItemInProject(EDT.item)
+  local _, h = reaper.MIDI_GetHash(EDT.take, true, "")
+  EDT.hash = h
+end
+-- notes de l'item -> looper
+function EDT.send()
+  local _, nn = reaper.MIDI_CountEvts(EDT.take)
+  local k, w = 0, 0
+  for idx = 0, nn - 1 do
+    local rv, _, muted, a, b, ch, pitch, vel = reaper.MIDI_GetNote(EDT.take, idx)
+    if rv and not muted and w < 1200 then
+      local s = EDT.smp(a)
+      local ins = EDT.insch[ch] or EDT.ins0 or 0
+      local o = EDT.Z + 16 + w * 4
+      reaper.gmem_write(o, s); reaper.gmem_write(o + 1, math.max(16, EDT.smp(b) - s))
+      reaper.gmem_write(o + 2, ins * 128 + pitch); reaper.gmem_write(o + 3, math.max(1, vel) + 128 * ch)
+      w = w + 1
+    end
+  end
+  reaper.gmem_write(EDT.Z + 2, w)
+  EDT.req(EDT.i, 2)
+  EDT.t_send = reaper.time_precise()
+end
+function EDT.start(i)
+  if EDT.on then EDT.stop() end
+  EDT.i = i; EDT.on = true; EDT.phase = "open"; EDT.item = nil; EDT.take = nil; EDT.len = nil; EDT.beat = nil
+  EDT.req(i, 1)
+end
+function EDT.stop(msg)
+  if EDT.item and reaper.ValidatePtr2(0, EDT.item, "MediaItem*") then
+    reaper.Undo_BeginBlock()
+    local tr = reaper.GetMediaItem_Track(EDT.item)
+    reaper.DeleteTrackMediaItem(tr, EDT.item)
+    if reaper.CountTrackMediaItems(tr) == 0 then reaper.DeleteTrack(tr) end
+    reaper.UpdateArrange()
+    reaper.Undo_EndBlock("Dripsody : fin de l'edition MIDI", -1)
+  end
+  EDT.on = false; EDT.item = nil; EDT.take = nil; EDT.wait = nil
+  if msg then IMP.say(msg) end
+end
+-- l'item est-il ouvert dans un editeur MIDI ? (js_ReaScriptAPI : tous les editeurs, meme sans le focus ; sinon l'editeur actif)
+function EDT.in_editor()
+  if reaper.JS_MIDIEditor_ListAll and reaper.JS_Window_HandleFromAddress then
+    local n, list = reaper.JS_MIDIEditor_ListAll("")
+    if type(list) == "string" then
+      for adr in list:gmatch("[^,]+") do
+        local h = reaper.JS_Window_HandleFromAddress(tonumber(adr) or 0)
+        if h and reaper.MIDIEditor_GetTake(h) == EDT.take then return true end
+      end
+      return false
+    end
+  end
+  local ed = reaper.MIDIEditor_GetActive()
+  return ed ~= nil and reaper.MIDIEditor_GetTake(ed) == EDT.take
+end
+function EDT.tick(now_t)
+  if not EDT.on then return end
+  local W = EDT.wait
+  if W then
+    if reaper.gmem_read(EDT.Z) ~= W.tok then
+      if now_t - W.t > 2 then EDT.wait = nil; if EDT.phase == "open" then EDT.stop("L" .. (EDT.i + 1) .. " ne repond pas (looper absent ?)") end end
+      return
+    end
+    EDT.wait = nil
+    if reaper.gmem_read(EDT.Z + 2) < 0 then EDT.stop("L" .. (EDT.i + 1) .. " : pas de boucle, edition MIDI finie"); return end
+    EDT.sig = reaper.gmem_read(EDT.Z + 6)
+    if W.arg == 1 then
+      local notes, len, beat, sr = EDT.read_zone()
+      reaper.Undo_BeginBlock()
+      local tr = EDT.track()
+      EDT.pos0 = 0
+      EDT.item = reaper.CreateNewMIDIItemInProj(tr, 0, len / sr, false)
+      if not EDT.item then reaper.Undo_EndBlock("Dripsody : edition MIDI", -1); EDT.stop("Impossible de creer l'item MIDI"); return end
+      reaper.SetMediaItemInfo_Value(EDT.item, "B_LOOPSRC", 0)
+      EDT.take = reaper.GetActiveTake(EDT.item)
+      reaper.GetSetMediaItemTakeInfo_String(EDT.take, "P_NAME", "Dripsody L" .. (EDT.i + 1), true)
+      EDT.fill(notes, len, beat, sr)
+      reaper.Main_OnCommand(40289, 0)                                -- deselectionne les items
+      reaper.SetMediaItemSelected(EDT.item, true)
+      reaper.Main_OnCommand(40153, 0)                                -- ouvre l'item dans l'editeur MIDI
+      reaper.Undo_EndBlock("Dripsody : edition MIDI de L" .. (EDT.i + 1), -1)
+      EDT.phase = "live"; EDT.t_open = now_t; EDT.t_user = 0
+      IMP.say(string.format("L%d : notes dans l'editeur MIDI (%d) - en direct, Undo du looper = notes d'avant", EDT.i + 1, #notes))
+    elseif W.arg == 3 then
+      local notes, len, beat, sr = EDT.read_zone()
+      EDT.fill(notes, len, beat, sr)
+    end
+    return
+  end
+  if EDT.phase ~= "live" then return end
+  if not (EDT.item and reaper.ValidatePtr2(0, EDT.item, "MediaItem*")) then EDT.stop("Item d'edition supprime : edition MIDI finie"); return end
+  EDT.take = reaper.GetActiveTake(EDT.item)
+  -- editeur ferme (ou un autre item ouvert) : fin
+  if EDT.in_editor() then EDT.t_seen = now_t elseif now_t - (EDT.t_seen or now_t) > 1.0 and now_t - EDT.t_open > 1.5 then
+    if EDT.dirty then EDT.send(); return end
+    EDT.stop("Editeur MIDI ferme : edition de L" .. (EDT.i + 1) .. " finie"); return
+  end
+  if (EDT.t_poll or 0) + 0.05 > now_t then return end
+  EDT.t_poll = now_t
+  local _, h = reaper.MIDI_GetHash(EDT.take, true, "")
+  if h ~= EDT.hash then EDT.hash = h; EDT.dirty = true; EDT.t_user = now_t end
+  if EDT.dirty and (now_t - EDT.t_user >= 0.1 or now_t - (EDT.t_send or 0) >= 0.3) then EDT.dirty = false; EDT.send(); return end
+  -- notes changees dans le looper (overdub, undo, clear...) : on recharge l'item (pas pendant qu'on edite)
+  if not EDT.dirty and now_t - EDT.t_user > 0.5 and EDT.pubsig(EDT.i) ~= EDT.sig then EDT.req(EDT.i, 3) end
+end
+
 local function main()
   local ch = gfx.getchar(); if ch < 0 then return end
   win_save()
@@ -986,10 +1186,12 @@ local function main()
   local lx = m + (IW > 0 and IW + 10 or 0)
   for i = 0, MAX_INST - 1 do draw_row(i, lx, m + i * (rh + gap), w - lx - m, rh, now_t) end
   IMP.tick(now_t, w, h)
+  EDT.tick(now_t)
   gfx.update(); reaper.defer(main)
 end
 
 reaper.gmem_attach("nowundo_sync")
+if reaper.atexit then reaper.atexit(function() if EDT.on then EDT.stop() end end) end
 win_init(); gfx.clear = 0x0D0D11
-if W8_TEST then W8_TEST.VIS = VIS end                                -- tests (tools/t8waves_aux.lua)
+if W8_TEST then W8_TEST.VIS = VIS; W8_TEST.EDT = EDT end                                -- tests (tools/t8waves_aux.lua)
 reaper.defer(main)

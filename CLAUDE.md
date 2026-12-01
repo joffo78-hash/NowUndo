@@ -1377,6 +1377,21 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   en flottant, graine = heure + `instance_id`, juste apres `inst_idx`) : Slice Density, Rec Density, ordre Random du Slicer, pan / pitch des slices,
   grains du Cloud, souffle de la degradation. `@gfx` garde `rand()`. Test `tools/tslcindep.py` (avant : 32 / 32 identiques ; apres : 15 / 32).
 
+## 1er dec. : EDITION DES NOTES dans l'editeur MIDI de REAPER, en direct (JSFX V3.27 + 8Waves, non teste dans REAPER)
+
+- 8Waves : clic droit sur une ligne > « Editer les notes MIDI dans REAPER (en direct) » (item 17 ; coche = en cours, re-clic = finir). Table `EDT`
+  (`EDT.start`, `EDT.tick`, `EDT.fill`, `EDT.send`, `EDT.stop`). Piste « Dripsody edition » (P_EXT `dripsody_edit`, `B_MAINSEND` 0) creee en fin de projet,
+  item MIDI a 0 s de la longueur de la boucle, **tempo de l'item = tempo de la boucle** (`IGNTEMPO 1 <bpm> 4 4` ecrit dans le chunk, bpm = 60*srate/temps ;
+  positions en ppq = echantillons / temps * PPQN, sinon conversions de REAPER), editeur ouvert par l'action 40153. Canal de la note = canal d'origine ;
+  instrument (entree) rendu par canal (`EDT.insch`, sinon le plus frequent). Note **mutee** dans l'editeur = pas envoyee.
+- Aller-retour : hash des notes (`MIDI_GetHash`) toutes les 50 ms ; changement → envoi 0,1 s apres (au plus toutes les 0,3 s pendant un geste).
+  Notes changees **dans le looper** (overdub, undo…) : signature publiee differente → item recharge (pas pendant une edition, 0,5 s de calme).
+  Fin : editeur ferme (js_ReaScriptAPI `JS_MIDIEditor_ListAll` : meme sans le focus ; sinon editeur actif) ou item supprime → item + piste retires ; 8Waves ferme = fin.
+- JSFX : commande **48** (arg 1 ouverture = nouvelle couche d'historique si arret / lecture, puis envoi ; 2 = notes du script → couche jouee, `mx_xin` + `mx_norm`,
+  sans couper les notes qui sonnent ; 3 = renvoi), zone gmem **180000** (+0 accuse = jeton +7, +1 looper, +2 nombre (-1 = pas de boucle), +3 longueur, +4 temps,
+  +5 srate, +6 signature, +16.. notes debut / longueur / cle / velocite+128*canal), signature `mx_sig()` aussi en **112000 + (looper*3+part)*20 + 11**.
+  Tests `tools/tmidiedit.py` (17), `tools/t8waves_midiedit.lua` (21). **A verifier dans REAPER** : IGNTEMPO accepte par le chunk (grille calee), `JS_MIDIEditor_ListAll`.
+
 ## Idées en suspens (proposées, pas faites)
 
 - **ROADMAP (ajouté le 26 nov., demandé par l'utilisateur)** :
