@@ -1045,14 +1045,13 @@ function EDT.set_tempo()
   end
 end
 -- remplit l'item avec les notes du looper (ouverture et rechargement)
-function EDT.fill(notes, len, beat, sr)
+function EDT.fill_in(notes, len, beat, sr)
   local mx = len
   for _, n in ipairs(notes) do mx = math.max(mx, n.s + n.l) end
   mx = math.min(mx, 2 * len) + 0.25 * len
   local newlen = (len ~= EDT.len) or (beat ~= EDT.beat) or (mx > (EDT.srclen or 0))
   EDT.len, EDT.beat, EDT.sr = len, beat, sr
   if newlen then EDT.srclen = mx end
-  reaper.PreventUIRefresh(1)
   local _, nn = reaper.MIDI_CountEvts(EDT.take)
   for k = nn - 1, 0, -1 do reaper.MIDI_DeleteNote(EDT.take, k) end
   if newlen then
@@ -1080,10 +1079,17 @@ function EDT.fill(notes, len, beat, sr)
   end
   EDT.ins0 = best or EDT.ins0 or 0
   reaper.MIDI_Sort(EDT.take)
-  reaper.PreventUIRefresh(-1)
   reaper.UpdateItemInProject(EDT.item)
   local _, h = reaper.MIDI_GetHash(EDT.take, true, "")
   EDT.hash = h
+end
+-- 1er dec. : rafraichissement de REAPER TOUJOURS rendu, meme si le remplissage plante (sinon l'affichage de REAPER reste fige / casse
+-- jusqu'au redemarrage)
+function EDT.fill(notes, len, beat, sr)
+  reaper.PreventUIRefresh(1)
+  local ok, err = pcall(EDT.fill_in, notes, len, beat, sr)
+  reaper.PreventUIRefresh(-1)
+  if not ok then EDT.log("ERREUR remplissage : " .. tostring(err)) end
 end
 -- diagnostic sans message : Dripsody_midiedit_diag.txt (dossier de REAPER), 200 dernieres lignes
 function EDT.log(m)
