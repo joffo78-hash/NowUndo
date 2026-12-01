@@ -1399,6 +1399,11 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   REAPER coupe / supprime ce qui dépasse à la 1re modification. Corrigé : `set_tempo` réécrit cet évènement = boucle + 25 % (et jusqu'à 2× pour les notes
   au raccord, `EDT.srclen`). Diagnostic sans message **`Dripsody_midiedit_diag.txt`** (dossier de REAPER : ouverture, envois, accusés, rechargements avec la liste
   des notes en ppq). Si ça reste : demander ce fichier.
+- **17h55 : VRAIE CAUSE (diagnostic de l'utilisateur)** : la source n'était pas en cause (boucle 8 temps à 108 bpm < source au tempo du projet) ; le looper avait
+  **chaque note en double** (même clé, même début, 1 tick) : la même note-on reçue 2 fois (deux taps / deux chemins MIDI) → `mx_in` fermait la 1re à 16 échantillons
+  et rouvrait la 2e ; dans l'éditeur, la correction des chevauchements de REAPER raccourcit / supprime alors les notes. Corrigé : **JSFX** = une note-on d'une clé déjà
+  ouverte depuis moins de 5 ms est ignorée (`tools/tmididup.py` : avant 2 notes dont une de 16 échantillons, après 1 note de la bonne longueur) ; **8Waves** `EDT.fill` =
+  doublons fusionnés (la plus longue) à l'ouverture. Les boucles déjà abîmées restent courtes (Undo du looper ou réenregistrer). Question posée : 2 taps sur l'entrée ?
 
 ## Idées en suspens (proposées, pas faites)
 

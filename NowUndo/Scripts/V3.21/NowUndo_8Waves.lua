@@ -1060,6 +1060,15 @@ function EDT.fill(notes, len, beat, sr)
     EDT.set_tempo()
     reaper.SetMediaItemInfo_Value(EDT.item, "D_LENGTH", len / sr)
   end
+  -- notes doublees (meme cle, debut a moins de 5 ms : deux taps) = une seule, la plus longue. Sinon REAPER (correction des
+  -- notes qui se chevauchent) raccourcit / supprime l'une des deux a la 1re modification.
+  local keep, near = {}, sr * 0.005
+  for _, n in ipairs(notes) do
+    local dup
+    for _, k in ipairs(keep) do if k.ky == n.ky and math.abs(k.s - n.s) < near then dup = k; break end end
+    if dup then if n.l > dup.l then dup.l = n.l; dup.v = n.v end else keep[#keep + 1] = { s = n.s, l = n.l, ky = n.ky, v = n.v } end
+  end
+  notes = keep
   local cnt, best = {}, nil
   EDT.insch = {}
   for _, n in ipairs(notes) do

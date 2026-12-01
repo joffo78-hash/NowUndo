@@ -722,7 +722,9 @@ function mx_in(st, d1, d2, p, ins) local(t, ky, i) (
   t = st & 240; ky = ((ins & 15) << 7) + d1;
   (t == 144 && d2 > 0) ? (
     !mx_rec ? mx_hadd(ky, d2 + 128 * (st & 15));
-    mx_rec ? (
+    // 1er dec. : la meme note recue deux fois en moins de 5 ms (deux taps / deux chemins MIDI) = UNE note : la 2e est ignoree
+    // (avant : la 1re etait fermee a 16 echantillons -> notes doublees, une des deux minuscule ; signale dans l'editeur MIDI)
+    (mx_rec && mx_ost[ky] > 0 && abs(mx_otr[ky]) < srate * 0.005) ? ( 0; ) : mx_rec ? (
       mx_ost[ky] > 0 ? mx_close(ky);
       mx_oc < 64 ? ( mx_ol[mx_oc] = ky; mx_oc += 1; mx_ost[ky] = max(0, p) + 1; mx_otr[ky] = 0; mx_ovl[ky] = d2 + 128 * (st & 15); mx_prel[ky] = 0; );
     );
