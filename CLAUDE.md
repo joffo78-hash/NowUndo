@@ -1331,6 +1331,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - Résultat : vide 674 → 460 (-32 %), lecture 1787 → 1309 (-27 %), overdub 1952 → 1474, pitch 2526 → 2048, Slicer 1997 → 1519, arrêt avec boucle 722 → 508.
   Le reste = petites lignes d'environ 10 instructions chacune (synchro, fondus, VU, historique d'entrée) ; prochaine étape possible : sortir en @block ce qui ne change
   pas dans un bloc. Non mesuré dans REAPER (bandeau « CPU bloc max » du JSFX).
+- **Après-midi (machine de test i7-3770K, buffer 256 : CPU 31 % mais RT longest-block 7,1 / 5,8 ms ; « quand je pitch l'ordi est par terre »)** :
+  outil **`tools/tpeak.py`** (instructions par BLOC, moyenne / pire, lignes du pire bloc). Trouvé : **`sync_eval`** (16 × 16 essais) refait à CHAQUE échantillon
+  dès que la vitesse glisse (`rate_t` : pitch qui tourne en Slicer / Link) → Slicer + pitch qui tourne = 1,45 M instr. / bloc au lieu de 0,4 M ; maintenant 16 essais
+  (seul le `a` arrondi peut passer sous 8 échantillons) → 0,54 M. **`rd_tp`** (WSOLA de la lecture) : début / longueur de fenêtre calculés une fois par recherche
+  (`rd_s` / `rd_L`) → pire bloc en pitch tenu 0,87 M → 0,70 M. Sortie identique à l'échantillon près (`tools/tcmp.py`, ancienne / nouvelle version).
+  **Compteur du bandeau** : 2 lignes « CPU moy x  max y / bloc ms » + « lents n (> moitié du bloc)  >bloc n  pire <étape> » ; étapes nommées en plus :
+  histo (nouvelle couche d'historique), grille / sequence (Slicer), lecture (rien de spécial) ; clic = tout remettre à zéro.
+  Reste possible : étaler la recherche WSOLA d'un grain sur les échantillons qui précèdent sa naissance (pointe x1,4 en pitch).
 
 ## Idées en suspens (proposées, pas faites)
 

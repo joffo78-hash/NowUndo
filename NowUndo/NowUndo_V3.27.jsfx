@@ -457,7 +457,7 @@ replace_fade = 0; replace_fade_coeff = 1.0 / (srate * 0.02); state_transition_fa
 rw_on = 0; rw_pos = 0; rw_a = 0; rw_b = 0; dub_rawm = 0; dub_rawm_prev = 0;
 pre_s = 0; pre_e = 1; pre_L = 1000000;   // 27 nov. : In / Out pre-regles sur un looper vide (fractions, longueur fictive pre_L publiee en 112000+..+4)
 dub_pf = 0; dub_g = 1; dub_pfk = 1.0 / max(1, srate * 0.005);
-rec_lag_pend = 0; rec_start_lag = 0; rec_stop_lag = 0; lat_samps = 0; wr_off = 0; ui_rec_t = 0; pf_max = 0; pf_tag = 0; pf_k = 0;
+rec_lag_pend = 0; rec_start_lag = 0; rec_stop_lag = 0; lat_samps = 0; wr_off = 0; ui_rec_t = 0; pf_max = 0; pf_tag = 0; pf_k = 0; pf_ev = 0; pf_avg = 0; pf_nsl = 0; pf_nov = 0;
 prev_in0 = 0; prev_in1 = 0; grain_mix = 0; xfade_coeff = 1.0 / (srate * 0.01); init_done = 0;
 tape_lpf_l = 0; tape_lpf_r = 0; tape_lpf_l_b = 0; tape_lpf_r_b = 0; tape_lpf_l_c = 0; tape_lpf_r_c = 0; tape_lpf_l_d = 0; tape_lpf_r_d = 0;
 slice_pan = 0; dub_pan = 0; last_slider9 = loop_pos_pct; last_sens = trans_sens; last_hold = trans_hold_ms; last_det_t = det_thresh; last_det_h = det_hold_ms;
@@ -500,7 +500,7 @@ function grid_pick(n) local(s, c, bs, bd, d) (
   grid_sub = bs;
 );
 function grid_signature() ( length + loop_start * 3 + loop_width * 7 + loop_beat_len() * 13 + grid_sub * 101 + loop_beats * 1009 + (slicer_link >= 0.5 ? 10007 : 0); );
-function grid_build() local(st, e, n0, ns) (
+function grid_build() local(st, e, n0, ns) ( pf_ev = 11;
   // toujours relatif au temps (1/16 = double-croche), jamais longueur_boucle/N
   st = max(srate * 0.005, loop_beat_len() * grid_beats()); e = loop_start + loop_width - 1; n0 = trans_count; trans_count = 0;
   while (trans_count < max_transients && loop_start + trans_count * st < e) ( trans_mem[trans_count] = loop_start + trans_count * st; trans_count += 1; );
@@ -862,12 +862,14 @@ function wg_pick(s_nom, t0, Sn, Wn) local(best, bestd, dd, sc, stp, kst, st) (
 );
 function ih_wrap() local(gi, gb) ( ih_n -= 1073741824; wg_prev_src -= 1073741824; wg_prev_n -= 1073741824; gi = 0; loop(max_wgrains, gb = wg_mem + gi * wg_stride; gb[3] -= 1073741824; gi += 1; ); );
 // V3.6.10 WSOLA LECTURE : le debut de chaque grain de lecture est decale (-Sn..+Sn) pour coller a la suite du grain precedent.
-function rd_tp(x) local(k) ( k = floor(x); k -= floor((k - floor(eff_start)) / max(floor(eff_end) - floor(eff_start), 1)) * max(floor(eff_end) - floor(eff_start), 1); k = max(floor(eff_start), min(floor(eff_end) - 1, k)); left_buf[k] + right_buf[k]; );
+// 1er dec. : debut / longueur de la fenetre calcules une fois par recherche (rd_s / rd_L, poses par rd_pick) : meme resultat, moins de calcul
+function rd_tp(x) local(k) ( k = floor(x); k -= floor((k - rd_s) / rd_L) * rd_L; k = max(rd_s, min(rd_s + rd_L - 1, k)); left_buf[k] + right_buf[k]; );
 // V3.27 (23 nov.) : recherche allegee (~5x moins de calcul, faite d'un coup a la naissance du grain : avec 128 samples
 // de buffer, plusieurs loopers qui cherchaient dans le meme bloc faisaient craquer le temps reel). 1 point sur 8, pas de 8,
 // puis affinage +-7 au pas de 1.
 function rd_score(p, stp, n) local(i, num, en, c) ( num = 0; en = 0.000000001; i = 0; while (i < n) ( c = rd_tp(p + stp * i * 8); num += c * rd_tmp[i]; en += c * c; i += 1; ); num / sqrt(en); );
 function rd_pick(p0, ts, ph_prev, Sn, Wn, rr, dir) local(k, n, dd, best, bestd, sc, st, en_) (
+  rd_s = floor(eff_start); rd_L = max(floor(eff_end) - rd_s, 1);
   n = 0; k = 0; while (k < Wn) ( rd_tmp[n] = rd_tp(ts + dir * rr * (ph_prev + k)); n += 1; k += 8; );
   best = -1000000000; bestd = 0; dd = -Sn;
   while (dd <= Sn) ( sc = rd_score(p0 + dd, dir * rr, n); sc > best ? ( best = sc; bestd = dd; ); dd += 8; );
@@ -1317,7 +1319,7 @@ function switch_part(new_part) local(target_len, target_base_len, idx_old, idx_n
   length <= 0 ? ( dirty_len = buf_len; state = 0; state_target = auto_on ? 7 : 1; master_pos = 0; clk_cyc = 0; ) : ( state = 2; state_target = 3; start_analysis(); );
   last_state_target = -1;
 );
-function push_new_history_state() local(src_l, src_r, new_idx) (
+function push_new_history_state() local(src_l, src_r, new_idx) ( pf_ev = 10;
   wp_phase == 7 ? ( memcpy(wp_wl, wp_tl, wp_len); memcpy(wp_wl + single_buf_len, wp_trr, wp_len); switch_history_slot(wp_wsl); wp_busy = 0; wp_phase = 0; wp_sig = wp_sig_job; ); wp_busy ? ( wp_busy = 0; wp_phase = 0; wp_scan ? ( wp_scan = 0; analysing = 0; an_after_wp = 1; ); );
   wp_live ? ( wp_live = 0; warp_on = 0; slider65 = 0; );   // V3.26 : une nouvelle couche fige le warp
   new_idx = (active_history_idx + 1) % max_history; src_l = left_buf; src_r = right_buf; switch_history_slot(new_idx); history_head = new_idx;
@@ -1413,7 +1415,7 @@ function update_slicer_pitches_oct(step_len) local(i, ratio_p, impact_pct, ext_p
 function update_slicer_pitches(step_len) local(i) (
   sc_oct() ? update_slicer_pitches_oct(step_len) : ( i = 0; loop(step_len, slice_pitch_mem[i] = sc_spread(slicer_pitch_spread); i += 1; ); );
 );
-function generate_slicer_sequence(step_len) local(i, rnd_idx, temp, p) ( trans_count > 0 ? ( slicer_mode == 5 ? ( i = 0; loop(step_len, seq_mem[i] = trans_mem[i % trans_count]; i += 1; ); i = 0; loop(step_len, p = floor(rand(step_len)); temp = seq_mem[i]; seq_mem[i] = seq_mem[p]; seq_mem[p] = temp; i += 1; ); ) : ( i = 0; loop(step_len, rnd_idx = floor(rand(trans_count)); seq_mem[i] = trans_mem[rnd_idx]; i += 1; ); ); update_slicer_pitches(step_len); ); );
+function generate_slicer_sequence(step_len) local(i, rnd_idx, temp, p) ( pf_ev = 12; trans_count > 0 ? ( slicer_mode == 5 ? ( i = 0; loop(step_len, seq_mem[i] = trans_mem[i % trans_count]; i += 1; ); i = 0; loop(step_len, p = floor(rand(step_len)); temp = seq_mem[i]; seq_mem[i] = seq_mem[p]; seq_mem[p] = temp; i += 1; ); ) : ( i = 0; loop(step_len, rnd_idx = floor(rand(trans_count)); seq_mem[i] = trans_mem[rnd_idx]; i += 1; ); ); update_slicer_pitches(step_len); ); );
 function calc_cloud_pitch_oct(spread_val) local(ratio_p, impact_pct, ext_pct, r) ( ratio_p = spread_val * 0.01; ratio_p <= 0.0001 ? 0.0 : ( ratio_p <= 0.5 ? ( impact_pct = ratio_p * 2.0; rand(1.0) < impact_pct ? (rand(1.0) < 0.5 ? -12.0 : 12.0) : 0.0; ) : ( ext_pct = (ratio_p - 0.5) * 2.0; r = rand(1.0); r < 0.5 ? ( rand(1.0) < 0.5 ? -12.0 : 12.0 ) : ( r < (0.5 + ext_pct * 0.5) ? ( rand(1.0) < 0.5 ? -24.0 : 24.0 ) : ( rand(1.0) < 0.5 ? -12.0 : 12.0 ) ); ); ); );
 function calc_cloud_pitch(spread_val) ( sc_oct() ? calc_cloud_pitch_oct(spread_val) : sc_spread(spread_val); );
 function tape_write_span(w_from, w_to, w_mode) local(k, k_end, seg_a, seg_b, wgt, tn, vL, vR, w2, oldL, oldR, steps, total_span, fb, targetL, targetR, dev, cutoff, lpf_alpha, deg, deg_amt, p_angle, gL, gR, mono_src, clippedL, clippedR, drive, souffle) (
@@ -1664,17 +1666,19 @@ function dub_slice_restart(fwd) local(gi, gb) ( dub_commit_begin(fwd); gi = 0; l
 function sync_eval() local(a, b, ratio, best_err, err) (
   sync_a = 0; sync_b = 0; best_err = 1000000;
   rate_t > 0.0001 && loop_width > 0 && length > 0 ? (
+    // 1er dec. : pour chaque b, seul le a le plus proche peut passer sous 8 echantillons (avant : 16 x 16 essais, refaits a CHAQUE
+    // echantillon quand la vitesse glisse, ex. pitch qui tourne en Slicer = 3,5x plus de calcul par bloc). Meme resultat.
+    ratio = length * rate_t;
     b = 1;
     while (b <= 16) (
-      a = 1;
-      while (a <= 16) (
-        err = abs(b * loop_width - a * length * rate_t);
+      a = floor(b * loop_width / ratio + 0.5);
+      a >= 1 && a <= 16 ? (
+        err = abs(b * loop_width - a * ratio);
         err < 8 && err < best_err ? (
           best_err = err;
           sync_a = a;
           sync_b = b;
         );
-        a += 1;
       );
       b += 1;
     );
@@ -2816,7 +2820,7 @@ file_avail(0) >= 0 ? (
 @block
 // V3.27 (23 nov.) : MESURE DU TEMPS DE CALCUL de ce looper par bloc (@block + tous les samples du bloc) ; pire bloc gardé
 // avec ce qui tournait a ce moment-la (affiche dans le bandeau, clic = remise a zero ; publie en 112000 + i*60 + 1 / + 2)
-pf_t0 = time_precise(); pf_k = 0;
+pf_t0 = time_precise(); pf_k = 0; pf_ev = 0; pf_lb = srate > 0 ? samplesblock / srate : 0.003;   // 1er dec. : pf_ev = etape lourde lancee pendant ce bloc
 pf_fl = analysing ? 1 : (frz_copying ? 2 : (wp_busy ? 3 : (dr_mode ? 4 : (ld_active ? 5 : (cloud_on ? 6 : (grain_mix > 0.001 ? 7
       : ((state == 3 || state == 4 || state == 5 || state == 6) ? 8 : (state == 1 ? 9 : 0))))))));
 gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 2] = pf_tag;
@@ -4420,7 +4424,9 @@ cal_on ? (
 // 1er dec. : rien a faire sans notes, sans tap ni changement d'etat (avant : a chaque echantillon)
 (mx_live || mx_sc > 0 || mx_oc > 0 || mx_qi < mx_qn || state != mx_st0 || mx_n[mx_ci()] > 0) ? mx_tick();   // 30 nov. : MIDI du looper
 mx_st0 = state;
-pf_k += 1; pf_k == samplesblock ? ( pf_d = time_precise() - pf_t0; pf_d > pf_max ? ( pf_max = pf_d; pf_tag = pf_fl; ); );
+pf_k += 1; pf_k == samplesblock ? ( pf_d = time_precise() - pf_t0; pf_d > pf_max ? ( pf_max = pf_d; pf_tag = pf_ev ? pf_ev : pf_fl; );
+  // 1er dec. : moyenne glissante (~100 blocs) + nombre de blocs lents (> moitie du bloc) / trop longs (> bloc) depuis la remise a zero
+  pf_avg += (pf_d - pf_avg) * 0.02; pf_d > pf_lb * 0.5 ? pf_nsl += 1; pf_d > pf_lb ? pf_nov += 1; );
 
 @gfx 760 630
 pc_n = floor(slider41 + 0.5);
@@ -4451,12 +4457,17 @@ gfx_set(0.85, 0.35, 0.40); gfx_x = 12 + tw + 6; gfx_y = 4; gfx_drawstr("V3.27");
 // V3.27 : temps de calcul du pire bloc (clic = remise a zero)
 pf_ms = pf_max * 1000; pf_lim = srate > 0 ? samplesblock / srate * 1000 : 2.9;
 strcpy(#pf_t, pf_tag == 1 ? " analyse" : pf_tag == 2 ? " freeze" : pf_tag == 3 ? " warp" : pf_tag == 4 ? " drop" : pf_tag == 5 ? " import"
-  : pf_tag == 6 ? " cloud" : pf_tag == 7 ? " stretch" : pf_tag == 8 ? " overdub" : pf_tag == 9 ? " rec" : "");
-sprintf(#pf_s, "CPU bloc max %.2f / %.2f ms%s", pf_ms, pf_lim, #pf_t);
-pf_x = gfx_x + 14; gfx_measurestr(#pf_s, pf_w, pf_h);
+  : pf_tag == 6 ? " cloud" : pf_tag == 7 ? " stretch" : pf_tag == 8 ? " overdub" : pf_tag == 9 ? " rec"
+  : pf_tag == 10 ? " histo" : pf_tag == 11 ? " grille" : pf_tag == 12 ? " sequence" : " lecture");
+// 1er dec. : 2 lignes : moyenne + pire bloc / blocs lents (> moitie) et trop longs (> bloc) + ce qui tournait pendant le pire
+sprintf(#pf_s, "CPU moy %.2f  max %.2f / %.2f ms", pf_avg * 1000, pf_ms, pf_lim);
+sprintf(#pf_s2, "lents %d  >bloc %d  pire%s", pf_nsl, pf_nov, pf_max > 0 ? #pf_t : " -");
+pf_x = gfx_x + 14; gfx_measurestr(#pf_s, pf_w, pf_h); gfx_measurestr(#pf_s2, tw, th); pf_w = max(pf_w, tw);
 pf_ms >= pf_lim ? gfx_set(1, 0.35, 0.35) : (pf_ms >= pf_lim * 0.5 ? gfx_set(1, 0.7, 0.25) : gfx_set(0.6, 0.85, 0.6));
-gfx_x = pf_x; gfx_y = 9; gfx_drawstr(#pf_s);
-mouse_click && mouse_x >= pf_x && mouse_x < pf_x + pf_w && mouse_y >= 4 && mouse_y < 24 ? ( pf_max = 0; pf_tag = 0; );
+gfx_x = pf_x; gfx_y = 2; gfx_drawstr(#pf_s);
+pf_nov > 0 ? gfx_set(1, 0.35, 0.35) : (pf_nsl > 0 ? gfx_set(1, 0.7, 0.25) : gfx_set(0.6, 0.85, 0.6));
+gfx_x = pf_x; gfx_y = 14; gfx_drawstr(#pf_s2);
+mouse_click && mouse_x >= pf_x && mouse_x < pf_x + pf_w && mouse_y >= 0 && mouse_y < 26 ? ( pf_max = 0; pf_tag = 0; pf_avg = 0; pf_nsl = 0; pf_nov = 0; );
 
 sname = "STOP"; state == 1 ? sname = "REC"; state == 2 ? sname = "PLAY"; state == 3 ? sname = dub_gran ? "DUB-G" : "DUB"; state == 4 ? sname = dub_gran ? "REPL-G" : "REPLACE"; state == 5 ? sname = dub_gran ? "A-REP-G" : "AUTO-REP"; state == 6 ? sname = "MULTIPLY"; state == 7 ? sname = ((qs_wait && !auto_on) ? "WAIT SYNC" : "WAIT"); state == 8 ? sname = "WAIT SYNC";
 len_show = state == 1 || state == 8 ? pos / srate : length / srate; cycles = base_loop_length > 0 ? floor(length / base_loop_length + 0.5) : 1;
