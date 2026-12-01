@@ -33,7 +33,7 @@ reaper.CreateNewMIDIItemInProj = function(tr, a, b)
   tr.items[#tr.items + 1] = it; return it
 end
 reaper.GetItemStateChunk = function(it) return true, it.chunk end
-reaper.SetItemStateChunk = function(it, c) it.chunk = c; G.ign = tonumber(c:match("IGNTEMPO 1 ([%d%.]+)")); return true end
+reaper.SetItemStateChunk = function(it, c) it.chunk = c; G.chunk = c; G.ign = tonumber(c:match("IGNTEMPO 1 ([%d%.]+)")); return true end
 reaper.GetActiveTake = function(it) return it.take end
 reaper.SetMediaItemInfo_Value = function(it, k, v) it[k] = v end
 reaper.GetSetMediaItemTakeInfo_String = function(tk, k, v) tk.name = v; return true, v end
@@ -95,6 +95,7 @@ ok("longueur de l'item = boucle (2 s)", it and math.abs(it.D_LENGTH - 2) < 1e-9)
 ok("tempo de l'item = tempo de la boucle (120)", G.ign and math.abs(G.ign - 120) < 1e-6, G.ign)
 local tk = it.take
 ok("2 notes dans l'item", #tk.notes == 2)
+ok("longueur de la source = boucle + marge au tempo de la boucle (4800 ticks)", G.chunk:find("\nE 4800 b0 7b 00") ~= nil)
 local n1 = tk.notes[1]
 ok("position / longueur en ppq (960 par temps)", math.abs(n1.a - 1000 / BEAT * 960) < 1e-6 and math.abs(n1.b - 13000 / BEAT * 960) < 1e-6)
 ok("canal d'origine + velocite", n1.ch == 2 and n1.v == 100 and n1.p == 60)

@@ -1394,6 +1394,11 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
 - **17h50 (demandé : « les voir dans une boucle au lieu qu'à l'arrêt dans une timeline globale »)** : **tête du looper = curseur d'édition** (`EDT.head`,
   `SetEditCurPos` = item + `+47` % × longueur, seulement en états 1..6, REAPER reste à l'arrêt), vue de l'éditeur zoomée sur l'item à l'ouverture
   (`MIDIEditor_OnCommand` 40466, id à vérifier), curseur de l'utilisateur remis en place à la fin. Limite : Coller dans l'éditeur colle au curseur = à la tête.
+- **17h50, signalé : « dès que j'ajoute une note il me supprime celle présente » / « il me raccourcit toutes les notes »** : cause probable = longueur de la
+  **source MIDI** créée au tempo du projet (dernier évènement `E <ticks> b0 7b 00`) ; avec IGNTEMPO au tempo de la boucle elle peut finir avant les notes →
+  REAPER coupe / supprime ce qui dépasse à la 1re modification. Corrigé : `set_tempo` réécrit cet évènement = boucle + 25 % (et jusqu'à 2× pour les notes
+  au raccord, `EDT.srclen`). Diagnostic sans message **`Dripsody_midiedit_diag.txt`** (dossier de REAPER : ouverture, envois, accusés, rechargements avec la liste
+  des notes en ppq). Si ça reste : demander ce fichier.
 
 ## Idées en suspens (proposées, pas faites)
 

@@ -1032,6 +1032,11 @@ function EDT.set_tempo()
   ch = ch:gsub("\nIGNTEMPO [^\n]*", "")
   local c2, nrep = ch:gsub("(<SOURCE MIDI[^\n]*\n)", "%1IGNTEMPO 1 " .. string.format("%.8f", bpm) .. " 4 4\n", 1)
   if nrep ~= 1 then return end
+  -- longueur de la SOURCE (dernier evenement "E <ticks> b0 7b 00") : creee au tempo du projet, elle peut etre plus courte que la boucle
+  -- au tempo de la boucle -> REAPER coupait les notes qui depassaient a la 1re modification. Source = boucle + marge (notes au raccord).
+  local q0 = tonumber(c2:match("HASDATA %d+ (%d+)")) or 960
+  local ticks = math.floor((EDT.srclen or EDT.len) / EDT.beat * q0 + 0.5)
+  c2 = c2:gsub("\nE %d+ b0 7b 00", "\nE " .. ticks .. " b0 7b 00", 1)
   if reaper.SetItemStateChunk(EDT.item, c2, false) then
     EDT.take = reaper.GetActiveTake(EDT.item)
     local q = c2:match("HASDATA %d+ (%d+)")
@@ -1041,8 +1046,12 @@ function EDT.set_tempo()
 end
 -- remplit l'item avec les notes du looper (ouverture et rechargement)
 function EDT.fill(notes, len, beat, sr)
-  local newlen = (len ~= EDT.len) or (beat ~= EDT.beat)
+  local mx = len
+  for _, n in ipairs(notes) do mx = math.max(mx, n.s + n.l) end
+  mx = math.min(mx, 2 * len) + 0.25 * len
+  local newlen = (len ~= EDT.len) or (beat ~= EDT.beat) or (mx > (EDT.srclen or 0))
   EDT.len, EDT.beat, EDT.sr = len, beat, sr
+  if newlen then EDT.srclen = mx end
   reaper.PreventUIRefresh(1)
   local _, nn = reaper.MIDI_CountEvts(EDT.take)
   for k = nn - 1, 0, -1 do reaper.MIDI_DeleteNote(EDT.take, k) end
@@ -1067,6 +1076,24 @@ function EDT.fill(notes, len, beat, sr)
   local _, h = reaper.MIDI_GetHash(EDT.take, true, "")
   EDT.hash = h
 end
+-- diagnostic sans message : Dripsody_midiedit_diag.txt (dossier de REAPER), 200 dernieres lignes
+function EDT.log(m)
+  EDT.LOG = EDT.LOG or {}
+  EDT.LOG[#EDT.LOG + 1] = string.format("%.3f %s", reaper.time_precise(), m)
+  if #EDT.LOG > 200 then table.remove(EDT.LOG, 1) end
+  if not reaper.GetResourcePath then return end
+  local f = io.open(reaper.GetResourcePath() .. "/Dripsody_midiedit_diag.txt", "w")
+  if f then f:write(table.concat(EDT.LOG, "\n") .. "\n"); f:close() end
+end
+function EDT.dump(tag)
+  local _, nn = reaper.MIDI_CountEvts(EDT.take)
+  local t = {}
+  for idx = 0, math.min(nn, 24) - 1 do
+    local _, _, mu, a, b, ch, p, v = reaper.MIDI_GetNote(EDT.take, idx)
+    t[#t + 1] = string.format("%d@%.0f-%.0f%s", p, a or 0, b or 0, mu and "m" or "")
+  end
+  EDT.log(tag .. " item " .. nn .. " notes : " .. table.concat(t, " "))
+end
 -- notes de l'item -> looper
 function EDT.send()
   local _, nn = reaper.MIDI_CountEvts(EDT.take)
@@ -1083,6 +1110,7 @@ function EDT.send()
     end
   end
   reaper.gmem_write(EDT.Z + 2, w)
+  EDT.dump("ENVOI " .. w)
   EDT.req(EDT.i, 2)
   EDT.t_send = reaper.time_precise()
 end
@@ -1139,6 +1167,7 @@ function EDT.tick(now_t)
       return
     end
     EDT.wait = nil
+    EDT.log(string.format("ACCUSE arg %d : looper %d notes, signature %d", W.arg, reaper.gmem_read(EDT.Z + 2), reaper.gmem_read(EDT.Z + 6)))
     if reaper.gmem_read(EDT.Z + 2) < 0 then EDT.stop("L" .. (EDT.i + 1) .. " : pas de boucle, edition MIDI finie"); return end
     EDT.sig = reaper.gmem_read(EDT.Z + 6)
     if W.arg == 1 then
@@ -1151,7 +1180,9 @@ function EDT.tick(now_t)
       reaper.SetMediaItemInfo_Value(EDT.item, "B_LOOPSRC", 0)
       EDT.take = reaper.GetActiveTake(EDT.item)
       reaper.GetSetMediaItemTakeInfo_String(EDT.take, "P_NAME", "Dripsody L" .. (EDT.i + 1), true)
+      EDT.srclen = nil
       EDT.fill(notes, len, beat, sr)
+      EDT.dump(string.format("OUVERTURE L%d (boucle %.3f s, temps %.3f s, tempo item %s)", EDT.i + 1, len / sr, beat / sr, EDT.ign and "oui" or "NON"))
       reaper.Main_OnCommand(40289, 0)                                -- deselectionne les items
       reaper.SetMediaItemSelected(EDT.item, true)
       EDT.usercur = reaper.GetCursorPosition(); EDT.lastcur = nil
@@ -1164,6 +1195,7 @@ function EDT.tick(now_t)
     elseif W.arg == 3 then
       local notes, len, beat, sr = EDT.read_zone()
       EDT.fill(notes, len, beat, sr)
+      EDT.dump("RECHARGE depuis le looper")
     end
     return
   end
@@ -1182,7 +1214,10 @@ function EDT.tick(now_t)
   if h ~= EDT.hash then EDT.hash = h; EDT.dirty = true; EDT.t_user = now_t end
   if EDT.dirty and (now_t - EDT.t_user >= 0.1 or now_t - (EDT.t_send or 0) >= 0.3) then EDT.dirty = false; EDT.send(); return end
   -- notes changees dans le looper (overdub, undo, clear...) : on recharge l'item (pas pendant qu'on edite)
-  if not EDT.dirty and now_t - EDT.t_user > 0.5 and EDT.pubsig(EDT.i) ~= EDT.sig then EDT.req(EDT.i, 3) end
+  if not EDT.dirty and now_t - EDT.t_user > 0.5 and EDT.pubsig(EDT.i) ~= EDT.sig then
+    EDT.log(string.format("signature du looper %d <> %d : rechargement", EDT.pubsig(EDT.i), EDT.sig or -1))
+    EDT.req(EDT.i, 3)
+  end
 end
 
 local function main()
