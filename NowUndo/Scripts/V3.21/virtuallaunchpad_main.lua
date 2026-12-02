@@ -1045,7 +1045,13 @@ function VL.instr_tick(t)
       -- toutes les 2 s (le VST recevait alors tout le MIDI sans filtre = plus de lien entre l'entree choisie et le son).
       local tap, tpar, tpos = LPF.find_tap(tr)
       VL.IN.tries = VL.IN.tries or {}
-      local ok_place = tap and tpar == ipar and tpos < ipos
+      -- 2 dec. (demande de l'utilisateur : « laisse-moi inserer des JS entre le tap et mon synthe ») : le tap est bien place des qu'il
+      -- passe AVANT l'instrument dans la chaine, meme dans un autre container ou au 1er niveau, avec n'importe quoi entre les deux.
+      local ok_place = false
+      if tap then
+        local ti, ii = tpar or tap, ipar or inst   -- rang de 1er niveau (container ou effet)
+        ok_place = ti < ii or (ti == ii and tpos < ipos)
+      end
       if ok_place then
         VL.IN.tries[k] = 0
       elseif (VL.IN.tries[k] or 0) < 2 then
@@ -1066,7 +1072,7 @@ function VL.instr_tick(t)
         log("info", "IN%d : tap Dripsody pose (essai %d)", k, VL.IN.tries[k])
       elseif VL.IN.tries[k] == 2 then
         VL.IN.tries[k] = 3
-        log("warn", "IN%d : tap mal place, je n'y touche plus (place-le avant le VST)", k)
+        log("warn", "IN%d : tap APRES le VST, je n'y touche plus (place-le avant le VST)", k)
       else
         tap = tap   -- on laisse le tap ou il est (le numero est quand meme regle)
       end

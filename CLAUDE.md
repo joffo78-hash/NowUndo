@@ -144,6 +144,7 @@ lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsod
 
 - **2 déc.** : `*` sur un looper vide = cycle du maître (`sync_ready` du Scenario ; 1er REC compté depuis l'appui, sortie 30 ms avant) ;
   une action sans `*` qui attend derrière un `*` n'est plus abandonnée après 3 s (`op.th`). Test `tools/tmaster_star.lua` (5).
+- **2 déc.** : tap NU_MidiTap : l'utilisateur peut insérer ce qu'il veut entre le tap et le synthé ; le Launchpad ne déplace plus le tap s'il est AVANT l'instrument (même dans un autre container / au 1er niveau). Non testé dans REAPER.
 - **2 déc.** : nettoyage : supprimés JSFX V3.6.10 et V3.19..3.26, `8Looper_Panel`, `virtual_launchpad_web`, `DashBoard`, anciens scripts de `NowUndo/Scripts/` (racine), `NowUndo_Web_Package`, `openners`, `__pycache__`. Gardé : `Scripts/__startup.lua`, `NowUndo/README.md` (très ancien, à réécrire).
 - **2 déc.** : base propre : branche `dripsody-dev`, ce fichier résumé, ancien `CLAUDE.md` → `docs/HISTORIQUE.md`.
 
