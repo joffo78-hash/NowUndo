@@ -19,7 +19,7 @@ gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
 
 -- 2 dec. : looper VIDE + maitre = grille du cycle du MAITRE. L1 = maitre (gmem[0] = 1, periode 96000 = 2 s a 48 kHz).
-local R = { "l2 rec, rec off *2", "l3 rev*", "l4 rec, rec off *", "l5 rec off*" }
+local R = { "l2 rec, rec off *2", "l3 rev*", "l4 rec, rec off *", "l5 rec off*", "l6 rec, rec off *2, rev" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -74,4 +74,9 @@ chk(type(st) == "number" and b4 and (b4 - st) > 1.9 and (b4 - st) < 2.0, string.
 GM[0] = 0; WAIT7 = false; GM[1000 + 4 * 600 + 2] = 1; LOG = {}; local t5 = CLOCK; fire(4); run(50)
 local r5 = find(5, 1)
 chk(r5 and r5 - t5 < 0.1, "sans maitre : immediat")
+-- 5 : rec, rec off *2, rev : rev envoye juste apres la sortie (pas abandonne au bout de 3 s)
+GM[0] = 1; at_phase(0.30); LOG = {}; fire(5); run(700)
+local s1, s2, s3 = find(6, 1), find(6, 2), find(6, 3)
+local c3; for _, e in ipairs(LOG) do if e[1] == 6 then c3 = e[2] end end
+chk(s2 and s3 and c3 == 4 and s3 - s2 < 0.1 and (s2 - s1) > 3.9, string.format("rec, rec off *2, rev : rev %.3f s apres la sortie", (s2 and s3) and (s3 - s2) or -1))
 print(ok and "TOUT OK" or "ECHECS")

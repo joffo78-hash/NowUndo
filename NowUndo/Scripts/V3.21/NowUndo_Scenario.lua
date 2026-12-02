@@ -827,7 +827,8 @@ local function pump()
     local q = Q[i]
     while #q > 0 and t >= (nextok[i] or 0) do
       local op = q[1]
-      if t - op.t0 > (op.sync and 300 or 3) then table.remove(q, 1)   -- bloque trop longtemps : on abandonne
+      op.th = op.th or t                                   -- 2 dec. : delai compte depuis l'arrivee en tete (une action qui suit un * attend son tour)
+      if t - op.th > (op.sync and 300 or 3) then table.remove(q, 1)   -- bloque trop longtemps : on abandonne
       elseif op.sync and not sync_ready(i, op, q, t, dt) then break   -- arme (*) : attend le point de synchro
       else
         local b, a, c, d = op.f(i)

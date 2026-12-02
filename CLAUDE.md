@@ -972,6 +972,8 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   vide et pas en REC = grille du cycle du maitre (phase `so+3` / periode) ; **1er REC en cours** = compte depuis le depart du REC (heure de l'appui
   950 / 951, ou le moment ou l'etat 7 passe a 1) et envoie la sortie `qv × periode` plus tard, 30 ms avant (la sortie du JSFX s'arrondit au cycle
   superieur, `calc_sync_len`) ; etat 7 = on attend. Pas de maitre = immediat comme avant. Test `tools/tmaster_star.lua` (4) ; tstar inchange.
+- Les actions qui suivent un `*` attendent leur tour (file par looper) : `rec, rec off *2, rev` = reverse juste apres la sortie, pas besoin de repeter `*2`.
+  Corrige : le delai d'abandon (3 s) d'une action sans `*` compte depuis son arrivee en tete de file (`op.th`), avant elle etait jetee au bout de 3 s d'attente.
 
 ## 21 nov. : rushes d'usine = ROM + ordre de la liste
 
