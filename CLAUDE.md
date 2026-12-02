@@ -26,7 +26,7 @@ Renommé « **Dripsody** » le 24 nov. : seuls les textes **affichés** changent
 
 ## Où est quoi
 
-- `NowUndo/NowUndo_V3.27.jsfx` : **JSFX courant** (les V3.19..3.26 = historique, ne plus toucher).
+- `NowUndo/NowUndo_V3.27.jsfx` : **JSFX courant** (les V3.19..3.26 ont été supprimées le 2 déc., voir l'historique git).
 - `NowUndo/NU_DropCapture.jsfx` (drop), `NU_MidiTap.jsfx` (tap MIDI posé avant l'instrument d'une entrée), `NU_Clavier.jsfx` (piste
   Clavier → bus MIDI n), `master_synchro` (**MSV3**, seul maître de la synchro + Auto-Tempo), `Effects/NU_*.jsfx` (effets du pack, MIT).
 - `NowUndo/Scripts/V3.21/` (nom historique) :
@@ -43,7 +43,6 @@ Renommé « **Dripsody** » le 24 nov. : seuls les textes **affichés** changent
   | `NowUndo_Performance.lua` | Enregistrement d'un concert + découpe par cycle + grille alignée (après coup). |
   | `NowUndo_VirtualPedalBoard.lua`, `NowUndo_Latency.lua`, `FX_Router_v2.lua`, `NowUndo_Setup.lua` (paquet ReaPack) | |
   | `NowUndo.html` | Télécommande web (va dans `reaper_www_root`). |
-  | **Obsolètes, ne plus modifier** | `NowUndo_8Looper_Panel.lua`, `virtual_launchpad_web.lua`, `NowUndo/Scripts/DashBoard.lua` (à supprimer). |
 - `tools/` : bancs de test (voir en bas). `docs/HISTORIQUE.md` : tout le détail.
 
 ## Pistes du projet de l'utilisateur
@@ -139,12 +138,13 @@ lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsod
 - Enregistrer aussi **CC / pitch bend / aftertouch** (demandé, pas fait).
 - ReaPack : 1re vraie installation (chemins `../../`, Setup, `__startup.lua`) ; modèle de projet ; notice.
 - Idées en suspens (détail dans l'historique) : « tout est rush », « Quantize global », warp étape 2, miroir 8Waves sur le web,
-  Net Session (Ableton Link via reablink), step séquenceur du Slicer, objets animés du Dashboard, supprimer `DashBoard.lua`.
+  Net Session (Ableton Link via reablink), step séquenceur du Slicer, objets animés du Dashboard, 
 
 ## Journal récent (ajouter ici, quelques lignes par tâche)
 
 - **2 déc.** : `*` sur un looper vide = cycle du maître (`sync_ready` du Scenario ; 1er REC compté depuis l'appui, sortie 30 ms avant) ;
   une action sans `*` qui attend derrière un `*` n'est plus abandonnée après 3 s (`op.th`). Test `tools/tmaster_star.lua` (5).
+- **2 déc.** : nettoyage : supprimés JSFX V3.6.10 et V3.19..3.26, `8Looper_Panel`, `virtual_launchpad_web`, `DashBoard`, anciens scripts de `NowUndo/Scripts/` (racine), `NowUndo_Web_Package`, `openners`, `__pycache__`. Gardé : `Scripts/__startup.lua`, `NowUndo/README.md` (très ancien, à réécrire).
 - **2 déc.** : base propre : branche `dripsody-dev`, ce fichier résumé, ancien `CLAUDE.md` → `docs/HISTORIQUE.md`.
 
 ## Outils de test (`tools/`)
