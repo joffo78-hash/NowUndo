@@ -965,6 +965,14 @@ Beat Repeat (1/16 vs 1/32) : **tous résolus**. Ne pas les rouvrir sauf nouveau 
   un peu avant le point (latence script) ; looper arrêté (position figée 0,6 s) = part quand même. Éditeur : OFF / `*`
   gardent le suffixe. Test `tools/tstar.lua`.
 
+## 2 dec. : `*` sur un looper VIDE = cycle du MAITRE (Scenario, non teste dans REAPER)
+
+- Demande : « si le rush est execute alors que le looper est vide c'est la longueur du Master qui fait foi » (ex. `rec, rec off *2` = 2 cycles puis sortie).
+  `sync_ready` : looper vide (longueur 0, ou etat 1 / 7) **et** maitre sur sa part (gmem `so` = 1 ou 2, periode `so+2` > 0) :
+  vide et pas en REC = grille du cycle du maitre (phase `so+3` / periode) ; **1er REC en cours** = compte depuis le depart du REC (heure de l'appui
+  950 / 951, ou le moment ou l'etat 7 passe a 1) et envoie la sortie `qv × periode` plus tard, 30 ms avant (la sortie du JSFX s'arrondit au cycle
+  superieur, `calc_sync_len`) ; etat 7 = on attend. Pas de maitre = immediat comme avant. Test `tools/tmaster_star.lua` (4) ; tstar inchange.
+
 ## 21 nov. : rushes d'usine = ROM + ordre de la liste
 
 - Usine (64 RC-505 + 64 Effets, `H._fdefs`) : **lecture seule** (`m.rom`, 10e champ `R` de la ligne `M`, le Launchpad

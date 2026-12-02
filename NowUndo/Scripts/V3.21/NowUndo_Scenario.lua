@@ -772,12 +772,33 @@ end
 local function sync_ready(i, op, q, t, dt)
   if q.released == op.grp then return true end       -- meme appui, meme looper : part avec la 1re
   local F = fb(i)
-  if not F.alive or F.len <= 0 or F.st == 1 then return true end   -- pas encore de boucle (ou 1er REC) : immediat
-  local lw = (F.lwidth > 0) and F.lwidth or F.len
-  local pos = rd(F.b + 47) * 0.01 * F.len
-  local ph = (pos - F.lstart) / lw; ph = ph - math.floor(ph)
-  if F.rev then ph = 1 - ph end                        -- en reverse le cycle entendu repart de Out
   local qv = (type(op.sync) == "number") and op.sync or 1
+  local ph
+  if not F.alive or F.len <= 0 or F.st == 1 then
+    -- 2 dec. : looper VIDE (ou 1er REC) = la longueur du MAITRE fait foi (pas de maitre : immediat, comme avant).
+    -- 1er REC en cours : on compte depuis le DEPART du REC (heure de l'appui, gmem 950 / 951) -> « rec, rec off *2 » = 2 cycles du
+    -- maitre puis sortie (envoyee un peu avant : la sortie du looper s'arrondit au cycle superieur, calc_sync_len).
+    local so = (F.part - 1) * 10
+    local locked, period = rd(so), rd(so + 2)
+    if not F.alive or (locked ~= 1 and locked ~= 2) or period <= 0 then return true end
+    if F.st == 7 then op.prog = nil; op.rt = nil; op.w7 = true; return false end      -- REC en attente de son depart : on attend
+    if F.st == 1 then
+      local sr = rd(F.b + 186); if sr <= 0 then sr = 48000 end
+      if not op.rt then
+        local pt = rd(950)
+        op.rt = (not op.w7 and math.abs(rd(951) - (F.b + 48)) < 0.5 and pt > 0 and pt <= t) and pt or t
+      end
+      local hit = t >= op.rt + qv * period / sr - 0.03
+      if hit then q.released = op.grp end
+      return hit
+    end
+    ph = rd(so + 3) / period; ph = ph - math.floor(ph)                  -- vide et pas en REC : grille du cycle du maitre
+  else
+    local lw = (F.lwidth > 0) and F.lwidth or F.len
+    local pos = rd(F.b + 47) * 0.01 * F.len
+    ph = (pos - F.lstart) / lw; ph = ph - math.floor(ph)
+    if F.rev then ph = 1 - ph end                        -- en reverse le cycle entendu repart de Out
+  end
   if op.prog == nil then                               -- armement : prochain point de la grille
     op.prog, op.prev, op.chg, op.rate = ph, ph, t, nil
     op.goal = (math.floor(ph / qv + 1e-9) + 1) * qv
