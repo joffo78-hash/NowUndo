@@ -4683,7 +4683,12 @@ VL.MOD = nil
 do
   local src = tostring(VL.LOADED_FROM or ""):gsub("^@", "")
   local ok, m = pcall(dofile, (src:match("^(.*[\\/])") or "") .. "nowundo_mod.lua")
-  if ok and type(m) == "table" then VL.MOD = m end
+  if ok and type(m) == "table" then VL.MOD = m
+  else
+    VL.MOD_ERR = tostring(m)
+    if reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "mod_err", VL.MOD_ERR, false) end
+    log("warn", "modulation indisponible : nowundo_mod.lua introuvable ou en erreur (%s) -> a copier a cote de virtuallaunchpad_main.lua", VL.MOD_ERR)
+  end
 end
 function VL.mod_owner(tr)
   local tk = VL.resolve_tracks(false)
@@ -4693,7 +4698,7 @@ function VL.mod_owner(tr)
 end
 function VL.mod_cmd(name)
   local M = VL.MOD
-  if not M then return end
+  if not M then log("warn", "modulation : nowundo_mod.lua absent (%s)", tostring(VL.MOD_ERR)); return end
   local e, err
   if name:match("^mod_lfo") then
     local o = { }

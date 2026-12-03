@@ -74,3 +74,8 @@ ck(#VL.MOD.load() == 0 and IN(2).fx.cfg["acs.active"] == "0" and #LP(1).sends ==
 -- parametre module a la main : refuse
 LP(2).fx.cfg["lfo.active"] = "1"; LAST = 12; VL.mod_cmd("mod_lfo"); ck(#VL.MOD.load() == 0, "modulation manuelle respectee")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
+-- go tmod : la file contient twpage_10 -> page 10 du Twister + page d'avant retenue
+S.fighter_page = 7
+EXT["NowUndo_VLcmd/q"] = string.format("twpage_10\t%.3f\n", reaper.time_precise())
+local okp, errp = pcall(VL.ext_cmd_poll)
+print("poll", okp, errp, EXT["nowundo_vl/fighter_page"], EXT["nowundo_vl/mod_prev"])

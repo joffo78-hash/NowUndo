@@ -1135,7 +1135,7 @@ CU.MOD = nil
 do
   local src = (debug.getinfo(1, "S").source or ""):gsub("^@", "")
   local ok, m = pcall(dofile, (src:match("^(.*[\\/])") or "") .. "nowundo_mod.lua")
-  if ok and type(m) == "table" then CU.MOD = m end
+  if ok and type(m) == "table" then CU.MOD = m else CU.MOD_ERR = tostring(m) end
 end
 function CU.mod_cur()
   local M = CU.MOD
@@ -2721,7 +2721,8 @@ function main()
     gfx.set(col[1], col[2], col[3], 1)
     gfx.x, gfx.y = 6 * s, 16 * s
     local e, L, i = CU.mod_cur()
-    gfx.drawstr("MODULATION  " .. (e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune  (rush : mlfo / mside l3 sur le dernier parametre touche)"))
+    if not CU.MOD then gfx.set(1, 0.4, 0.4, 1); gfx.drawstr("MODULATION indisponible : nowundo_mod.lua introuvable (a copier a cote de twisterinoutreset.lua)")
+    else gfx.drawstr("MODULATION  " .. (e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune  -> touche un parametre puis rush : mlfo  /  mside l3")) end
   elseif page == 6 then
     local st6 = fx_struct()
     local info = st6.label .. "  ·  slot " .. fx_slot_sel()
