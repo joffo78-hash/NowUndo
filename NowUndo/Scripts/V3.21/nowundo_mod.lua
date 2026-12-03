@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-17"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-18"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -192,7 +192,7 @@ local function live_touched()
   return tr, fxn, pn
 end
 -- DETECTION PAR MOUVEMENT (comme le script LFO_GUI de l'utilisateur) : REAPER ne note pas « dernier touche » quand on bouge un VST dans
--- son interface. On surveille donc les valeurs des parametres des effets des PISTES SELECTIONNEES (hors moteurs Dripsody : eux passent
+-- son interface. On surveille donc les valeurs des parametres des effets dont l'INTERFACE EST OUVERTE (hors moteurs Dripsody : eux passent
 -- par la detection gmem) : celui qui BOUGE devient la cible. Ignore les parametres deja modules.
 local W = { snap = {}, t = 0 }
 local function watch_skip(tr, fx)
@@ -202,41 +202,59 @@ local function watch_skip(tr, fx)
   return nm:find("nowundo", 1, true) ~= nil or nm:find("dripsody", 1, true) ~= nil
 end
 local WATCH_IGNORE = { "^pos %(", "^clock", "interne", "meter", "^vu" }
+-- liste des effets dont l'INTERFACE est OUVERTE (fenetre flottante, ou affiche dans la chaine d'effets), containers compris
+local function collect_open(r, tr, tg, parent, depth, out)
+  local cnt = parent and (tonumber(select(2, r.TrackFX_GetNamedConfigParm(tr, parent, "container_count"))) or 0) or r.TrackFX_GetCount(tr)
+  for n = 0, cnt - 1 do
+    local fx
+    if parent then fx = tonumber(select(2, r.TrackFX_GetNamedConfigParm(tr, parent, "container_item." .. n))) else fx = n end
+    if fx then
+      local ok, c = r.TrackFX_GetNamedConfigParm(tr, fx, "container_count")
+      if ok and tonumber(c) and depth < 4 then collect_open(r, tr, tg, fx, depth + 1, out)
+      elseif (r.TrackFX_GetFloatingWindow(tr, fx) ~= nil or r.TrackFX_GetOpen(tr, fx)) and not watch_skip(tr, fx) then
+        out[#out + 1] = { tr = tr, fx = fx, tg = tg, fg = r.TrackFX_GetFXGUID(tr, fx) }
+      end
+    end
+  end
+end
 function M.watch_tick()
   local r = rp()
-  if not (r.CountSelectedTracks and r.GetSelectedTrack) then return end
+  if not (r.CountTracks and r.TrackFX_GetOpen and r.TrackFX_GetFloatingWindow) then return end
   local now = r.time_precise()
   if now - W.t < 0.1 then return end
   W.t = now
+  if now - (W.lt or -9) > 0.6 then                       -- liste des interfaces ouvertes : rafraichie 2 fois par seconde
+    W.lt = now
+    local list = {}
+    for ti = 0, r.CountTracks(0) - 1 do
+      local tr = r.GetTrack(0, ti)
+      if tr and r.TrackFX_GetCount(tr) > 0 then collect_open(r, tr, r.GetTrackGUID(tr), nil, 0, list) end
+    end
+    W.list = list
+  end
   local live = {}
-  for sidx = 0, math.min(r.CountSelectedTracks(0), 4) - 1 do
-    local tr = r.GetSelectedTrack(0, sidx)
-    local tg = tr and r.GetTrackGUID(tr)
-    for fx = 0, tr and (r.TrackFX_GetCount(tr) - 1) or -1 do
-      if not watch_skip(tr, fx) then
-        local fg = r.TrackFX_GetFXGUID(tr, fx)
-        local n = r.TrackFX_GetNumParams(tr, fx)
-        if fg and n > 0 and n <= 600 then
-          local key = tg .. fg
-          live[key] = true
-          local st = W.snap[key]
-          if not st or st.n ~= n then
-            st = { n = n, v = {} }
-            for p = 0, n - 1 do st.v[p] = r.TrackFX_GetParamNormalized(tr, fx, p) end
-            W.snap[key] = st
-          else
-            for p = 0, n - 1 do
-              local v = r.TrackFX_GetParamNormalized(tr, fx, p)
-              if math.abs(v - st.v[p]) > 1e-6 then
-                st.v[p] = v
-                local ok, m = r.TrackFX_GetNamedConfigParm(tr, fx, "param." .. p .. ".mod.active")
-                if not (ok and m == "1") then
-                  local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
-                  local skip = false
-                  for _, pat in ipairs(WATCH_IGNORE) do if tostring(pn):lower():find(pat) then skip = true end end
-                  if not skip then M._user = { tg = tg, fg = fg, addr = fx, p = p, t = now }; M._dm = nil end
-                end
-              end
+  for _, w in ipairs(W.list or {}) do
+    local tr, fx, tg, fg = w.tr, w.fx, w.tg, w.fg
+    local n = fg and r.TrackFX_GetNumParams(tr, fx) or 0
+    if n > 0 and n <= 600 then
+      local key = tg .. fg
+      live[key] = true
+      local st = W.snap[key]
+      if not st or st.n ~= n then
+        st = { n = n, v = {} }
+        for p = 0, n - 1 do st.v[p] = r.TrackFX_GetParamNormalized(tr, fx, p) end
+        W.snap[key] = st
+      else
+        for p = 0, n - 1 do
+          local v = r.TrackFX_GetParamNormalized(tr, fx, p)
+          if math.abs(v - st.v[p]) > 1e-6 then
+            st.v[p] = v
+            local ok, m = r.TrackFX_GetNamedConfigParm(tr, fx, "param." .. p .. ".mod.active")
+            if not (ok and m == "1") then
+              local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
+              local skip = false
+              for _, pat in ipairs(WATCH_IGNORE) do if tostring(pn):lower():find(pat) then skip = true end end
+              if not skip then M._user = { tg = tg, fg = fg, addr = fx, p = p, t = now }; M._dm = nil end
             end
           end
         end

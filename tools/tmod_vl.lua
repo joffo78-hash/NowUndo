@@ -104,8 +104,8 @@ VL.mod_cmd("mod_lfo")
 local mt = VL.MOD.load()
 ck(#mt == 1 and mt[1].p == 3 and mt[1].tg == "{T12}", "cible choisie par son nom -> mlfo vise T12 parametre 3 (p=" .. tostring(mt[1] and mt[1].p) .. ")")
 -- DETECTION PAR MOUVEMENT (VST) : piste 13 selectionnee, un de ses parametres bouge -> cible, sans "dernier touche" ni gmem
-reaper.CountSelectedTracks = function() return 1 end
-reaper.GetSelectedTrack = function() return TR[13] end
+reaper.TrackFX_GetOpen = function(tr, fx) return tr == TR[13] end                -- interface OUVERTE de l'effet de la piste 13 (pas de selection)
+reaper.TrackFX_GetFloatingWindow = function(tr, fx) return nil end
 reaper.TrackFX_GetNumParams = function() return 3 end
 TR[13].fx = TR[13].fx or { v = 0.5, cfg = {} }
 EXT["nowundo_vl/mod_target"] = ""; VL.MOD._tgt_t = 1e12                       -- pas de cible nommee
@@ -113,7 +113,7 @@ LAST = 99; VL.MOD._user = nil; VL.MOD._dm = nil
 CLOCK = 500; VL.mod_tick(CLOCK)                                                 -- 1er passage = photo des valeurs
 TR[13].fx.v = 0.8
 CLOCK = 501; VL.mod_tick(CLOCK)
-ck(VL.MOD._user and VL.MOD._user.tg == "{T13}", "parametre qui BOUGE sur la piste selectionnee -> cible (tg=" .. tostring(VL.MOD._user and VL.MOD._user.tg) .. ")")
+ck(VL.MOD._user and VL.MOD._user.tg == "{T13}", "parametre qui BOUGE sur la interface ouverte -> cible (tg=" .. tostring(VL.MOD._user and VL.MOD._user.tg) .. ")")
 local okst, st = pcall(VL.status); ck(okst and st:find("CIBLE MODULATION", 1, true), "barre d'etat : cible de modulation visible (" .. tostring(st):sub(-80) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
 -- go tmod : la file contient twpage_10 -> page 10 du Twister + page d'avant retenue
