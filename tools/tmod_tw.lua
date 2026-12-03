@@ -41,8 +41,8 @@ P["2,0"].set(nil, 0.5); ck(math.abs(tonumber(c2["acs.attack"]) - 22.36) < 0.1, "
 P["2,2"].set(nil, 1 / 3); ck(math.abs(tonumber(c2["acs.dblo"]) + 40) < 1e-6 and P["2,2"].disp() == "-40 dB", "seuil bas -40 dB")
 ck(P["0,2"].disp() == "-", "vitesse inactive en side-chain")
 -- stop depuis le Twister
-P["0,0"].push(); ck(#CU.MOD.load() == 0 and c2["acs.active"] == "0", "push Module = arrete la modulation")
-ck(P["0,0"].disp() == "aucune", "plus de modulation : 'aucune'")
+P["1,3"].push(); ck(#CU.MOD.load() == 0 and c2["acs.active"] == "0", "push Choix = arrete la modulation")
+ck(P["1,3"].disp() == "aucune", "plus de modulation : 'aucune'")
 -- retour a la page d'avant
 EXT["nowundo_vl/mod_prev"] = "7"; P["3,0"].push()
 ck((EXT["NowUndo_VLcmd/q"] or ""):find("twpage_7", 1, true) ~= nil, "Retour : twpage_7 dans la file du Launchpad")

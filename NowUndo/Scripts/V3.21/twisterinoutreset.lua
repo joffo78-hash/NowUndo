@@ -1131,8 +1131,8 @@ CU.P9 = CU.p9_build()
 -- 3 dec. : page 10 « MODULATION » (CONTEXTUELLE : elle ne s'ouvre que sur appel : rush "go tmod" ; le Launchpad retient la page d'avant).
 -- Regle la modulation SELECTIONNEE (ExtState nowundo_vl/mod_sel = la derniere posee ; knob 1 = choisir parmi celles du projet).
 -- Les modulations sont posees par les rushes (mlfo / mside) ; moteur = nowundo_mod.lua (module partage avec le Launchpad).
---   Rangee 1 : Module (push = l'arreter) | Profondeur | Vitesse (Hz ou division) | Forme          (LFO)
---   Rangee 2 : Phase | Direction | Sync tempo (push = bascule) | Base (valeur du parametre sans modulation)
+--   Rangee 1 : BASE (baseline) | Profondeur | Vitesse (Hz ou division) | Forme          (LFO)
+--   Rangee 2 : Phase | Direction | Sync tempo (push = bascule) | Choix (quelle modulation regler ; push = l'arreter)
 --   Rangee 3 : Attaque | Relachement | Seuil bas | Seuil haut                                       (side-chain)
 --   Rangee 4 : Retour (push = page d'avant) | Tout arreter (push) | - | -
 CU.MOD = nil
@@ -1172,7 +1172,7 @@ function CU.p10_build()
   local function str_key(e) return e.kind == "side" and "acs.strength" or "lfo.strength" end
   local function dir_key(e) return e.kind == "side" and "acs.dir" or "lfo.dir" end
   local sync = function(e) return M.get(e, "lfo.temposync") == "1" end
-  P["0,0"] = { label = "Module", col = { 0.25, 0.80, 0.90 }, twc = C_OTHER,
+  P["1,3"] = { label = "Choix", col = { 0.25, 0.80, 0.90 }, twc = C_OTHER,
     get = function() local e, L, i = CU.mod_cur(); return (#L > 1) and (i - 1) / (#L - 1) or 0 end,
     set = function(_, n) local _, L = CU.mod_cur(); if #L > 0 then reaper.SetExtState(VL_SEC, "mod_sel", L[math.floor(n * (#L - 1) + 0.5) + 1].id, false) end end,
     to_n = function(n) return n end, from_n = function(n) return n end,
@@ -1204,8 +1204,9 @@ function CU.p10_build()
       M.apply_speed(e, want and { sync = true, v = M.beat_speed("1/4") } or { sync = false, v = M.DEF.hz }) end end,
     push = function(e) local want = not sync(e); M.apply_speed(e, want and { sync = true, v = M.beat_speed("1/4") } or { sync = false, v = M.DEF.hz }) end,
     disp = function(e) return sync(e) and "tempo" or "libre" end })
-  P["1,3"] = CU.p10_cell("Base", C_OTHER, nil, { get = function(e) return CU.mod_num(e, "mod.baseline", 0) end,
-    set = function(e, n) M.set(e, "mod.baseline", n) end, disp = function(e) return string.format("%.0f%%", CU.mod_num(e, "mod.baseline", 0) * 100) end })
+  P["0,0"] = CU.p10_cell("Base", C_OTHER, nil, { get = function(e) return CU.mod_num(e, "mod.baseline", e.base or 0) end,   -- BASELINE : valeur du parametre autour de laquelle ca module
+    set = function(e, n) e.base = n; M.set(e, "mod.baseline", n); local L = M.load(); for _, x in ipairs(L) do if x.id == e.id then x.base = n end end; M.save(L) end,
+    disp = function(e) return string.format("%.0f%%", CU.mod_num(e, "mod.baseline", e.base or 0) * 100) end })
   P["2,0"] = CU.p10_cell("Attaque", C_SIDE, "side", { get = function(e) return ilg(CU.mod_num(e, "acs.attack", 10), 1, 500) end,
     set = function(e, n) M.set(e, "acs.attack", lg(n, 1, 500)) end, disp = function(e) return string.format("%.0f ms", CU.mod_num(e, "acs.attack", 10)) end })
   P["2,1"] = CU.p10_cell("Relache", C_SIDE, "side", { get = function(e) return ilg(CU.mod_num(e, "acs.release", 150), 1, 2000) end,
