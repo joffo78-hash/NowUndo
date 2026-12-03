@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-16"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-17"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -191,6 +191,61 @@ local function live_touched()
   if not tr then return nil, "piste introuvable" end
   return tr, fxn, pn
 end
+-- DETECTION PAR MOUVEMENT (comme le script LFO_GUI de l'utilisateur) : REAPER ne note pas « dernier touche » quand on bouge un VST dans
+-- son interface. On surveille donc les valeurs des parametres des effets des PISTES SELECTIONNEES (hors moteurs Dripsody : eux passent
+-- par la detection gmem) : celui qui BOUGE devient la cible. Ignore les parametres deja modules.
+local W = { snap = {}, t = 0 }
+local function watch_skip(tr, fx)
+  if is_internal(tr, fx) then return true end
+  local _, nm = rp().TrackFX_GetFXName(tr, fx, "")
+  nm = tostring(nm or ""):lower()
+  return nm:find("nowundo", 1, true) ~= nil or nm:find("dripsody", 1, true) ~= nil
+end
+local WATCH_IGNORE = { "^pos %(", "^clock", "interne", "meter", "^vu" }
+function M.watch_tick()
+  local r = rp()
+  if not (r.CountSelectedTracks and r.GetSelectedTrack) then return end
+  local now = r.time_precise()
+  if now - W.t < 0.1 then return end
+  W.t = now
+  local live = {}
+  for sidx = 0, math.min(r.CountSelectedTracks(0), 4) - 1 do
+    local tr = r.GetSelectedTrack(0, sidx)
+    local tg = tr and r.GetTrackGUID(tr)
+    for fx = 0, tr and (r.TrackFX_GetCount(tr) - 1) or -1 do
+      if not watch_skip(tr, fx) then
+        local fg = r.TrackFX_GetFXGUID(tr, fx)
+        local n = r.TrackFX_GetNumParams(tr, fx)
+        if fg and n > 0 and n <= 600 then
+          local key = tg .. fg
+          live[key] = true
+          local st = W.snap[key]
+          if not st or st.n ~= n then
+            st = { n = n, v = {} }
+            for p = 0, n - 1 do st.v[p] = r.TrackFX_GetParamNormalized(tr, fx, p) end
+            W.snap[key] = st
+          else
+            for p = 0, n - 1 do
+              local v = r.TrackFX_GetParamNormalized(tr, fx, p)
+              if math.abs(v - st.v[p]) > 1e-6 then
+                st.v[p] = v
+                local ok, m = r.TrackFX_GetNamedConfigParm(tr, fx, "param." .. p .. ".mod.active")
+                if not (ok and m == "1") then
+                  local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
+                  local skip = false
+                  for _, pat in ipairs(WATCH_IGNORE) do if tostring(pn):lower():find(pat) then skip = true end end
+                  if not skip then M._user = { tg = tg, fg = fg, addr = fx, p = p, t = now }; M._dm = nil end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  for k in pairs(W.snap) do if not live[k] then W.snap[k] = nil end end
+end
+
 -- Cible choisie PAR SON NOM avec NowUndo_ModTarget.lua (utile pour les VST : REAPER ne note pas « dernier touche » quand on bouge
 -- le reglage dans l'interface propre du plugin). ExtState nowundo_vl/mod_target = "pisteGUID|effetGUID|param|heure".
 function M.read_target()
@@ -205,6 +260,7 @@ function M.read_target()
   return tr, fx, tonumber(p), tonumber(t), tg, fg
 end
 function M.poll_touched()
+  pcall(M.watch_tick)
   do                                                   -- cible choisie a la main (nom) : elle gagne si elle est plus recente
     local tr, fx, p, t, tg, fg = M.read_target()
     if tr and t and t > (M._tgt_t or 0) then
