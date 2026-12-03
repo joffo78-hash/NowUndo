@@ -13,28 +13,35 @@ local function finish(title)
   r.ShowMessageBox(txt, title or "Dripsody - TEST PITCH LOOPER (nouveau)", 0)
 end
 local ok, M = pcall(dofile, dir() .. "nowundo_mod.lua")
-if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-14" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
+if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-15" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
 
-local okq, csv = r.GetUserInputs("Test modulation d'un parametre", 2, "Looper (1-8),Parametre (numero JSFX : 1 speed 2 pitch 3 mix 15 decay 21 volume...)", "1,21")
+local okq, csv = r.GetUserInputs("Test modulation d'un parametre", 2, "Looper (1-8, ou 0 = dernier parametre touche dans REAPER : VST...),Parametre (numero JSFX : 1 speed 2 pitch 3 mix 15 decay 21 volume ; ignore si looper = 0)", "1,21")
 if not okq then return end
 local a, b = csv:match("^%s*(%d+)%s*,%s*(%d+)%s*$")
 local N = tonumber(a); local PI = (tonumber(b) or 2) - 1
-if not N or N < 1 or N > 8 then return end
--- piste du looper : nom "L<N>" / "looper <N>", sinon piste 10+N ; effet : 1er dont le nom contient nowundo / dripsody
-local tr
-for t = 0, r.CountTracks(0) - 1 do
-  local x = r.GetTrack(0, t); local _, nm = r.GetTrackName(x); nm = (nm or ""):lower()
-  if nm == "l" .. N or nm == "looper " .. N or nm:match("^looper%s*" .. N .. "%f[%D]") then tr = x; break end
+if not N or N < 0 or N > 8 then return end
+local tr, fx, tname
+if N == 0 then                                  -- dernier parametre touche dans REAPER (n'importe quel effet : VST, JSFX...)
+  local okt, t, fxn, pn = r.GetLastTouchedFX()
+  if not okt or (t >> 16) ~= 0 then say("Aucun parametre touche : touche un parametre dans la fenetre de l'effet, puis relance."); return finish("pas de cible") end
+  tr = (t & 0xFFFF) == 0 and r.GetMasterTrack(0) or r.GetTrack(0, (t & 0xFFFF) - 1)
+  fx, PI = fxn, pn
+  _, tname = r.GetTrackName(tr)
+  N = 1
+else
+  for t = 0, r.CountTracks(0) - 1 do
+    local x = r.GetTrack(0, t); local _, nm = r.GetTrackName(x); nm = (nm or ""):lower()
+    if nm == "l" .. N or nm == "looper " .. N or nm:match("^looper%s*" .. N .. "%f[%D]") then tr = x; break end
+  end
+  tr = tr or r.GetTrack(0, 10 + N - 1)
+  if not tr then say("Piste du looper " .. N .. " introuvable."); return finish("ECHEC") end
+  _, tname = r.GetTrackName(tr)
+  for f = 0, r.TrackFX_GetCount(tr) - 1 do
+    local _, nm = r.TrackFX_GetFXName(tr, f, ""); nm = (nm or ""):lower()
+    if nm:find("nowundo", 1, true) or nm:find("dripsody", 1, true) then fx = f; break end
+  end
+  if not fx then say("Piste '" .. tostring(tname) .. "' : aucun effet NowUndo / Dripsody dessus."); return finish("ECHEC") end
 end
-tr = tr or r.GetTrack(0, 10 + N - 1)
-if not tr then say("Piste du looper " .. N .. " introuvable."); return finish("ECHEC") end
-local _, tname = r.GetTrackName(tr)
-local fx
-for f = 0, r.TrackFX_GetCount(tr) - 1 do
-  local _, nm = r.TrackFX_GetFXName(tr, f, ""); nm = (nm or ""):lower()
-  if nm:find("nowundo", 1, true) or nm:find("dripsody", 1, true) then fx = f; break end
-end
-if not fx then say("Piste '" .. tostring(tname) .. "' : aucun effet NowUndo / Dripsody dessus."); return finish("ECHEC") end
 local _, fname = r.TrackFX_GetFXName(tr, fx, "")
 local _, pname = r.TrackFX_GetParamName(tr, fx, PI, "")
 say("Piste : " .. tostring(tname) .. "   Effet : " .. tostring(fname))
