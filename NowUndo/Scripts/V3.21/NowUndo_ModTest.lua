@@ -52,14 +52,21 @@ local m, err = M.lfo_last({ speed = "1", depth = 0.6, target = { tr, fx, PI } },
 if not m then say("\nRefus : " .. tostring(err)); return finish("refus") end
 say("\nLFO pose sur le pitch du looper " .. N .. " (1 Hz, profondeur 60 %).")
 say("Relu dans REAPER : " .. M.readback(m))
--- sequence de mesures (2 s chacune) : valeur EFFECTIVE du parametre (normalisee 0..1) avec le LFO seul, puis base 1.0, base 0.0
+-- sequence de mesures (1,2 s chacune) : valeur EFFECTIVE du parametre (normalisee 0..1) avec le LFO seul, puis base 1.0, base 0.0
 local _, pv, pmn, pmx = r.TrackFX_GetParamEx(tr, fx, PI)
 say(string.format("Course du parametre : %s a %s (valeur actuelle %s)", tostring(pmn), tostring(pmx), tostring(pv)))
 local v0 = m.base
+local function B(x) return function() M.set(m, "mod.baseline", x) end end
+local function S(x) return function() M.set(m, "lfo.strength", x) end end
 local steps = {
-  { "LFO seul (base = valeur d'avant " .. string.format("%.2f", v0 or -1) .. ")", function() end },
-  { "base reglee a 1.0 (mod.baseline)", function() M.set(m, "mod.baseline", 1.0) end },
-  { "base reglee a 0.0 (mod.baseline)", function() M.set(m, "mod.baseline", 0.0) end },
+  { "LFO 60 %, base d'avant " .. string.format("%.2f", v0 or -1), function() end },
+  { "LFO 0 %, base 0.00", function() S(0)(); B(0.0)() end },
+  { "LFO 0 %, base 0.25", B(0.25) },
+  { "LFO 0 %, base 0.50", B(0.5) },
+  { "LFO 0 %, base 0.75", B(0.75) },
+  { "LFO 0 %, base 1.00", B(1.0) },
+  { "LFO 40 %, base 0.50", function() S(0.4)(); B(0.5)() end },
+  { "LFO 40 %, base 1.00", B(1.0) },
 }
 local si, t0, lo, hi = 0, 0, 9, -9
 local function nextstep()
@@ -72,7 +79,7 @@ local function nextstep()
     M.stop(m.id)
     r.TrackFX_SetParamNormalized(tr, fx, PI, v0 or 0.5)
     say("\nLFO arrete, parametre remis a sa valeur d'avant.")
-    say("Lecture : si 'base 1.0' ne monte pas jusqu'a 1.000 (max) ou si 'base 0.0' ne descend pas vers 0, la base n'est pas prise en compte.")
+    say("Lecture : avec LFO 0 %, la valeur doit etre egale a la base (0, .25, .5, .75, 1).")
     return finish("Dripsody - TEST PARAMETRE (nouveau)")
   end
   steps[si][2]()
@@ -81,7 +88,7 @@ end
 local function loop()
   local v = r.TrackFX_GetParamNormalized(tr, fx, PI)
   lo, hi = math.min(lo, v), math.max(hi, v)
-  if r.time_precise() - t0 >= 2 then nextstep() end
+  if r.time_precise() - t0 >= 1.2 then nextstep() end
   if si <= #steps then r.defer(loop) end
 end
 nextstep(); r.defer(loop)
