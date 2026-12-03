@@ -2004,7 +2004,9 @@ function VL.set_page(p)
   end
 end
 function VL.set_fighter_page(n)
-  S.fighter_page = clamp(n, 1, 9)                      -- V3.27 : 9 = page Looper
+  local prev = S.fighter_page
+  S.fighter_page = clamp(n, 1, 10)                     -- V3.27 : 9 = page Looper ; 3 dec. : 10 = page MODULATION (contextuelle, go tmod)
+  if S.fighter_page == 10 and prev ~= 10 and reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "mod_prev", tostring(prev), false) end
   VL.hooks.fighter_page(S.fighter_page)
   if reaper and reaper.SetExtState then
     reaper.SetExtState("nowundo_vl", "fighter_page", tostring(S.fighter_page), false)
@@ -3790,7 +3792,7 @@ function VL.ext_cmd_poll()
       if name and name:match("^mod_") and ts and t - tonumber(ts) < 2 then VL.mod_cmd(name) end
     local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
-      if tw and tw >= 1 and tw <= 9 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
+      if tw and tw >= 1 and tw <= 10 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
       -- V3.27 (8 Waves interactif) : sel_<i> = selectionne L i ; stap_<i> = tap du pad de la 2e rangee (statut) de L i ;
       -- ctrlgrp_<i>_1 = 1er Ctrl+clic (L i libre -> nouveau groupe, groupe -> on edite le sien) ; ctrlgrp_<i>_0 = clics
       -- suivants, Ctrl toujours tenu : L i entre / sort de ce groupe (meme geste que Ctrl + clic sur la rangee du haut)

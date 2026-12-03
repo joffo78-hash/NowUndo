@@ -557,10 +557,11 @@ local PRESET_MAX = 8      -- presets de routing / de groupe du Launchpad (NPRESE
 H._go = function(a)
   if not a:match("^go%f[%A]") then return nil end
   local r = a:gsub("^go", ""):gsub("%s+", "")
+  if r == "tmod" or r == "tmodulation" then return "twpage_10" end      -- 3 dec. : page contextuelle MODULATION du Twister
   local tw, tws = r:match("^t(%d+)([a-d]?)$")
   if tw then
     tw = tonumber(tw)
-    if tw < 1 or tw > 9 then return nil, "page du Twister 1-9" end
+    if tw < 1 or tw > 10 then return nil, "page du Twister 1-10 (tmod = modulation)" end
     if tws ~= "" then
       if tw ~= 7 then return nil, "sous-pages a-d : seulement t7 (Custom)" end
       return "twpage_7_" .. (tws:byte() - 96)

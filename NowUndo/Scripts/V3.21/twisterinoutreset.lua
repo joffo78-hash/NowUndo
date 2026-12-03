@@ -40,6 +40,7 @@ local PAGE_COL = {
   [7] = {0.85, 0.85, 0.88},  -- Custom (chaque knob a la couleur de sa fonction)
   [8] = {0.55, 0.57, 0.62},  -- Display
   [9] = {0.85, 0.85, 0.88},  -- Looper (V3.27 : reglages principaux du looper selectionne, chaque knob a sa couleur)
+  [10] = {0.25, 0.80, 0.90}, -- Modulation (3 dec. : page contextuelle, appelee par go tmod)
 }
 -- Page 6 : couleur par colonne (slot 1..4) — teintes adoucies
 local PAGE6_COL = {
@@ -50,7 +51,7 @@ local PAGE6_COL = {
 }
 local PAGE_NAME = {
   [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
-  [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper",
+  [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper", [10] = "Modulation",
 }
 
 --------------------------------------------------------------------------
@@ -154,7 +155,7 @@ end
 local PAGE_SLOT_SWAP = { [1] = 3, [3] = 1 }
 local function fighter_page()
   local p = tonumber(reaper.GetExtState(VL_SEC, "fighter_page")) or 1
-  p = math.max(1, math.min(9, math.floor(p)))
+  p = math.max(1, math.min(10, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod)
   return PAGE_SLOT_SWAP[p] or p
 end
 
@@ -1122,7 +1123,103 @@ function CU.p9_build()
   return P
 end
 CU.P9 = CU.p9_build()
-function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 end return CU.P8 end
+
+-- 3 dec. : page 10 « MODULATION » (CONTEXTUELLE : elle ne s'ouvre que sur appel : rush "go tmod" ; le Launchpad retient la page d'avant).
+-- Regle la modulation SELECTIONNEE (ExtState nowundo_vl/mod_sel = la derniere posee ; knob 1 = choisir parmi celles du projet).
+-- Les modulations sont posees par les rushes (mlfo / mside) ; moteur = nowundo_mod.lua (module partage avec le Launchpad).
+--   Rangee 1 : Module (push = l'arreter) | Profondeur | Vitesse (Hz ou division) | Forme          (LFO)
+--   Rangee 2 : Phase | Direction | Sync tempo (push = bascule) | Base (valeur du parametre sans modulation)
+--   Rangee 3 : Attaque | Relachement | Seuil bas | Seuil haut                                       (side-chain)
+--   Rangee 4 : Retour (push = page d'avant) | Tout arreter (push) | - | -
+CU.MOD = nil
+do
+  local src = (debug.getinfo(1, "S").source or ""):gsub("^@", "")
+  local ok, m = pcall(dofile, (src:match("^(.*[\\/])") or "") .. "nowundo_mod.lua")
+  if ok and type(m) == "table" then CU.MOD = m end
+end
+function CU.mod_cur()
+  local M = CU.MOD
+  if not M then return nil, {}, 0 end
+  local L = M.load()
+  local id = reaper.GetExtState(VL_SEC, "mod_sel")
+  for i, e in ipairs(L) do if e.id == id then return e, L, i end end
+  if L[1] then return L[1], L, 1 end
+  return nil, L, 0
+end
+function CU.mod_num(e, k, d) local v = e and CU.MOD.get(e, k); return tonumber(v) or d end
+function CU.p10_cell(label, twc, kind, spec)                  -- kind : "lfo" | "side" | nil (les deux) ; spec : get/set/disp (valeurs 0..1)
+  local function on() local e = CU.mod_cur(); return e and (kind == nil or e.kind == kind) and e or nil end
+  return {
+    label = label, col = { 0.25, 0.80, 0.90 }, twc = twc,
+    get = function() local e = on(); return e and clamp(spec.get(e), 0, 1) or 0 end,
+    set = function(_, n) local e = on(); if e and spec.set then spec.set(e, clamp(n, 0, 1)) end end,
+    to_n = function(n) return n end, from_n = function(n) return n end,
+    push = spec.push and function() local e = on(); if e or spec.always then spec.push(e) end end or nil,
+    disp = function() local e = on(); return e and spec.disp(e) or "-" end,
+  }
+end
+function CU.p10_build()
+  local M, P = CU.MOD, {}
+  if not M then return P end
+  local C_LFO, C_SIDE, C_OTHER = 22, 126, 63
+  local DIVS = { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32" }
+  local function lg(n, lo, hi) return lo * (hi / lo) ^ n end
+  local function ilg(v, lo, hi) return clamp(math.log(math.max(v, lo) / lo) / math.log(hi / lo), 0, 1) end
+  local function str_key(e) return e.kind == "side" and "acs.strength" or "lfo.strength" end
+  local function dir_key(e) return e.kind == "side" and "acs.dir" or "lfo.dir" end
+  local sync = function(e) return M.get(e, "lfo.temposync") == "1" end
+  P["0,0"] = { label = "Module", col = { 0.25, 0.80, 0.90 }, twc = C_OTHER,
+    get = function() local e, L, i = CU.mod_cur(); return (#L > 1) and (i - 1) / (#L - 1) or 0 end,
+    set = function(_, n) local _, L = CU.mod_cur(); if #L > 0 then reaper.SetExtState(VL_SEC, "mod_sel", L[math.floor(n * (#L - 1) + 0.5) + 1].id, false) end end,
+    to_n = function(n) return n end, from_n = function(n) return n end,
+    push = function() local e = CU.mod_cur(); if e then M.stop(e.id) end end,
+    disp = function() local e, L, i = CU.mod_cur(); return e and string.format("%d/%d %s", i, #L, (e.name or ""):sub(1, 14)) or "aucune" end }
+  P["0,1"] = CU.p10_cell("Profondeur", C_LFO, nil, { get = function(e) return CU.mod_num(e, str_key(e), 0) end,
+    set = function(e, n) M.set(e, str_key(e), n) end, disp = function(e) return string.format("%.0f%%", CU.mod_num(e, str_key(e), 0) * 100) end })
+  P["0,2"] = CU.p10_cell("Vitesse", C_LFO, "lfo", {
+    get = function(e) local v = CU.mod_num(e, "lfo.speed", 0.5)
+      if sync(e) then for i, d in ipairs(DIVS) do if math.abs(M.beat_speed(d) - v) < 1e-6 then return (i - 1) / #DIVS * 1.0 end end return 0 end
+      return ilg(v, 0.01, 8) end,
+    set = function(e, n)
+      if sync(e) then M.apply_speed(e, { sync = true, v = M.beat_speed(DIVS[math.min(#DIVS, math.floor(n * #DIVS) + 1)]) })
+      else M.apply_speed(e, { sync = false, v = lg(n, 0.01, 8) }) end end,
+    disp = function(e) local v = CU.mod_num(e, "lfo.speed", 0.5)
+      if sync(e) then for _, d in ipairs(DIVS) do if math.abs(M.beat_speed(d) - v) < 1e-6 then return d end end return "sync" end
+      return string.format("%.2g Hz", v) end })
+  P["0,3"] = CU.p10_cell("Forme", C_LFO, "lfo", { get = function(e) return CU.mod_num(e, "lfo.shape", 0) / 5 end,
+    set = function(e, n) M.set(e, "lfo.shape", math.floor(n * 5 + 0.5)) end,
+    disp = function(e) return M.SHAPES[math.floor(CU.mod_num(e, "lfo.shape", 0)) + 1] or "?" end })
+  P["1,0"] = CU.p10_cell("Phase", C_LFO, "lfo", { get = function(e) return CU.mod_num(e, "lfo.phase", 0) end,
+    set = function(e, n) M.set(e, "lfo.phase", n) end, disp = function(e) return string.format("%.0f%%", CU.mod_num(e, "lfo.phase", 0) * 100) end })
+  P["1,1"] = CU.p10_cell("Direction", C_OTHER, nil, { get = function(e) return (CU.mod_num(e, dir_key(e), 0) + 1) / 2 end,
+    set = function(e, n) M.set(e, dir_key(e), n < 1 / 3 and -1 or (n < 2 / 3 and 0 or 1)) end,
+    disp = function(e) local d = CU.mod_num(e, dir_key(e), 0); return d < 0 and "moins" or (d > 0 and "plus" or "+/-") end })
+  P["1,2"] = CU.p10_cell("Sync", C_LFO, "lfo", { get = function(e) return sync(e) and 1 or 0 end,
+    set = function(e, n) local want = n > 0.5; if want ~= sync(e) then
+      local v = CU.mod_num(e, "lfo.speed", 0.5)
+      M.apply_speed(e, want and { sync = true, v = M.beat_speed("1/4") } or { sync = false, v = M.DEF.hz }) end end,
+    push = function(e) local want = not sync(e); M.apply_speed(e, want and { sync = true, v = M.beat_speed("1/4") } or { sync = false, v = M.DEF.hz }) end,
+    disp = function(e) return sync(e) and "tempo" or "libre" end })
+  P["1,3"] = CU.p10_cell("Base", C_OTHER, nil, { get = function(e) return CU.mod_num(e, "mod.baseline", 0) end,
+    set = function(e, n) M.set(e, "mod.baseline", n) end, disp = function(e) return string.format("%.0f%%", CU.mod_num(e, "mod.baseline", 0) * 100) end })
+  P["2,0"] = CU.p10_cell("Attaque", C_SIDE, "side", { get = function(e) return ilg(CU.mod_num(e, "acs.attack", 10), 1, 500) end,
+    set = function(e, n) M.set(e, "acs.attack", lg(n, 1, 500)) end, disp = function(e) return string.format("%.0f ms", CU.mod_num(e, "acs.attack", 10)) end })
+  P["2,1"] = CU.p10_cell("Relache", C_SIDE, "side", { get = function(e) return ilg(CU.mod_num(e, "acs.release", 150), 1, 2000) end,
+    set = function(e, n) M.set(e, "acs.release", lg(n, 1, 2000)) end, disp = function(e) return string.format("%.0f ms", CU.mod_num(e, "acs.release", 150)) end })
+  P["2,2"] = CU.p10_cell("Seuil bas", C_SIDE, "side", { get = function(e) return (CU.mod_num(e, "acs.dblo", -40) + 60) / 60 end,
+    set = function(e, n) M.set(e, "acs.dblo", n * 60 - 60) end, disp = function(e) return string.format("%.0f dB", CU.mod_num(e, "acs.dblo", -40)) end })
+  P["2,3"] = CU.p10_cell("Seuil haut", C_SIDE, "side", { get = function(e) return (CU.mod_num(e, "acs.dbhi", -6) + 60) / 60 end,
+    set = function(e, n) M.set(e, "acs.dbhi", n * 60 - 60) end, disp = function(e) return string.format("%.0f dB", CU.mod_num(e, "acs.dbhi", -6)) end })
+  P["3,0"] = CU.p10_cell("Retour", C_OTHER, nil, { always = true, get = function() return 0 end, set = function() end,
+    push = function() local prev = tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9
+      reaper.SetExtState("NowUndo_VLcmd", "q", reaper.GetExtState("NowUndo_VLcmd", "q") .. string.format("twpage_%d\t%.3f\n", prev, reaper.time_precise()), false) end,
+    disp = function() return "page d'avant" end })
+  P["3,1"] = CU.p10_cell("Tout stop", C_OTHER, nil, { always = true, get = function() return 0 end, set = function() end,
+    push = function() M.clear() end, disp = function() local _, L = CU.mod_cur(); return #L .. " active(s)" end })
+  return P
+end
+CU.P10 = CU.p10_build()
+function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 end return CU.P8 end
 
 local PAGES = {
   [2] = make_scalar_page_pitch_speed(),
@@ -1738,11 +1835,11 @@ local function read_knob_norm(page, idx, now_t)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     return clamp(fx_get_param_norm(s, p) or 0, 0, 1)
-  elseif page == 7 or page == 8 or page == 9 then
+  elseif page == 7 or page == 8 or page == 9 or page == 10 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if not spec then return 0 end
     local li = spec.looper or sel_looper()
-    if not looper_alive(li, now_t) then return 0 end
+    if page ~= 10 and not looper_alive(li, now_t) then return 0 end
     return clamp(spec.to_n(spec.get(li)), 0, 1)
   end
   return 0
@@ -1848,7 +1945,7 @@ local function twister_send_colors(page)
     log_sent(0xB0, 2, enc, v)
     pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB2, enc, v))
   end
-  if page == 7 or page == 8 or page == 9 then
+  if page == 7 or page == 8 or page == 9 or page == 10 then
     local cells = (page ~= 8) and CU.page_cells(page) or {}
     for enc = 0, 15 do
       local spec = cells[math.floor(enc / 4) .. "," .. (enc % 4)]
@@ -2066,7 +2163,7 @@ local function midi_apply_knob(idx, norm, page)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     fx_set_param(s, p, norm)
-  elseif page == 7 or page == 9 then
+  elseif page == 7 or page == 9 or page == 10 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if spec then spec.set(nil, norm) end
   end                                                  -- page 8 : affichage seul
@@ -2119,7 +2216,7 @@ local function midi_apply_btn(idx, page)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     fx_reset_param(s, p)
-  elseif page == 7 or page == 9 then
+  elseif page == 7 or page == 9 or page == 10 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if spec and spec.push then spec.push() end
   end
@@ -2619,6 +2716,12 @@ function main()
     gfx.y = 16 * s
     local tg = page_targets()
     gfx.drawstr("→ L" .. table.concat(tg, ",L"))
+  elseif page == 10 then
+    gfx.setfont(1, "Arial", math.floor(9 * s))
+    gfx.set(col[1], col[2], col[3], 1)
+    gfx.x, gfx.y = 6 * s, 16 * s
+    local e, L, i = CU.mod_cur()
+    gfx.drawstr("MODULATION  " .. (e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune  (rush : mlfo / mside l3 sur le dernier parametre touche)"))
   elseif page == 6 then
     local st6 = fx_struct()
     local info = st6.label .. "  ·  slot " .. fx_slot_sel()
