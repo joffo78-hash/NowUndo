@@ -2007,6 +2007,7 @@ function VL.set_fighter_page(n)
   local prev = S.fighter_page
   S.fighter_page = clamp(n, 1, 10)                     -- V3.27 : 9 = page Looper ; 3 dec. : 10 = page MODULATION (contextuelle, go tmod)
   if S.fighter_page == 10 and prev ~= 10 and reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "mod_prev", tostring(prev), false) end
+  if S.fighter_page == 10 and VL.MOD and #VL.MOD.load() == 0 then log("warn", "page modulation : aucune modulation (touche un parametre puis rush mlfo / mside l3) : le Twister reste sur sa page") end
   VL.hooks.fighter_page(S.fighter_page)
   if reaper and reaper.SetExtState then
     reaper.SetExtState("nowundo_vl", "fighter_page", tostring(S.fighter_page), false)

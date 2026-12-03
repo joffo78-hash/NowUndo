@@ -47,3 +47,19 @@ ck(P["0,0"].disp() == "aucune", "plus de modulation : 'aucune'")
 EXT["nowundo_vl/mod_prev"] = "7"; P["3,0"].push()
 ck((EXT["NowUndo_VLcmd/q"] or ""):find("twpage_7", 1, true) ~= nil, "Retour : twpage_7 dans la file du Launchpad")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
+-- la page 10 ne prend JAMAIS la main sans modulation (sinon : retour a la page d'avant)
+do
+  local a2 = src:find("local P10_OK = function", 1, true)
+  local b2 = src:find("local function sel_looper", a2, true)
+  PAGE_SLOT_SWAP = { [1] = 3, [3] = 1 }
+  local chunk = src:sub(a2, b2 - 1) .. "\nreturn fighter_page, function(f) P10_OK = f end"
+  local fp, setok = assert(load(chunk, "=twister"))()
+  EXT["nowundo_vl/fighter_page"] = "10"; EXT["nowundo_vl/mod_prev"] = "7"
+  local ok1 = fp() == 7
+  print((ok1 and "OK   " or "ECHEC") .. " page 10 sans modulation : le Twister reste sur la page d'avant (7)")
+  setok(function() return true end)
+  local ok2 = fp() == 10
+  print((ok2 and "OK   " or "ECHEC") .. " avec une modulation : page 10")
+  EXT["nowundo_vl/fighter_page"] = "3"; ok2 = fp() == 1
+  print((ok2 and "OK   " or "ECHEC") .. " les autres pages ne changent pas (3 -> 1 logique)")
+end

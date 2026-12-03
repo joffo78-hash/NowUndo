@@ -153,9 +153,13 @@ end
 -- v3.3 : bouton/page Launchpad 1 = Vol/Feedback, 3 = In/Out (permutation symetrique). Les numeros LOGIQUES utilises dans
 -- tout le script (couleurs, contenus, maps aux) restent 1 = In/Out, 3 = Vol/Feedback.
 local PAGE_SLOT_SWAP = { [1] = 3, [3] = 1 }
+local P10_OK = function() return false end               -- 3 dec. : vrai seulement s'il y a une modulation a regler (defini avec la page 10)
 local function fighter_page()
   local p = tonumber(reaper.GetExtState(VL_SEC, "fighter_page")) or 1
   p = math.max(1, math.min(10, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod)
+  if p == 10 and not P10_OK() then                      -- rien a moduler : la page ne prend JAMAIS la main, on reste sur la page d'avant
+    p = math.max(1, math.min(9, math.floor(tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9)))
+  end
   return PAGE_SLOT_SWAP[p] or p
 end
 
@@ -1219,6 +1223,11 @@ function CU.p10_build()
   return P
 end
 CU.P10 = CU.p10_build()
+P10_OK = function()                                     -- au plus une lecture du registre toutes les 0,3 s
+  local t = reaper.time_precise()
+  if t - (CU._p10t or -1) > 0.3 then CU._p10t = t; CU._p10n = CU.MOD and #CU.MOD.load() or 0 end
+  return (CU._p10n or 0) > 0
+end
 function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 end return CU.P8 end
 
 local PAGES = {
