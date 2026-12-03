@@ -1965,7 +1965,7 @@ end
 local function mac_serialize()
   local t = { "NOWUNDO_MACROS 1" }
   for _, m in ipairs(macros) do
-    t[#t + 1] = table.concat({ "M", m.id, m.color, m.name, m.text, m.toggle and 1 or 0, m.all and 1 or 0, m.gate and 1 or 0, m.midi or "", m.rom and "R" or "" }, "\t")
+    t[#t + 1] = table.concat({ "M", m.id, m.color, m.name, m.text, m.toggle and 1 or 0, m.all and 1 or 0, m.gate and 1 or 0, m.midi or "", m.rom and "R" or "", m.tags or "" }, "\t")
   end
   local cells = {}
   for c in pairs(layout) do cells[#cells + 1] = c end
@@ -1996,7 +1996,7 @@ local function mac_deserialize(txt)
       local id = math.floor(tonumber(f[2]))
       if not seen[id] then
         seen[id] = true
-        list[#list + 1] = { id = id, color = math.floor(tonumber(f[3]) or 0xAAAAAA), name = f[4] or "", text = f[5] or "", toggle = (f[6] == "1"), all = (f[7] == "1"), gate = (f[8] == "1"), midi = f[9] or "", rom = (f[10] == "R") }
+        list[#list + 1] = { id = id, color = math.floor(tonumber(f[3]) or 0xAAAAAA), name = f[4] or "", text = f[5] or "", toggle = (f[6] == "1"), all = (f[7] == "1"), gate = (f[8] == "1"), midi = f[9] or "", rom = (f[10] == "R"), tags = f[11] or "" }
       end
     elseif f[1] == "L" and tonumber(f[2]) and tonumber(f[3]) then
       lay[math.floor(tonumber(f[2]))] = math.floor(tonumber(f[3]))
@@ -2557,6 +2557,22 @@ local function mac_rename()
   local ok, ret = reaper.GetUserInputs("Nommer le rush", 1, "Nom (vide = afficher l'action) :,extrawidth=240", (m.name ~= "") and m.name or ED.title(m.text))
   if ok then m.name = mac_clean(ret); mac_save(); msg = (m.name == "") and "Nom efface : le pad affichera l'action." or "Rush renomme."; msg_err = false end
 end
+H._tags_edit = function()                           -- clic droit > Tags... : tags des rushes selectionnes (separes par espaces ou virgules)
+  local sel = {}
+  for _, m in ipairs(macros) do if msel[m.id] or m.id == mcur then sel[#sel + 1] = m end end
+  if #sel == 0 then msg = "Selectionne un rush."; msg_err = true; return end
+  if H._ro(sel) then return end
+  local cur = {}; for _, m in ipairs(sel) do if (m.tags or "") ~= "" then cur[#cur + 1] = m.tags end end
+  reaper.SetExtState("NowUndo_Scn", "typing", string.format("%.3f", reaper.time_precise() + 3600), false)
+  local ok, ret = reaper.GetUserInputs("Tags (" .. #sel .. " rush" .. (#sel > 1 and "es" or "") .. ")", 1, "Tags (espaces ou virgules ; vide = aucun) :,extrawidth=240",
+    (sel[1].tags or ""))
+  reaper.SetExtState("NowUndo_Scn", "typing", "0", false)
+  if not ok then return end
+  local t = H._tagclean(ret)
+  for _, m in ipairs(sel) do m.tags = t end
+  mac_save(); H._tcl = {}
+  msg = (t == "") and "Tags retires." or ("Tags : " .. t .. (#sel > 1 and (" (" .. #sel .. " rushes)") or "")); msg_err = false
+end
 local function mac_new()                    -- ADD : ouvre l'editeur (assistant + palette) sur une macro vide
   if #macros >= MAC_MAX then msg = MAC_MAX .. " rushes maximum."; msg_err = true; return end
   ED.on, ED.id, ED.new, ED.text, ED.off, ED.star = true, nil, true, "", false, false
@@ -2633,7 +2649,7 @@ function ED.mcopy(quiet)
   if #ms == 0 then msg = "Selectionne un ou plusieurs rushes."; msg_err = true; return false end
   H._mclip = {}
   for _, o in ipairs(ms) do
-    H._mclip[#H._mclip + 1] = { text = o.text, name = o.name, color = o.color, toggle = o.toggle, all = o.all, gate = o.gate }
+    H._mclip[#H._mclip + 1] = { text = o.text, name = o.name, color = o.color, toggle = o.toggle, all = o.all, gate = o.gate, tags = o.tags }
   end
   if not quiet then msg = #ms .. " rush(es) copie(s) : Ctrl+V pour les coller."; msg_err = false end
   return true
@@ -2663,7 +2679,7 @@ function ED.mpaste(src)
   for _, o in ipairs(src) do
     local m = mac_add(o.text, o.name, o.color)
     if not m then break end
-    m.toggle, m.all, m.gate = o.toggle, o.all, o.gate
+    m.toggle, m.all, m.gate, m.tags = o.toggle, o.all, o.gate, o.tags
     mac_check(m); made[#made + 1] = m
   end
   if #made == 0 then return end
@@ -2695,7 +2711,7 @@ function ED.mdup()
   local ms = sel_ids()
   if #ms == 0 then msg = "Selectionne un ou plusieurs rushes."; msg_err = true; return end
   local src = {}
-  for _, o in ipairs(ms) do src[#src + 1] = { text = o.text, name = o.name, color = o.color, toggle = o.toggle, all = o.all, gate = o.gate } end
+  for _, o in ipairs(ms) do src[#src + 1] = { text = o.text, name = o.name, color = o.color, toggle = o.toggle, all = o.all, gate = o.gate, tags = o.tags } end
   ED.mpaste(src)
 end
 local function mac_move(d)                           -- decale la selection d'un cran (les blocs se deplacent ensemble)
@@ -3353,6 +3369,11 @@ H._view = function()
     local ok = true
     if f.pg then local p = pc[m.id]; if f.pg == 0 then ok = (p == nil) else ok = (p == f.pg) end end
     if ok and f.tg then ok = (H._tclass(m) == f.tg) end
+    if ok and f.nm then ok = ((m.name or "") .. " " .. (m.text or "")):lower():find(f.nm, 1, true) ~= nil end      -- nom / texte contient
+    if ok and f.tag then
+      local tg = " " .. (m.tags or "") .. " "
+      if f.tag == "" then ok = (m.tags or "") == "" else ok = tg:find(" " .. f.tag .. " ", 1, true) ~= nil end
+    end
     if ok then V[#V + 1] = i; P[i] = #V end
   end
   H._vpos = P
@@ -3363,7 +3384,23 @@ H._flt_txt = function()
   local f, t = H._flt, {}
   if f.pg == 0 then t[#t + 1] = "pas poses" elseif f.pg then t[#t + 1] = "page 4" .. string.char(96 + f.pg) end
   if f.tg then t[#t + 1] = H._TGN[f.tg] end
+  if f.nm then t[#t + 1] = "nom : " .. f.nm end
+  if f.tag then t[#t + 1] = (f.tag == "") and "sans tag" or ("tag : " .. f.tag) end
   return table.concat(t, ", ")
+end
+H._tagclean = function(txt)                          -- "Live, intro  Live" -> "live intro" (minuscules, sans doublon)
+  local o, seen = {}, {}
+  for w in tostring(txt or ""):lower():gsub("[\t\r\n|]+", " "):gmatch("[^%s,;]+") do
+    local w2 = w:gsub("^[!#<>]+", "")
+    if w2 ~= "" and not seen[w2] then seen[w2] = true; o[#o + 1] = w2 end
+  end
+  return table.concat(o, " ")
+end
+H._alltags = function()                                -- tous les tags utilises (tries)
+  local seen, l = {}, {}
+  for _, m in ipairs(macros) do for w in (m.tags or ""):gmatch("%S+") do if not seen[w] then seen[w] = true; l[#l + 1] = w end end end
+  table.sort(l)
+  return l
 end
 H._flt_menu = function(x, y)
   local f, np = H._flt, #H._pages
@@ -3377,6 +3414,13 @@ H._flt_menu = function(x, y)
   it[#it + 1] = (f.tg == "tgt" and "!" or "") .. "Cibles  (l1, l2/l3, g2, in1 ...)"
   it[#it + 1] = (f.tg == "all" and "!" or "") .. "All  (les 8 loopers)"
   it[#it + 1] = "<" .. (f.tg == "none" and "!" or "") .. "Non cibles  (= looper / groupe selectionne)"
+  it[#it + 1] = ""
+  it[#it + 1] = (f.nm and "!" or "") .. "Nom / texte contient...  " .. (f.nm and ("(" .. f.nm .. ")") or "")
+  local tl = H._alltags()
+  it[#it + 1] = ">Tag" .. (f.tag and ("  (" .. (f.tag == "" and "sans tag" or f.tag) .. ")") or "")
+  it[#it + 1] = (f.tag == nil and "!" or "") .. "Tous"
+  it[#it + 1] = ((#tl == 0) and "<" or "") .. (f.tag == "" and "!" or "") .. "Sans tag"
+  for n, tg in ipairs(tl) do it[#it + 1] = ((n == #tl) and "<" or "") .. (f.tag == tg and "!" or "") .. tg end
   gfx.x, gfx.y = x + (H._ox or 0), y
   local k = gfx.showmenu(table.concat(it, "|"))
   if k <= 0 then return end
@@ -3384,8 +3428,18 @@ H._flt_menu = function(x, y)
   elseif k == 2 then f.pg = nil elseif k == 3 then f.pg = 0
   elseif k <= 3 + np then f.pg = k - 3
   else
-    local tg = ({ false, "tgt", "all", "none" })[k - 3 - np]
-    f.tg = tg or nil
+    local j = k - 3 - np
+    if j <= 4 then
+      local tg = ({ false, "tgt", "all", "none" })[j]
+      f.tg = tg or nil
+    elseif j == 5 then
+      reaper.SetExtState("NowUndo_Scn", "typing", string.format("%.3f", reaper.time_precise() + 3600), false)
+      local ok, r = reaper.GetUserInputs("Filtre par nom", 1, "Nom ou texte contient (vide = tout) :,extrawidth=240", f.nm or "")
+      reaper.SetExtState("NowUndo_Scn", "typing", "0", false)
+      if ok then r = trim(r):lower(); f.nm = (r ~= "") and r or nil end
+    elseif j == 6 then f.tag = nil
+    elseif j == 7 then f.tag = ""
+    else f.tag = tl[j - 7] end
   end
   H._lp = 1; mscroll = 0
 end
@@ -3445,7 +3499,8 @@ local function mac_draw(W, Hh, down)
                     ri and "Supprimer  (Suppr)" or "#Supprimer  (Suppr)", "",
                     ri and "Editer  (E)" or "#Editer  (E)", ri and "Renommer  (N)" or "#Renommer  (N)", "",
                     ri and "MIDI Learn de ce rush" or "#MIDI Learn de ce rush",
-                    (ri and (macros[ri].midi or "") ~= "") and ("Oublier le MIDI (" .. H._midi_txt(macros[ri].midi) .. ")") or "#Oublier le MIDI", "" }
+                    (ri and (macros[ri].midi or "") ~= "") and ("Oublier le MIDI (" .. H._midi_txt(macros[ri].midi) .. ")") or "#Oublier le MIDI", "",
+                    ri and ("Tags..." .. ((macros[ri].tags or "") ~= "" and ("  (" .. macros[ri].tags .. ")") or "")) or "#Tags..." }
     -- 29 nov. : mode par defaut du rush = mode donne au pad quand on le depose sur le Launchpad (chaque pad reste reglable a part)
     local dm = ri and (macros[ri].gate and "g" or macros[ri].toggle and "t" or "n")
     items[#items + 1] = ri and ">Mode par defaut (quand on le pose)" or "#Mode par defaut (quand on le pose)"
@@ -3459,8 +3514,9 @@ local function mac_draw(W, Hh, down)
     elseif k == 4 then ED.mdup() elseif k == 5 then mac_delete() elseif k == 6 then mac_edit() elseif k == 7 then mac_rename()
     elseif k == 8 then H._learn = nil; H._learn_start(false)
     elseif k == 9 and ri then macros[ri].midi = ""; mac_save(); msg = "MIDI oublie."; msg_err = false
-    elseif k >= 10 and k <= 12 and ri then
-      local md, n = ({ "n", "t", "g" })[k - 9], 0
+    elseif k == 10 and ri then H._tags_edit()
+    elseif k >= 11 and k <= 13 and ri then
+      local md, n = ({ "n", "t", "g" })[k - 10], 0
       for _, m in ipairs(macros) do
         if msel[m.id] then m.toggle = (md == "t"); m.gate = (md == "g"); n = n + 1 end
       end
