@@ -76,6 +76,8 @@ slider72:cal_sv_d=0<0,4000000000,1>-Calibration partagee : date
 slider73:pitch_scale=0<0,9,1{Free,Demi-ton,Par ton,Pentatonique,Majeure,Mineure harmonique,Mineure melodique,Diminuee,Augmentee,Octave}>-Scaler : gamme du Pitch / clavier / Pitch Spread
 slider74:slc_dens=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density = fragments enregistres)
 slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (obsolete : remplace par le mode MIDI des entrees)
+slider76:io_in_pct=0<0,100,0.01>-In (% de la boucle)
+slider77:io_out_pct=100<0,100,0.01>-Out (% de la boucle)
 
 @init
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
@@ -3391,6 +3393,17 @@ loop(3,
   // 160=2 +162=out -> set Out absolute
   // 160=3 +162=w   -> set Width
   // 160=4          -> reset full loop
+  // 3 dec. : In / Out MODULABLES (sliders 76 / 77 = % de la boucle). REAPER (modulation LFO / side-chain) ecrit le slider : on l'applique comme
+  // un reglage d'In (cmd 1 : Out garde) / d'Out (cmd 2). Looper vide : les sliders sont remis a 0 / 100 (rien a moduler).
+  io_did_in = 0; io_did_out = 0;
+  (length <= 0 && p == (active_part - 1)) ? ( slider76 = 0; slider77 = 100; io_pub_in = 0; io_pub_out = 100; );
+  (length > 0 && p == (active_part - 1) && gmem[gmem_base + 160] == 0) ? (
+    abs(slider76 - io_pub_in) > 0.05 ? (
+      gmem[gmem_base + 161] = slider76 * 0.01 * length; gmem[gmem_base + 160] = 1; io_did_in = 1;
+    ) : abs(slider77 - io_pub_out) > 0.05 ? (
+      gmem[gmem_base + 162] = slider77 * 0.01 * length; gmem[gmem_base + 160] = 2; io_did_out = 1;
+    );
+  );
   edit_cmd = gmem[gmem_base + 160];
   edit_cmd > 0 ? (
     p != (active_part - 1) ? switch_part(p + 1);
@@ -3452,6 +3465,18 @@ loop(3,
     gmem[gmem_base + 160] = 0;
     gmem[gmem_base + 161] = 0;
     gmem[gmem_base + 162] = 0;
+  );
+  (length > 0 && p == (active_part - 1)) ? (
+    io_pin = (loop_start / length) * 100; io_pout = ((loop_start + loop_width) / length) * 100;
+    // reglage fait par un controleur (Twister, MIDI...) : on previent le module de modulation (cible de mlfo, base qui suit)
+    (edit_cmd > 0 && !io_did_in && !io_did_out) ? (
+      gmem[112000 + inst_idx * 60 + 13] = (edit_cmd == 2 || edit_cmd == 3) ? 91 : 90;
+      gmem[112000 + inst_idx * 60 + 15] = (edit_cmd == 2 || edit_cmd == 3) ? io_pout : io_pin;
+      gmem[112000 + inst_idx * 60 + 14] += 1;
+    );
+    // les sliders suivent l'etat reel, sauf si REAPER vient de les changer et que la demande n'est pas encore appliquee
+    (abs(slider76 - io_pub_in) <= 0.05 || io_did_in) ? ( slider76 = io_pin; io_pub_in = io_pin; );
+    (abs(slider77 - io_pub_out) <= 0.05 || io_did_out) ? ( slider77 = io_pout; io_pub_out = io_pout; );
   );
 
   // Remote param write (ReaImGui / external): +180 = param id, +181 = value

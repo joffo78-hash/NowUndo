@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-19"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-20"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -327,7 +327,8 @@ end
 M.ID2P = { [3]=0, [4]=1, [69]=1, [72]=29, [71]=73, [70]=72, [5]=2, [6]=3, [7]=4, [10]=8, [13]=11, [19]=17, [20]=18, [21]=19, [22]=20, [26]=24, [27]=25,
   [28]=26, [29]=27, [30]=28, [34]=32, [35]=33, [36]=34, [38]=36, [40]=38, [41]=39, [11]=9, [12]=10, [14]=12, [15]=13, [16]=14, [32]=30, [57]=55,
   [33]=31, [37]=35, [39]=37, [42]=41, [43]=42, [44]=43, [47]=46, [48]=47, [49]=48, [50]=49, [55]=54, [58]=56, [61]=59, [60]=58, [51]=50, [62]=61,
-  [63]=62, [64]=63, [65]=65, [66]=66, [67]=67, [68]=68 }
+  [63]=62, [64]=63, [65]=65, [66]=66, [67]=67, [68]=68,
+  [90]=75, [91]=76 }     -- 90 = In, 91 = Out (sliders 76 / 77 du JSFX, en % de la boucle ; publies par les commandes d'edition In / Out)
 function M.note_moved(tr, fx, id, val)
   local p = M.ID2P[id]
   if not (tr and fx and p) then return end
