@@ -13,7 +13,7 @@ local function finish(title)
   r.ShowMessageBox(txt, title or "Dripsody - TEST PITCH LOOPER (nouveau)", 0)
 end
 local ok, M = pcall(dofile, dir() .. "nowundo_mod.lua")
-if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-15" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
+if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-16" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
 
 local okq, csv = r.GetUserInputs("Test modulation d'un parametre", 2, "Looper (1-8, ou 0 = dernier parametre touche dans REAPER : VST...),Parametre (numero JSFX : 1 speed 2 pitch 3 mix 15 decay 21 volume ; ignore si looper = 0)", "1,21")
 if not okq then return end
@@ -22,10 +22,14 @@ local N = tonumber(a); local PI = (tonumber(b) or 2) - 1
 if not N or N < 0 or N > 8 then return end
 local tr, fx, tname
 if N == 0 then                                  -- dernier parametre touche dans REAPER (n'importe quel effet : VST, JSFX...)
-  local okt, t, fxn, pn = r.GetLastTouchedFX()
-  if not okt or (t >> 16) ~= 0 then say("Aucun parametre touche : touche un parametre dans la fenetre de l'effet, puis relance."); return finish("pas de cible") end
-  tr = (t & 0xFFFF) == 0 and r.GetMasterTrack(0) or r.GetTrack(0, (t & 0xFFFF) - 1)
-  fx, PI = fxn, pn
+  local ttr, tfx, tp = M.read_target()                       -- cible choisie par NowUndo_ModTarget.lua ?
+  if ttr then tr, fx, PI = ttr, tfx, tp
+  else
+    local okt, t, fxn, pn = r.GetLastTouchedFX()
+    if not okt or (t >> 16) ~= 0 then say("Aucune cible : lance d'abord NowUndo_ModTarget.lua (choix du parametre par son nom), ou touche un parametre dans REAPER."); return finish("pas de cible") end
+    tr = (t & 0xFFFF) == 0 and r.GetMasterTrack(0) or r.GetTrack(0, (t & 0xFFFF) - 1)
+    fx, PI = fxn, pn
+  end
   _, tname = r.GetTrackName(tr)
   N = 1
 else

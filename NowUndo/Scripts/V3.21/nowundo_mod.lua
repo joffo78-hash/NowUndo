@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-15"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-16"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -191,7 +191,27 @@ local function live_touched()
   if not tr then return nil, "piste introuvable" end
   return tr, fxn, pn
 end
+-- Cible choisie PAR SON NOM avec NowUndo_ModTarget.lua (utile pour les VST : REAPER ne note pas « dernier touche » quand on bouge
+-- le reglage dans l'interface propre du plugin). ExtState nowundo_vl/mod_target = "pisteGUID|effetGUID|param|heure".
+function M.read_target()
+  local r = rp()
+  local v = r.GetExtState("nowundo_vl", "mod_target")
+  local tg, fg, p, t = tostring(v):match("^(.-)|(.-)|(%d+)|([%d%.]+)$")
+  if not tg then return nil end
+  local tr = track_by_guid(tg)
+  local fx = tr and M.find_fx(tr, fg, nil)
+  if not fx then return nil end
+  return tr, fx, tonumber(p), tonumber(t), tg, fg
+end
 function M.poll_touched()
+  do                                                   -- cible choisie a la main (nom) : elle gagne si elle est plus recente
+    local tr, fx, p, t, tg, fg = M.read_target()
+    if tr and t and t > (M._tgt_t or 0) then
+      M._tgt_t = t
+      M._user = { tg = tg, fg = fg, addr = fx, p = p, t = rp().time_precise() }
+      M._dm = nil
+    end
+  end
   local tr, fx, p = live_touched()
   if not tr then return end
   local r = rp()
