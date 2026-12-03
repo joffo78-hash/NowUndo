@@ -238,7 +238,8 @@ end
 -- LFO sur le dernier parametre touche. opts : { speed = "1/4"|"0.5"|nil, shape = "tri"|nil, depth = 0..1|nil, toggle = bool }
 function M.lfo_last(opts, owner_of)
   opts = opts or {}
-  local tr, fx, p = M.last_touched()
+  local tr, fx, p
+  if opts.target then tr, fx, p = opts.target[1], opts.target[2], opts.target[3] else tr, fx, p = M.last_touched() end   -- target : cible imposee (script de test)
   if not tr then return nil, fx end
   local e, L, new = M.entry_for(tr, fx, p, owner_of)
   local r = rp()
