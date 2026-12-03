@@ -80,6 +80,22 @@ CLOCK = 301; GM[112000 + 13] = 4; GM[112000 + 14] = 1; VL.mod_tick(CLOCK)
 VL.mod_cmd("mod_lfo")
 local ml = VL.MOD.load()
 ck(#ml == 1 and ml[1].p == 1 and ml[1].owner == "L1", "mlfo vise le pitch du looper 1 apres l'avoir bouge via Dripsody (p=" .. tostring(ml[1] and ml[1].p) .. ")")
+-- BASE : Decay a 75 % (REAPER renvoie mod.baseline = 0.5 tant que rien n'est module) -> la base doit rester 0.75, pas sauter a 0.5
+for _, e in ipairs(VL.MOD.load()) do VL.MOD.stop(e.id) end
+LP(1).fx.v = 0.75; LP(1).fx.cfg = {}
+local gp = reaper.TrackFX_GetNamedConfigParm
+reaper.TrackFX_GetNamedConfigParm = function(tr, f, k) if k:match("mod%.baseline$") and not (tr.fx.cfg["mod.active"] == "1") then return true, "0.5" end return gp(tr, f, k) end
+reaper.TrackFX_GetParamEx = function() return 0, 0, 100, 50 end
+VL.hooks.find_looper_fx = function(i) return TR[10 + i], 0 end
+CLOCK = 400; VL.mod_tick(CLOCK)
+CLOCK = 401; GM[112000 + 13] = 16; GM[112000 + 14] = (GM[112000 + 14] or 0) + 1; GM[112000 + 15] = 75; VL.mod_tick(CLOCK)
+VL.mod_cmd("mod_lfo")
+local m2 = VL.MOD.load()
+ck(#m2 == 1 and math.abs(m2[1].base - 0.75) < 1e-6 and LP(1).fx.cfg["mod.baseline"] == 0.75 or LP(1).fx.cfg["mod.baseline"] == "0.75", "Decay : la base reste a 75 % a la pose du LFO (base=" .. tostring(m2[1] and m2[1].base) .. ")")
+-- je bouge le reglage pendant que le LFO tourne : la base suit
+CLOCK = 402; GM[112000 + 13] = 16; GM[112000 + 14] = GM[112000 + 14] + 1; GM[112000 + 15] = 40; VL.mod_tick(CLOCK)
+m2 = VL.MOD.load()
+ck(math.abs(m2[1].base - 0.4) < 1e-6 and tonumber(LP(1).fx.cfg["mod.baseline"]) == 0.4, "bouger Decay a 40 % pendant le LFO : la base suit (" .. tostring(m2[1].base) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
 -- go tmod : la file contient twpage_10 -> page 10 du Twister + page d'avant retenue
 S.fighter_page = 7

@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-9"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-10"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -199,10 +199,24 @@ M.ID2P = { [3]=0, [4]=1, [69]=1, [72]=29, [71]=73, [70]=72, [5]=2, [6]=3, [7]=4,
   [28]=26, [29]=27, [30]=28, [34]=32, [35]=33, [36]=34, [38]=36, [40]=38, [41]=39, [11]=9, [12]=10, [14]=12, [15]=13, [16]=14, [32]=30, [57]=55,
   [33]=31, [37]=35, [39]=37, [42]=41, [43]=42, [44]=43, [47]=46, [48]=47, [49]=48, [50]=49, [55]=54, [58]=56, [61]=59, [60]=58, [51]=50, [62]=61,
   [63]=62, [64]=63, [65]=65, [66]=66, [67]=67, [68]=68 }
-function M.note_moved(tr, fx, id)
+function M.note_moved(tr, fx, id, val)
   local p = M.ID2P[id]
   if not (tr and fx and p) then return end
   local r = rp()
+  -- tu bouges le reglage pendant qu'il est module PAR NOUS : la base suit (sinon REAPER le remet a l'ancienne base a chaque bloc)
+  if val and val > -999990 then
+    local okx, v, mn, mx = pcall(r.TrackFX_GetParamEx, tr, fx, p)
+    if okx and mn and mx and mx > mn then
+      local tg, fg = r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx)
+      local L = M.load()
+      for _, e in ipairs(L) do
+        if e.tg == tg and e.fg == fg and e.p == p and e.kind ~= "" then
+          local n = math.max(0, math.min(1, (val - mn) / (mx - mn)))
+          e.base = n; M.set(e, "mod.baseline", n); M.save(L)
+        end
+      end
+    end
+  end
   M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
   -- le reglage Dripsody GAGNE tant que l'utilisateur ne touche pas autre chose DANS REAPER : on oublie l'ancien « dernier touche »
   -- (et on retient le parametre que REAPER donne a cet instant, pour ne pas le reprendre pour un nouveau toucher)
@@ -266,8 +280,9 @@ function M.lfo_last(opts, owner_of)
   if not new and e.kind ~= "" then
     if opts.toggle and e.kind == "lfo" then return M.stop(e.id) end
   elseif foreign(tr, fx, p) then return nil, "deja module a la main (je n'y touche pas)" end
-  local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))
-  e.base = (new and tonumber(b)) or e.base or r.TrackFX_GetParamNormalized(tr, fx, p)
+  -- BASE = valeur ACTUELLE du parametre (pas mod.baseline : tant que la modulation n'existe pas, REAPER y renvoie 0.5 par defaut,
+  -- ce qui faisait sauter Decay & co. a 50 % a la pose du LFO et a l'arret)
+  e.base = (not new and e.base) or r.TrackFX_GetParamNormalized(tr, fx, p)
   if e.kind == "side" then M.set(e, "acs.active", 0); drop_send(e, tr) end
   e.kind = "lfo"
   put(L, e); M.save(L)
@@ -313,8 +328,9 @@ function M.side_last(src, tracks, owner_of)
   local e, L, new = M.entry_for(tr, fx, p, owner_of)
   local r = rp()
   if new and foreign(tr, fx, p) then return nil, "deja module a la main (je n'y touche pas)" end
-  local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))
-  e.base = (new and tonumber(b)) or e.base or r.TrackFX_GetParamNormalized(tr, fx, p)
+  -- BASE = valeur ACTUELLE du parametre (pas mod.baseline : tant que la modulation n'existe pas, REAPER y renvoie 0.5 par defaut,
+  -- ce qui faisait sauter Decay & co. a 50 % a la pose du LFO et a l'arret)
+  e.base = (not new and e.base) or r.TrackFX_GetParamNormalized(tr, fx, p)
   -- la piste modulee doit avoir 4 voies ; envoi source -> voies 3/4 (cree ici seulement s'il n'existe pas deja)
   if r.GetMediaTrackInfo_Value(tr, "I_NCHAN") < 4 then r.SetMediaTrackInfo_Value(tr, "I_NCHAN", 4) end
   local have = false

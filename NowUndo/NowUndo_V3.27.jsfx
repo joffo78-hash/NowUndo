@@ -3337,13 +3337,13 @@ loop(3,
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;
       speed = max(0.01, min(100, speed * (2 ^ (st / 12)))); slider1 = speed;
-      gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
+      gmem[112000 + inst_idx * 60 + 15] = slider1; gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     cmd == 21 ? ( // relative pitch step in semitones
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;
       pitch = sc_step(pitch, st); slider2 = pitch;   // V3.27 : suit la gamme du Scaler
-      gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
+      gmem[112000 + inst_idx * 60 + 15] = slider2; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     cmd == 22 ? ( // Full Loop
       length > 0 ? ( loop_start = 0; loop_width = length; sync_hard_resync = 1; ) : ( pre_s = 0; pre_e = 1; );
@@ -3465,68 +3465,69 @@ loop(3,
   wr_id > 0 ? (
     p != (active_part - 1) ? switch_part(p + 1);
     wr_v = gmem[gmem_base + wr_mo + 1];
-    gmem[112000 + inst_idx * 60 + 13] = wr_id; gmem[112000 + inst_idx * 60 + 14] += 1;   // 3 dec. : dernier reglage bouge (id + compteur) -> modulation (mlfo)
-    wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); slider1 = speed; ) :
-    wr_id == 4  ? ( pitch = sc_snap(wr_v); slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
-    wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme
-    wr_id == 72 ? ( loop_beats = max(0, min(2048, floor(wr_v + 0.5))); slider30 = loop_beats; ) :   // 1er dec. : Loop Beats (0 = Auto)
-    wr_id == 71 ? ( slc_dens = max(0, min(100, wr_v)); slider74 = slc_dens; ) :   // 30 nov. : Slice Density
-    wr_id == 70 ? ( pitch_scale = max(0, min(9, floor(wr_v + 0.5))); slider73 = pitch_scale; ) :   // V3.27 : gamme du Scaler
-    wr_id == 5  ? ( mix = max(0, min(1, wr_v)); slider3 = mix; ) :
-    wr_id == 6  ? ( grain_ms = max(20, min(200, wr_v)); slider4 = grain_ms; ) :
-    wr_id == 7  ? ( fade_ms = max(0, min(500, wr_v)); slider5 = fade_ms; ) :
-    wr_id == 10 ? ( length > 0 ? ( req_p = (max(0, min(100, wr_v)) * 0.01) * length; trigger_pos_jump(req_p); slider9 = (pos / length) * 100; last_slider9 = slider9; ); ) :
-    wr_id == 13 ? ( grain_fade = max(5, min(50, wr_v)); slider12 = grain_fade; ) :
-    wr_id == 19 ? ( feedback = max(0, min(2, wr_v)); slider18 = feedback; ) :
-    wr_id == 20 ? ( degradation = max(0, min(1, wr_v)); slider19 = degradation; ) :
-    wr_id == 21 ? ( stereo_width = max(0, min(1, wr_v)); slider20 = stereo_width; ) :
-    wr_id == 22 ? ( out_vol = max(0, min(2, wr_v)); slider21 = out_vol; ) :
-    wr_id == 26 ? ( cloud_density = max(0, min(1, wr_v)); slider25 = cloud_density; ) :
-    wr_id == 27 ? ( cloud_chaos = max(0, min(1, wr_v)); slider26 = cloud_chaos; ) :
-    wr_id == 28 ? ( cloud_spread = max(0, min(1, wr_v)); slider27 = cloud_spread; ) :
-    wr_id == 29 ? ( dens_occ = max(0, min(100, wr_v)); slider28 = dens_occ; ) :
-    wr_id == 30 ? ( dens_len = max(0, min(6, floor(wr_v + 0.5))); slider29 = dens_len; ) :   // V3.21 : Rec Density Length (MIDI Learn)
-    wr_id == 34 ? ( slicer_pitch_spread = max(0, min(100, wr_v)); slider33 = slicer_pitch_spread; ) :
-    wr_id == 35 ? ( cloud_pitch_spread = max(0, min(100, wr_v)); slider34 = cloud_pitch_spread; ) :
-    wr_id == 36 ? ( cloud_mix = max(0, min(1, wr_v)); slider35 = cloud_mix; ) :
-    wr_id == 38 ? ( cloud_pos_pct = max(0, min(100, wr_v)); slider37 = cloud_pos_pct; ) :
-    wr_id == 40 ? ( cloud_lfo_rate = max(0.1, min(4, wr_v)); slider39 = cloud_lfo_rate; ) :
-    wr_id == 41 ? ( cloud_lfo_depth = max(0, min(100, wr_v)); slider40 = cloud_lfo_depth; ) :
-    wr_id == 11 ? ( trans_sens = max(0.01, min(0.8, wr_v)); slider10 = trans_sens; ) :
-    wr_id == 12 ? ( trans_hold_ms = max(30, min(1000, wr_v)); slider11 = trans_hold_ms; ) :
-    wr_id == 14 ? ( slicer_mode = max(0, min(5, floor(wr_v + 0.5))); slider13 = slicer_mode; slicer_regen(); ) :
-    wr_id == 15 ? ( slicer_sub = max(0, min(5, floor(wr_v + 0.5))); slider14 = slicer_sub; ) :
-    wr_id == 16 ? ( slice_decay_ms = max(4, min(2000, wr_v)); slice_decay_pos = decay_ms_to_pos(slice_decay_ms); slider15 = slice_decay_pos; ) :
-    wr_id == 32 ? ( slicer_src = wr_v >= 0.5 ? 1 : 0; slider31 = slicer_src; src_auto = 0; slider56 = 0; ) :
-    wr_id == 57 ? ( src_auto = wr_v >= 0.5 ? 1 : 0; slider56 = src_auto; src_auto ? start_analysis_ex(1); ) :
-    wr_id == 33 ? ( grid_sub = max(0, min(9, floor(wr_v + 0.5))); slider32 = grid_sub; ) :
-    wr_id == 37 ? ( cloud_pos_mode = wr_v >= 0.5 ? 1 : 0; slider36 = cloud_pos_mode; ) :
-    wr_id == 39 ? ( cloud_lfo_shape = max(0, min(3, floor(wr_v + 0.5))); slider38 = cloud_lfo_shape; ) :
-    wr_id == 42 ? ( sampler_root = max(0, min(127, floor(wr_v + 0.5))); slider42 = sampler_root; ) :
-    wr_id == 43 ? ( sampler_pitch_mode = wr_v >= 0.5 ? 1 : 0; slider43 = sampler_pitch_mode; ) :
-    wr_id == 44 ? ( sampler_release = max(0, min(3000, wr_v)); slider44 = sampler_release; ) :
-    wr_id == 47 ? ( slicer_steps = max(1, min(32, floor(wr_v + 0.5))); slider47 = slicer_steps; ) :
-    wr_id == 48 ? ( max_slices = max(0, min(32, floor(wr_v + 0.5))); slider48 = max_slices; ) :
-    wr_id == 49 ? ( slicer_preset = max(1, min(4, floor(wr_v + 0.5))); slider49 = slicer_preset; ) :
-    wr_id == 50 ? ( det_thresh = max(0.001, min(0.8, wr_v)); slider50 = det_thresh; ) :
-    wr_id == 55 ? ( slice_attack_ms = max(0, min(100, floor(wr_v + 0.5))); slider55 = slice_attack_ms; ) :
-    wr_id == 58 ? ( slicer_link = wr_v >= 0.5 ? 1 : 0; slider57 = slicer_link; ) :
+    wr_pubv = -999999;   // 3 dec. : valeur reelle du slider apres l'ecriture (publiee ci-dessous, sert de base a la modulation)
+    wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :
+    wr_id == 4  ? ( pitch = sc_snap(wr_v); wr_pubv = slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
+    wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); wr_pubv = slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme
+    wr_id == 72 ? ( loop_beats = max(0, min(2048, floor(wr_v + 0.5))); wr_pubv = slider30 = loop_beats; ) :   // 1er dec. : Loop Beats (0 = Auto)
+    wr_id == 71 ? ( slc_dens = max(0, min(100, wr_v)); wr_pubv = slider74 = slc_dens; ) :   // 30 nov. : Slice Density
+    wr_id == 70 ? ( pitch_scale = max(0, min(9, floor(wr_v + 0.5))); wr_pubv = slider73 = pitch_scale; ) :   // V3.27 : gamme du Scaler
+    wr_id == 5  ? ( mix = max(0, min(1, wr_v)); wr_pubv = slider3 = mix; ) :
+    wr_id == 6  ? ( grain_ms = max(20, min(200, wr_v)); wr_pubv = slider4 = grain_ms; ) :
+    wr_id == 7  ? ( fade_ms = max(0, min(500, wr_v)); wr_pubv = slider5 = fade_ms; ) :
+    wr_id == 10 ? ( length > 0 ? ( req_p = (max(0, min(100, wr_v)) * 0.01) * length; trigger_pos_jump(req_p); wr_pubv = slider9 = (pos / length) * 100; last_slider9 = slider9; ); ) :
+    wr_id == 13 ? ( grain_fade = max(5, min(50, wr_v)); wr_pubv = slider12 = grain_fade; ) :
+    wr_id == 19 ? ( feedback = max(0, min(2, wr_v)); wr_pubv = slider18 = feedback; ) :
+    wr_id == 20 ? ( degradation = max(0, min(1, wr_v)); wr_pubv = slider19 = degradation; ) :
+    wr_id == 21 ? ( stereo_width = max(0, min(1, wr_v)); wr_pubv = slider20 = stereo_width; ) :
+    wr_id == 22 ? ( out_vol = max(0, min(2, wr_v)); wr_pubv = slider21 = out_vol; ) :
+    wr_id == 26 ? ( cloud_density = max(0, min(1, wr_v)); wr_pubv = slider25 = cloud_density; ) :
+    wr_id == 27 ? ( cloud_chaos = max(0, min(1, wr_v)); wr_pubv = slider26 = cloud_chaos; ) :
+    wr_id == 28 ? ( cloud_spread = max(0, min(1, wr_v)); wr_pubv = slider27 = cloud_spread; ) :
+    wr_id == 29 ? ( dens_occ = max(0, min(100, wr_v)); wr_pubv = slider28 = dens_occ; ) :
+    wr_id == 30 ? ( dens_len = max(0, min(6, floor(wr_v + 0.5))); wr_pubv = slider29 = dens_len; ) :   // V3.21 : Rec Density Length (MIDI Learn)
+    wr_id == 34 ? ( slicer_pitch_spread = max(0, min(100, wr_v)); wr_pubv = slider33 = slicer_pitch_spread; ) :
+    wr_id == 35 ? ( cloud_pitch_spread = max(0, min(100, wr_v)); wr_pubv = slider34 = cloud_pitch_spread; ) :
+    wr_id == 36 ? ( cloud_mix = max(0, min(1, wr_v)); wr_pubv = slider35 = cloud_mix; ) :
+    wr_id == 38 ? ( cloud_pos_pct = max(0, min(100, wr_v)); wr_pubv = slider37 = cloud_pos_pct; ) :
+    wr_id == 40 ? ( cloud_lfo_rate = max(0.1, min(4, wr_v)); wr_pubv = slider39 = cloud_lfo_rate; ) :
+    wr_id == 41 ? ( cloud_lfo_depth = max(0, min(100, wr_v)); wr_pubv = slider40 = cloud_lfo_depth; ) :
+    wr_id == 11 ? ( trans_sens = max(0.01, min(0.8, wr_v)); wr_pubv = slider10 = trans_sens; ) :
+    wr_id == 12 ? ( trans_hold_ms = max(30, min(1000, wr_v)); wr_pubv = slider11 = trans_hold_ms; ) :
+    wr_id == 14 ? ( slicer_mode = max(0, min(5, floor(wr_v + 0.5))); wr_pubv = slider13 = slicer_mode; slicer_regen(); ) :
+    wr_id == 15 ? ( slicer_sub = max(0, min(5, floor(wr_v + 0.5))); wr_pubv = slider14 = slicer_sub; ) :
+    wr_id == 16 ? ( slice_decay_ms = max(4, min(2000, wr_v)); slice_decay_pos = decay_ms_to_pos(slice_decay_ms); wr_pubv = slider15 = slice_decay_pos; ) :
+    wr_id == 32 ? ( slicer_src = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider31 = slicer_src; src_auto = 0; slider56 = 0; ) :
+    wr_id == 57 ? ( src_auto = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider56 = src_auto; src_auto ? start_analysis_ex(1); ) :
+    wr_id == 33 ? ( grid_sub = max(0, min(9, floor(wr_v + 0.5))); wr_pubv = slider32 = grid_sub; ) :
+    wr_id == 37 ? ( cloud_pos_mode = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider36 = cloud_pos_mode; ) :
+    wr_id == 39 ? ( cloud_lfo_shape = max(0, min(3, floor(wr_v + 0.5))); wr_pubv = slider38 = cloud_lfo_shape; ) :
+    wr_id == 42 ? ( sampler_root = max(0, min(127, floor(wr_v + 0.5))); wr_pubv = slider42 = sampler_root; ) :
+    wr_id == 43 ? ( sampler_pitch_mode = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider43 = sampler_pitch_mode; ) :
+    wr_id == 44 ? ( sampler_release = max(0, min(3000, wr_v)); wr_pubv = slider44 = sampler_release; ) :
+    wr_id == 47 ? ( slicer_steps = max(1, min(32, floor(wr_v + 0.5))); wr_pubv = slider47 = slicer_steps; ) :
+    wr_id == 48 ? ( max_slices = max(0, min(32, floor(wr_v + 0.5))); wr_pubv = slider48 = max_slices; ) :
+    wr_id == 49 ? ( slicer_preset = max(1, min(4, floor(wr_v + 0.5))); wr_pubv = slider49 = slicer_preset; ) :
+    wr_id == 50 ? ( det_thresh = max(0.001, min(0.8, wr_v)); wr_pubv = slider50 = det_thresh; ) :
+    wr_id == 55 ? ( slice_attack_ms = max(0, min(100, floor(wr_v + 0.5))); wr_pubv = slider55 = slice_attack_ms; ) :
+    wr_id == 58 ? ( slicer_link = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider57 = slicer_link; ) :
     wr_id == 56 ? ( slicer_regen(); ) :
-    wr_id == 61 ? ( slx_mix = max(0, min(1, wr_v)); slider60 = slx_mix; ) :
-    wr_id == 60 ? ( br_mix = max(0, min(1, wr_v)); slider59 = br_mix; ) :
+    wr_id == 61 ? ( slx_mix = max(0, min(1, wr_v)); wr_pubv = slider60 = slx_mix; ) :
+    wr_id == 60 ? ( br_mix = max(0, min(1, wr_v)); wr_pubv = slider59 = br_mix; ) :
     wr_id == 59 ? ( // BRF : fraction de quantification (0=Free,1=1/2,2=1/3,3=1/4,4=1/6,5=1/8,6=1/12,7=1/16,8=1/32,9=1/64)
       loop_quant = max(0, min(9, floor(wr_v + 0.5))); slider24 = loop_quant;
       br_on ? br_refresh();   // 30 nov. : changer la fraction ne bouge plus In / Out ; elle s'applique au prochain reglage de In ou Out
     ) :
-    wr_id == 51 ? ( det_hold_ms = max(30, min(1000, wr_v)); slider51 = det_hold_ms; ) :
-    wr_id == 62 ? ( cloud_size = max(1, min(1000, wr_v)); slider62 = cloud_size; ) :      // V3.21
-    wr_id == 63 ? ( cloud_freeze = wr_v >= 0.5 ? 1 : 0; slider63 = cloud_freeze; ) :
-    wr_id == 64 ? ( cloud_diffuse = max(0, min(1, wr_v)); slider64 = cloud_diffuse; ) :
-    wr_id == 65 ? ( warp_grid = max(0, min(5, floor(wr_v + 0.5))); slider66 = warp_grid; ) :   // V3.26
-    wr_id == 66 ? ( warp_force = max(0, min(100, wr_v)); slider67 = warp_force; ) :
-    wr_id == 67 ? ( dub_raw = wr_v > 0.5 ? 1 : 0; slider68 = dub_raw; ) :
-    wr_id == 68 ? ( cloud_lfo_smooth = max(0, min(1, wr_v)); slider69 = cloud_lfo_smooth; ) :   // V3.27 : lissage du LFO Random   // V3.27 : dub A (0) / D (1)
+    wr_id == 51 ? ( det_hold_ms = max(30, min(1000, wr_v)); wr_pubv = slider51 = det_hold_ms; ) :
+    wr_id == 62 ? ( cloud_size = max(1, min(1000, wr_v)); wr_pubv = slider62 = cloud_size; ) :      // V3.21
+    wr_id == 63 ? ( cloud_freeze = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider63 = cloud_freeze; ) :
+    wr_id == 64 ? ( cloud_diffuse = max(0, min(1, wr_v)); wr_pubv = slider64 = cloud_diffuse; ) :
+    wr_id == 65 ? ( warp_grid = max(0, min(5, floor(wr_v + 0.5))); wr_pubv = slider66 = warp_grid; ) :   // V3.26
+    wr_id == 66 ? ( warp_force = max(0, min(100, wr_v)); wr_pubv = slider67 = warp_force; ) :
+    wr_id == 67 ? ( dub_raw = wr_v > 0.5 ? 1 : 0; wr_pubv = slider68 = dub_raw; ) :
+    wr_id == 68 ? ( cloud_lfo_smooth = max(0, min(1, wr_v)); wr_pubv = slider69 = cloud_lfo_smooth; ) :   // V3.27 : lissage du LFO Random   // V3.27 : dub A (0) / D (1)
     0;
+    gmem[112000 + inst_idx * 60 + 15] = wr_pubv; gmem[112000 + inst_idx * 60 + 13] = wr_id; gmem[112000 + inst_idx * 60 + 14] += 1;   // dernier reglage bouge : valeur, id, compteur (modulation : mlfo)
     gmem[gmem_base + wr_mo] = 0;
     gmem[gmem_base + wr_mo + 1] = 0;
   );

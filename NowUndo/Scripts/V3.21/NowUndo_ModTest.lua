@@ -13,7 +13,7 @@ local function finish(title)
   r.ShowMessageBox(txt, title or "Dripsody - TEST PITCH LOOPER (nouveau)", 0)
 end
 local ok, M = pcall(dofile, dir() .. "nowundo_mod.lua")
-if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-9" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
+if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-10" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
 
 local okq, csv = r.GetUserInputs("Test modulation du pitch", 1, "Numero du looper (1-8)", "1")
 if not okq then return end
