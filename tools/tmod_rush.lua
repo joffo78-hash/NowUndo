@@ -32,7 +32,7 @@ local function fire(n, st) EXT["NowUndo_Scn/mcr"] = (EXT["NowUndo_Scn/mcr"] or "
 local function q() local v = EXT["NowUndo_VLcmd/q"] or ""; EXT["NowUndo_VLcmd/q"] = ""; local o = {}; for n in v:gmatch("([%w_]+)\t") do o[#o + 1] = n end return table.concat(o, ",") end
 local ok = true
 local function chk(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c then ok = false end end
-for n, want in ipairs({ "mod_lfo", "mod_lfo_beat_1x4", "mod_lfo_hz_2_shape_tri", "mod_side_l3", "mod_off", "mod_clr_l2,mod_clr_l3", "", "mod_lfo", "twpage_10", "twpage_10", "mod_lfo_beat_1x4_shape_random", "twpage_back" }) do
+for n, want in ipairs({ "mod_lfo", "mod_lfo_beat_1x4", "mod_lfo_hz_2_shape_tri", "mod_side_l3", "mod_off", "mod_clr_l2,mod_clr_l3", "", "mod_lfo", "twpage_10", "twpage_10", "mod_lfo_beat_1x4_shape_sh", "twpage_back" }) do
   q(); fire(n == 12 and 10 or n, n == 12 and "off" or nil); run(30)
   local got = q()
   if n == 3 then chk(got == "mod_lfo_hz_2_shape_tri", "rush 3 (2hz tri) -> " .. got)

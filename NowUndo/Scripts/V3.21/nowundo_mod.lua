@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-21"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-22"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -20,7 +20,7 @@ local function rp() return rawget(_G, "reaper") end
 local function num(x, d) x = tonumber(x); if x == nil then return d end return x end
 
 -- ---------------------------------------------------------------- registre
-local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base" }
+local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir" }
 function M.load()
   local L = {}
   local _, v = rp().GetProjExtState(0, M.SEC, "list")
@@ -30,11 +30,13 @@ function M.load()
     for i, k in ipairs(FIELDS) do e[k] = f[i] end
     e.addr, e.p, e.base = tonumber(e.addr), tonumber(e.p), tonumber(e.base)
     e.send = tonumber(e.send) or 0
+    e.depth, e.spv, e.spsync, e.dir = tonumber(e.depth), tonumber(e.spv), tonumber(e.spsync), tonumber(e.dir)   -- S&H (kind "sh")
     if e.id and e.id ~= "" and e.p then L[#L + 1] = e end
   end
   return L
 end
 function M.save(L)
+  M._shdirty = true
   local o = {}
   for _, e in ipairs(L) do
     local f = {}
@@ -101,7 +103,22 @@ local function span(tr, fx, p)
   local ok, v, mn, mx = pcall(rp().TrackFX_GetParamEx, tr, fx, p)
   if ok and mn and mx and mx > mn then return mn, mx end
 end
+-- S&H (kind "sh") : pas de modulation REAPER, les reglages (profondeur, vitesse, base...) sont ceux du registre ; memes cles que le LFO
+-- pour que la page Twister 10 les regle sans rien savoir de la difference
+local SHKEY = { ["lfo.strength"] = "depth", ["lfo.speed"] = "spv", ["lfo.temposync"] = "spsync", ["lfo.dir"] = "dir", ["mod.baseline"] = "base" }
+local function sh_save(e)
+  local L = M.load()
+  for i, x in ipairs(L) do if x.id == e.id then L[i] = e end end
+  M.save(L)
+end
 function M.get(e, k)
+  if e.kind == "sh" then
+    if k == "lfo.shape" then return "5" end
+    if k == "lfo.active" or k == "mod.active" then return "1" end
+    local f = SHKEY[k]
+    if f then local v = e[f]; return v ~= nil and tostring(v) or nil end
+    return nil
+  end
   local tr, fx = M.resolve(e)
   if not tr then return nil end
   local ok, v = rp().TrackFX_GetNamedConfigParm(tr, fx, key(e, k))
@@ -113,6 +130,11 @@ function M.get(e, k)
   return v
 end
 function M.set(e, k, v)
+  if e.kind == "sh" then
+    local f = SHKEY[k]
+    if f then e[f] = tonumber(v); sh_save(e); return true end
+    return false
+  end
   local tr, fx = M.resolve(e)
   if not tr then return false end
   if k == "mod.baseline" and tonumber(v) and is_jsfx(tr, fx) then
@@ -410,12 +432,22 @@ function M.lfo_last(opts, owner_of)
   local e, L, new = M.entry_for(tr, fx, p, owner_of)
   local r = rp()
   if not new and e.kind ~= "" then
-    if opts.toggle and e.kind == "lfo" then return M.stop(e.id) end
+    if opts.toggle and (e.kind == "lfo" or e.kind == "sh") then return M.stop(e.id) end
   elseif foreign(tr, fx, p) then return nil, "deja module a la main (je n'y touche pas)" end
   -- BASE = valeur ACTUELLE du parametre (pas mod.baseline : tant que la modulation n'existe pas, REAPER y renvoie 0.5 par defaut,
   -- ce qui faisait sauter Decay & co. a 50 % a la pose du LFO et a l'arret)
   e.base = (not new and e.base) or r.TrackFX_GetParamNormalized(tr, fx, p)
   if e.kind == "side" then M.set(e, "acs.active", 0); drop_send(e, tr) end
+  if opts.shape == "sh" then                                   -- SAMPLE & HOLD : valeurs en escalier, pose par Dripsody (REAPER n'a que Random = rampes)
+    if e.kind == "lfo" then M.set(e, "lfo.active", 0); M.set(e, "mod.active", 0) end
+    local sp = opts.speed and M.parse_speed(opts.speed) or { sync = false, v = 2 }
+    e.kind = "sh"
+    e.depth = opts.depth or e.depth or 0.4
+    e.spv, e.spsync, e.dir = sp.v, sp.sync and 1 or 0, e.dir or 0
+    put(L, e); M.save(L)
+    return e
+  end
+  if e.kind == "sh" then e.kind = "lfo" end                   -- retour a un vrai LFO REAPER
   e.kind = "lfo"
   put(L, e); M.save(L)
   M.enable(e)
@@ -505,7 +537,7 @@ function M.stop(id)
     if e.id == id then
       local tr, fx = M.resolve(e)
       if tr then
-        local base = tonumber(M.get(e, "mod.baseline")) or e.base   -- base actuelle (normalisee ; suit les reglages a la main)
+        local base = tonumber(M.get(e, "mod.baseline")) or e.base   -- base actuelle (normalisee ; suit les reglages a la main ; S&H : e.base)
         M.set(e, "lfo.active", 0); M.set(e, "acs.active", 0); M.set(e, "mod.active", 0)
         if base then r.TrackFX_SetParamNormalized(tr, fx, e.p, base) end
         drop_send(e, tr)
@@ -557,10 +589,39 @@ function M.target_label()
   local label = tn(tr) .. " | " .. fname:sub(1, 24) .. " : " .. (pname or ("param " .. p))
   local L = M.load()
   local id = id_for(r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx), p)
-  for _, e in ipairs(L) do if e.id == id and e.kind ~= "" then return label .. "  [" .. (e.kind == "side" and "SIDE" or "LFO") .. " actif]" end end
+  for _, e in ipairs(L) do if e.id == id and e.kind ~= "" then return label .. "  [" .. (e.kind == "side" and "SIDE" or (e.kind == "sh" and "S&H" or "LFO")) .. " actif]" end end
   return label
 end
+-- SAMPLE & HOLD : toutes les N secondes (ou N temps) une valeur au hasard autour de la base, TENUE jusqu'au pas suivant (escalier).
+-- Appele a chaque cycle du Launchpad (sh_tick) ; la liste des S&H est relue 2 fois par seconde.
+math.randomseed(os.time())
+M._shn = {}
+function M.sh_tick()
+  local r = rp()
+  if not (r and r.time_precise and r.TrackFX_SetParamNormalized) then return end
+  local now = r.time_precise()
+  if M._shdirty or now - (M._sht or -9) > 0.5 then
+    M._sht, M._shdirty, M._shl = now, false, {}
+    for _, e in ipairs(M.load()) do if e.kind == "sh" then M._shl[#M._shl + 1] = e end end
+  end
+  for _, e in ipairs(M._shl or {}) do
+    if now >= (M._shn[e.id] or 0) then
+      local tr, fx = M.resolve(e)
+      if tr and e.base then
+        local v = e.spv or 2
+        local period
+        if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.05, v) end
+        M._shn[e.id] = now + math.max(0.03, period)
+        local amp, d, rnd = e.depth or 0.4, e.dir or 0, math.random()
+        local x = d == 0 and (e.base + (rnd * 2 - 1) * amp * 0.5) or (d > 0 and (e.base + rnd * amp) or (e.base - rnd * amp))
+        r.TrackFX_SetParamNormalized(tr, fx, e.p, math.max(0, math.min(1, x)))
+      end
+    end
+  end
+end
+
 function M.describe(e)
+  if e.kind == "sh" then return "S&H " .. ((e.spsync or 0) == 1 and string.format("sync x%.3g", e.spv or 1) or string.format("%.3g Hz", e.spv or 2)) end
   if e.kind == "side" then return "SIDE " .. (e.srcname or "") end
   local sp = M.get(e, "lfo.temposync") == "1"
   local v = tonumber(M.get(e, "lfo.speed"))

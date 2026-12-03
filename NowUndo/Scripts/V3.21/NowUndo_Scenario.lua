@@ -277,7 +277,7 @@ H.mlfo = function(v)
     local sp, sh
     for w in tostring(v):lower():gmatch("%S+") do
       if w == "off" then sp, sh = nil, nil; q = "mod_off"; break end
-      if H._modshape[w] then sh = (w == "sin" and "sine" or w == "sq" and "square" or w == "triangle" and "tri" or (w == "rnd" or w == "sh" or w == "snh" or w == "hold") and "random" or w)
+      if H._modshape[w] then sh = (w == "sin" and "sine" or w == "sq" and "square" or w == "triangle" and "tri" or (w == "rnd") and "random" or ((w == "snh" or w == "hold") and "sh" or w))
       elseif H._modenc(w) then sp = H._modenc(w)
       else return nil, "vitesse (0.5, 2hz, 1/4) ou forme (sine square saw ramp tri random) attendue" end
     end

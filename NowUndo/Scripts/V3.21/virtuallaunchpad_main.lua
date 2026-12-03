@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod15"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod16"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4794,6 +4794,7 @@ function VL.tick(t)
   VL.instr_tick(t)                        -- pistes d'instruments : taps poses / numerotes (30 nov.)
   if VL.MOD then pcall(VL.MOD.restore_touched) end   -- 3 dec. : nos reglages internes ne volent plus le « dernier parametre touche »
   VL.drop_tick(t)                         -- drop de groupe (V3.24)
+  if VL.MOD and VL.MOD.sh_tick then pcall(VL.MOD.sh_tick) end   -- sample & hold (3 dec.)
   VL.mod_tick(t)                          -- modulations : clear d'un looper (3 dec.)
   VL.excl_poll(t)
   if VL.macros_poll then VL.macros_poll(t) end

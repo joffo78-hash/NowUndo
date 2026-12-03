@@ -88,4 +88,23 @@ ck(last[1] == FXT and last[3] == 0, "restore_touched : le dernier touche redevie
 local before = last
 M.restore_touched()
 ck(last == before, "rien a restaurer : aucune ecriture inutile")
+-- SAMPLE & HOLD : escalier pose par Dripsody (pas de modulation REAPER)
+do
+  last = { FXT, 0, 0 }; M.poll_touched()
+  local es = M.lfo_last({ speed = "20hz", shape = "sh", depth = 0.5 }, own)
+  ck(es and es.kind == "sh", "S&H : entree kind sh")
+  ck(M.get(es, "lfo.active") == "1" and M.get(es, "lfo.strength") == "0.5", "S&H : get virtuel (profondeur)")
+  local vals, seen = {}, {}
+  local c0 = os.clock()
+  while os.clock() - c0 < 0.4 do
+    M.sh_tick()
+    local cur = reaper.TrackFX_GetParamNormalized(M.resolve(es), 0, es.p)
+    seen[string.format("%.4f", cur)] = true
+  end
+  local n = 0; for _ in pairs(seen) do n = n + 1 end
+  ck(n >= 3 and n <= 14, "S&H : valeurs distinctes en escalier (" .. n .. ")")
+  M.stop(es.id)
+  local ids = 0; for _, x in ipairs(M.load()) do if x.kind == "sh" then ids = ids + 1 end end
+  ck(ids == 0, "S&H : stop retire l entree")
+end
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
