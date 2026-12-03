@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-10"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-11"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -88,15 +88,37 @@ function M.resolve(e)
 end
 
 local function key(e, k) return string.format("param.%d.%s", e.p, k) end
+-- BASE (mod.baseline) : mesure dans REAPER le 3 dec. -> pour un effet JSFX la base est en UNITES DU PARAMETRE (base 2 = 200 % sur Output
+-- Volume 0..2), pas en 0..1. Ici « base » est toujours NORMALISEE 0..1 (comme e.base) ; la conversion se fait dans M.get / M.set.
+local function is_jsfx(tr, fx)
+  local r = rp()
+  local _, nm = r.TrackFX_GetFXName(tr, fx, "")
+  if tostring(nm or ""):match("^JS:") then return true end
+  local ok, id = r.TrackFX_GetNamedConfigParm(tr, fx, "fx_type")
+  return ok and tostring(id):upper():find("JS", 1, true) ~= nil
+end
+local function span(tr, fx, p)
+  local ok, v, mn, mx = pcall(rp().TrackFX_GetParamEx, tr, fx, p)
+  if ok and mn and mx and mx > mn then return mn, mx end
+end
 function M.get(e, k)
   local tr, fx = M.resolve(e)
   if not tr then return nil end
   local ok, v = rp().TrackFX_GetNamedConfigParm(tr, fx, key(e, k))
-  if ok then return v end
+  if not ok then return nil end
+  if k == "mod.baseline" and tonumber(v) and is_jsfx(tr, fx) then
+    local mn, mx = span(tr, fx, e.p)
+    if mn then return tostring((tonumber(v) - mn) / (mx - mn)) end
+  end
+  return v
 end
 function M.set(e, k, v)
   local tr, fx = M.resolve(e)
   if not tr then return false end
+  if k == "mod.baseline" and tonumber(v) and is_jsfx(tr, fx) then
+    local mn, mx = span(tr, fx, e.p)
+    if mn then v = mn + math.max(0, math.min(1, tonumber(v))) * (mx - mn) end
+  end
   return rp().TrackFX_SetNamedConfigParm(tr, fx, key(e, k), tostring(v))
 end
 
@@ -373,8 +395,7 @@ function M.stop(id)
     if e.id == id then
       local tr, fx = M.resolve(e)
       if tr then
-        local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))   -- base actuelle (suit les reglages a la main)
-        local base = (ok and tonumber(b)) or e.base
+        local base = tonumber(M.get(e, "mod.baseline")) or e.base   -- base actuelle (normalisee ; suit les reglages a la main)
         M.set(e, "lfo.active", 0); M.set(e, "acs.active", 0); M.set(e, "mod.active", 0)
         if base then r.TrackFX_SetParamNormalized(tr, fx, e.p, base) end
         drop_send(e, tr)

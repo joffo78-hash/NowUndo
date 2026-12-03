@@ -13,7 +13,7 @@ local function finish(title)
   r.ShowMessageBox(txt, title or "Dripsody - TEST PITCH LOOPER (nouveau)", 0)
 end
 local ok, M = pcall(dofile, dir() .. "nowundo_mod.lua")
-if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-10" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
+if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-11" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
 
 local okq, csv = r.GetUserInputs("Test modulation d'un parametre", 2, "Looper (1-8),Parametre (numero JSFX : 1 speed 2 pitch 3 mix 15 decay 21 volume...)", "1,21")
 if not okq then return end
@@ -60,7 +60,7 @@ local function B(x) return function() M.set(m, "mod.baseline", x) end end
 local function S(x) return function() M.set(m, "lfo.strength", x) end end
 local steps = { { "LFO 60 %, base d'avant " .. string.format("%.2f", v0 or -1), function() end },
   { "LFO 0 %, base 0", function() S(0)(); B(0)() end } }
-for _, x in ipairs({ 0.5, 1, 2, 10, 50, 100 }) do steps[#steps + 1] = { "LFO 0 %, base " .. x, B(x) } end
+for _, x in ipairs({ 0.25, 0.5, 0.75, 1 }) do steps[#steps + 1] = { "LFO 0 %, base " .. x, B(x) } end
 local si, t0, lo, hi = 0, 0, 9, -9
 local function nextstep()
   if si > 0 then
