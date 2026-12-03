@@ -28,6 +28,13 @@ if not ok or type(M) ~= "table" then
   return finish("Dripsody - test modulation : ECHEC")
 end
 
+if M.VERSION ~= "3dec-7" then
+  say("nowundo_mod.lua est une ANCIENNE version (" .. tostring(M.VERSION or "sans numero") .. ").")
+  say("Fichier utilise : " .. dir() .. "nowundo_mod.lua")
+  say("-> remplace-le par le dernier nowundo_mod.lua (3dec-7), au meme endroit, puis relance ce script.")
+  return finish("Dripsody - test modulation : ancien module")
+end
+
 -- cible : le dernier parametre touche s'il n'est pas un reglage interne de Dripsody, sinon le 1er parametre du 1er effet de la piste selectionnee
 local tr, fx, p = M.last_touched()
 local why
@@ -44,6 +51,7 @@ end
 
 local e = M.entry_for(tr, fx, p, nil)
 local existing = M.get_entry(e.id)
+say("Module " .. M.VERSION .. " dans " .. dir())
 say("Cible : " .. e.name)
 local _, tname = r.GetTrackName(tr)
 say("Piste : " .. tostring(tname))
