@@ -3369,6 +3369,7 @@ H._view = function()
     local ok = true
     if f.pg then local p = pc[m.id]; if f.pg == 0 then ok = (p == nil) else ok = (p == f.pg) end end
     if ok and f.tg then ok = (H._tclass(m) == f.tg) end
+    if ok and f.rom ~= nil then ok = ((m.rom and true or false) == f.rom) end      -- rushes d'usine (ROM) / les miens
     if ok and f.nm then ok = ((m.name or "") .. " " .. (m.text or "")):lower():find(f.nm, 1, true) ~= nil end      -- nom / texte contient
     if ok and f.tag then
       local tg = " " .. (m.tags or "") .. " "
@@ -3384,6 +3385,7 @@ H._flt_txt = function()
   local f, t = H._flt, {}
   if f.pg == 0 then t[#t + 1] = "pas poses" elseif f.pg then t[#t + 1] = "page 4" .. string.char(96 + f.pg) end
   if f.tg then t[#t + 1] = H._TGN[f.tg] end
+  if f.rom ~= nil then t[#t + 1] = f.rom and "ROM" or "sans ROM" end
   if f.nm then t[#t + 1] = "nom : " .. f.nm end
   if f.tag then t[#t + 1] = (f.tag == "") and "sans tag" or ("tag : " .. f.tag) end
   return table.concat(t, ", ")
@@ -3416,6 +3418,8 @@ H._flt_menu = function(x, y)
   it[#it + 1] = "<" .. (f.tg == "none" and "!" or "") .. "Non cibles  (= looper / groupe selectionne)"
   it[#it + 1] = ""
   it[#it + 1] = (f.nm and "!" or "") .. "Nom / texte contient...  " .. (f.nm and ("(" .. f.nm .. ")") or "")
+  it[#it + 1] = (f.rom == true and "!" or "") .. "Seulement les ROM (rushes d'usine)"
+  it[#it + 1] = (f.rom == false and "!" or "") .. "Sans les ROM (mes rushes)"
   local tl = H._alltags()
   it[#it + 1] = ">Tag" .. (f.tag and ("  (" .. (f.tag == "" and "sans tag" or f.tag) .. ")") or "")
   it[#it + 1] = (f.tag == nil and "!" or "") .. "Tous"
@@ -3437,9 +3441,11 @@ H._flt_menu = function(x, y)
       local ok, r = reaper.GetUserInputs("Filtre par nom", 1, "Nom ou texte contient (vide = tout) :,extrawidth=240", f.nm or "")
       reaper.SetExtState("NowUndo_Scn", "typing", "0", false)
       if ok then r = trim(r):lower(); f.nm = (r ~= "") and r or nil end
-    elseif j == 6 then f.tag = nil
-    elseif j == 7 then f.tag = ""
-    else f.tag = tl[j - 7] end
+    elseif j == 6 then f.rom = (f.rom ~= true) and true or nil          -- re-clic = enleve le filtre
+    elseif j == 7 then f.rom = (f.rom ~= false) and false or nil
+    elseif j == 8 then f.tag = nil
+    elseif j == 9 then f.tag = ""
+    else f.tag = tl[j - 9] end
   end
   H._lp = 1; mscroll = 0
 end
