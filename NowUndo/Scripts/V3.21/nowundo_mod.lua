@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-18"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-19"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -217,6 +217,11 @@ local function collect_open(r, tr, tg, parent, depth, out)
     end
   end
 end
+-- texte de diagnostic de la surveillance (barre d'etat du Launchpad) : combien d'interfaces ouvertes / de parametres surveilles
+function M.watch_info()
+  return string.format("%d FX ouvert(s), %d params%s%s", W.nfx or 0, W.np or 0, W.big and " (un effet >600 params ignore)" or "",
+    W.last and (", dernier mouvement : " .. W.last) or ", aucun mouvement vu")
+end
 function M.watch_tick()
   local r = rp()
   if not (r.CountTracks and r.TrackFX_GetOpen and r.TrackFX_GetFloatingWindow) then return end
@@ -233,10 +238,13 @@ function M.watch_tick()
     W.list = list
   end
   local live = {}
+  W.nfx, W.np = 0, 0
   for _, w in ipairs(W.list or {}) do
     local tr, fx, tg, fg = w.tr, w.fx, w.tg, w.fg
     local n = fg and r.TrackFX_GetNumParams(tr, fx) or 0
+    if n > 600 then W.big = true end
     if n > 0 and n <= 600 then
+      W.nfx, W.np = W.nfx + 1, W.np + n
       local key = tg .. fg
       live[key] = true
       local st = W.snap[key]
@@ -254,7 +262,11 @@ function M.watch_tick()
               local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
               local skip = false
               for _, pat in ipairs(WATCH_IGNORE) do if tostring(pn):lower():find(pat) then skip = true end end
-              if not skip then M._user = { tg = tg, fg = fg, addr = fx, p = p, t = now }; M._dm = nil end
+              if not skip then
+                M._user = { tg = tg, fg = fg, addr = fx, p = p, t = now }; M._dm = nil
+                local _, fnm = r.TrackFX_GetFXName(tr, fx, "")
+                W.last = tostring(fnm or ""):gsub("^[%w]+i?: ", ""):sub(1, 22) .. " : " .. tostring(pn)
+              end
             end
           end
         end
