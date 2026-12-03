@@ -2282,11 +2282,12 @@ ED.CATS = {
   { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto" } },
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
   { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "beats...", "a", "d" } },
+  { "Entrees",        { "in1", "in2", "in3", "in4", "in5", "in6", "in7", "in8" } },   -- cible = entree : in1 mute, in1 fx 2
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
   { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },
-  { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth..." } },
-  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "slclear" } },
+  { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth...", "clfoshape..." } },
+  { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "smode...", "sdetect...", "sdhold...", "sroot...", "srelease...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
@@ -2306,7 +2307,9 @@ ED.VALS = {
   scale = { "free", "demi", "ton", "penta", "maj", "mharm", "mmel", "dim", "aug", "oct" },
   sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" },
   ["to"] = { "g1", "g2", "g3", "g4", "g0" },
-  mlfo = { "0.25", "0.5", "1", "2", "1/4", "1/8", "1/16", "sine", "tri", "saw", "square", "random", "sh", "off" }, mside = { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "in1", "in2", "in3", "in4" },
+  clfoshape = { "0", "1", "2", "3" }, smode = { "0", "1", "5" }, sdetect = { "0.002", "0.01", "0.05", "0.2", "reset" },
+  sdhold = { "30", "100", "300", "1000", "reset" }, sroot = { "36", "48", "60", "72", "reset" }, srelease = { "0", "100", "500", "1000", "3000", "reset" },
+  mlfo = { "0.25", "0.5", "1", "2", "1/4", "1/8", "1/16", "sine", "tri", "saw", "square", "random", "sh", "off" }, mside = { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "in1", "in2", "in3", "in4", "in5", "in6", "in7", "in8" },
   beats = { "auto", "4", "8", "12", "16", "24", "32", "48", "64" },
   qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
