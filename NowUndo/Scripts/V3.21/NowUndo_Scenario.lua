@@ -264,7 +264,7 @@ H._modenc = function(v)                                  -- vitesse -> morceau d
   local n = tostring(v):lower():match("^([%d%.]+)h?z?$")
   if n and tonumber(n) and tonumber(n) > 0 then return "hz_" .. n:gsub("%.", "p") end
 end
-H._modshape = { sine = 1, sin = 1, square = 1, sq = 1, saw = 1, ramp = 1, tri = 1, triangle = 1, random = 1, rnd = 1 }
+H._modshape = { sine = 1, sin = 1, square = 1, sq = 1, saw = 1, ramp = 1, tri = 1, triangle = 1, random = 1, rnd = 1, sh = 1, snh = 1, hold = 1 }
 H._modval = function(k, tn)                              -- le mot suivant est-il la valeur de mlfo / mside ?
   tn = tostring(tn):lower()
   if k == "mlfo" then return H._modenc(tn) ~= nil or H._modshape[tn] ~= nil or tn == "off" end
@@ -277,7 +277,7 @@ H.mlfo = function(v)
     local sp, sh
     for w in tostring(v):lower():gmatch("%S+") do
       if w == "off" then sp, sh = nil, nil; q = "mod_off"; break end
-      if H._modshape[w] then sh = (w == "sin" and "sine" or w == "sq" and "square" or w == "triangle" and "tri" or w == "rnd" and "random" or w)
+      if H._modshape[w] then sh = (w == "sin" and "sine" or w == "sq" and "square" or w == "triangle" and "tri" or (w == "rnd" or w == "sh" or w == "snh" or w == "hold") and "random" or w)
       elseif H._modenc(w) then sp = H._modenc(w)
       else return nil, "vitesse (0.5, 2hz, 1/4) ou forme (sine square saw ramp tri random) attendue" end
     end
@@ -2295,7 +2295,7 @@ ED.VALS = {
   scale = { "free", "demi", "ton", "penta", "maj", "mharm", "mmel", "dim", "aug", "oct" },
   sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" },
   ["to"] = { "g1", "g2", "g3", "g4", "g0" },
-  mlfo = { "0.25", "0.5", "1", "2", "1/4", "1/8", "1/16", "sine", "tri", "saw", "square", "random", "off" }, mside = { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "in1", "in2", "in3", "in4" },
+  mlfo = { "0.25", "0.5", "1", "2", "1/4", "1/8", "1/16", "sine", "tri", "saw", "square", "random", "sh", "off" }, mside = { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "in1", "in2", "in3", "in4" },
   beats = { "auto", "4", "8", "12", "16", "24", "32", "48", "64" },
   qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
