@@ -295,6 +295,11 @@ H.moff = function(v)
   if v then return nil, "pas de valeur attendue" end
   return { { glob = "mod", qname = "mod_off" } }
 end
+H.mwin = function(v)                                    -- ouvre la fenetre native de REAPER (modulation / liaison du parametre vise)
+  if v then return nil, "pas de valeur attendue" end
+  if H._omode then return {} end
+  return { { glob = "mod", qname = "mod_win" } }
+end
 H.mclear = function(v)
   if v then return nil, "pas de valeur attendue" end
   return { { glob = "mod", clr = true } }
@@ -1218,6 +1223,7 @@ local HELP = {
   { "mlfo  mlfo 1/4 tri", "LFO REAPER sur le dernier parametre touche / bouge (vitesse : 2hz, 1/4, 1/8... ; forme : sine tri saw square random)" },
   { "mlfo 1/4 sh", "SAMPLE & HOLD : valeur au hasard tenue jusqu'au pas suivant (sauts, pas de rampe) ; alias snh, hold" },
   { "mside l3  mside in2", "side-chain : le parametre suit le niveau du looper 3 / de l'entree 2" },
+  { "mwin", "ouvre la fenetre native de REAPER (Modulation / liaison) sur le parametre vise ; a combiner avec go tmod : go tmod, mwin" },
   { "moff  mclear", "moff = arrete la modulation du parametre vise ; l2/l3 mclear = arrete celles de ces loopers (tout sans cible)" },
   { "double-clic", "sur un pas de la liste : l'editer   (GO / Espace : l'executer)" },
   { "" },
@@ -2284,7 +2290,7 @@ ED.CATS = {
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
-  { "Modulation",     { "mlfo...", "mside...", "moff", "mclear" } },   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
+  { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin" } },   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },

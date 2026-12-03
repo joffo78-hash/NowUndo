@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod16"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod17"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4728,6 +4728,8 @@ function VL.mod_cmd(name)
     e, err = M.side_last(name:match("^mod_side_(%w+)$"), VL.resolve_tracks(false), VL.mod_owner)
   elseif name == "mod_off" then
     local ok, er = M.stop_last(); if not ok then err = er end
+  elseif name == "mod_win" then
+    local ok, er = M.show_window(); if not ok then err = er elseif er then log("info", "modulation : %s", er) end
   elseif name == "mod_clr" then M.clear()
   else
     local l = name:match("^mod_clr_l(%d+)$")

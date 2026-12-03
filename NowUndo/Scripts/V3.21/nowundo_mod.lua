@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-22"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-23"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -547,6 +547,28 @@ function M.stop(id)
     end
   end
 end
+-- ouvre la fenetre NATIVE de REAPER « Modulation / liaison du parametre » sur la cible. REAPER n'ouvre cette fenetre que pour le
+-- DERNIER parametre touche : on tente de le lui faire retenir (ecriture de la meme valeur), sinon message pour le toucher une fois.
+M.ACT_MODWIN = 41143                                   -- « FX: Show parameter modulation/link for last touched parameter »
+function M.show_window()
+  local r = rp()
+  local tr, fx, p = M.last_touched()
+  if not tr then return nil, fx end
+  local function same()
+    local ok, tn, f2, p2 = r.GetLastTouchedFX()
+    if not ok or p2 ~= p or (f2 & 0xFFFFFF) ~= (fx & 0xFFFFFF) then return false end
+    return tn > 0 and r.GetTrack(0, tn - 1) == tr
+  end
+  local ok0, same0 = pcall(same)
+  if not (ok0 and same0) then
+    pcall(r.TrackFX_SetParamNormalized, tr, fx, p, r.TrackFX_GetParamNormalized(tr, fx, p))   -- tente de le faire retenir par REAPER
+  end
+  local ok, ex = pcall(same)
+  r.Main_OnCommand(M.ACT_MODWIN, 0)
+  if not (ok and ex) then return true, "fenetre ouverte sur le dernier reglage touche dans REAPER : si ce n'est pas la cible, touche-la une fois" end
+  return true
+end
+
 function M.stop_last()
   local tr, fx, p = M.last_touched()
   if not tr then return nil, fx end
