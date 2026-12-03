@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-11"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-12"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -106,7 +106,7 @@ function M.get(e, k)
   if not tr then return nil end
   local ok, v = rp().TrackFX_GetNamedConfigParm(tr, fx, key(e, k))
   if not ok then return nil end
-  if k == "mod.baseline" and tonumber(v) and is_jsfx(tr, fx) then
+  if k == "mod.baseline" and tonumber(v) then
     local mn, mx = span(tr, fx, e.p)
     if mn then return tostring((tonumber(v) - mn) / (mx - mn)) end
   end
@@ -115,7 +115,7 @@ end
 function M.set(e, k, v)
   local tr, fx = M.resolve(e)
   if not tr then return false end
-  if k == "mod.baseline" and tonumber(v) and is_jsfx(tr, fx) then
+  if k == "mod.baseline" and tonumber(v) then
     local mn, mx = span(tr, fx, e.p)
     if mn then v = mn + math.max(0, math.min(1, tonumber(v))) * (mx - mn) end
   end
