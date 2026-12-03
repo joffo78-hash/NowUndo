@@ -15,10 +15,11 @@ end
 local ok, M = pcall(dofile, dir() .. "nowundo_mod.lua")
 if not ok or type(M) ~= "table" or M.VERSION ~= "3dec-10" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
 
-local okq, csv = r.GetUserInputs("Test modulation du pitch", 1, "Numero du looper (1-8)", "1")
+local okq, csv = r.GetUserInputs("Test modulation d'un parametre", 2, "Looper (1-8),Parametre (numero JSFX : 1 speed 2 pitch 3 mix 15 decay 21 volume...)", "1,21")
 if not okq then return end
-local N = tonumber(csv); if not N or N < 1 or N > 8 then return end
-N = math.floor(N)
+local a, b = csv:match("^%s*(%d+)%s*,%s*(%d+)%s*$")
+local N = tonumber(a); local PI = (tonumber(b) or 2) - 1
+if not N or N < 1 or N > 8 then return end
 -- piste du looper : nom "L<N>" / "looper <N>", sinon piste 10+N ; effet : 1er dont le nom contient nowundo / dripsody
 local tr
 for t = 0, r.CountTracks(0) - 1 do
@@ -35,11 +36,11 @@ for f = 0, r.TrackFX_GetCount(tr) - 1 do
 end
 if not fx then say("Piste '" .. tostring(tname) .. "' : aucun effet NowUndo / Dripsody dessus."); return finish("ECHEC") end
 local _, fname = r.TrackFX_GetFXName(tr, fx, "")
-local _, pname = r.TrackFX_GetParamName(tr, fx, 1, "")
+local _, pname = r.TrackFX_GetParamName(tr, fx, PI, "")
 say("Piste : " .. tostring(tname) .. "   Effet : " .. tostring(fname))
-say("Parametre 1 = '" .. tostring(pname) .. "' (doit etre Pitch)")
+say("Parametre " .. (PI + 1) .. " = '" .. tostring(pname) .. "'")
 
-local e = M.entry_for(tr, fx, 1, function() return "L" .. N end)
+local e = M.entry_for(tr, fx, PI, function() return "L" .. N end)
 local ex = M.get_entry(e.id)
 if ex then M.stop(ex.id); say("\nLFO deja pose -> ARRETE."); return finish("arret") end
 
@@ -47,20 +48,40 @@ r.gmem_attach("nowundo_sync")
 local base = 112000 + (N - 1) * 60
 local c0 = r.gmem_read(base + 14) or 0
 say("JSFX : compteur 'reglage bouge' = " .. c0 .. " (id " .. tostring(r.gmem_read(base + 13)) .. ")")
-local m, err = M.lfo_last({ speed = "1", depth = 0.6, target = { tr, fx, 1 } }, function() return "L" .. N end)
+local m, err = M.lfo_last({ speed = "1", depth = 0.6, target = { tr, fx, PI } }, function() return "L" .. N end)
 if not m then say("\nRefus : " .. tostring(err)); return finish("refus") end
 say("\nLFO pose sur le pitch du looper " .. N .. " (1 Hz, profondeur 60 %).")
 say("Relu dans REAPER : " .. M.readback(m))
--- mesure pendant 4 s : valeur effective du parametre 1
-local t0, lo, hi, n = r.time_precise(), 9, -9, 0
-local function step()
-  local v = r.TrackFX_GetParamNormalized(tr, fx, 1)
-  lo, hi, n = math.min(lo, v), math.max(hi, v), n + 1
-  if r.time_precise() - t0 < 4 then return r.defer(step) end
-  say(string.format("\nPitch (normalise) pendant 4 s : min %.3f  max %.3f  (%d mesures)", lo, hi, n))
-  if hi - lo > 0.05 then say("=> Le pitch BOUGE : la modulation fonctionne sur ce parametre.")
-  else say("=> Le pitch NE BOUGE PAS malgre le LFO. Envoie-moi ce texte.") end
-  say("\nRelance ce script pour arreter le LFO.")
-  finish()
+-- sequence de mesures (2 s chacune) : valeur EFFECTIVE du parametre (normalisee 0..1) avec le LFO seul, puis base 1.0, base 0.0
+local _, pv, pmn, pmx = r.TrackFX_GetParamEx(tr, fx, PI)
+say(string.format("Course du parametre : %s a %s (valeur actuelle %s)", tostring(pmn), tostring(pmx), tostring(pv)))
+local v0 = m.base
+local steps = {
+  { "LFO seul (base = valeur d'avant " .. string.format("%.2f", v0 or -1) .. ")", function() end },
+  { "base reglee a 1.0 (mod.baseline)", function() M.set(m, "mod.baseline", 1.0) end },
+  { "base reglee a 0.0 (mod.baseline)", function() M.set(m, "mod.baseline", 0.0) end },
+}
+local si, t0, lo, hi = 0, 0, 9, -9
+local function nextstep()
+  if si > 0 then
+    local bl = M.get(m, "mod.baseline")
+    say(string.format("  %s -> min %.3f  max %.3f   (mod.baseline relu = %s)", steps[si][1], lo, hi, tostring(bl)))
+  end
+  si = si + 1
+  if si > #steps then
+    M.stop(m.id)
+    r.TrackFX_SetParamNormalized(tr, fx, PI, v0 or 0.5)
+    say("\nLFO arrete, parametre remis a sa valeur d'avant.")
+    say("Lecture : si 'base 1.0' ne monte pas jusqu'a 1.000 (max) ou si 'base 0.0' ne descend pas vers 0, la base n'est pas prise en compte.")
+    return finish("Dripsody - TEST PARAMETRE (nouveau)")
+  end
+  steps[si][2]()
+  t0, lo, hi = r.time_precise(), 9, -9
 end
-step()
+local function loop()
+  local v = r.TrackFX_GetParamNormalized(tr, fx, PI)
+  lo, hi = math.min(lo, v), math.max(hi, v)
+  if r.time_precise() - t0 >= 2 then nextstep() end
+  if si <= #steps then r.defer(loop) end
+end
+nextstep(); r.defer(loop)
