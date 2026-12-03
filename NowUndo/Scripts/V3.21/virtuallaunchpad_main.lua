@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod6"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod7"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4748,6 +4748,15 @@ function VL.mod_tick(t)
   local seen, changed, n = VL._mod_seen, {}, 0
   if not seen then seen = {}; VL._mod_seen = seen end
   for i = 1, NLOOP do
+    local mv = reaper.gmem_read(112000 + (i - 1) * 60 + 14) or 0     -- reglage bouge via Dripsody : visee par mlfo
+    local pv = VL._mod_mv
+    if not pv then pv = {}; VL._mod_mv = pv end
+    if pv[i] ~= nil and mv ~= pv[i] then
+      local id = reaper.gmem_read(112000 + (i - 1) * 60 + 13) or 0
+      local ok, tr, fx = pcall(VL.hooks.find_looper_fx, i)
+      if ok and tr then pcall(M.note_moved, tr, fx, math.floor(id + 0.5)) end
+    end
+    pv[i] = mv
     local c = reaper.gmem_read(112000 + (i - 1) * 60 + 12) or 0
     if seen[i] ~= nil and c ~= seen[i] then changed[#changed + 1] = i end
     seen[i] = c

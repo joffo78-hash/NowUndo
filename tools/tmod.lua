@@ -25,6 +25,7 @@ reaper = {
   TrackFX_SetNamedConfigParm = function(t, f, k, v)
     if k == "last_touched" then last = { t, f, tonumber(v) }; return true end
     local pp = k:match("^param%.(%d+)%."); t.fx[f].params[tonumber(pp)].cfg[k:gsub("^param%.%d+%.", "")] = v; return true end,
+  time_precise = function() return os.clock() end,
   GetLastTouchedFX = function() for i, t in ipairs(tracks) do if t == last[1] then return true, i, last[2], last[3] end end return false end,
   GetMediaTrackInfo_Value = function(t, k) return t.nchan end, SetMediaTrackInfo_Value = function(t, k, v) t.nchan = v end,
   GetTrackNumSends = function(t) return #(t.sends or {}) end,

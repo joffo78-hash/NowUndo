@@ -28,10 +28,10 @@ if not ok or type(M) ~= "table" then
   return finish("Dripsody - test modulation : ECHEC")
 end
 
-if M.VERSION ~= "3dec-7" then
+if M.VERSION ~= "3dec-8" then
   say("nowundo_mod.lua est une ANCIENNE version (" .. tostring(M.VERSION or "sans numero") .. ").")
   say("Fichier utilise : " .. dir() .. "nowundo_mod.lua")
-  say("-> remplace-le par le dernier nowundo_mod.lua (3dec-7), au meme endroit, puis relance ce script.")
+  say("-> remplace-le par le dernier nowundo_mod.lua (3dec-8), au meme endroit, puis relance ce script.")
   return finish("Dripsody - test modulation : ancien module")
 end
 

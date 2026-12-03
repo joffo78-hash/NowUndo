@@ -73,6 +73,13 @@ CLOCK = 202; for i = 0, 7 do GM[112000 + i * 60 + 12] = (GM[112000 + i * 60 + 12
 ck(#VL.MOD.load() == 0 and IN(2).fx.cfg["acs.active"] == "0" and #LP(1).sends == 0, "clear all : tout s'arrete, envoi side-chain retire")
 -- parametre module a la main : refuse
 LP(2).fx.cfg["lfo.active"] = "1"; LAST = 12; VL.mod_cmd("mod_lfo"); ck(#VL.MOD.load() == 0, "modulation manuelle respectee")
+-- reglage bouge VIA Dripsody (gmem) : mlfo le vise (pitch du looper 1 = slider2 = parametre 1)
+LAST = 99; VL.hooks.find_looper_fx = function(i) return TR[10 + i], 0 end
+CLOCK = 300; VL.mod_tick(CLOCK)
+CLOCK = 301; GM[112000 + 13] = 4; GM[112000 + 14] = 1; VL.mod_tick(CLOCK)
+VL.mod_cmd("mod_lfo")
+local ml = VL.MOD.load()
+ck(#ml == 1 and ml[1].p == 1 and ml[1].owner == "L1", "mlfo vise le pitch du looper 1 apres l'avoir bouge via Dripsody (p=" .. tostring(ml[1] and ml[1].p) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
 -- go tmod : la file contient twpage_10 -> page 10 du Twister + page d'avant retenue
 S.fighter_page = 7

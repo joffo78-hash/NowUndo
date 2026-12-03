@@ -3337,11 +3337,13 @@ loop(3,
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;
       speed = max(0.01, min(100, speed * (2 ^ (st / 12)))); slider1 = speed;
+      gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     cmd == 21 ? ( // relative pitch step in semitones
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;
       pitch = sc_step(pitch, st); slider2 = pitch;   // V3.27 : suit la gamme du Scaler
+      gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     cmd == 22 ? ( // Full Loop
       length > 0 ? ( loop_start = 0; loop_width = length; sync_hard_resync = 1; ) : ( pre_s = 0; pre_e = 1; );
@@ -3463,6 +3465,7 @@ loop(3,
   wr_id > 0 ? (
     p != (active_part - 1) ? switch_part(p + 1);
     wr_v = gmem[gmem_base + wr_mo + 1];
+    gmem[112000 + inst_idx * 60 + 13] = wr_id; gmem[112000 + inst_idx * 60 + 14] += 1;   // 3 dec. : dernier reglage bouge (id + compteur) -> modulation (mlfo)
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); slider1 = speed; ) :
     wr_id == 4  ? ( pitch = sc_snap(wr_v); slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
     wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme

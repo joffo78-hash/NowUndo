@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-7"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-8"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -177,7 +177,7 @@ function M.poll_touched()
   if key == M._lk then return end
   M._lk = key
   if not is_internal(tr, fx) then
-    M._user = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p }
+    M._user = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
   end
 end
 -- Les reglages automatiques de Dripsody volent le « dernier parametre touche » de REAPER : on le REMET sur celui de l'utilisateur
@@ -193,9 +193,23 @@ function M.restore_touched()
   rp().TrackFX_SetNamedConfigParm(utr, ufx, "last_touched", tostring(u.p))
   M._lk = u.tg .. "|" .. tostring(u.fg) .. "|" .. tostring(u.p)
 end
+-- Reglage de looper bouge VIA Dripsody (Twister, Launchpad, MIDI Learn, rushes...) : REAPER ne le compte pas comme « touche ».
+-- id Dripsody (gmem +180) -> numero de slider du JSFX (= numero de parametre REAPER, a partir de 0)
+M.ID2P = { [3]=0, [4]=1, [69]=1, [72]=29, [71]=73, [70]=72, [5]=2, [6]=3, [7]=4, [10]=8, [13]=11, [19]=17, [20]=18, [21]=19, [22]=20, [26]=24, [27]=25,
+  [28]=26, [29]=27, [30]=28, [34]=32, [35]=33, [36]=34, [38]=36, [40]=38, [41]=39, [11]=9, [12]=10, [14]=12, [15]=13, [16]=14, [32]=30, [57]=55,
+  [33]=31, [37]=35, [39]=37, [42]=41, [43]=42, [44]=43, [47]=46, [48]=47, [49]=48, [50]=49, [55]=54, [58]=56, [61]=59, [60]=58, [51]=50, [62]=61,
+  [63]=62, [64]=63, [65]=65, [66]=66, [67]=67, [68]=68 }
+function M.note_moved(tr, fx, id)
+  local p = M.ID2P[id]
+  if not (tr and fx and p) then return end
+  local r = rp()
+  M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
+end
 function M.last_touched()
   M.poll_touched()
   local u = M._user
+  local d = M._dm
+  if d and (not u or (u.t or 0) < d.t) then u = d end   -- le plus recent des deux : touche dans REAPER, ou bouge dans Dripsody
   if u then
     local tr = track_by_guid(u.tg)
     local fx = tr and M.find_fx(tr, u.fg, u.addr)
