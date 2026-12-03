@@ -19,10 +19,10 @@ gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
 
 
-local R = { "mlfo", "mlfo 1/4", "mlfo 2hz tri", "mside l3", "moff", "l2/l3 mclear", "mside zz", "all mlfo", "go tmod", "go tmod" }
+local R = { "mlfo", "mlfo 1/4", "mlfo 2hz tri", "mside l3", "moff", "l2/l3 mclear", "mside zz", "all mlfo", "go tmod", "go tmode" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
-lines[#lines] = table.concat({ "M", 10, 0, "R10", "go tmod", 1, 0, 0 }, "\t")   -- 10 : en TOGGLE
+lines[#lines] = table.concat({ "M", 10, 0, "R10", "go tmode", 1, 0, 0 }, "\t")   -- 10 : en TOGGLE
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
 for i = 0, 7 do GM[100 + i] = 1; local b = 1000 + i * 600; GM[b + 42] = 1 end
 dofile(arg_path)
