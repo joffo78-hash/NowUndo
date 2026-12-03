@@ -51,6 +51,11 @@ end
 
 local e = M.entry_for(tr, fx, p, nil)
 local existing = M.get_entry(e.id)
+-- cible CHOISIE PAR LE SCRIPT (pas de parametre touche) : on ne modifie jamais un parametre de l'utilisateur sans lui demander
+if why and not existing then
+  local ans = r.ShowMessageBox("Aucun parametre touche utilisable.\n\nTester le LFO sur :\n   " .. e.name .. "   (piste " .. select(2, r.GetTrackName(tr)) .. ") ?\n\n(OUI = pose un LFO de test sur ce parametre ; relance le script pour l'arreter.\nNON = rien n'est modifie : touche d'abord le parametre voulu, puis relance.)", "Dripsody - test modulation", 4)
+  if ans ~= 6 then return end
+end
 say("Module " .. M.VERSION .. " dans " .. dir())
 say("Cible : " .. e.name)
 local _, tname = r.GetTrackName(tr)

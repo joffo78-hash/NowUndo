@@ -3,7 +3,8 @@ local t = io.open("../../../tools/tmod.lua"):read("*a")
 t = t:sub(1, t:find("local M = dofile(arg_path)", 1, true) - 1) .. "\nreturn { FXT = FXT, setlast = function(a, b, c) last = { a, b, c } end, tracks = tracks }"
 local F = assert(load(t))()
 local boxes = {}
-reaper.ShowMessageBox = function(txt, title) boxes[#boxes + 1] = txt; return 1 end
+ASK = 6
+reaper.ShowMessageBox = function(txt, title, ty) boxes[#boxes + 1] = txt; if ty == 4 then return ASK end return 1 end
 reaper.ShowConsoleMsg = function() end
 reaper.GetResourcePath = function() return "/nonexistent" end
 reaper.GetSelectedTrack = function() return F.FXT end
@@ -21,5 +22,16 @@ ck(boxes[2] and boxes[2]:find("ARRETE", 1, true) and F.FXT.fx[0].params[0].cfg["
 -- rien touche : prend le 1er parametre de la piste selectionnee
 reaper.GetLastTouchedFX = function() return false end
 run()
-ck(boxes[3] and boxes[3]:find("1er parametre", 1, true) and F.FXT.fx[0].params[0].cfg["lfo.active"] == "1", "sans parametre touche : 1er parametre de la piste selectionnee")
+local any = false; for _, b in ipairs(boxes) do if b:find("1er parametre", 1, true) then any = true end end
+ck(boxes[3] and boxes[3]:find("Tester le LFO", 1, true) and any and F.FXT.fx[0].params[0].cfg["lfo.active"] == "1", "sans parametre touche : DEMANDE d'abord, puis 1er parametre de la piste selectionnee")
+-- refus de l'utilisateur : rien n'est modifie
+run()                                    -- arrete le LFO du test precedent
+F.FXT.fx[0].params[0].cfg = {}; ASK = 7; local nb = #boxes
+reaper.GetLastTouchedFX = function() return false end
+require = nil
+CU_ = nil
+local before = F.FXT.fx[0].params[0].cfg["lfo.active"]
+-- (l'etat du registre du test precedent est arrete : on relance sur un parametre libre)
+run()
+ck(F.FXT.fx[0].params[0].cfg["lfo.active"] == before, "reponse NON : le parametre n'est pas modifie")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
