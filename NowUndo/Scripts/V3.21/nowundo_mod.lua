@@ -124,8 +124,20 @@ end
 local function id_for(tg, fg, p) return (tg .. fg):gsub("[^%w]", ""):sub(-12) .. "_" .. p end
 local function tn(tr) local _, n = rp().GetTrackName(tr); return n end
 
--- Dernier parametre touche -> piste, effet, parametre (ou nil + message)
-function M.last_touched()
+-- Dernier parametre touche -> piste, effet, parametre (ou nil + message).
+-- 3 dec. : les reglages INTERNES de Dripsody (numero du tap, du clavier...) posent des parametres toutes les 2 s : REAPER les prend pour
+-- « le dernier touche ». On les ignore : poll_touched() (appele souvent par le Launchpad) retient le dernier parametre touche qui n'est
+-- PAS interne, et c'est lui que les rushes visent.
+M.INTERNAL = { "nu_clavier", "nu_miditap", "nu_dropcapture", "dripsody clavier", "dripsody midi tap", "midi tap" }
+local function is_internal(tr, fx)
+  local r = rp()
+  local _, nm = r.TrackFX_GetFXName(tr, fx, "")
+  local ok, id = r.TrackFX_GetNamedConfigParm(tr, fx, "fx_ident")
+  local h = (tostring(nm or "") .. " " .. (ok and tostring(id) or "")):lower()
+  for _, w in ipairs(M.INTERNAL) do if h:find(w, 1, true) then return true end end
+  return false
+end
+local function live_touched()
   local r = rp()
   if not r.GetLastTouchedFX then return nil, "REAPER trop ancien (GetLastTouchedFX)" end
   local ok, t, fxn, pn = r.GetLastTouchedFX()
@@ -134,6 +146,30 @@ function M.last_touched()
   local tr = (t & 0xFFFF) == 0 and r.GetMasterTrack(0) or r.GetTrack(0, (t & 0xFFFF) - 1)
   if not tr then return nil, "piste introuvable" end
   return tr, fxn, pn
+end
+function M.poll_touched()
+  local tr, fx, p = live_touched()
+  if not tr then return end
+  local r = rp()
+  local key = r.GetTrackGUID(tr) .. "|" .. tostring(r.TrackFX_GetFXGUID(tr, fx)) .. "|" .. tostring(p)
+  if key == M._lk then return end
+  M._lk = key
+  if not is_internal(tr, fx) then
+    M._user = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p }
+  end
+end
+function M.last_touched()
+  M.poll_touched()
+  local u = M._user
+  if u then
+    local tr = track_by_guid(u.tg)
+    local fx = tr and M.find_fx(tr, u.fg, u.addr)
+    if fx then return tr, fx, u.p end
+  end
+  local tr, fx, p = live_touched()
+  if not tr then return nil, fx end
+  if is_internal(tr, fx) then return nil, "le dernier parametre touche est un reglage interne de Dripsody : touche d'abord le parametre voulu" end
+  return tr, fx, p
 end
 
 -- owner_of(tr) -> "L3" / "IN2" / "" (fourni par le Launchpad, qui connait les pistes)

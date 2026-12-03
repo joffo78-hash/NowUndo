@@ -4727,6 +4727,7 @@ function VL.mod_tick(t)
   if not M or not (reaper and reaper.gmem_read) then return end
   if (t - (VL._mod_t or 0)) < 0.15 then return end
   VL._mod_t = t
+  pcall(M.poll_touched)                                    -- retient le dernier parametre touche (hors reglages internes)
   reaper.gmem_attach(GMEM_NAME)
   local seen, changed, n = VL._mod_seen, {}, 0
   if not seen then seen = {}; VL._mod_seen = seen end

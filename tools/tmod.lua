@@ -4,6 +4,8 @@ local function mk(name, guid) local t = { name = name, guid = guid, fx = {}, nch
 local L3, FXT, IN2 = mk("Looper 3", "{L3}"), mk("Entree 2", "{IN2}"), mk("Autre", "{OT}")
 FXT.fx[0] = { guid = "{FXA}", name = "JS: Filtre", params = { [0] = { name = "Cutoff", v = 0.4, cfg = {} } } }
 local last = { tracks[2], 0, 0 }
+local CLV = mk("Clavier 1", "{CLV}")
+CLV.fx[0] = { guid = "{FXI}", name = "JS: Dripsody Clavier", params = { [0] = { name = "Clavier n", v = 0, cfg = {} } } }
 local ncalls = 0
 reaper = {
   GetProjExtState = function(_, s, k) return 1, ext[s .. k] or "" end,
@@ -65,4 +67,15 @@ ck(#M.load() == 2, "2 modulations")
 local l3owner = M.load()[1]; l3owner.owner = "L3"; local Lx = M.load(); Lx[1].owner = "L3"; M.save(Lx)
 ck(M.clear("L3") == 1 and #M.load() == 1 and #L3.sends == 0, "clear L3 : retire la modulation ET l'envoi side-chain cree")
 ck(M.clear() == 1 and #M.load() == 0, "clear tout")
+-- reglage interne (Clavier n) touche apres : on vise toujours le dernier parametre de l'utilisateur
+FXT.fx[0].params[0].cfg = {}
+last = { FXT, 0, 0 }; M.poll_touched()
+last = { CLV, 0, 0 }                                       -- le Launchpad regle « Clavier n » : REAPER le croit touche
+local ei = M.lfo_last({}, own)
+ck(ei and ei.name:find("Cutoff") and CLV.fx[0].params[0].cfg["lfo.active"] == nil, "reglage interne ignore : le LFO va sur Cutoff, pas sur Clavier n")
+M.clear()
+M._user = nil; M._lk = nil
+local x2, e2 = M.lfo_last({}, own)
+ck(x2 == nil and e2:find("interne"), "seulement un reglage interne : refuse avec un message")
+last = { FXT, 0, 0 }
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
