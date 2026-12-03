@@ -179,6 +179,19 @@ function M.poll_touched()
     M._user = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p }
   end
 end
+-- Les reglages automatiques de Dripsody volent le « dernier parametre touche » de REAPER : on le REMET sur celui de l'utilisateur
+-- (cle REAPER last_touched : ecrire un numero de parametre = ce parametre redevient le dernier touche). Appele a chaque cycle du Launchpad.
+function M.restore_touched()
+  local u = M._user
+  if not u then return end
+  local tr, fx, p = live_touched()
+  if not tr or not is_internal(tr, fx) then return end
+  local utr = track_by_guid(u.tg)
+  local ufx = utr and M.find_fx(utr, u.fg, u.addr)
+  if not ufx then return end
+  rp().TrackFX_SetNamedConfigParm(utr, ufx, "last_touched", tostring(u.p))
+  M._lk = u.tg .. "|" .. tostring(u.fg) .. "|" .. tostring(u.p)
+end
 function M.last_touched()
   M.poll_touched()
   local u = M._user

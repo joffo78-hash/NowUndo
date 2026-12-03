@@ -4761,12 +4761,14 @@ end
 
 function VL.tick(t)
   t = t or now()
+  if VL.MOD then pcall(VL.MOD.poll_touched) end             -- 3 dec. : retient le dernier parametre touche AVANT nos reglages internes
   if VL._lp_owner then reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false) end   -- verrou d'instance
   if VL.poll_looper_feedback then VL.poll_looper_feedback() end
   VL.rec_dub_tick(); VL.ext_cmd_poll()   -- [REC>DUB]
   VL.aux_tick(t)                          -- sends vers les pistes aux (26 nov.)
   VL.slf_tick(t)                          -- presets du Slicer en fichiers (30 nov.)
   VL.instr_tick(t)                        -- pistes d'instruments : taps poses / numerotes (30 nov.)
+  if VL.MOD then pcall(VL.MOD.restore_touched) end   -- 3 dec. : nos reglages internes ne volent plus le « dernier parametre touche »
   VL.drop_tick(t)                         -- drop de groupe (V3.24)
   VL.mod_tick(t)                          -- modulations : clear d'un looper (3 dec.)
   VL.excl_poll(t)

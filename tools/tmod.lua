@@ -23,6 +23,7 @@ reaper = {
     if c then local v = c[k:gsub("^param%.%d+%.", "")]; if v ~= nil then return true, v end return true, "0" end
     return false, "" end,
   TrackFX_SetNamedConfigParm = function(t, f, k, v)
+    if k == "last_touched" then last = { t, f, tonumber(v) }; return true end
     local pp = k:match("^param%.(%d+)%."); t.fx[f].params[tonumber(pp)].cfg[k:gsub("^param%.%d+%.", "")] = v; return true end,
   GetLastTouchedFX = function() for i, t in ipairs(tracks) do if t == last[1] then return true, i, last[2], last[3] end end return false end,
   GetMediaTrackInfo_Value = function(t, k) return t.nchan end, SetMediaTrackInfo_Value = function(t, k, v) t.nchan = v end,
@@ -78,4 +79,12 @@ M._user = nil; M._lk = nil
 local x2, e2 = M.lfo_last({}, own)
 ck(x2 == nil and e2:find("interne"), "seulement un reglage interne : refuse avec un message")
 last = { FXT, 0, 0 }
+-- le Launchpad regle « Clavier n » (vole le dernier touche) : restore_touched remet le parametre de l'utilisateur
+last = { FXT, 0, 0 }; M.poll_touched()
+last = { CLV, 0, 0 }
+M.restore_touched()
+ck(last[1] == FXT and last[3] == 0, "restore_touched : le dernier touche redevient le parametre de l'utilisateur")
+local before = last
+M.restore_touched()
+ck(last == before, "rien a restaurer : aucune ecriture inutile")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
