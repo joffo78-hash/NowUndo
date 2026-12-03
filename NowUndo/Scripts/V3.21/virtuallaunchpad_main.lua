@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod11"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod12"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5890,6 +5890,12 @@ function VL.status()
   return string.format("[" .. VL.BUILD .. "] page %d | looper %d | group %d | launch %s | armed [%s] | fighter p%d%s",
     S.page, S.sel_looper, S.sel_group, S.launch and "ON" or "off", table.concat(arm, " ; "), S.fighter_page,
     hg and (" | EDIT GROUP " .. hg) or "") .. (S.page == 4 and (" | layer " .. cur_layer().name) or "")
+    .. (function()                                                    -- cible de mlfo / mside, toujours visible (rafraichie 3 fois par seconde)
+      if not VL.MOD then return "" end
+      local t = now()
+      if t - (VL._tgt_t or -9) > 0.35 then VL._tgt_t = t; VL._tgt = VL.MOD.target_label and VL.MOD.target_label() end
+      return VL._tgt and (" | CIBLE MODULATION : " .. VL._tgt) or " | CIBLE MODULATION : aucune (bouge un reglage)"
+    end)()
     .. ((VL.DROP.run and " | DROP en cours...") or ((VL.DROP.msg and now() - VL.DROP.msg_t < 8) and (" | DROP : " .. VL.DROP.msg)) or "")
 end
 

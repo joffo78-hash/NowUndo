@@ -96,6 +96,7 @@ ck(#m2 == 1 and math.abs(m2[1].base - 0.75) < 1e-6 and tonumber(LP(1).fx.cfg["mo
 CLOCK = 402; GM[112000 + 13] = 16; GM[112000 + 14] = GM[112000 + 14] + 1; GM[112000 + 15] = 40; VL.mod_tick(CLOCK)
 m2 = VL.MOD.load()
 ck(math.abs(m2[1].base - 0.4) < 1e-6 and tonumber(LP(1).fx.cfg["mod.baseline"]) == 40, "bouger Decay a 40 % pendant le LFO : la base suit (" .. tostring(m2[1].base) .. ")")
+local okst, st = pcall(VL.status); ck(okst and st:find("CIBLE MODULATION", 1, true), "barre d'etat : cible de modulation visible (" .. tostring(st):sub(-80) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
 -- go tmod : la file contient twpage_10 -> page 10 du Twister + page d'avant retenue
 S.fighter_page = 7

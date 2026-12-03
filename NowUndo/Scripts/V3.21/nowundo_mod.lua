@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-12"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-13"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -273,7 +273,7 @@ function M.entry_for(tr, fx, p, owner_of)
   local _, pname = r.TrackFX_GetParamName(tr, fx, p, "")
   fname = (fname or ""):gsub("^[%w]+i?: ", ""):gsub("%s*%b()%s*$", "")
   local e = { id = id, tg = tg, fg = fg, addr = fx, p = p, kind = "", owner = owner_of and owner_of(tr) or "",
-              name = fname .. " : " .. (pname or ("param " .. p)), src = "", send = 0 }
+              name = tn(tr) .. " | " .. fname .. " : " .. (pname or ("param " .. p)), src = "", send = 0 }
   return e, L, true
 end
 local function put(L, e)
@@ -435,6 +435,20 @@ function M.value(e)
   local tr, fx = M.resolve(e)
   if not tr then return nil end
   return rp().TrackFX_GetParamNormalized(tr, fx, e.p)
+end
+-- Texte « piste | effet : parametre » de la cible actuelle de mlfo / mside (affichee en permanence dans la barre d'etat du Launchpad)
+function M.target_label()
+  local ok, tr, fx, p = pcall(M.last_touched)
+  if not ok or not tr then return nil end
+  local r = rp()
+  local _, fname = r.TrackFX_GetFXName(tr, fx, "")
+  local _, pname = r.TrackFX_GetParamName(tr, fx, p, "")
+  fname = (fname or ""):gsub("^[%w]+i?: ", ""):gsub("%s*%b()%s*$", "")
+  local label = tn(tr) .. " | " .. fname:sub(1, 24) .. " : " .. (pname or ("param " .. p))
+  local L = M.load()
+  local id = id_for(r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx), p)
+  for _, e in ipairs(L) do if e.id == id and e.kind ~= "" then return label .. "  [" .. (e.kind == "side" and "SIDE" or "LFO") .. " actif]" end end
+  return label
 end
 function M.describe(e)
   if e.kind == "side" then return "SIDE " .. (e.srcname or "") end
