@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod9"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod10"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4762,6 +4762,7 @@ function VL.mod_tick(t)
         end end
       end
       local okm = tr and fx and pcall(M.note_moved, tr, fx, math.floor(id + 0.5))
+      log(okm and "info" or "warn", "modulation : reglage bouge L%d (id %d) -> %s", i, math.floor(id + 0.5), okm and "retenu comme cible de mlfo" or "PAS retenu (effet du looper introuvable ou reglage non gere)")
       local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
       if f then f:write(os.date("%H:%M:%S "), "reglage bouge looper ", i, " id=", tostring(id), okm and " -> retenu" or " -> PAS retenu (piste/effet introuvable ou id non gere)", "\n"); f:close() end
     end
