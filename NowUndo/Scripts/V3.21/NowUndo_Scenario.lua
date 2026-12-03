@@ -1214,6 +1214,11 @@ local HELP = {
   { "in1 mute", "sort l'entree 1 du parent (comme l'appui long en page 2 : plus d'ecoute directe, les loopers la recoivent toujours) ; in1 mute off = la remet" },
   { "l3 to g2", "met L3 dans le groupe 2 (il quitte son ancien groupe) ; to g0 = sans groupe. En toggle / gate : OFF = sort du groupe" },
   { "go lp 2  go 4c  go t3", "appelle la page 2 du Launchpad | la page de rushes c (page 4) | la page 3 du Twister" },
+  { "go tmod", "page Twister 10 « Modulation » (en toggle : 2e appui = retour a la page d'avant ; en gate : relachement = retour)" },
+  { "mlfo  mlfo 1/4 tri", "LFO REAPER sur le dernier parametre touche / bouge (vitesse : 2hz, 1/4, 1/8... ; forme : sine tri saw square random)" },
+  { "mlfo 1/4 sh", "SAMPLE & HOLD : valeur au hasard tenue jusqu'au pas suivant (sauts, pas de rampe) ; alias snh, hold" },
+  { "mside l3  mside in2", "side-chain : le parametre suit le niveau du looper 3 / de l'entree 2" },
+  { "moff  mclear", "moff = arrete la modulation du parametre vise ; l2/l3 mclear = arrete celles de ces loopers (tout sans cible)" },
   { "double-clic", "sur un pas de la liste : l'editer   (GO / Espace : l'executer)" },
   { "" },
   { "CIBLES" },
@@ -2300,7 +2305,7 @@ ED.VALS = {
   qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
   aux4 = { "1", "0.5", "-6db", "-12db", "off" }, from = { "aux1", "aux2", "aux3", "aux4" },
-  ["go"] = { "lp 1", "lp 2", "lp 3", "4a", "4b", "4c", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t7b", "t7c", "t7d", "t8", "t9" },
+  ["go"] = { "lp 1", "lp 2", "lp 3", "4a", "4b", "4c", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t7b", "t7c", "t7d", "t8", "t9", "tmod" },
   ["r(n)"] = { "1", "2", "3", "4", "5", "6", "7", "8" }, ["g(n)"] = { "1", "2", "3", "4", "5", "6", "7", "8" },
 }
 function ED.add(tok)                       -- ajoute une action (apres une virgule) a l'emplacement du curseur
