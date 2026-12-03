@@ -2353,7 +2353,7 @@ function ED.suggest()
     local p = pre:lower()
     for _, k in ipairs(ED.words()) do if k:sub(1, #p) == p and k ~= p then out[#out + 1] = k end end
   end
-  while #out > 8 do out[#out] = nil end
+  while #out > 12 do out[#out] = nil end            -- 12 : "go t" propose t1..t9 + tmod
   ED.sug, ED.pre = out, pre
   if ED.si > #out then ED.si = 1 end
 end
