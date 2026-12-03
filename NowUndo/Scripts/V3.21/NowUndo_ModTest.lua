@@ -53,26 +53,20 @@ if not m then say("\nRefus : " .. tostring(err)); return finish("refus") end
 say("\nLFO pose sur le pitch du looper " .. N .. " (1 Hz, profondeur 60 %).")
 say("Relu dans REAPER : " .. M.readback(m))
 -- sequence de mesures (1,2 s chacune) : valeur EFFECTIVE du parametre (normalisee 0..1) avec le LFO seul, puis base 1.0, base 0.0
-local _, pv, pmn, pmx = r.TrackFX_GetParamEx(tr, fx, PI)
-say(string.format("Course du parametre : %s a %s (valeur actuelle %s)", tostring(pmn), tostring(pmx), tostring(pv)))
+local pcur, pv, pmn = r.TrackFX_GetParamEx(tr, fx, PI)   -- valeur, min, max
+say(string.format("Course du parametre : %s a %s (valeur actuelle %s)", tostring(pv), tostring(pmn), tostring(pcur)))
 local v0 = m.base
 local function B(x) return function() M.set(m, "mod.baseline", x) end end
 local function S(x) return function() M.set(m, "lfo.strength", x) end end
-local steps = {
-  { "LFO 60 %, base d'avant " .. string.format("%.2f", v0 or -1), function() end },
-  { "LFO 0 %, base 0.00", function() S(0)(); B(0.0)() end },
-  { "LFO 0 %, base 0.25", B(0.25) },
-  { "LFO 0 %, base 0.50", B(0.5) },
-  { "LFO 0 %, base 0.75", B(0.75) },
-  { "LFO 0 %, base 1.00", B(1.0) },
-  { "LFO 40 %, base 0.50", function() S(0.4)(); B(0.5)() end },
-  { "LFO 40 %, base 1.00", B(1.0) },
-}
+local steps = { { "LFO 60 %, base d'avant " .. string.format("%.2f", v0 or -1), function() end },
+  { "LFO 0 %, base 0", function() S(0)(); B(0)() end } }
+for _, x in ipairs({ 0.5, 1, 2, 10, 50, 100 }) do steps[#steps + 1] = { "LFO 0 %, base " .. x, B(x) } end
 local si, t0, lo, hi = 0, 0, 9, -9
 local function nextstep()
   if si > 0 then
     local bl = M.get(m, "mod.baseline")
-    say(string.format("  %s -> min %.3f  max %.3f   (mod.baseline relu = %s)", steps[si][1], lo, hi, tostring(bl)))
+    local rw = (pmn - pv) * lo + pv
+    say(string.format("  %s -> normalise %.3f..%.3f  (= %.3f en unites du parametre)  relu=%s", steps[si][1], lo, hi, rw, tostring(bl)))
   end
   si = si + 1
   if si > #steps then
@@ -88,7 +82,7 @@ end
 local function loop()
   local v = r.TrackFX_GetParamNormalized(tr, fx, PI)
   lo, hi = math.min(lo, v), math.max(hi, v)
-  if r.time_precise() - t0 >= 1.2 then nextstep() end
+  if r.time_precise() - t0 >= 0.8 then nextstep() end
   if si <= #steps then r.defer(loop) end
 end
 nextstep(); r.defer(loop)
