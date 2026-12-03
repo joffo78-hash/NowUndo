@@ -114,7 +114,7 @@ CLOCK = 500; VL.mod_tick(CLOCK)                                                 
 TR[13].fx.v = 0.8
 CLOCK = 501; VL.mod_tick(CLOCK)
 ck(VL.MOD._user and VL.MOD._user.tg == "{T13}", "parametre qui BOUGE sur la interface ouverte -> cible (tg=" .. tostring(VL.MOD._user and VL.MOD._user.tg) .. ")")
-local okst, st = pcall(VL.status); ck(okst and st:find("CIBLE MODULATION", 1, true), "barre d'etat : cible de modulation visible (" .. tostring(st):sub(-80) .. ")")
+local okst, lbl, act, wi = pcall(VL.target_info); ck(okst and lbl and lbl:find("Filtre", 1, true) and wi:find("FX ouvert", 1, true), "bandeau : cible + surveillance (" .. tostring(lbl) .. " / " .. tostring(wi) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
 -- go tmod : la file contient twpage_10 -> page 10 du Twister + page d'avant retenue
 S.fighter_page = 7

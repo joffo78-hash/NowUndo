@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod14"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod15"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5887,6 +5887,19 @@ end
 --------------------------------------------------------------------------
 -- Debug : une ligne d'etat + fenetre de test (pads cliquables, sans hardware)
 --------------------------------------------------------------------------
+-- Cible de mlfo / mside (texte, actif?) pour le bandeau permanent ; rafraichie 3 fois par seconde
+function VL.target_info()
+  local M = VL.MOD
+  local t = now()
+  if not M then return nil, false, "" end
+  if t - (VL._tgt_t or -9) > 0.3 then
+    VL._tgt_t = t
+    VL._tgt = M.target_label and M.target_label() or nil
+    VL._tgt_w = M.watch_info and M.watch_info() or ""
+  end
+  local lbl = VL._tgt
+  return lbl, lbl ~= nil and lbl:find("actif]", 1, true) ~= nil, VL._tgt_w or ""
+end
 function VL.status()
   local arm = {}
   for _, a in ipairs(S.armed) do arm[#arm + 1] = a.key end
@@ -5894,13 +5907,6 @@ function VL.status()
   return string.format("[" .. VL.BUILD .. "] page %d | looper %d | group %d | launch %s | armed [%s] | fighter p%d%s",
     S.page, S.sel_looper, S.sel_group, S.launch and "ON" or "off", table.concat(arm, " ; "), S.fighter_page,
     hg and (" | EDIT GROUP " .. hg) or "") .. (S.page == 4 and (" | layer " .. cur_layer().name) or "")
-    .. (function()                                                    -- cible de mlfo / mside, toujours visible (rafraichie 3 fois par seconde)
-      if not VL.MOD then return "" end
-      local t = now()
-      if t - (VL._tgt_t or -9) > 0.35 then VL._tgt_t = t; VL._tgt = VL.MOD.target_label and VL.MOD.target_label() end
-      return (VL._tgt and (" | CIBLE MODULATION : " .. VL._tgt) or " | CIBLE MODULATION : aucune (bouge un reglage)")
-        .. (VL.MOD.watch_info and (" | SURVEILLANCE : " .. VL.MOD.watch_info()) or "")
-    end)()
     .. ((VL.DROP.run and " | DROP en cours...") or ((VL.DROP.msg and now() - VL.DROP.msg_t < 8) and (" | DROP : " .. VL.DROP.msg)) or "")
 end
 
@@ -6218,7 +6224,7 @@ function VL.run_gfx_test()
   -- Taille de référence (design)
   local REF_CELL = 56
   local REF_OX   = 12
-  local REF_OY   = 36
+  local REF_OY   = 76                    -- 3 dec. : +40 pour le bandeau CIBLE DE MODULATION (sous la barre du haut)
   local REF_W    = REF_OX * 2 + REF_CELL * 9
   local REF_H    = REF_OY + REF_CELL * 9 + 48
 
@@ -6290,7 +6296,7 @@ function VL.run_gfx_test()
 
     local CELL = REF_CELL * s
     local OX   = (w - CELL * 9) * 0.5    -- centré horizontalement
-    local OY   = 32 * s
+    local OY   = 72 * s
 
 local HOLD = {
       x = OX + CELL * 9 - 110 * s,
@@ -6588,6 +6594,27 @@ local HOLD = {
           end
         end
       end
+    end
+
+    -- BANDEAU PERMANENT : parametre vise par mlfo / mside (3 dec.)
+    do
+      local lbl, active, winfo = VL.target_info()
+      local bx, by, bw, bh = OX, 31 * s, CELL * 9, 38 * s
+      if not lbl then gfx.set(0.30, 0.14, 0.14, 1) elseif active then gfx.set(0.10, 0.36, 0.22, 1) else gfx.set(0.10, 0.22, 0.40, 1) end
+      gfx.rect(bx, by, bw, bh, 1)
+      gfx.set(0.55, 0.58, 0.64, 1); gfx.rect(bx, by, bw, bh, 0)
+      gfx.set(1, 1, 1, 1)
+      gfx.setfont(1, "Arial", math.max(10, math.floor(15 * s)), 98)
+      local txt = lbl and ("CIBLE MODULATION  >  " .. lbl) or "CIBLE MODULATION  :  aucune  (bouge un reglage, ou ouvre un effet et bouge un parametre)"
+      while #txt > 8 and gfx.measurestr(txt) > bw - 12 * s do txt = txt:sub(1, -3) end
+      gfx.x, gfx.y = bx + 6 * s, by + 3 * s
+      gfx.drawstr(txt)
+      gfx.setfont(1, "Arial", math.max(8, math.floor(10 * s)))
+      gfx.set(0.75, 0.80, 0.88, 1)
+      local wt = "surveillance : " .. winfo
+      while #wt > 8 and gfx.measurestr(wt) > bw - 12 * s do wt = wt:sub(1, -3) end
+      gfx.x, gfx.y = bx + 6 * s, by + 22 * s
+      gfx.drawstr(wt)
     end
 
     -- Statut + selection des ports MIDI
