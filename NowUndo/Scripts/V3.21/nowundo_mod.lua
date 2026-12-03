@@ -1,0 +1,317 @@
+-- Dripsody : MODULATION de parametres (LFO / side-chain) posee par Dripsody sur la modulation NATIVE de REAPER.
+-- 3 dec. 2026. Module charge par dofile (Launchpad = moteur, Twister = reglages) : il n'ouvre aucune fenetre, ne boucle pas.
+--
+-- * REAPER fait le calcul (fenetre « Parameter modulation ») : aucun cout CPU de plus. Ici on pose / regle / retire.
+-- * Registre = ExtState de PROJET  Dripsody_Mod / list  (une ligne par modulation posee par Dripsody). Seules ces modulations
+--   sont retirees par un Clear : une modulation faite a la main par l'utilisateur n'est JAMAIS touchee (il est toujours prioritaire).
+-- * Proprietaire : "L3" (looper 3), "IN2" (entree 2), "" (autre piste). Le Clear d'un looper arrete celles de ce looper.
+-- * Cles REAPER utilisees (TrackFX_Get/SetNamedConfigParm) : param.N.lfo.{active,shape,speed,strength,dir,phase,temposync,free},
+--   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
+--   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
+local M = {}
+M.SEC = "Dripsody_Mod"
+M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
+M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
+M.DEF = { depth = 0.3, hz = 0.5, shape = 0, atk = 10, rel = 150, lo = -40, hi = -6, sidestrength = 0.5 }
+M.SIDE_CHAN = 2                                                       -- voies 3/4 de la piste modulee (index 0 = voies 1/2)
+
+local function rp() return rawget(_G, "reaper") end
+local function num(x, d) x = tonumber(x); if x == nil then return d end return x end
+
+-- ---------------------------------------------------------------- registre
+local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base" }
+function M.load()
+  local L = {}
+  local _, v = rp().GetProjExtState(0, M.SEC, "list")
+  for line in (v or ""):gmatch("[^\n]+") do
+    local f, e = {}, {}
+    for x in (line .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = x end
+    for i, k in ipairs(FIELDS) do e[k] = f[i] end
+    e.addr, e.p, e.base = tonumber(e.addr), tonumber(e.p), tonumber(e.base)
+    e.send = tonumber(e.send) or 0
+    if e.id and e.id ~= "" and e.p then L[#L + 1] = e end
+  end
+  return L
+end
+function M.save(L)
+  local o = {}
+  for _, e in ipairs(L) do
+    local f = {}
+    for i, k in ipairs(FIELDS) do f[i] = tostring(e[k] == nil and "" or e[k]):gsub("[\t\n]", " ") end
+    o[#o + 1] = table.concat(f, "\t")
+  end
+  rp().SetProjExtState(0, M.SEC, "list", table.concat(o, "\n"))
+end
+function M.get_entry(id) for _, e in ipairs(M.load()) do if e.id == id then return e end end end
+
+-- ---------------------------------------------------------------- retrouver piste / effet
+local function track_by_guid(g)
+  local r = rp()
+  for i = 0, r.CountTracks(0) - 1 do
+    local tr = r.GetTrack(0, i)
+    if r.GetTrackGUID(tr) == g then return tr end
+  end
+end
+local function scan_guid(tr, guid, fx, depth)
+  local r = rp()
+  local ok, cnt = r.TrackFX_GetNamedConfigParm(tr, fx, "container_count")
+  if ok and cnt ~= nil and cnt ~= "" and depth < 3 then
+    for n = 0, (tonumber(cnt) or 0) - 1 do
+      local _, a = r.TrackFX_GetNamedConfigParm(tr, fx, "container_item." .. n)
+      a = tonumber(a)
+      if a then
+        if r.TrackFX_GetFXGUID(tr, a) == guid then return a end
+        local f = scan_guid(tr, guid, a, depth + 1)
+        if f then return f end
+      end
+    end
+  end
+end
+function M.find_fx(tr, guid, addr)
+  local r = rp()
+  if addr and r.TrackFX_GetFXGUID(tr, addr) == guid then return addr end
+  for fx = 0, r.TrackFX_GetCount(tr) - 1 do
+    if r.TrackFX_GetFXGUID(tr, fx) == guid then return fx end
+    local f = scan_guid(tr, guid, fx, 0)
+    if f then return f end
+  end
+end
+-- renvoie piste, effet (nil si l'effet / la piste n'existe plus)
+function M.resolve(e)
+  local tr = track_by_guid(e.tg)
+  if not tr then return nil end
+  local fx = M.find_fx(tr, e.fg, e.addr)
+  if not fx then return nil end
+  e.addr = fx
+  return tr, fx
+end
+
+local function key(e, k) return string.format("param.%d.%s", e.p, k) end
+function M.get(e, k)
+  local tr, fx = M.resolve(e)
+  if not tr then return nil end
+  local ok, v = rp().TrackFX_GetNamedConfigParm(tr, fx, key(e, k))
+  if ok then return v end
+end
+function M.set(e, k, v)
+  local tr, fx = M.resolve(e)
+  if not tr then return false end
+  return rp().TrackFX_SetNamedConfigParm(tr, fx, key(e, k), tostring(v))
+end
+
+-- ---------------------------------------------------------------- vitesse du LFO
+-- Tempo sync : "1/4" = 1 cycle par temps (noire), "1/8" = 2 cycles par temps, "1/2" = 1 cycle pour 2 temps...  Si REAPER attend une
+-- autre echelle, c'est LA qu'on corrige (une seule fonction).
+function M.beat_speed(div)
+  local a, b = tostring(div):match("^(%d+)/(%d+)$")
+  a, b = tonumber(a), tonumber(b)
+  if not a or not b or a == 0 or b == 0 then return nil end
+  return 4 / b / a
+end
+function M.parse_speed(s)                                            -- "0.5", "2hz", "1/4"  ->  { sync = bool, v = nombre, label }
+  s = tostring(s or ""):lower()
+  local d = M.beat_speed(s)
+  if d then return { sync = true, v = d, label = s } end
+  local n = tonumber(s:match("^([%d%.]+)h?z?$"))
+  if n and n > 0 then return { sync = false, v = math.min(n, 8), label = string.format("%.2g Hz", math.min(n, 8)) } end
+end
+function M.apply_speed(e, sp)
+  M.set(e, "lfo.temposync", sp.sync and 1 or 0)
+  M.set(e, "lfo.speed", sp.v)
+end
+
+-- ---------------------------------------------------------------- poser / arreter
+local function id_for(tg, fg, p) return (tg .. fg):gsub("[^%w]", ""):sub(-12) .. "_" .. p end
+local function tn(tr) local _, n = rp().GetTrackName(tr); return n end
+
+-- Dernier parametre touche -> piste, effet, parametre (ou nil + message)
+function M.last_touched()
+  local r = rp()
+  if not r.GetLastTouchedFX then return nil, "REAPER trop ancien (GetLastTouchedFX)" end
+  local ok, t, fxn, pn = r.GetLastTouchedFX()
+  if not ok then return nil, "aucun parametre touche" end
+  if (t >> 16) ~= 0 then return nil, "effet d'item non gere" end
+  local tr = (t & 0xFFFF) == 0 and r.GetMasterTrack(0) or r.GetTrack(0, (t & 0xFFFF) - 1)
+  if not tr then return nil, "piste introuvable" end
+  return tr, fxn, pn
+end
+
+-- owner_of(tr) -> "L3" / "IN2" / "" (fourni par le Launchpad, qui connait les pistes)
+function M.entry_for(tr, fx, p, owner_of)
+  local r = rp()
+  local tg, fg = r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx)
+  local id = id_for(tg, fg, p)
+  local L = M.load()
+  for _, e in ipairs(L) do if e.id == id then return e, L end end
+  local _, fname = r.TrackFX_GetFXName(tr, fx, "")
+  local _, pname = r.TrackFX_GetParamName(tr, fx, p, "")
+  fname = (fname or ""):gsub("^[%w]+i?: ", ""):gsub("%s*%b()%s*$", "")
+  local e = { id = id, tg = tg, fg = fg, addr = fx, p = p, kind = "", owner = owner_of and owner_of(tr) or "",
+              name = fname .. " : " .. (pname or ("param " .. p)), src = "", send = 0 }
+  return e, L, true
+end
+local function put(L, e)
+  for i, x in ipairs(L) do if x.id == e.id then L[i] = e; return end end
+  L[#L + 1] = e
+end
+
+-- ce parametre a-t-il deja une modulation qui n'est pas la notre ? (faite a la main : on n'y touche pas)
+local function foreign(tr, fx, p)
+  local r = rp()
+  for _, k in ipairs({ "lfo.active", "acs.active" }) do
+    local ok, v = r.TrackFX_GetNamedConfigParm(tr, fx, string.format("param.%d.%s", p, k))
+    if ok and v == "1" then return true end
+  end
+  return false
+end
+
+-- LFO sur le dernier parametre touche. opts : { speed = "1/4"|"0.5"|nil, shape = "tri"|nil, depth = 0..1|nil, toggle = bool }
+function M.lfo_last(opts, owner_of)
+  opts = opts or {}
+  local tr, fx, p = M.last_touched()
+  if not tr then return nil, fx end
+  local e, L, new = M.entry_for(tr, fx, p, owner_of)
+  local r = rp()
+  if not new and e.kind ~= "" then
+    if opts.toggle and e.kind == "lfo" then return M.stop(e.id) end
+  elseif foreign(tr, fx, p) then return nil, "deja module a la main (je n'y touche pas)" end
+  local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))
+  e.base = (new and tonumber(b)) or e.base or r.TrackFX_GetParamNormalized(tr, fx, p)
+  if e.kind == "side" then M.set(e, "acs.active", 0); drop_send(e, tr) end
+  e.kind = "lfo"
+  put(L, e); M.save(L)
+  M.set(e, "lfo.active", 1)
+  M.set(e, "lfo.dir", 0)
+  M.set(e, "lfo.phase", 0)
+  M.set(e, "lfo.shape", M.SHAPE_IDX[opts.shape or ""] or num(M.get(e, "lfo.shape"), M.DEF.shape))
+  M.set(e, "lfo.strength", opts.depth or (new and M.DEF.depth) or num(M.get(e, "lfo.strength"), M.DEF.depth))
+  local sp = opts.speed and M.parse_speed(opts.speed) or (new and { sync = false, v = M.DEF.hz })
+  if sp then M.apply_speed(e, sp) end
+  return e
+end
+
+-- piste source d'un side-chain : "l3" / "in2" (tracks : table du Launchpad { loopers = {}, inputs = {} })
+function M.source_track(src, tracks)
+  local a, n = tostring(src or ""):lower():match("^(%a+)(%d+)$")
+  n = tonumber(n)
+  if a == "l" and n and tracks.loopers then return tracks.loopers[n] end
+  if a == "in" and n and tracks.inputs then return tracks.inputs[n] end
+end
+-- supprime l'envoi side-chain cree par nous (jamais un envoi qui existait deja)
+local function drop_send(e, tr)
+  local r = rp()
+  if e.kind ~= "side" or e.send ~= 1 then return end
+  local st = track_by_guid(e.src or "")
+  if st and tr then
+    for s = r.GetTrackNumSends(st, 0) - 1, 0, -1 do
+      if r.GetTrackSendInfo_Value(st, 0, s, "P_DESTTRACK") == tr and
+         math.floor(r.GetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN") or 0) == M.SIDE_CHAN then r.RemoveTrackSend(st, 0, s) end
+    end
+  end
+  e.send = 0
+end
+
+-- side-chain : l'audio de la piste src (looper / entree) module le dernier parametre touche
+function M.side_last(src, tracks, owner_of)
+  local tr, fx, p = M.last_touched()
+  if not tr then return nil, fx end
+  local st = M.source_track(src, tracks)
+  if not st then return nil, "source inconnue : " .. tostring(src) .. " (l1..l8 / in1..in8)" end
+  if st == tr then return nil, "la source ne peut pas etre la piste du parametre" end
+  local e, L, new = M.entry_for(tr, fx, p, owner_of)
+  local r = rp()
+  if new and foreign(tr, fx, p) then return nil, "deja module a la main (je n'y touche pas)" end
+  local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))
+  e.base = (new and tonumber(b)) or e.base or r.TrackFX_GetParamNormalized(tr, fx, p)
+  -- la piste modulee doit avoir 4 voies ; envoi source -> voies 3/4 (cree ici seulement s'il n'existe pas deja)
+  if r.GetMediaTrackInfo_Value(tr, "I_NCHAN") < 4 then r.SetMediaTrackInfo_Value(tr, "I_NCHAN", 4) end
+  local have = false
+  for s = 0, r.GetTrackNumSends(st, 0) - 1 do
+    if r.GetTrackSendInfo_Value(st, 0, s, "P_DESTTRACK") == tr and
+       math.floor(r.GetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN") or 0) == M.SIDE_CHAN then have = true end
+  end
+  if not have then
+    local s = r.CreateTrackSend(st, tr)
+    if s and s >= 0 then
+      r.SetTrackSendInfo_Value(st, 0, s, "I_SRCCHAN", 0)
+      r.SetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN", M.SIDE_CHAN)
+      r.SetTrackSendInfo_Value(st, 0, s, "I_SENDMODE", 3)
+      e.send = 1
+    end
+  end
+  e.src = r.GetTrackGUID(st)
+  e.kind = "side"
+  e.srcname = M.src_label(src)
+  put(L, e); M.save(L)
+  M.set(e, "lfo.active", 0)
+  M.set(e, "acs.active", 1)
+  M.set(e, "acs.chan", M.SIDE_CHAN)
+  M.set(e, "acs.stereo", 1)
+  M.set(e, "acs.dir", 1)
+  if new then
+    M.set(e, "acs.attack", M.DEF.atk); M.set(e, "acs.release", M.DEF.rel)
+    M.set(e, "acs.dblo", M.DEF.lo); M.set(e, "acs.dbhi", M.DEF.hi); M.set(e, "acs.strength", M.DEF.sidestrength)
+  end
+  return e
+end
+function M.src_label(src) local a, n = tostring(src):lower():match("^(%a+)(%d+)$"); return a == "in" and ("IN" .. n) or ("L" .. (n or "?")) end
+
+-- arrete UNE modulation : l'effet est retire, le parametre revient a sa base, l'envoi side-chain cree par nous est supprime
+function M.stop(id)
+  local r = rp()
+  local L = M.load()
+  for i, e in ipairs(L) do
+    if e.id == id then
+      local tr, fx = M.resolve(e)
+      if tr then
+        local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))   -- base actuelle (suit les reglages a la main)
+        local base = (ok and tonumber(b)) or e.base
+        M.set(e, "lfo.active", 0); M.set(e, "acs.active", 0)
+        if base then r.TrackFX_SetParamNormalized(tr, fx, e.p, base) end
+        drop_send(e, tr)
+      end
+      table.remove(L, i); M.save(L)
+      return nil, "stop"
+    end
+  end
+end
+function M.stop_last()
+  local tr, fx, p = M.last_touched()
+  if not tr then return nil, fx end
+  local id = id_for(rp().GetTrackGUID(tr), rp().TrackFX_GetFXGUID(tr, fx), p)
+  if M.get_entry(id) then M.stop(id); return true end
+  return nil, "pas de modulation Dripsody sur ce parametre"
+end
+-- Clear d'un looper : owner = "L3". Sans argument = tout ce que Dripsody a pose.
+function M.clear(owner)
+  local n = 0
+  for _, e in ipairs(M.load()) do
+    if owner == nil or e.owner == owner then M.stop(e.id); n = n + 1 end
+  end
+  return n
+end
+-- nettoyage : modulations dont l'effet / la piste a disparu (le projet a change)
+function M.prune()
+  for _, e in ipairs(M.load()) do if not M.resolve(e) then
+    local L = M.load()
+    for i, x in ipairs(L) do if x.id == e.id then table.remove(L, i) end end
+    M.save(L)
+  end end
+end
+
+-- ---------------------------------------------------------------- lecture pour l'affichage (Twister, web)
+-- valeur courante du parametre module (0..1), pour l'anneau / la courbe animee
+function M.value(e)
+  local tr, fx = M.resolve(e)
+  if not tr then return nil end
+  return rp().TrackFX_GetParamNormalized(tr, fx, e.p)
+end
+function M.describe(e)
+  if e.kind == "side" then return "SIDE " .. (e.srcname or "") end
+  local sp = M.get(e, "lfo.temposync") == "1"
+  local v = tonumber(M.get(e, "lfo.speed"))
+  local shape = M.SHAPES[(tonumber(M.get(e, "lfo.shape")) or 0) + 1] or "?"
+  return "LFO " .. shape .. " " .. (v and (sp and ("sync x" .. string.format("%.3g", v)) or string.format("%.3g Hz", v)) or "")
+end
+
+return M

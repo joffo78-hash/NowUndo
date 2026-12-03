@@ -253,6 +253,53 @@ for a = 1, 8 do
   end
 end
 
+-- 3 dec. : MODULATION native de REAPER sur le DERNIER PARAMETRE TOUCHE (module nowundo_mod.lua, execute par le Launchpad).
+--   mlfo [vitesse] [forme]  : LFO (vitesse : 0.5 / 2hz / 1/4 = division du tempo ; forme : sine square saw ramp tri random)
+--   mside l3 | in2          : la piste (looper / entree) module le parametre par son AUDIO (side-chain, voies 3/4 de la piste du parametre)
+--   moff                    : arrete la modulation du dernier parametre touche | mclear : arrete celles du / des loopers cibles
+-- Un Clear de looper arrete ses modulations (le JSFX compte ses clear). TOGGLE : mlfo bascule ; GATE (relachement) : arret.
+H._modenc = function(v)                                  -- vitesse -> morceau de nom de commande (les noms n'ont que lettres, chiffres, _)
+  local d = tostring(v):match("^(%d+/%d+)$")
+  if d then return "beat_" .. d:gsub("/", "x") end
+  local n = tostring(v):lower():match("^([%d%.]+)h?z?$")
+  if n and tonumber(n) and tonumber(n) > 0 then return "hz_" .. n:gsub("%.", "p") end
+end
+H._modshape = { sine = 1, sin = 1, square = 1, sq = 1, saw = 1, ramp = 1, tri = 1, triangle = 1, random = 1, rnd = 1 }
+H._modval = function(k, tn)                              -- le mot suivant est-il la valeur de mlfo / mside ?
+  tn = tostring(tn):lower()
+  if k == "mlfo" then return H._modenc(tn) ~= nil or H._modshape[tn] ~= nil or tn == "off" end
+  if k == "mside" then return tn:match("^l%d$") ~= nil or tn:match("^in%d$") ~= nil end
+  return false
+end
+H.mlfo = function(v)
+  local q = "mod_lfo"
+  if v ~= nil then
+    local sp, sh
+    for w in tostring(v):lower():gmatch("%S+") do
+      if w == "off" then sp, sh = nil, nil; q = "mod_off"; break end
+      if H._modshape[w] then sh = (w == "sin" and "sine" or w == "sq" and "square" or w == "triangle" and "tri" or w == "rnd" and "random" or w)
+      elseif H._modenc(w) then sp = H._modenc(w)
+      else return nil, "vitesse (0.5, 2hz, 1/4) ou forme (sine square saw ramp tri random) attendue" end
+    end
+    if q ~= "mod_off" then q = "mod_lfo" .. (sp and ("_" .. sp) or "") .. (sh and ("_shape_" .. sh) or "") end
+  end
+  if H._omode then q = "mod_off" elseif tmode then q = "mod_lfo_tog" end
+  return { { glob = "mod", qname = q } }
+end
+H.mside = function(v)
+  v = v and tostring(v):lower()
+  if not v or not (v:match("^l[1-8]$") or v:match("^in[1-8]$")) then return nil, "source attendue : l1..l8 ou in1..in8 (ex. mside l3)" end
+  return { { glob = "mod", qname = H._omode and "mod_off" or ("mod_side_" .. v) } }
+end
+H.moff = function(v)
+  if v then return nil, "pas de valeur attendue" end
+  return { { glob = "mod", qname = "mod_off" } }
+end
+H.mclear = function(v)
+  if v then return nil, "pas de valeur attendue" end
+  return { { glob = "mod", clr = true } }
+end
+
 H.clear     = cmdonly(2)
 H.clearfull = cmdonly(11)
 local function cmdall(cmd)                          -- CLEAR ALL : ignore la cible (et la selection d'une macro), vise les 8 loopers
@@ -669,7 +716,11 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
-               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") then val = tn; idx = idx + 1 end
+               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto")
+               or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
+            if keys[1] == "mlfo" and val then            -- 3 dec. : vitesse ET forme (mlfo 2hz tri)
+              while t[idx] and H._modval("mlfo", t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
+            end
             if keys[1] == "qnotes" and val then          -- 1er dec. : plusieurs valeurs (grille, force, fins)
               while t[idx] and H._qnv(t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
             end
@@ -686,6 +737,13 @@ local function compile(text, forced, toggle, gate_off)
                   if H._omode then w = not w end
                   local md = tmode and "tog" or (w and "on" or "off")
                   items[#items + 1] = { i = i, glob = "inmute", qname = string.format("inmute_%d_%s", i - 100, md), key = "mute" }
+                  break
+                end
+                if op.glob == "mod" then                      -- 3 dec. : modulation du dernier parametre touche, par le Launchpad
+                  local qn = op.qname or (i < 100 and ("mod_clr_l" .. i))
+                  local dup = false
+                  for _, x in ipairs(items) do if x.glob == "mod" and x.qname == qn and x.act == act then dup = true end end
+                  if qn and not dup then items[#items + 1] = { i = i, glob = "mod", qname = qn, act = act, key = k } end
                   break
                 end
                 if op.glob == "aux" then                      -- 26 nov. : send vers une piste aux (looper ou entree), par le Launchpad
@@ -2216,7 +2274,8 @@ ED.CATS = {
   { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
-  { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
+  { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
+  { "Modulation",     { "mlfo...", "mside...", "moff", "mclear" } },   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },
@@ -2232,6 +2291,7 @@ ED.VALS = {
   scale = { "free", "demi", "ton", "penta", "maj", "mharm", "mmel", "dim", "aug", "oct" },
   sattack = { "0", "10", "50", "100", "reset" }, spitch = { "0", "25", "50", "100", "reset" }, smax = { "4", "8", "16", "32", "reset" }, spreset = { "1", "2", "3", "4" },
   ["to"] = { "g1", "g2", "g3", "g4", "g0" },
+  mlfo = { "0.25", "0.5", "1", "2", "1/4", "1/8", "1/16", "sine", "tri", "saw", "square", "random", "off" }, mside = { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "in1", "in2", "in3", "in4" },
   beats = { "auto", "4", "8", "12", "16", "24", "32", "48", "64" },
   qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },

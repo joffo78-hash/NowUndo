@@ -1,0 +1,76 @@
+-- Modulation (3 dec.) cote Launchpad : commandes mod_* de la file, clear d'un looper / clear all.
+-- Usage : cd NowUndo/Scripts/V3.21 && python3 -c "import lupa.lua54 as L; l=L.LuaRuntime(); l.globals().arg_path='virtuallaunchpad_main.lua'; l.execute(open('../../../tools/tmod_vl.lua').read())"
+VL_TEST = true
+EXT = {}; GM = {}; CLOCK = 100
+local TR = {}
+for n = 1, 25 do TR[n] = { n = n, sends = {}, info = { B_MAINSEND = 1, B_MUTE = 0 }, str = {} } end
+local SKEYS = { B_MUTE = 0, D_VOL = 1, D_PAN = 0, I_SENDMODE = 0, I_SRCCHAN = 0, I_DSTCHAN = 0, I_MIDIFLAGS = 0 }
+reaper = setmetatable({
+  time_precise = function() return CLOCK end,
+  GetExtState = function(a, k) return EXT[a .. "/" .. k] or "" end, SetExtState = function(a, k, v) EXT[a .. "/" .. k] = v end,
+  HasExtState = function(a, k) return EXT[a .. "/" .. k] ~= nil end, DeleteExtState = function(a, k) EXT[a .. "/" .. k] = nil end,
+  gmem_read = function(a) return GM[a] or 0 end, gmem_write = function(a, v) GM[a] = v end, gmem_attach = function() end,
+  GetResourcePath = function() return "/nonexistent" end, GetOS = function() return "Win64" end,
+  get_action_context = function() return false, "/nonexistent/x.lua" end,
+  CountTracks = function() return 25 end, GetTrack = function(_, i) return TR[i + 1] end,
+  GetTrackName = function(tr) return true, "T" .. tr.n end,
+  GetTrackNumSends = function(tr, cat) return #tr.sends end,
+  GetTrackSendInfo_Value = function(tr, cat, i, k)
+    local s = tr.sends[i + 1]; if not s then return 0 end
+    if k == "P_DESTTRACK" then return s.dst end
+    return s[k] or 0
+  end,
+  SetTrackSendInfo_Value = function(tr, cat, i, k, v) local s = tr.sends[i + 1]; if s then s[k] = v end return true end,
+  CreateTrackSend = function(src, dst)
+    local s = { dst = dst }; for k, v in pairs(SKEYS) do s[k] = v end
+    src.sends[#src.sends + 1] = s; return #src.sends - 1
+  end,
+  GetMediaTrackInfo_Value = function(tr, k) return tr.info[k] or 0 end,
+  SetMediaTrackInfo_Value = function(tr, k, v) tr.info[k] = v return true end,
+  GetSetMediaTrackInfo_String = function(tr, k, v, set) if set then tr.str[k] = v return true, v end return true, tr.str[k] or "" end,
+  RemoveTrackSend = function(tr, cat, i) table.remove(tr.sends, i + 1) end,
+  GetTrackGUID = function(tr) return "{T" .. tr.n .. "}" end,
+  GetProjExtState = function(_, s, k) return 1, EXT["P" .. s .. k] or "" end, SetProjExtState = function(_, s, k, v) EXT["P" .. s .. k] = v; return 1 end,
+  TrackFX_GetCount = function(tr) return tr.fx and 1 or 0 end,
+  TrackFX_GetFXGUID = function(tr, f) return tr.fx and ("{FX" .. tr.n .. "}") or nil end,
+  TrackFX_GetFXName = function(tr, f) return 1, "JS: Filtre" end, TrackFX_GetParamName = function() return 1, "Cutoff" end,
+  TrackFX_GetParamNormalized = function(tr, f, p) return tr.fx.v end, TrackFX_SetParamNormalized = function(tr, f, p, v) tr.fx.v = v end,
+  TrackFX_GetNamedConfigParm = function(tr, f, k) local c = tr.fx and tr.fx.cfg; if not c then return false, "" end
+    local kk = k:gsub("^param%.%d+%.", ""); if kk ~= k then return true, c[kk] or "0" end return false, "" end,
+  TrackFX_SetNamedConfigParm = function(tr, f, k, v) tr.fx.cfg[(k:gsub("^param%.%d+%.", ""))] = v; return true end,
+  GetLastTouchedFX = function() return true, LAST, 0, 0 end,
+  defer = function() end, atexit = function() end, UpdateArrange = function() end,
+  ShowConsoleMsg = function() end, file_exists = function() return false end, EnumerateFiles = function() return nil end,
+}, { __index = function() return function() return 0 end end })
+gfx = setmetatable({ w = 800, h = 600 }, { __index = function() return function() return 0 end end })
+for i = 0, 7 do local b = 1000 + i * 600; GM[100 + i] = 1; GM[130 + i] = 99; GM[b + 42] = 1; GM[b + 2] = 0; GM[b + 46] = 0 end
+
+local VL = dofile(arg_path)
+local S = VL.S
+local fails = 0
+local function ck(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c then fails = fails + 1 end end
+ck(VL.MOD ~= nil, "module nowundo_mod.lua charge par le Launchpad")
+local function LP(i) return TR[10 + i] end
+local function IN(k) return TR[1 + k] end
+LP(1).fx = { v = 0.4, cfg = {} }; LP(2).fx = { v = 0.5, cfg = {} }; IN(2).fx = { v = 0.6, cfg = {} }
+LAST = 11                                                       -- piste 11 = looper 1 (index 1-based)
+VL.mod_cmd("mod_lfo_beat_1x4_shape_tri")
+local L = VL.MOD.load()
+ck(#L == 1 and L[1].owner == "L1" and LP(1).fx.cfg["lfo.shape"] == "4" and LP(1).fx.cfg["lfo.active"] == "1", "LFO pose sur le looper 1, proprietaire L1")
+ck(EXT["nowundo_vl/mod_sel"] == L[1].id, "modulation selectionnee pour le Twister")
+LAST = 12; VL.mod_cmd("mod_lfo_hz_2")
+LAST = 3; VL.mod_cmd("mod_side_l1")                             -- piste 3 = entree 2 module par le looper 1
+ck(#VL.MOD.load() == 3 and IN(2).fx.cfg["acs.active"] == "1" and #LP(1).sends == 1, "3 modulations, side-chain l1 -> IN2 (envoi cree)")
+-- tick : 1er passage = lecture seule (rien ne s'arrete), puis clear du looper 1
+CLOCK = 200; VL.mod_tick(CLOCK)
+ck(#VL.MOD.load() == 3, "1re lecture : rien n'est arrete")
+CLOCK = 201; GM[112000 + 12] = 1; VL.mod_tick(CLOCK)
+local left = VL.MOD.load()
+ck(#left == 2 and LP(1).fx.cfg["lfo.active"] == "0", "clear du looper 1 : sa modulation s'arrete")
+ck(IN(2).fx.cfg["acs.active"] == "1", "...mais pas celle de l'entree 2 ni du looper 2 (side-chain l1 reste actif : looper 1 n'est que la SOURCE)")
+-- clear all : tous les loopers changent d'un coup
+CLOCK = 202; for i = 0, 7 do GM[112000 + i * 60 + 12] = (GM[112000 + i * 60 + 12] or 0) + 1 end; VL.mod_tick(CLOCK)
+ck(#VL.MOD.load() == 0 and IN(2).fx.cfg["acs.active"] == "0" and #LP(1).sends == 0, "clear all : tout s'arrete, envoi side-chain retire")
+-- parametre module a la main : refuse
+LP(2).fx.cfg["lfo.active"] = "1"; LAST = 12; VL.mod_cmd("mod_lfo"); ck(#VL.MOD.load() == 0, "modulation manuelle respectee")
+print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

@@ -26,6 +26,7 @@
 --   [main] NowUndo_VirtualPedalBoard.lua
 --   [main] FX_Router_v2.lua
 --   [main] NowUndo_Performance.lua
+--   [nomain] nowundo_mod.lua
 --   [webinterface] NowUndo.html
 --   [effect] ../../NowUndo_V3.27.jsfx
 --   [effect] ../../NU_DropCapture.jsfx

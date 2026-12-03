@@ -3787,7 +3787,8 @@ function VL.ext_cmd_poll()
       local mk, mm = name:match("^inmute_(%d+)_(%a+)$")                    -- V3.27 : rush "in1 mute" / "in1 mute off"
       mk = tonumber(mk); if mk == 0 then mk = VL.sel_in() end
       if mk and mk >= 1 and mk <= NIN then VL.set_input_mute(mk, mm) end
-      local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
+      if name and name:match("^mod_") and ts and t - tonumber(ts) < 2 then VL.mod_cmd(name) end
+    local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
       if tw and tw >= 1 and tw <= 9 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
       -- V3.27 (8 Waves interactif) : sel_<i> = selectionne L i ; stap_<i> = tap du pad de la 2e rangee (statut) de L i ;
@@ -4672,6 +4673,69 @@ function VL.on_pad_released(row, col, t)
   VL.sync_out()
 end
 
+-- 3 dec. : MODULATION (LFO / side-chain) posee sur la modulation native de REAPER, module nowundo_mod.lua.
+-- Rushes (Scenario) -> lignes de la file VLcmd : mod_lfo[_hz_0p5|_beat_1x4|_shape_tri|_tog] | mod_side_l3 | mod_off | mod_clr[_l3].
+-- CLEAR : le JSFX compte ses clear (gmem 112000 + (looper-1)*60 + 12) : le clear d'un looper arrete SES modulations, d'ou qu'il vienne
+-- (pad, Twister, MIDI Learn, web, rush) ; tous les loopers d'un coup (clear all) = tout ce que Dripsody a modulé s'arrete.
+VL.MOD = nil
+do
+  local src = tostring(VL.LOADED_FROM or ""):gsub("^@", "")
+  local ok, m = pcall(dofile, (src:match("^(.*[\\/])") or "") .. "nowundo_mod.lua")
+  if ok and type(m) == "table" then VL.MOD = m end
+end
+function VL.mod_owner(tr)
+  local tk = VL.resolve_tracks(false)
+  for i = 1, NLOOP do if tk.loopers[i] == tr then return "L" .. i end end
+  for k = 1, NIN do if tk.inputs[k] == tr then return "IN" .. k end end
+  return ""
+end
+function VL.mod_cmd(name)
+  local M = VL.MOD
+  if not M then return end
+  local e, err
+  if name:match("^mod_lfo") then
+    local o = { }
+    local hz = name:match("^mod_lfo_hz_(%d+p?%d*)")
+    local bt = name:match("^mod_lfo_beat_(%d+x%d+)")
+    local sh = name:match("_shape_(%a+)$")
+    if hz then o.speed = hz:gsub("p", ".") elseif bt then o.speed = bt:gsub("x", "/") end
+    o.shape = sh
+    o.toggle = (name == "mod_lfo_tog")
+    e, err = M.lfo_last(o, VL.mod_owner)
+  elseif name:match("^mod_side_") then
+    e, err = M.side_last(name:match("^mod_side_(%w+)$"), VL.resolve_tracks(false), VL.mod_owner)
+  elseif name == "mod_off" then
+    local ok, er = M.stop_last(); if not ok then err = er end
+  elseif name == "mod_clr" then M.clear()
+  else
+    local l = name:match("^mod_clr_l(%d+)$")
+    if l then M.clear("L" .. l) end
+  end
+  if e then reaper.SetExtState("nowundo_vl", "mod_sel", e.id, false)
+    log("info", "modulation : %s -> %s", e.name or "?", M.describe(e)) end
+  if err then log("warn", "modulation : %s", tostring(err)) end
+end
+function VL.mod_tick(t)
+  local M = VL.MOD
+  if not M or not (reaper and reaper.gmem_read) then return end
+  if (t - (VL._mod_t or 0)) < 0.15 then return end
+  VL._mod_t = t
+  reaper.gmem_attach(GMEM_NAME)
+  local seen, changed, n = VL._mod_seen, {}, 0
+  if not seen then seen = {}; VL._mod_seen = seen end
+  for i = 1, NLOOP do
+    local c = reaper.gmem_read(112000 + (i - 1) * 60 + 12) or 0
+    if seen[i] ~= nil and c ~= seen[i] then changed[#changed + 1] = i end
+    seen[i] = c
+  end
+  if #changed == 0 then return end
+  local alive = 0
+  for i = 1, NLOOP do if (reaper.gmem_read(100 + i - 1) or 0) > 0 then alive = alive + 1 end end
+  if alive >= 2 and #changed >= alive then M.clear()           -- clear all : tout s'arrete (entrees comprises)
+  else for _, i in ipairs(changed) do M.clear("L" .. i) end end
+  if (t - (VL._mod_prune or 0)) > 10 then VL._mod_prune = t; M.prune() end
+end
+
 function VL.tick(t)
   t = t or now()
   if VL._lp_owner then reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false) end   -- verrou d'instance
@@ -4681,6 +4745,7 @@ function VL.tick(t)
   VL.slf_tick(t)                          -- presets du Slicer en fichiers (30 nov.)
   VL.instr_tick(t)                        -- pistes d'instruments : taps poses / numerotes (30 nov.)
   VL.drop_tick(t)                         -- drop de groupe (V3.24)
+  VL.mod_tick(t)                          -- modulations : clear d'un looper (3 dec.)
   VL.excl_poll(t)
   if VL.macros_poll then VL.macros_poll(t) end
   VL.fire_pump(t)

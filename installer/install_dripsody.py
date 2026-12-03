@@ -33,7 +33,7 @@ def manifest(base=None):
     root = os.path.join(base, "NowUndo")
     setup = os.path.join(root, SETUP_SCRIPT)
     items, seen = [], set()
-    rx = re.compile(r"^--\s*\[(main|webinterface|effect)\]\s+(\S+)")
+    rx = re.compile(r"^--\s*\[(main|nomain|webinterface|effect)\]\s+(\S+)")
     with open(setup, encoding="utf-8") as f:
         for line in f:
             m = rx.match(line.strip())
@@ -237,7 +237,7 @@ def install(res, auto_files, log=print, extensions=True):
     scripts_dir = os.path.join(res, "Scripts", APP_SUB, "Scripts", "V3.21")
     n = 0
     for kind, src, rel in manifest(base):
-        if kind == "main":
+        if kind in ("main", "nomain"):
             dst = os.path.join(res, "Scripts", APP_SUB, rel)
         elif kind == "effect":
             dst = os.path.join(res, "Effects", APP_SUB, rel)

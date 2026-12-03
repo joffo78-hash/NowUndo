@@ -1992,6 +1992,7 @@ function sl_clear_all() local(k, re) (
   k = 0; loop(4, preset_store(k); k += 1; );
 );
 function do_clear(clear_type) local(ms_off, wipe_n, wipe1, wipe2, wipe3, hi) (
+  gmem[112000 + inst_idx * 60 + 12] += 1;   // 3 dec. : compteur de clear du looper (les modulations du looper s'arretent : voir nowundo_mod.lua)
   length <= 0 && state != 1 && state != 8 ? ( pre_s = 0; pre_e = 1; );   // 27 nov. : Clear d'un looper vide = oublie les In / Out pre-regles
   // Sauver tailles a zero AVANT de reset length/dirty_len
   wipe_n = max(dirty_len, length);
