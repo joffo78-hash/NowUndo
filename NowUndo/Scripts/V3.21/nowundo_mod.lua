@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-23"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-24"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -20,7 +20,7 @@ local function rp() return rawget(_G, "reaper") end
 local function num(x, d) x = tonumber(x); if x == nil then return d end return x end
 
 -- ---------------------------------------------------------------- registre
-local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir" }
+local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir", "chan" }
 function M.load()
   local L = {}
   local _, v = rp().GetProjExtState(0, M.SEC, "list")
@@ -30,7 +30,7 @@ function M.load()
     for i, k in ipairs(FIELDS) do e[k] = f[i] end
     e.addr, e.p, e.base = tonumber(e.addr), tonumber(e.p), tonumber(e.base)
     e.send = tonumber(e.send) or 0
-    e.depth, e.spv, e.spsync, e.dir = tonumber(e.depth), tonumber(e.spv), tonumber(e.spsync), tonumber(e.dir)   -- S&H (kind "sh")
+    e.depth, e.spv, e.spsync, e.dir, e.chan = tonumber(e.depth), tonumber(e.spv), tonumber(e.spsync), tonumber(e.dir), tonumber(e.chan)   -- S&H (kind "sh")
     if e.id and e.id ~= "" and e.p then L[#L + 1] = e end
   end
   return L
@@ -476,7 +476,7 @@ local function drop_send(e, tr)
   if st and tr then
     for s = r.GetTrackNumSends(st, 0) - 1, 0, -1 do
       if r.GetTrackSendInfo_Value(st, 0, s, "P_DESTTRACK") == tr and
-         math.floor(r.GetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN") or 0) == M.SIDE_CHAN then r.RemoveTrackSend(st, 0, s) end
+         math.floor(r.GetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN") or 0) == (e.chan or M.SIDE_CHAN) then r.RemoveTrackSend(st, 0, s) end
     end
   end
   e.send = 0
@@ -495,21 +495,37 @@ function M.side_last(src, tracks, owner_of)
   -- BASE = valeur ACTUELLE du parametre (pas mod.baseline : tant que la modulation n'existe pas, REAPER y renvoie 0.5 par defaut,
   -- ce qui faisait sauter Decay & co. a 50 % a la pose du LFO et a l'arret)
   e.base = (not new and e.base) or r.TrackFX_GetParamNormalized(tr, fx, p)
-  -- la piste modulee doit avoir 4 voies ; envoi source -> voies 3/4 (cree ici seulement s'il n'existe pas deja)
-  if r.GetMediaTrackInfo_Value(tr, "I_NCHAN") < 4 then r.SetMediaTrackInfo_Value(tr, "I_NCHAN", 4) end
+  -- VOIES : la 1re paire LIBRE de la piste modulee (3/4 si rien ne les utilise ; les voies deja prises par un envoi entrant sont evitees)
+  local chan = (not new and e.chan) or nil
+  if not chan then
+    local used = {}
+    pcall(function()
+      for k = 0, r.GetTrackNumSends(tr, -1) - 1 do
+        local d = math.floor(r.GetTrackSendInfo_Value(tr, -1, k, "I_DSTCHAN") or 0) % 1024
+        used[d] = true; used[d + 1] = true
+      end
+    end)
+    chan = M.SIDE_CHAN
+    while (used[chan] or used[chan + 1]) and chan < 62 do chan = chan + 2 end
+  end
+  e.chan = chan
+  if r.GetMediaTrackInfo_Value(tr, "I_NCHAN") < chan + 2 then r.SetMediaTrackInfo_Value(tr, "I_NCHAN", chan + 2) end
   local have = false
   for s = 0, r.GetTrackNumSends(st, 0) - 1 do
     if r.GetTrackSendInfo_Value(st, 0, s, "P_DESTTRACK") == tr and
-       math.floor(r.GetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN") or 0) == M.SIDE_CHAN then have = true end
+       math.floor(r.GetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN") or 0) == chan then have = true end
   end
   if not have then
     local s = r.CreateTrackSend(st, tr)
     if s and s >= 0 then
       r.SetTrackSendInfo_Value(st, 0, s, "I_SRCCHAN", 0)
-      r.SetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN", M.SIDE_CHAN)
+      r.SetTrackSendInfo_Value(st, 0, s, "I_DSTCHAN", chan)
       r.SetTrackSendInfo_Value(st, 0, s, "I_SENDMODE", 3)
+      r.SetTrackSendInfo_Value(st, 0, s, "I_MIDIFLAGS", 31)        -- AUCUN MIDI dans cet envoi (sinon le MIDI du looper joue le synthe)
+      r.SetTrackSendInfo_Value(st, 0, s, "D_VOL", 1)
+      r.SetTrackSendInfo_Value(st, 0, s, "B_MUTE", 0)
       e.send = 1
-    end
+    else return nil, "REAPER n'a pas pu creer l'envoi vers la piste du reglage" end
   end
   e.src = r.GetTrackGUID(st)
   e.kind = "side"
@@ -518,7 +534,7 @@ function M.side_last(src, tracks, owner_of)
   M.set(e, "lfo.active", 0)
   M.enable(e)
   M.set(e, "acs.active", 1)
-  M.set(e, "acs.chan", M.SIDE_CHAN)
+  M.set(e, "acs.chan", chan)
   M.set(e, "acs.stereo", 1)
   M.set(e, "acs.dir", 1)
   if new then
@@ -644,7 +660,7 @@ end
 
 function M.describe(e)
   if e.kind == "sh" then return "S&H " .. ((e.spsync or 0) == 1 and string.format("sync x%.3g", e.spv or 1) or string.format("%.3g Hz", e.spv or 2)) end
-  if e.kind == "side" then return "SIDE " .. (e.srcname or "") end
+  if e.kind == "side" then return "SIDE " .. (e.srcname or "") .. (e.chan and string.format(" > voies %d/%d de la piste du reglage", e.chan + 1, e.chan + 2) or "") end
   local sp = M.get(e, "lfo.temposync") == "1"
   local v = tonumber(M.get(e, "lfo.speed"))
   local shape = M.SHAPES[(tonumber(M.get(e, "lfo.shape")) or 0) + 1] or "?"
