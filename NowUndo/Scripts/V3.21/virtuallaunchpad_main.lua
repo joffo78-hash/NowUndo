@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod7"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod8"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4754,7 +4754,16 @@ function VL.mod_tick(t)
     if pv[i] ~= nil and mv ~= pv[i] then
       local id = reaper.gmem_read(112000 + (i - 1) * 60 + 13) or 0
       local ok, tr, fx = pcall(VL.hooks.find_looper_fx, i)
-      if ok and tr then pcall(M.note_moved, tr, fx, math.floor(id + 0.5)) end
+      if not (ok and tr and fx) then            -- repli : piste du looper i (resolve_tracks) + 1er effet NowUndo / Dripsody
+        tr = VL.resolve_tracks(false).loopers[i]; fx = nil
+        if tr then for f = 0, reaper.TrackFX_GetCount(tr) - 1 do
+          local _, nm = reaper.TrackFX_GetFXName(tr, f, ""); nm = (nm or ""):lower()
+          if nm:find("nowundo", 1, true) or nm:find("dripsody", 1, true) then fx = f; break end
+        end end
+      end
+      local okm = tr and fx and pcall(M.note_moved, tr, fx, math.floor(id + 0.5))
+      local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+      if f then f:write(os.date("%H:%M:%S "), "reglage bouge looper ", i, " id=", tostring(id), okm and " -> retenu" or " -> PAS retenu (piste/effet introuvable ou id non gere)", "\n"); f:close() end
     end
     pv[i] = mv
     local c = reaper.gmem_read(112000 + (i - 1) * 60 + 12) or 0
