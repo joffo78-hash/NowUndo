@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "27nov-preio"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod6"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4693,6 +4693,7 @@ do
   -- 3 dec. : au DEMARRAGE, une ligne dans Dripsody_mod_diag.txt (dossier de ressources de REAPER) : prouve quelle version tourne, d'ou, et si le module est charge
   pcall(function()
     local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+    if not f then log("warn", "diagnostic modulation : impossible d'ecrire %s/Dripsody_mod_diag.txt", tostring(reaper.GetResourcePath())) end
     if f then
       f:write(os.date("%Y-%m-%d %H:%M:%S "), "DEMARRAGE Launchpad (modulation v3) depuis ", src, " | module : ",
         VL.MOD and "charge" or ("ABSENT " .. tostring(VL.MOD_ERR)), " | REAPER ", tostring(reaper.GetAppVersion and reaper.GetAppVersion() or "?"), "\n")
