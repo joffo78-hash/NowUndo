@@ -195,6 +195,7 @@ end
 -- le reglage dans l'interface propre du plugin). ExtState nowundo_vl/mod_target = "pisteGUID|effetGUID|param|heure".
 function M.read_target()
   local r = rp()
+  if not r.GetExtState then return nil end
   local v = r.GetExtState("nowundo_vl", "mod_target")
   local tg, fg, p, t = tostring(v):match("^(.-)|(.-)|(%d+)|([%d%.]+)$")
   if not tg then return nil end
