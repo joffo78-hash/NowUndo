@@ -4689,6 +4689,15 @@ do
     if reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "mod_err", VL.MOD_ERR, false) end
     log("warn", "modulation indisponible : nowundo_mod.lua introuvable ou en erreur (%s) -> a copier a cote de virtuallaunchpad_main.lua", VL.MOD_ERR)
   end
+  -- 3 dec. : au DEMARRAGE, une ligne dans Dripsody_mod_diag.txt (dossier de ressources de REAPER) : prouve quelle version tourne, d'ou, et si le module est charge
+  pcall(function()
+    local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+    if f then
+      f:write(os.date("%Y-%m-%d %H:%M:%S "), "DEMARRAGE Launchpad (modulation v3) depuis ", src, " | module : ",
+        VL.MOD and "charge" or ("ABSENT " .. tostring(VL.MOD_ERR)), " | REAPER ", tostring(reaper.GetAppVersion and reaper.GetAppVersion() or "?"), "\n")
+      f:close()
+    end
+  end)
 end
 function VL.mod_owner(tr)
   local tk = VL.resolve_tracks(false)
