@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-8"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-9"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -204,6 +204,11 @@ function M.note_moved(tr, fx, id)
   if not (tr and fx and p) then return end
   local r = rp()
   M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
+  -- le reglage Dripsody GAGNE tant que l'utilisateur ne touche pas autre chose DANS REAPER : on oublie l'ancien « dernier touche »
+  -- (et on retient le parametre que REAPER donne a cet instant, pour ne pas le reprendre pour un nouveau toucher)
+  M._user = nil
+  local ltr, lfx, lp = live_touched()
+  if ltr then M._lk = r.GetTrackGUID(ltr) .. "|" .. tostring(r.TrackFX_GetFXGUID(ltr, lfx)) .. "|" .. tostring(lp) end
 end
 function M.last_touched()
   M.poll_touched()
