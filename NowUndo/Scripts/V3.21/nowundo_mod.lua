@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-13"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "3dec-14"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5 }
@@ -185,7 +185,7 @@ local function live_touched()
   local r = rp()
   if not r.GetLastTouchedFX then return nil, "REAPER trop ancien (GetLastTouchedFX)" end
   local ok, t, fxn, pn = r.GetLastTouchedFX()
-  if not ok then return nil, "aucun parametre touche" end
+  if not ok then return nil, "aucune cible : bouge un reglage d'un looper (Twister, MIDI, Launchpad) ou touche un parametre dans REAPER, puis relance le rush" end
   if (t >> 16) ~= 0 then return nil, "effet d'item non gere" end
   local tr = (t & 0xFFFF) == 0 and r.GetMasterTrack(0) or r.GetTrack(0, (t & 0xFFFF) - 1)
   if not tr then return nil, "piste introuvable" end
@@ -225,26 +225,28 @@ function M.note_moved(tr, fx, id, val)
   local p = M.ID2P[id]
   if not (tr and fx and p) then return end
   local r = rp()
-  -- tu bouges le reglage pendant qu'il est module PAR NOUS : la base suit (sinon REAPER le remet a l'ancienne base a chaque bloc)
+  -- 1) la cible est retenue D'ABORD (rien ne peut l'empecher)
+  M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
+  M._user = nil     -- le reglage Dripsody GAGNE tant que tu ne touches pas autre chose DANS REAPER
+  pcall(function()
+    local ltr, lfx, lp = live_touched()
+    if ltr then M._lk = r.GetTrackGUID(ltr) .. "|" .. tostring(r.TrackFX_GetFXGUID(ltr, lfx)) .. "|" .. tostring(lp) end
+  end)
+  -- 2) tu bouges le reglage pendant qu'il est module PAR NOUS : la base suit (sinon REAPER le remet a l'ancienne base a chaque bloc)
   if val and val > -999990 then
-    local okx, v, mn, mx = pcall(r.TrackFX_GetParamEx, tr, fx, p)
-    if okx and mn and mx and mx > mn then
-      local tg, fg = r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx)
-      local L = M.load()
+    pcall(function()
+      local _, mn, mx = r.TrackFX_GetParamEx(tr, fx, p)
+      if not (mn and mx and mx > mn) then return end
+      local L, hit = M.load(), false
       for _, e in ipairs(L) do
-        if e.tg == tg and e.fg == fg and e.p == p and e.kind ~= "" then
+        if e.tg == M._dm.tg and e.fg == M._dm.fg and e.p == p and e.kind ~= "" then
           local n = math.max(0, math.min(1, (val - mn) / (mx - mn)))
-          e.base = n; M.set(e, "mod.baseline", n); M.save(L)
+          e.base = n; M.set(e, "mod.baseline", n); hit = true
         end
       end
-    end
+      if hit then M.save(L) end
+    end)
   end
-  M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
-  -- le reglage Dripsody GAGNE tant que l'utilisateur ne touche pas autre chose DANS REAPER : on oublie l'ancien « dernier touche »
-  -- (et on retient le parametre que REAPER donne a cet instant, pour ne pas le reprendre pour un nouveau toucher)
-  M._user = nil
-  local ltr, lfx, lp = live_touched()
-  if ltr then M._lk = r.GetTrackGUID(ltr) .. "|" .. tostring(r.TrackFX_GetFXGUID(ltr, lfx)) .. "|" .. tostring(lp) end
 end
 function M.last_touched()
   M.poll_touched()

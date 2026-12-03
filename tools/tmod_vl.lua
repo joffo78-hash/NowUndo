@@ -103,3 +103,9 @@ S.fighter_page = 7
 EXT["NowUndo_VLcmd/q"] = string.format("twpage_10\t%.3f\n", reaper.time_precise())
 local okp, errp = pcall(VL.ext_cmd_poll)
 print("poll", okp, errp, EXT["nowundo_vl/fighter_page"], EXT["nowundo_vl/mod_prev"])
+-- go tmod en TOGGLE : 1er appui -> page 10 ; 2e appui -> retour a la page d'avant (7) ; relachement (gate) -> retour
+local function q(n) EXT["NowUndo_VLcmd/q"] = string.format("%s\t%.3f\n", n, reaper.time_precise()); VL.ext_cmd_poll() end
+S.fighter_page = 7
+q("twpage_10t"); print((S.fighter_page == 10 and "OK   " or "ECHEC") .. " toggle 1 : page 10 (" .. S.fighter_page .. ")")
+q("twpage_10t"); print((S.fighter_page == 7 and "OK   " or "ECHEC") .. " toggle 2 : retour a la page 7 (" .. S.fighter_page .. ")")
+q("twpage_10t"); q("twpage_back"); print((S.fighter_page == 7 and "OK   " or "ECHEC") .. " gate relache : retour a la page 7 (" .. S.fighter_page .. ")")

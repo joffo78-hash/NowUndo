@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod12"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "3dec-mod13"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3791,6 +3791,10 @@ function VL.ext_cmd_poll()
       mk = tonumber(mk); if mk == 0 then mk = VL.sel_in() end
       if mk and mk >= 1 and mk <= NIN then VL.set_input_mute(mk, mm) end
       if name and name:match("^mod_") and ts and t - tonumber(ts) < 2 then VL.mod_cmd(name) end
+    if name == "twpage_10t" or name == "twpage_back" then                -- 3 dec. : go tmod en TOGGLE / relache : retour a la page d'avant
+      if S.fighter_page == 10 then VL.set_fighter_page(tonumber(reaper.GetExtState("nowundo_vl", "mod_prev")) or 9)
+      elseif name == "twpage_10t" then VL.set_fighter_page(10) end
+    end
     local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
       if tw and tw >= 1 and tw <= 10 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end

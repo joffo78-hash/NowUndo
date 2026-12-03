@@ -19,23 +19,24 @@ gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
 
 
-local R = { "mlfo", "mlfo 1/4", "mlfo 2hz tri", "mside l3", "moff", "l2/l3 mclear", "mside zz", "all mlfo" }
+local R = { "mlfo", "mlfo 1/4", "mlfo 2hz tri", "mside l3", "moff", "l2/l3 mclear", "mside zz", "all mlfo", "go tmod", "go tmod" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
+lines[#lines] = table.concat({ "M", 10, 0, "R10", "go tmod", 1, 0, 0 }, "\t")   -- 10 : en TOGGLE
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
 for i = 0, 7 do GM[100 + i] = 1; local b = 1000 + i * 600; GM[b + 42] = 1 end
 dofile(arg_path)
 local function run(n) for k = 1, n do CLOCK = CLOCK + 0.01; if LOOP then LOOP() end end end
 run(5)
-local function fire(n) EXT["NowUndo_Scn/mcr"] = (EXT["NowUndo_Scn/mcr"] or "") .. string.format("%d\t\t%.3f\t\n", n, CLOCK) end
+local function fire(n, st) EXT["NowUndo_Scn/mcr"] = (EXT["NowUndo_Scn/mcr"] or "") .. string.format("%d\t\t%.3f\t%s\n", n, CLOCK, st or "") end
 local function q() local v = EXT["NowUndo_VLcmd/q"] or ""; EXT["NowUndo_VLcmd/q"] = ""; local o = {}; for n in v:gmatch("([%w_]+)\t") do o[#o + 1] = n end return table.concat(o, ",") end
 local ok = true
 local function chk(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c then ok = false end end
-for n, want in ipairs({ "mod_lfo", "mod_lfo_beat_1x4", "mod_lfo_hz_2_shape_tri", "mod_side_l3", "mod_off", "mod_clr_l2,mod_clr_l3", "", "mod_lfo" }) do
-  q(); fire(n); run(30)
+for n, want in ipairs({ "mod_lfo", "mod_lfo_beat_1x4", "mod_lfo_hz_2_shape_tri", "mod_side_l3", "mod_off", "mod_clr_l2,mod_clr_l3", "", "mod_lfo", "twpage_10", "twpage_10", "twpage_back" }) do
+  q(); fire(n > 10 and 10 or n, n > 10 and "off" or nil); run(30)
   local got = q()
   if n == 3 then chk(got == "mod_lfo_hz_2_shape_tri", "rush 3 (2hz tri) -> " .. got)
   elseif n == 7 then chk(got == "", "mside zz refuse (rien envoye) -> '" .. got .. "'")
-  else chk(got == want, string.format("rush %d '%s' -> %s (attendu %s)", n, R[n], got, want)) end
+  else chk(got == want, string.format("rush %d '%s' -> %s (attendu %s)", n, R[n] or "go tmod (2e appui toggle)", got, want)) end
 end
 print(ok and "TOUT OK" or "ECHECS")

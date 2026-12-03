@@ -557,7 +557,10 @@ local PRESET_MAX = 8      -- presets de routing / de groupe du Launchpad (NPRESE
 H._go = function(a)
   if not a:match("^go%f[%A]") then return nil end
   local r = a:gsub("^go", ""):gsub("%s+", "")
-  if r == "tmod" or r == "tmodulation" then return "twpage_10" end      -- 3 dec. : page contextuelle MODULATION du Twister
+  if r == "tmod" or r == "tmodulation" then                              -- 3 dec. : page contextuelle MODULATION du Twister
+    if H._omode then return "twpage_back" end                            -- relachement (gate) : retour a la page d'avant
+    return tmode and "twpage_10t" or "twpage_10"                         -- TOGGLE : 2e appui = retour a la page d'avant
+  end
   local tw, tws = r:match("^t(%d+)([a-d]?)$")
   if tw then
     tw = tonumber(tw)
@@ -624,7 +627,7 @@ local function compile(text, forced, toggle, gate_off)
       end
     elseif gq or gerr then
       if gerr then errs[#errs + 1] = "[" .. act .. "] " .. gerr
-      elseif not H._omode then items[#items + 1] = { glob = "go", qname = gq } end
+      elseif not H._omode or gq == "twpage_back" then items[#items + 1] = { glob = "go", qname = gq } end   -- 3 dec. : go tmod, relachement / 2e appui toggle = retour a la page d'avant
     elseif tgn then
       tgn = tonumber(tgn)
       local tt, te
