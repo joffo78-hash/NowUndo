@@ -4719,7 +4719,12 @@ function VL.mod_cmd(name)
     if l then M.clear("L" .. l) end
   end
   if e then reaper.SetExtState("nowundo_vl", "mod_sel", e.id, false)
-    log("info", "modulation : %s -> %s", e.name or "?", M.describe(e)) end
+    log("info", "modulation : %s -> %s", e.name or "?", M.describe(e))
+    -- diagnostic : ce que REAPER a retenu (un "?" = REAPER ne connait pas ce reglage) ; aussi dans Dripsody_mod_diag.txt (dossier de REAPER)
+    local rb = M.readback(e)
+    log("info", "modulation (relu dans REAPER) : %s", rb)
+    local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+    if f then f:write(os.date("%H:%M:%S "), name, "  ", e.name or "?", "\n    ", rb, "\n"); f:close() end end
   if err then log("warn", "modulation : %s", tostring(err)) end
 end
 function VL.mod_tick(t)

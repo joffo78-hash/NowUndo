@@ -99,6 +99,27 @@ function M.set(e, k, v)
   return rp().TrackFX_SetNamedConfigParm(tr, fx, key(e, k), tostring(v))
 end
 
+-- 3 dec. : la modulation d'un parametre a un INTERRUPTEUR GENERAL (param.N.mod.active) en plus de lfo.active / acs.active :
+-- sans lui REAPER ignore le LFO. On l'allume avec la valeur de base (le parametre garde sa valeur d'avant).
+function M.enable(e)
+  local tr, fx = M.resolve(e)
+  if not tr then return end
+  local v = rp().TrackFX_GetParamNormalized(tr, fx, e.p)
+  M.set(e, "mod.baseline", e.base or v)
+  M.set(e, "mod.active", 1)
+end
+-- Ce que REAPER a REELLEMENT retenu (relu apres la pose) : une ligne pour le journal / le fichier de diagnostic
+M.KEYS = { "mod.active", "mod.baseline", "lfo.active", "lfo.shape", "lfo.speed", "lfo.temposync", "lfo.strength", "lfo.dir",
+           "acs.active", "acs.chan", "acs.strength", "acs.dblo", "acs.dbhi" }
+function M.readback(e)
+  local o = {}
+  for _, k in ipairs(M.KEYS) do
+    local v = M.get(e, k)
+    if v ~= nil and v ~= "" then o[#o + 1] = k .. "=" .. tostring(v):sub(1, 8) else o[#o + 1] = k .. "=?" end
+  end
+  return table.concat(o, " ")
+end
+
 -- ---------------------------------------------------------------- vitesse du LFO
 -- Tempo sync : "1/4" = 1 cycle par temps (noire), "1/8" = 2 cycles par temps, "1/2" = 1 cycle pour 2 temps...  Si REAPER attend une
 -- autre echelle, c'est LA qu'on corrige (une seule fonction).
@@ -216,6 +237,7 @@ function M.lfo_last(opts, owner_of)
   if e.kind == "side" then M.set(e, "acs.active", 0); drop_send(e, tr) end
   e.kind = "lfo"
   put(L, e); M.save(L)
+  M.enable(e)
   M.set(e, "lfo.active", 1)
   M.set(e, "lfo.dir", 0)
   M.set(e, "lfo.phase", 0)
@@ -280,6 +302,7 @@ function M.side_last(src, tracks, owner_of)
   e.srcname = M.src_label(src)
   put(L, e); M.save(L)
   M.set(e, "lfo.active", 0)
+  M.enable(e)
   M.set(e, "acs.active", 1)
   M.set(e, "acs.chan", M.SIDE_CHAN)
   M.set(e, "acs.stereo", 1)
@@ -302,7 +325,7 @@ function M.stop(id)
       if tr then
         local ok, b = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "mod.baseline"))   -- base actuelle (suit les reglages a la main)
         local base = (ok and tonumber(b)) or e.base
-        M.set(e, "lfo.active", 0); M.set(e, "acs.active", 0)
+        M.set(e, "lfo.active", 0); M.set(e, "acs.active", 0); M.set(e, "mod.active", 0)
         if base then r.TrackFX_SetParamNormalized(tr, fx, e.p, base) end
         drop_send(e, tr)
       end
