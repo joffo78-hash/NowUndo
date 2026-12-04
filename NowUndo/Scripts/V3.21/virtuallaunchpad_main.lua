@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "4dec-in1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "4dec-in2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -895,6 +895,22 @@ function VL.in_apply_chan(k)
   local src = tracks.inputs[k]
   if not src then return end
   local want = VL.in_is_midi(k) and 4 or 0
+  -- 4 dec. : entree en mode MIDI = l'ENTREE AUDIO MATERIELLE de la piste est coupee (I_RECINPUT = aucune), memorisee pour la remettre
+  -- en mode AUDIO. Seulement si c'est une entree audio (pas une entree MIDI : rien n'est touche aux entrees MIDI) ; la piste reste armee.
+  do
+    local KEY = "P_EXT:dripsody_audioin"
+    local _, saved = reaper.GetSetMediaTrackInfo_String(src, KEY, "", false)
+    local cur = math.floor(reaper.GetMediaTrackInfo_Value(src, "I_RECINPUT") or -1)
+    if want == 4 then
+      if cur >= 0 and cur < 4096 then
+        reaper.GetSetMediaTrackInfo_String(src, KEY, tostring(cur), true)
+        reaper.SetMediaTrackInfo_Value(src, "I_RECINPUT", -1)
+      end
+    elseif saved ~= "" then
+      if cur == -1 and tonumber(saved) then reaper.SetMediaTrackInfo_Value(src, "I_RECINPUT", math.floor(tonumber(saved))) end
+      reaper.GetSetMediaTrackInfo_String(src, KEY, "", true)
+    end
+  end
   for i = 1, NLOOP do
     local dst = tracks.loopers[i]
     local idx = dst and LPF.find_send(src, dst)
