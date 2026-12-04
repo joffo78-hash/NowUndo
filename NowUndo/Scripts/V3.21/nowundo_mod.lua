@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "4dec-26"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "4dec-27"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -175,7 +175,7 @@ function M.readback(e)
 end
 
 -- ---------------------------------------------------------------- vitesse du LFO
--- Tempo sync : "1/4" = 1 cycle par temps (noire), "1/8" = 2 cycles par temps, "1/2" = 1 cycle pour 2 temps...  Si REAPER attend une
+-- Tempo sync : valeur = TEMPS par cycle (1/4 = 1, 1/8 = 0,5, 1/2 = 2, 1/1 = 4), comme lfo.speed en tempo sync de REAPER.  Si REAPER attend une
 -- autre echelle, c'est LA qu'on corrige (une seule fonction).
 function M.beat_speed(div)
   local a, b = tostring(div):match("^(%d+)/(%d+)$")
@@ -572,6 +572,7 @@ function M.stop(id)
         drop_send(e, tr)
       end
       table.remove(L, i); M.save(L)
+      if M._shn then M._shn[id] = nil end
       return nil, "stop"
     end
   end
@@ -690,6 +691,7 @@ function M.sh_tick()
       if tr and e.base then
         local v = e.spv or 2
         local period
+        -- tempo sync : la vitesse est en TEMPS par cycle (M.beat_speed : 1/4 = 1 temps, 1/8 = 0,5 temps, 1/1 = 4 temps) ; libre : Hz
         if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.05, v) end
         M._shn[e.id] = now + math.max(0.03, period)
         local amp, d, rnd = e.depth or 0.4, e.dir or 0, math.random()
