@@ -2897,6 +2897,9 @@ file_avail(0) >= 0 ? (
 );
 
 @block
+// 4 dec. : MODULATION / automation REAPER du Pitch : REAPER pose slider2 hors gamme -> on le cale sur le Scaler (comme le bouton et le clavier).
+// pitch_seen = valeur en fin de bloc precedent : tout ecart vient de REAPER ; les ecritures internes (rushes absolus, boutons) ne sont pas recalees.
+(pitch_scale >= 0.5 && abs(pitch - pitch_seen) > 0.0001) ? ( pitch = sc_snap(pitch); );
 // V3.27 (23 nov.) : MESURE DU TEMPS DE CALCUL de ce looper par bloc (@block + tous les samples du bloc) ; pire bloc gardé
 // avec ce qui tournait a ce moment-la (affiche dans le bandeau, clic = remise a zero ; publie en 112000 + i*60 + 1 / + 2)
 pf_t0 = time_precise(); pf_k = 0; pf_ev = 0; pf_lb = srate > 0 ? samplesblock / srate : 0.003;   // 1er dec. : pf_ev = etape lourde lancee pendant ce bloc
@@ -3780,6 +3783,7 @@ loop(3,
   );
   p += 1;
 );
+pitch_seen = pitch;   // 4 dec. : voir le debut de @block
 
 @slider
 abs(slice_decay_pos - decay_ms_to_pos(slice_decay_ms)) > 0.06 ? ( slice_decay_ms = decay_pos_to_ms(slice_decay_pos); slice_decay_ms < 1950 ? slice_decay_ms = max(4, floor(slice_decay_ms + 0.5)); );
