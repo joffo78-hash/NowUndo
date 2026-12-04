@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "4dec-27"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "4dec-28"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -677,6 +677,7 @@ end
 -- Appele a chaque cycle du Launchpad (sh_tick) ; la liste des S&H est relue 2 fois par seconde.
 math.randomseed(os.time())
 M._shn = {}
+M._shd = {}
 function M.sh_tick()
   local r = rp()
   if not (r and r.time_precise and r.TrackFX_SetParamNormalized) then return end
@@ -694,6 +695,23 @@ function M.sh_tick()
         -- tempo sync : la vitesse est en TEMPS par cycle (M.beat_speed : 1/4 = 1 temps, 1/8 = 0,5 temps, 1/1 = 4 temps) ; libre : Hz
         if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.05, v) end
         M._shn[e.id] = now + math.max(0.03, period)
+        -- diagnostic de la VITESSE : intervalles reels entre deux pas, ecrits dans Dripsody_mod_diag.txt toutes les 10 s
+        local D = M._shd[e.id]
+        if not D then D = { t0 = now, n = 0, mn = 1e9, mx = 0, last = nil }; M._shd[e.id] = D end
+        if D.last then local dt = now - D.last; D.n = D.n + 1; D.mn = math.min(D.mn, dt); D.mx = math.max(D.mx, dt) end
+        D.last = now
+        if now - D.t0 >= 10 and D.n > 0 then
+          pcall(function()
+            local f = io.open((r.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+            if f then
+              f:write(string.format("%s S&H %s : regle %s %s (pas voulu %.3f s) | mesure : %d pas en %.1f s, intervalle moyen %.3f s (min %.3f, max %.3f)\n",
+                os.date("%H:%M:%S"), e.name or e.id, tostring(e.spv), (e.spsync or 0) == 1 and "temps/cycle" or "Hz", period, D.n, now - D.t0,
+                (now - D.t0) / D.n, D.mn, D.mx))
+              f:close()
+            end
+          end)
+          D.t0, D.n, D.mn, D.mx = now, 0, 1e9, 0
+        end
         local amp, d, rnd = e.depth or 0.4, e.dir or 0, math.random()
         local x = d == 0 and (e.base + (rnd * 2 - 1) * amp * 0.5) or (d > 0 and (e.base + rnd * amp) or (e.base - rnd * amp))
         r.TrackFX_SetParamNormalized(tr, fx, e.p, math.max(0, math.min(1, x)))
