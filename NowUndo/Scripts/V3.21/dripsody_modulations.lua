@@ -1,0 +1,211 @@
+-- Dripsody – Panneau des modulations (ReaImGui)
+-- Liste les paramètres FX modulés (LFO / Audio Control Signal),
+-- un switch pour stopper/relancer chacun, et des sliders :
+--   LFO  -> Vitesse + Amplitude
+--   Audio -> Seuil + Release
+-- Nécessite l'extension ReaImGui (ReaPack).
+
+if not reaper.ImGui_GetBuiltinPath then
+  reaper.MB('ReaImGui n\'est pas installé (ReaPack > ReaImGui).', 'Dripsody', 0)
+  return
+end
+local old_path = package.path
+package.path = reaper.ImGui_GetBuiltinPath() .. '/?.lua'
+local ImGui = require 'imgui' '0.9.3'
+package.path = old_path
+
+local ctx = nil          -- cree a l'ouverture (ReaImGui detruit le contexte quand la fenetre est fermee)
+local running = false
+
+local list = {}
+local last_scan = -math.huge
+local REFRESH = 1.0            -- secondes entre deux scans
+local only_selected = false
+local dragging = false
+
+---------------------------------------------------------------- helpers
+local function get(tr, fx, p, k)
+  local ok, v = reaper.TrackFX_GetNamedConfigParm(tr, fx, ('param.%d.%s'):format(p, k))
+  return ok and v or nil
+end
+
+local function getn(tr, fx, p, k, default)
+  return tonumber(get(tr, fx, p, k)) or default
+end
+
+local function set(tr, fx, p, k, v)
+  reaper.TrackFX_SetNamedConfigParm(tr, fx, ('param.%d.%s'):format(p, k), tostring(v))
+end
+
+---------------------------------------------------------------- scan
+local function scan()
+  local out = {}
+  local n = only_selected and reaper.CountSelectedTracks(0) or reaper.CountTracks(0)
+  for i = 0, n - 1 do
+    local tr = only_selected and reaper.GetSelectedTrack(0, i) or reaper.GetTrack(0, i)
+    local _, tname = reaper.GetTrackName(tr)
+    for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+      local _, fxname = reaper.TrackFX_GetFXName(tr, fx)
+      fxname = fxname:gsub('^%w+: ', '')
+      for p = 0, reaper.TrackFX_GetNumParams(tr, fx) - 1 do
+        local lfo = get(tr, fx, p, 'lfo.active') == '1'
+        local acs = get(tr, fx, p, 'acs.active') == '1'
+        if lfo or acs then
+          local _, pname = reaper.TrackFX_GetParamName(tr, fx, p)
+          out[#out + 1] = {
+            tr = tr, fx = fx, p = p, lfo = lfo, acs = acs,
+            fxname = fxname,
+            label = ('%s  ›  %s'):format(tname, pname),
+          }
+        end
+      end
+    end
+  end
+  list = out
+  last_scan = reaper.time_precise()
+end
+
+local function remove_mod(m)
+  reaper.Undo_BeginBlock()
+  set(m.tr, m.fx, m.p, 'lfo.active', 0)
+  set(m.tr, m.fx, m.p, 'acs.active', 0)
+  set(m.tr, m.fx, m.p, 'mod.active', 0)
+  reaper.Undo_EndBlock('Dripsody: supprimer la modulation', -1)
+  scan()
+end
+
+local function set_all(state)
+  for _, m in ipairs(list) do
+    if reaper.ValidatePtr2(0, m.tr, 'MediaTrack*') then
+      set(m.tr, m.fx, m.p, 'mod.active', state and 1 or 0)
+    end
+  end
+end
+
+---------------------------------------------------------------- UI
+local function draw_row(i, m)
+  local tr, fx, p = m.tr, m.fx, m.p
+  ImGui.PushID(ctx, tostring(i))
+  ImGui.TableNextRow(ctx)
+
+  -- Switch
+  ImGui.TableNextColumn(ctx)
+  local on = get(tr, fx, p, 'mod.active') == '1'
+  local ch, v = ImGui.Checkbox(ctx, '##on', on)
+  if ch then set(tr, fx, p, 'mod.active', v and 1 or 0) end
+
+  -- Nom
+  ImGui.TableNextColumn(ctx)
+  if on then ImGui.Text(ctx, m.label)
+  else ImGui.TextDisabled(ctx, m.label .. '  (en pause)') end
+  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, m.fxname) end
+  local tags = {}
+  if m.lfo then tags[#tags + 1] = 'LFO' end
+  if m.acs then tags[#tags + 1] = 'Audio' end
+  ImGui.SameLine(ctx)
+  ImGui.TextDisabled(ctx, '[' .. table.concat(tags, '+') .. ']')
+
+  -- Colonne 3 : vitesse (LFO) / seuil (audio)
+  -- Colonne 4 : amplitude (LFO) / release (audio)
+  ImGui.TableSetColumnIndex(ctx, 2)
+
+  if m.lfo then
+    local sync = get(tr, fx, p, 'lfo.temposync') == '1'
+    local speed = getn(tr, fx, p, 'lfo.speed', 1)
+    local hi = math.max(sync and 16 or 20, speed * 1.5)
+    ImGui.SetNextItemWidth(ctx, -1)
+    local c, nv = ImGui.SliderDouble(ctx, '##speed', speed, 0.01, hi,
+      sync and 'Vitesse %.3f beats' or 'Vitesse %.2f Hz', ImGui.SliderFlags_Logarithmic)
+    if c then set(tr, fx, p, 'lfo.speed', nv) end
+  end
+  if m.acs then
+    local dblo = getn(tr, fx, p, 'acs.dblo', -60)
+    local dbhi = getn(tr, fx, p, 'acs.dbhi', 0)
+    ImGui.SetNextItemWidth(ctx, -1)
+    local c, nv = ImGui.SliderDouble(ctx, '##thr', dblo, -60, 0, 'Seuil %.1f dB')
+    if c then
+      nv = math.min(nv, dbhi - 0.5)
+      set(tr, fx, p, 'acs.dblo', nv)
+    end
+  end
+
+  ImGui.TableSetColumnIndex(ctx, 3)
+  if m.lfo then
+    local amp = getn(tr, fx, p, 'lfo.strength', 0.5) * 100
+    ImGui.SetNextItemWidth(ctx, -1)
+    local c, nv = ImGui.SliderDouble(ctx, '##amp', amp, 0, 100, 'Amplitude %.0f%%')
+    if c then set(tr, fx, p, 'lfo.strength', nv / 100) end
+  end
+  if m.acs then
+    local rel = getn(tr, fx, p, 'acs.release', 100)
+    ImGui.SetNextItemWidth(ctx, -1)
+    local c, nv = ImGui.SliderDouble(ctx, '##rel', rel, 1, math.max(2000, rel),
+      'Release %.0f ms', ImGui.SliderFlags_Logarithmic)
+    if c then set(tr, fx, p, 'acs.release', nv) end
+  end
+
+  -- Colonne 5 : supprimer
+  ImGui.TableSetColumnIndex(ctx, 4)
+  if ImGui.Button(ctx, 'Suppr.') then remove_mod(m) end
+  if ImGui.IsItemHovered(ctx) then
+    ImGui.SetTooltip(ctx, 'Supprime la modulation de ce paramètre (Ctrl+Z pour annuler)')
+  end
+
+  ImGui.PopID(ctx)
+end
+
+local function loop()
+  if not ctx then ctx = ImGui.CreateContext('Dripsody – Modulations') end
+  if not dragging and reaper.time_precise() - last_scan > REFRESH then scan() end
+
+  ImGui.SetNextWindowSize(ctx, 820, 320, ImGui.Cond_FirstUseEver)
+  local visible, open = ImGui.Begin(ctx, 'Dripsody – Modulations', true)
+  if visible then
+    if ImGui.Button(ctx, 'Tout stopper') then set_all(false) end
+    ImGui.SameLine(ctx)
+    if ImGui.Button(ctx, 'Tout relancer') then set_all(true) end
+    ImGui.SameLine(ctx)
+    if ImGui.Button(ctx, 'Rafraîchir') then scan() end
+    ImGui.SameLine(ctx)
+    local c, v = ImGui.Checkbox(ctx, 'Pistes sélectionnées seulement', only_selected)
+    if c then only_selected = v; scan() end
+    ImGui.SameLine(ctx)
+    ImGui.TextDisabled(ctx, ('%d modulation(s)'):format(#list))
+
+    ImGui.Separator(ctx)
+
+    local flags = ImGui.TableFlags_RowBg | ImGui.TableFlags_BordersInnerH
+                | ImGui.TableFlags_ScrollY | ImGui.TableFlags_Resizable
+    if ImGui.BeginTable(ctx, 'mods', 5, flags) then
+      ImGui.TableSetupScrollFreeze(ctx, 0, 1)
+      ImGui.TableSetupColumn(ctx, 'On', ImGui.TableColumnFlags_WidthFixed, 36)
+      ImGui.TableSetupColumn(ctx, 'Paramètre', ImGui.TableColumnFlags_WidthStretch, 3)
+      ImGui.TableSetupColumn(ctx, 'Vitesse / Seuil', ImGui.TableColumnFlags_WidthStretch, 2)
+      ImGui.TableSetupColumn(ctx, 'Amplitude / Release', ImGui.TableColumnFlags_WidthStretch, 2)
+      ImGui.TableSetupColumn(ctx, '', ImGui.TableColumnFlags_WidthFixed, 60)
+      ImGui.TableHeadersRow(ctx)
+      for i, m in ipairs(list) do
+        if reaper.ValidatePtr2(0, m.tr, 'MediaTrack*') then draw_row(i, m) end
+      end
+      ImGui.EndTable(ctx)
+    end
+    dragging = ImGui.IsAnyItemActive(ctx)
+    ImGui.End(ctx)
+  end
+
+  if open then reaper.defer(loop)
+  else ctx = nil; running = false end
+end
+
+-- Ouvre la fenetre (sans doublon si elle est deja ouverte). Utilise par la commande « mp » de NowUndo_Scenario.
+local M = {}
+function M.open()
+  if running then return end
+  running = true
+  last_scan = -math.huge
+  reaper.defer(loop)
+end
+
+-- Lance seul : le script ouvre la fenetre. Charge par NowUndo_Scenario (dofile) : il renvoie M et attend « mp ».
+if not DRIPSODY_MP_MODULE then M.open() end
+return M
