@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "3dec-mod18"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "4dec-in1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -916,6 +916,7 @@ function VL.set_in_mode(k, how)
   if I.mode[k] == v then return end
   I.mode[k] = v
   VL.inm_save(); VL.in_apply_chan(k); VL.in_publish()
+  if VL.update_input_mutes then pcall(VL.update_input_mutes) end   -- 4 dec. : MIDI = protege l instrument, AUDIO = ancienne regle
   log("info", "IN%d en mode %s", k, v == 1 and "MIDI" or "AUDIO")
 end
 function VL.set_in_ch(k, c)
@@ -1723,7 +1724,9 @@ function VL.update_input_mutes()
       end
       -- 30 nov. : une entree qui contient un instrument n'est jamais coupee (les boucles MIDI le jouent meme quand l'entree
       -- n'est plus affectee a un looper)
-      local inst = LPF.find_instr(tr) ~= nil   -- 1er dec. : aussi un VST dans le container d'instrument
+      -- 4 dec. : cette protection ne vaut QUE si l'entree est en mode MIDI ; en mode AUDIO on revient a l'ancienne regle (entree sans
+      -- looper = coupee, meme avec un VST dans le container)
+      local inst = VL.in_is_midi(k) and LPF.find_instr(tr) ~= nil   -- 1er dec. : aussi un VST dans le container d'instrument
       local ch = LPF.set_input_silent(tr, not active and not inst)
       if ch then
         changed = true
