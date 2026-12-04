@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "4dec-in2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "4dec-in3"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -1714,6 +1714,16 @@ function VL.aux_tick(t)
   if not ok and VL._aux_err ~= err then VL._aux_err = err; log("error", "sends aux : %s", tostring(err)) end
 end
 
+-- 4 dec. : un looper contient des NOTES (zone 112000 + (i*3+part)*20 + 10) : l'instrument de l'entree les rejoue, on ne le coupe pas
+function VL.midi_loops_playing()
+  if not (reaper.gmem_read and VL.gmem_ok ~= false) then return false end
+  for i = 0, NLOOP - 1 do
+    for part = 0, 2 do
+      if (reaper.gmem_read(112000 + (i * 3 + part) * 20 + 10) or 0) > 0 then return true end
+    end
+  end
+  return false
+end
 function VL.update_input_mutes()
   if not (reaper and reaper.CountTracks) then return end
   local ok_aux, err_aux = pcall(VL.update_aux_follow)
@@ -1742,7 +1752,7 @@ function VL.update_input_mutes()
       -- n'est plus affectee a un looper)
       -- 4 dec. : cette protection ne vaut QUE si l'entree est en mode MIDI ; en mode AUDIO on revient a l'ancienne regle (entree sans
       -- looper = coupee, meme avec un VST dans le container)
-      local inst = VL.in_is_midi(k) and LPF.find_instr(tr) ~= nil   -- 1er dec. : aussi un VST dans le container d'instrument
+      local inst = (VL.in_is_midi(k) or VL.midi_loops_playing()) and LPF.find_instr(tr) ~= nil   -- 1er dec. : aussi un VST dans le container d'instrument
       local ch = LPF.set_input_silent(tr, not active and not inst)
       if ch then
         changed = true
