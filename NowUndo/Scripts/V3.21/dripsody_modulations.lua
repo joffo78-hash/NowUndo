@@ -14,6 +14,15 @@ package.path = reaper.ImGui_GetBuiltinPath() .. '/?.lua'
 local ImGui = require 'imgui' '0.9.3'
 package.path = old_path
 
+-- moteur de modulation Dripsody (meme dossier) : sert au SAMPLE & HOLD, qui n'existe pas dans REAPER (sa forme Random fait des rampes)
+local MOD
+do
+  local src = (debug.getinfo(1, 'S').source or ''):gsub('^@', '')
+  local ok, m = pcall(dofile, (src:match('^(.*[\\/])') or '') .. 'nowundo_mod.lua')
+  if ok and type(m) == 'table' then MOD = m end
+end
+local SHAPE_NAMES = { 'Sine', 'Square', 'Saw down', 'Saw up', 'Triangle', 'Random (rampe)', 'Sample & Hold' }
+
 local ctx = nil          -- cree a l'ouverture (ReaImGui detruit le contexte quand la fenetre est fermee)
 local running = false
 
@@ -61,11 +70,26 @@ local function scan()
       end
     end
   end
+  if MOD then
+    for _, e in ipairs(MOD.load()) do
+      if e.kind == 'sh' then
+        local tr, fx = MOD.resolve(e)
+        if tr and (not only_selected or reaper.IsTrackSelected(tr)) then
+          local _, tname = reaper.GetTrackName(tr)
+          local _, fxname = reaper.TrackFX_GetFXName(tr, fx)
+          local _, pname = reaper.TrackFX_GetParamName(tr, fx, e.p)
+          out[#out + 1] = { tr = tr, fx = fx, p = e.p, lfo = false, acs = false, sh = e,
+            fxname = fxname:gsub('^%w+: ', ''), label = ('%s  ›  %s'):format(tname, pname) }
+        end
+      end
+    end
+  end
   list = out
   last_scan = reaper.time_precise()
 end
 
 local function remove_mod(m)
+  if m.sh then MOD.stop(m.sh.id); scan(); return end
   reaper.Undo_BeginBlock()
   set(m.tr, m.fx, m.p, 'lfo.active', 0)
   set(m.tr, m.fx, m.p, 'acs.active', 0)
@@ -77,7 +101,8 @@ end
 local function set_all(state)
   for _, m in ipairs(list) do
     if reaper.ValidatePtr2(0, m.tr, 'MediaTrack*') then
-      set(m.tr, m.fx, m.p, 'mod.active', state and 1 or 0)
+      if m.sh then MOD.set(m.sh, 'mod.active', state and 1 or 0)
+      else set(m.tr, m.fx, m.p, 'mod.active', state and 1 or 0) end
     end
   end
 end
@@ -90,9 +115,12 @@ local function draw_row(i, m)
 
   -- Switch
   ImGui.TableNextColumn(ctx)
-  local on = get(tr, fx, p, 'mod.active') == '1'
+  local on
+  if m.sh then on = MOD.get(m.sh, 'mod.active') == '1' else on = get(tr, fx, p, 'mod.active') == '1' end
   local ch, v = ImGui.Checkbox(ctx, '##on', on)
-  if ch then set(tr, fx, p, 'mod.active', v and 1 or 0) end
+  if ch then
+    if m.sh then MOD.set(m.sh, 'mod.active', v and 1 or 0) else set(tr, fx, p, 'mod.active', v and 1 or 0) end
+  end
 
   -- Nom
   ImGui.TableNextColumn(ctx)
@@ -102,13 +130,44 @@ local function draw_row(i, m)
   local tags = {}
   if m.lfo then tags[#tags + 1] = 'LFO' end
   if m.acs then tags[#tags + 1] = 'Audio' end
+  if m.sh then tags[#tags + 1] = 'S&H' end
   ImGui.SameLine(ctx)
   ImGui.TextDisabled(ctx, '[' .. table.concat(tags, '+') .. ']')
 
-  -- Colonne 3 : vitesse (LFO) / seuil (audio)
-  -- Colonne 4 : amplitude (LFO) / release (audio)
+  -- Colonne 3 : FORME (LFO : sine / square / saw... / random / SAMPLE & HOLD = un mode de plus dans la liste)
   ImGui.TableSetColumnIndex(ctx, 2)
+  if m.lfo or m.sh then
+    local cur = m.sh and 6 or math.floor(getn(tr, fx, p, 'lfo.shape', 0))
+    ImGui.SetNextItemWidth(ctx, -1)
+    if ImGui.BeginCombo(ctx, '##shape', SHAPE_NAMES[cur + 1] or '?') then
+      for k = 0, 6 do
+        local can = k < 6 or (m.sh ~= nil) or (MOD and MOD.find_entry(tr, fx, p) ~= nil)   -- S&H : seulement sur une modulation posee par Dripsody
+        if not can then ImGui.BeginDisabled(ctx) end
+        if ImGui.Selectable(ctx, SHAPE_NAMES[k + 1], k == cur) and can and k ~= cur then
+          if m.sh then MOD.to_lfo(m.sh, k); scan()
+          elseif k == 6 then MOD.to_sh(MOD.find_entry(tr, fx, p)); scan()
+          else set(tr, fx, p, 'lfo.shape', k) end
+        end
+        if not can then ImGui.EndDisabled(ctx) end
+      end
+      ImGui.EndCombo(ctx)
+    end
+  end
 
+  -- Colonne 4 : vitesse (LFO) / seuil (audio)
+  -- Colonne 5 : amplitude (LFO) / release (audio)
+  ImGui.TableSetColumnIndex(ctx, 3)
+
+  if m.sh then
+    local e = m.sh
+    local sync = (e.spsync or 0) == 1
+    local speed = e.spv or 2
+    local hi = math.max(sync and 16 or 20, speed * 1.5)
+    ImGui.SetNextItemWidth(ctx, -1)
+    local c, nv = ImGui.SliderDouble(ctx, '##shspeed', speed, 0.01, hi,
+      sync and 'Vitesse %.3f beats' or 'Vitesse %.2f Hz', ImGui.SliderFlags_Logarithmic)
+    if c then MOD.apply_speed(e, { sync = sync, v = nv }) end
+  end
   if m.lfo then
     local sync = get(tr, fx, p, 'lfo.temposync') == '1'
     local speed = getn(tr, fx, p, 'lfo.speed', 1)
@@ -129,7 +188,13 @@ local function draw_row(i, m)
     end
   end
 
-  ImGui.TableSetColumnIndex(ctx, 3)
+  ImGui.TableSetColumnIndex(ctx, 4)
+  if m.sh then
+    local amp = (m.sh.depth or 0.4) * 100
+    ImGui.SetNextItemWidth(ctx, -1)
+    local c, nv = ImGui.SliderDouble(ctx, '##shamp', amp, 0, 100, 'Amplitude %.0f%%')
+    if c then MOD.set(m.sh, 'lfo.strength', nv / 100) end
+  end
   if m.lfo then
     local amp = getn(tr, fx, p, 'lfo.strength', 0.5) * 100
     ImGui.SetNextItemWidth(ctx, -1)
@@ -145,7 +210,7 @@ local function draw_row(i, m)
   end
 
   -- Colonne 5 : supprimer
-  ImGui.TableSetColumnIndex(ctx, 4)
+  ImGui.TableSetColumnIndex(ctx, 5)
   if ImGui.Button(ctx, 'Suppr.') then remove_mod(m) end
   if ImGui.IsItemHovered(ctx) then
     ImGui.SetTooltip(ctx, 'Supprime la modulation de ce paramètre (Ctrl+Z pour annuler)')
@@ -158,7 +223,7 @@ local function loop()
   if not ctx then ctx = ImGui.CreateContext('Dripsody – Modulations') end
   if not dragging and reaper.time_precise() - last_scan > REFRESH then scan() end
 
-  ImGui.SetNextWindowSize(ctx, 820, 320, ImGui.Cond_FirstUseEver)
+  ImGui.SetNextWindowSize(ctx, 980, 320, ImGui.Cond_FirstUseEver)
   local visible, open = ImGui.Begin(ctx, 'Dripsody – Modulations', true)
   if visible then
     if ImGui.Button(ctx, 'Tout stopper') then set_all(false) end
@@ -176,10 +241,11 @@ local function loop()
 
     local flags = ImGui.TableFlags_RowBg | ImGui.TableFlags_BordersInnerH
                 | ImGui.TableFlags_ScrollY | ImGui.TableFlags_Resizable
-    if ImGui.BeginTable(ctx, 'mods', 5, flags) then
+    if ImGui.BeginTable(ctx, 'mods', 6, flags) then
       ImGui.TableSetupScrollFreeze(ctx, 0, 1)
       ImGui.TableSetupColumn(ctx, 'On', ImGui.TableColumnFlags_WidthFixed, 36)
       ImGui.TableSetupColumn(ctx, 'Paramètre', ImGui.TableColumnFlags_WidthStretch, 3)
+      ImGui.TableSetupColumn(ctx, 'Forme', ImGui.TableColumnFlags_WidthStretch, 2)
       ImGui.TableSetupColumn(ctx, 'Vitesse / Seuil', ImGui.TableColumnFlags_WidthStretch, 2)
       ImGui.TableSetupColumn(ctx, 'Amplitude / Release', ImGui.TableColumnFlags_WidthStretch, 2)
       ImGui.TableSetupColumn(ctx, '', ImGui.TableColumnFlags_WidthFixed, 60)

@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "4dec-25"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "4dec-26"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -20,7 +20,7 @@ local function rp() return rawget(_G, "reaper") end
 local function num(x, d) x = tonumber(x); if x == nil then return d end return x end
 
 -- ---------------------------------------------------------------- registre
-local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir", "chan" }
+local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir", "chan", "paused" }
 function M.load()
   local L = {}
   local _, v = rp().GetProjExtState(0, M.SEC, "list")
@@ -30,7 +30,7 @@ function M.load()
     for i, k in ipairs(FIELDS) do e[k] = f[i] end
     e.addr, e.p, e.base = tonumber(e.addr), tonumber(e.p), tonumber(e.base)
     e.send = tonumber(e.send) or 0
-    e.depth, e.spv, e.spsync, e.dir, e.chan = tonumber(e.depth), tonumber(e.spv), tonumber(e.spsync), tonumber(e.dir), tonumber(e.chan)   -- S&H (kind "sh")
+    e.depth, e.spv, e.spsync, e.dir, e.chan, e.paused = tonumber(e.depth), tonumber(e.spv), tonumber(e.spsync), tonumber(e.dir), tonumber(e.chan), tonumber(e.paused)   -- S&H (kind "sh")
     if e.id and e.id ~= "" and e.p then L[#L + 1] = e end
   end
   return L
@@ -114,7 +114,7 @@ end
 function M.get(e, k)
   if e.kind == "sh" then
     if k == "lfo.shape" then return "5" end
-    if k == "lfo.active" or k == "mod.active" then return "1" end
+    if k == "lfo.active" or k == "mod.active" then return (e.paused == 1) and "0" or "1" end
     local f = SHKEY[k]
     if f then local v = e[f]; return v ~= nil and tostring(v) or nil end
     return nil
@@ -131,6 +131,15 @@ function M.get(e, k)
 end
 function M.set(e, k, v)
   if e.kind == "sh" then
+    if k == "mod.active" or k == "lfo.active" then              -- PAUSE du S&H : le parametre revient a sa base, plus de marches
+      e.paused = (tonumber(v) == 0) and 1 or 0
+      sh_save(e)
+      if e.paused == 1 and e.base then
+        local tr, fx = M.resolve(e)
+        if tr then rp().TrackFX_SetParamNormalized(tr, fx, e.p, e.base) end
+      end
+      return true
+    end
     local f = SHKEY[k]
     if f then e[f] = tonumber(v); sh_save(e); return true end
     return false
@@ -188,6 +197,10 @@ end
 
 -- ---------------------------------------------------------------- poser / arreter
 local function id_for(tg, fg, p) return (tg .. fg):gsub("[^%w]", ""):sub(-12) .. "_" .. p end
+function M.find_entry(tr, fx, p)                                  -- l'entree du registre Dripsody pour ce parametre (nil = modulation a la main / aucune)
+  local r = rp()
+  return M.get_entry(id_for(r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx), p))
+end
 local function tn(tr) local _, n = rp().GetTrackName(tr); return n end
 
 -- Dernier parametre touche -> piste, effet, parametre (ou nil + message).
@@ -669,7 +682,7 @@ function M.sh_tick()
   local now = r.time_precise()
   if M._shdirty or now - (M._sht or -9) > 0.5 then
     M._sht, M._shdirty, M._shl = now, false, {}
-    for _, e in ipairs(M.load()) do if e.kind == "sh" then M._shl[#M._shl + 1] = e end end
+    for _, e in ipairs(M.load()) do if e.kind == "sh" and e.paused ~= 1 then M._shl[#M._shl + 1] = e end end
   end
   for _, e in ipairs(M._shl or {}) do
     if now >= (M._shn[e.id] or 0) then
