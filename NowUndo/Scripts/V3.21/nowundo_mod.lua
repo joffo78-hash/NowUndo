@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "3dec-24"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "4dec-25"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -630,6 +630,35 @@ function M.target_label()
   for _, e in ipairs(L) do if e.id == id and e.kind ~= "" then return label .. "  [" .. (e.kind == "side" and "SIDE" or (e.kind == "sh" and "S&H" or "LFO")) .. " actif]" end end
   return label
 end
+-- passage LFO REAPER <-> SAMPLE & HOLD sur la MEME entree (Twister page 10, knob Forme : cran 7 = S&H)
+function M.to_sh(e)
+  if e.kind == "sh" then return end
+  local sync = M.get(e, "lfo.temposync") == "1"
+  local v = tonumber(M.get(e, "lfo.speed")) or (sync and 1 or M.DEF.hz)
+  local d = tonumber(M.get(e, "lfo.strength")) or M.DEF.depth
+  local dir = tonumber(M.get(e, "lfo.dir")) or 0
+  if e.kind == "lfo" then M.set(e, "lfo.active", 0); M.set(e, "mod.active", 0) end
+  local L = M.load()
+  for i, x in ipairs(L) do if x.id == e.id then
+    x.kind, x.depth, x.spv, x.spsync, x.dir = "sh", d, v, sync and 1 or 0, dir
+    e.kind, e.depth, e.spv, e.spsync, e.dir = x.kind, x.depth, x.spv, x.spsync, x.dir
+  end end
+  M.save(L)
+end
+function M.to_lfo(e, shape)
+  if e.kind ~= "sh" then return end
+  local d, v, sync, dir = e.depth or M.DEF.depth, e.spv or M.DEF.hz, (e.spsync or 0) == 1, e.dir or 0
+  local L = M.load()
+  for i, x in ipairs(L) do if x.id == e.id then x.kind = "lfo"; e.kind = "lfo" end end
+  M.save(L)
+  M.enable(e)
+  M.set(e, "lfo.active", 1)
+  M.set(e, "lfo.dir", dir)
+  M.set(e, "lfo.shape", shape or 0)
+  M.set(e, "lfo.strength", d)
+  M.apply_speed(e, { sync = sync, v = v })
+end
+
 -- SAMPLE & HOLD : toutes les N secondes (ou N temps) une valeur au hasard autour de la base, TENUE jusqu'au pas suivant (escalier).
 -- Appele a chaque cycle du Launchpad (sh_tick) ; la liste des S&H est relue 2 fois par seconde.
 math.randomseed(os.time())

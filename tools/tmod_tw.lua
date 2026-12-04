@@ -25,7 +25,17 @@ EXT["nowundo_vl/mod_sel"] = e.id
 local c = F.FXT.fx[0].params[0].cfg
 ck(P["0,1"].disp() == "30%", "profondeur par defaut " .. P["0,1"].disp())
 P["0,1"].set(nil, 0.8); ck(math.abs(tonumber(c["lfo.strength"]) - 0.8) < 1e-9 and P["0,1"].disp() == "80%", "knob profondeur -> lfo.strength")
-P["0,3"].set(nil, 1); ck(c["lfo.shape"] == "5" and P["0,3"].disp() == "random", "forme random")
+P["0,3"].set(nil, 5 / 6); ck(c["lfo.shape"] == "5" and P["0,3"].disp() == "random", "forme random (cran 5)")
+-- cran 6 = SAMPLE & HOLD : meme entree, bascule en kind "sh", les knobs du LFO le reglent encore
+P["0,3"].set(nil, 1)
+local esh = CU.MOD.get_entry(e.id)
+ck(esh and esh.kind == "sh" and P["0,3"].disp() == "S&H" and c["lfo.active"] == "0", "forme S&H : entree sh, LFO REAPER coupe")
+P["0,1"].set(nil, 0.5); ck(math.abs((CU.MOD.get_entry(e.id).depth or 0) - 0.5) < 1e-9 and P["0,1"].disp() == "50%", "S&H : profondeur")
+P["1,2"].push(); ck(CU.MOD.get_entry(e.id).spsync == 1 and P["1,2"].disp() == "tempo", "S&H : sync tempo")
+P["0,3"].set(nil, 2 / 6)
+local eb = CU.MOD.get_entry(e.id)
+ck(eb.kind == "lfo" and c["lfo.shape"] == "2" and c["lfo.active"] == "1" and math.abs(tonumber(c["lfo.strength"]) - 0.5) < 1e-9, "retour a un LFO REAPER (saw) avec la profondeur gardee")
+P["0,3"].set(nil, 5 / 6); P["1,2"].push()            -- on revient a random + sync libre pour la suite
 P["0,2"].set(nil, 1); ck(tonumber(c["lfo.speed"]) > 7.9, "vitesse max 8 Hz : " .. tostring(c["lfo.speed"]))
 P["1,2"].push(); ck(c["lfo.temposync"] == "1" and P["1,2"].disp() == "tempo" and P["0,2"].disp() == "1/4", "push Sync -> tempo, 1/4")
 P["0,2"].set(nil, 0.0); ck(P["0,2"].disp() == "1/1", "division 1/1")

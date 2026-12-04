@@ -1152,7 +1152,7 @@ function CU.mod_cur()
 end
 function CU.mod_num(e, k, d) local v = e and CU.MOD.get(e, k); return tonumber(v) or d end
 function CU.p10_cell(label, twc, kind, spec)                  -- kind : "lfo" | "side" | nil (les deux) ; spec : get/set/disp (valeurs 0..1)
-  local function on() local e = CU.mod_cur(); return e and (kind == nil or e.kind == kind) and e or nil end
+  local function on() local e = CU.mod_cur(); return e and (kind == nil or e.kind == kind or (kind == "lfo" and e.kind == "sh")) and e or nil end   -- 4 dec. : le S&H se regle avec les knobs du LFO
   return {
     label = label, col = { 0.25, 0.80, 0.90 }, twc = twc,
     get = function() local e = on(); return e and clamp(spec.get(e), 0, 1) or 0 end,
@@ -1190,9 +1190,15 @@ function CU.p10_build()
     disp = function(e) local v = CU.mod_num(e, "lfo.speed", 0.5)
       if sync(e) then for _, d in ipairs(DIVS) do if math.abs(M.beat_speed(d) - v) < 1e-6 then return d end end return "sync" end
       return string.format("%.2g Hz", v) end })
-  P["0,3"] = CU.p10_cell("Forme", C_LFO, "lfo", { get = function(e) return CU.mod_num(e, "lfo.shape", 0) / 5 end,
-    set = function(e, n) M.set(e, "lfo.shape", math.floor(n * 5 + 0.5)) end,
-    disp = function(e) return M.SHAPES[math.floor(CU.mod_num(e, "lfo.shape", 0)) + 1] or "?" end })
+  -- Forme : crans 0..5 = formes REAPER (sine square saw ramp tri random), cran 6 = SAMPLE & HOLD (marches, pose par Dripsody)
+  P["0,3"] = CU.p10_cell("Forme", C_LFO, "lfo", { get = function(e) return (e.kind == "sh" and 6 or CU.mod_num(e, "lfo.shape", 0)) / 6 end,
+    set = function(e, n)
+      local k = math.floor(n * 6 + 0.5)
+      if k >= 6 then M.to_sh(e)
+      elseif e.kind == "sh" then M.to_lfo(e, k)
+      else M.set(e, "lfo.shape", k) end
+    end,
+    disp = function(e) if e.kind == "sh" then return "S&H" end return M.SHAPES[math.floor(CU.mod_num(e, "lfo.shape", 0)) + 1] or "?" end })
   P["1,0"] = CU.p10_cell("Phase", C_LFO, "lfo", { get = function(e) return CU.mod_num(e, "lfo.phase", 0) end,
     set = function(e, n) M.set(e, "lfo.phase", n) end, disp = function(e) return string.format("%.0f%%", CU.mod_num(e, "lfo.phase", 0) * 100) end })
   P["1,1"] = CU.p10_cell("Direction", C_OTHER, nil, { get = function(e) return (CU.mod_num(e, dir_key(e), 0) + 1) / 2 end,
