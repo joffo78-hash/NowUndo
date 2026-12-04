@@ -47,13 +47,30 @@ local function set(tr, fx, p, k, v)
 end
 
 ---------------------------------------------------------------- scan
+-- parcourt les effets d'une piste, CONTAINERS COMPRIS (les VST des entrees Dripsody sont dans des containers : un scan au 1er niveau
+-- seulement ne les voyait pas, donc leurs modulations n'apparaissaient jamais dans la liste)
+local function each_fx(tr, parent, depth, f)
+  local cnt
+  if parent then cnt = tonumber(select(2, reaper.TrackFX_GetNamedConfigParm(tr, parent, 'container_count'))) or 0
+  else cnt = reaper.TrackFX_GetCount(tr) end
+  for n = 0, cnt - 1 do
+    local fx = n
+    if parent then fx = tonumber(select(2, reaper.TrackFX_GetNamedConfigParm(tr, parent, 'container_item.' .. n))) end
+    if fx then
+      f(fx)
+      local ok, c = reaper.TrackFX_GetNamedConfigParm(tr, fx, 'container_count')
+      if ok and tonumber(c) and depth < 4 then each_fx(tr, fx, depth + 1, f) end
+    end
+  end
+end
+
 local function scan()
   local out = {}
   local n = only_selected and reaper.CountSelectedTracks(0) or reaper.CountTracks(0)
   for i = 0, n - 1 do
     local tr = only_selected and reaper.GetSelectedTrack(0, i) or reaper.GetTrack(0, i)
     local _, tname = reaper.GetTrackName(tr)
-    for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
+    each_fx(tr, nil, 0, function(fx)
       local _, fxname = reaper.TrackFX_GetFXName(tr, fx)
       fxname = fxname:gsub('^%w+: ', '')
       for p = 0, reaper.TrackFX_GetNumParams(tr, fx) - 1 do
@@ -68,7 +85,7 @@ local function scan()
           }
         end
       end
-    end
+    end)
   end
   if MOD then
     for _, e in ipairs(MOD.load()) do
@@ -221,7 +238,10 @@ end
 
 local function loop()
   if not ctx then ctx = ImGui.CreateContext('Dripsody – Modulations') end
-  if not dragging and reaper.time_precise() - last_scan > REFRESH then scan() end
+  if not dragging and reaper.time_precise() - last_scan > REFRESH then
+    local ok, err = pcall(scan)
+    if not ok then last_scan = reaper.time_precise(); reaper.ShowConsoleMsg('Dripsody modulations : ' .. tostring(err) .. '\n') end
+  end
 
   ImGui.SetNextWindowSize(ctx, 980, 320, ImGui.Cond_FirstUseEver)
   local visible, open = ImGui.Begin(ctx, 'Dripsody – Modulations', true)
