@@ -78,6 +78,7 @@ slider74:slc_dens=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density =
 slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (obsolete : remplace par le mode MIDI des entrees)
 slider76:io_in_pct=0<0,100,0.01>-In (% de la boucle)
 slider77:io_out_pct=100<0,100,0.01>-Out (% de la boucle)
+slider78:br_sl=0<0,1,1{Off,On}>-Beat Repeat (On / Off)
 
 @init
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
@@ -487,7 +488,7 @@ prev_pitch_ratio_sig = -1; prev_pingpong_on = 0;
 prev_play_mode = -1; prev_state_for_sync = -1;
 sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
-br_on = 0; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
+br_on = 0; br_pub = 0; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
@@ -2073,6 +2074,10 @@ function br_quant_len() local(qv, hb) (
   );
 );
 
+// 5 dec. : un interrupteur change PAR UNE COMMANDE (Launchpad / rush / Twister) : on previent le module de modulation (cible de mlfo), comme les reglages a valeur
+function pub_moved(id, v) (
+  gmem[112000 + inst_idx * 60 + 15] = v; gmem[112000 + inst_idx * 60 + 13] = id; gmem[112000 + inst_idx * 60 + 14] += 1;
+);
 function do_beat_repeat(want) local(i, nx, g, cur, best, bd, d) (
   length <= 0 ? ( br_on = 0; ) : (
     want ? (
@@ -3292,6 +3297,7 @@ loop(3,
     // Remote transport / mode commands (Launchpad / Virtual Launchpad)
     // +48 = cmd, +49 = optional numeric arg (speed/pitch step, etc.)
     cmd_arg = gmem[gmem_base + 49];
+    io_s_rev = rev_on; io_s_pp = pingpong_on; io_s_pm = play_mode; io_s_cl = cloud_on; io_s_lk = link_on; io_s_wp = warp_on; io_s_br = br_on;
     // V3.22 : retard de la commande (heure de l'appui ecrite par le script juste avant la commande)
     cmd_lag = 0;
     gmem[951] == gmem_base + 48 ? (
@@ -3388,6 +3394,14 @@ loop(3,
     );
     gmem[gmem_base + 48] = 0;
     gmem[gmem_base + 49] = 0;
+    // 5 dec. : interrupteurs changes par commande -> ids 92..98 (rev, ping-pong, slicer/mode, cloud, link, warp, beat repeat)
+    rev_on != io_s_rev ? pub_moved(92, rev_on);
+    pingpong_on != io_s_pp ? pub_moved(93, pingpong_on);
+    play_mode != io_s_pm ? pub_moved(94, play_mode);
+    cloud_on != io_s_cl ? pub_moved(95, cloud_on);
+    link_on != io_s_lk ? pub_moved(96, link_on);
+    warp_on != io_s_wp ? pub_moved(97, warp_on);
+    br_on != io_s_br ? pub_moved(98, br_on);
   );
 
   // Dashboard Twister In/Out/Width:
@@ -3481,6 +3495,11 @@ loop(3,
     (abs(slider76 - io_pub_in) <= 0.05 || io_did_in) ? ( slider76 = io_pin; io_pub_in = io_pin; );
     (abs(slider77 - io_pub_out) <= 0.05 || io_did_out) ? ( slider77 = io_pout; io_pub_out = io_pout; );
   );
+  // 5 dec. : BEAT REPEAT On / Off MODULABLE (slider 78). REAPER (modulation) ecrit le slider : on applique l'etat voulu ; sinon le slider suit l'etat reel.
+  (length > 0 && p == (active_part - 1)) ? (
+    (br_sl >= 0.5) != (br_pub >= 0.5) ? ( do_beat_repeat(br_sl >= 0.5); );
+    br_sl = br_on; br_pub = br_on;
+  ) : ( length <= 0 && p == (active_part - 1) ) ? ( br_sl = 0; br_pub = 0; );
 
   // Remote param write (ReaImGui / external): +180 = param id, +181 = value
   // Applied only on the active part; id mirrors export offsets.
