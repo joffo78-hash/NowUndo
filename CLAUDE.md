@@ -1,6 +1,6 @@
 # Dripsody (ex-NowUndo) — mémoire de projet pour Claude
 
-> **Base propre du 2 déc. 2026.** Ce fichier est le résumé à jour. L'historique complet (toutes les sessions du 16 nov. au 2 déc.,
+> **Résumé à jour au 5 déc. 2026.** L'historique complet (toutes les sessions du 16 nov. au 4 déc.,
 > décisions, causes de bugs, détails de chaque fonction) est dans **`docs/HISTORIQUE.md`** : le lire **seulement** pour la partie
 > touchée (chercher le mot-clé : `grep -n "Slicer" docs/HISTORIQUE.md`), pas en entier (185 Ko).
 > À chaque fin de tâche : ajouter **quelques lignes** dans « Journal récent » ci-dessous ; quand il dépasse ~40 lignes, déplacer les
@@ -14,6 +14,7 @@ Scenario / Rushes, SL25, ponts web) + une télécommande web (`NowUndo.html`).
 ## Branches
 
 - **`ccr-f1fd7d65-mh4fv4`** = branche de travail courante (5 déc., créée depuis `dripsody-dev`, même contenu au départ).
+  Le dépôt se clone à part (le dossier REAPER de l'utilisateur n'est pas un dépôt git).
 - **`dripsody-dev`** = branche de travail depuis le 2 déc. (créée depuis `nowundo-sends`, qui contient TOUT : `main`, `nowundo-v3.26`,
   `nowundo-v3.27`, `nowundo-dashboard` en sont des ancêtres). Les anciennes branches sont figées, ne plus y écrire.
 - `main` = paquet ReaPack publié (1er nov., très ancien). **Ne jamais fusionner sur `main` sans l'accord de l'utilisateur** (la fusion
@@ -61,7 +62,10 @@ Pistes 2-9 / 11-18 **armées en monitoring** (`I_RECMODE` 2) : c'est l'armement 
 `+155` BPM estimé · `+156..158` warp · `+159` dub A/D · `+160..162` édition In/Out (cmd, args) · `+172/+173` VU · `+178/+179` zone Cloud ·
 **`+180/+181`, `+195/+196`, `+197/+198`** = 3 boîtes paramètre/valeur · `+182..184` sync maître · `+186` srate · `+189` BR on · `+194` BR mix · `+199` mute.
 Bloc plein → zone en plus **`112000 + (i*3+part)*20`** : +0 lissage LFO · +3 gamme · +4/+5/+6 In/Out fictifs (looper vide) · +7 one-shot ·
-+8 slice density · +9 MIDI live · +10 nb de notes · +11 signature des notes ; `112000 + i*60 + 1/2` CPU (ms / étape).
++8 slice density · +9 MIDI live · +10 nb de notes · +11 signature des notes ; `112000 + i*60 + 1/2` CPU (ms / étape) ·
+`+12` compteur de clear · `+13/+14/+15` réglage bougé (id, compteur, valeur) · `+16/+17/+18` diag In/Out venus de REAPER (nb, Out, In).
+Sliders modulables du looper : 76 In %, 77 Out %, 78 Beat Repeat on/off (réécrits seulement si l'état réel change par une autre voie).
+Ids publiés (`M.ID2P` de `nowundo_mod.lua`) : 59 fraction BR, 90/91 In/Out, 92 rev, 93 pp, 94 slicer, 95 cloud, 96 link, 97 warp, 98 BR.
 Paramètres en plus : `110000 + (i*3+part)*60`.
 
 Global : `0..24` Master Sync par part (`so = part*10` : `[so]` 1 maître looper / 2 Host, `[so+2]` période, `[so+3]` phase en samples) ·
@@ -83,6 +87,8 @@ Auto) · 10 auto-replace · 11 clear full · 12 part · 13 multiply · 14 undo �
 **ExtState** : `nowundo_vl` (Launchpad) · `NowUndo_VLcmd/q` (commandes vers le Launchpad, lignes `nom\ttemps`) · `nowundo_tw` (Twister + web) ·
 `NowUndo_MIDILearn` · `NowUndo_Scn` (`mcr` = déclenchements de rushes, `cx_<id>` rushes continus) · `NowUndo_Macros` (rushes : `set`,
 lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsody_Perf`, `Dripsody_In`.
+Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod_state`, `mod_prev`. File Launchpad en plus : `mod_*`,
+`mod_panel`, `mod_win`, `tpo_x2` / `tpo_d2` (rushes `xtpo` / `/tpo`).
 
 ## Règles absolues (répétées par l'utilisateur)
 
@@ -114,10 +120,24 @@ lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsod
 - **Proposer des alternatives quand son idée n'est pas optimale**, avec une recommandation.
 - Pas de réglage « +1 par clic » sur beaucoup de valeurs (menu ou champ) ; pas de boutons géants ; hiérarchie claire.
 - Pas d'ergonomie « à l'envers » ; toujours un Retour arrière / Undo.
-- **Livraison** : commit + push sur `dripsody-dev`, envoyer les fichiers modifiés (il les copie à la main), dire clairement ce qui n'a
-  **pas** été testé dans REAPER (presque tout est testé au banc seulement).
+- **Livraison** : commit + push sur `ccr-f1fd7d65-mh4fv4`, PUIS copier soi-même les fichiers modifiés dans son REAPER portable
+  `P:\nowundosoft\pas touche` (voir « Dossier REAPER local »), dire clairement ce qui n'a **pas** été testé dans REAPER
+  (presque tout est testé au banc seulement) et ce qu'il doit faire (relancer un script, rouvrir le projet).
 
-## État au 2 déc. 2026 (fait, NON testé dans REAPER sauf mention)
+## Dossier REAPER local (`P:\nowundosoft\pas touche`, copie directe depuis le 5 déc.)
+
+- Scripts `NowUndo/Scripts/V3.21/*.lua` → `Scripts/claude scripts memorisent leur place/` ; **sauf** `twisterinoutreset.lua` →
+  **`twisterinoutreset (1).lua`** (seule copie locale).
+- `NowUndo/NowUndo_V3.27.jsfx` → **`Effects/NowUndo/aNowUndo_V3.6`** (seule copie locale, sans extension) ; `NU_*.jsfx` → `Effects/NowUndo/`.
+  REAPER affiche le looper sous « js fx addons/mises à jour du 19 octobre/aNowUndo_V3.6 » (dossier introuvable : il le retrouve par le nom).
+- `NowUndo.html` → `reaper_www_root/` ; `CLAUDE.md` → racine du dossier ; diagnostics `Dripsody_*_diag.txt` à la racine.
+- Ne jamais recréer `NowUndo_V3.27.jsfx` ni `twisterinoutreset.lua` en local. **Avant d'écraser** : le fichier local doit être égal à
+  HEAD du dépôt (`if ! diff -q --strip-trailing-cr <(git show HEAD:f) local; then echo STOP; exit 1; fi`), sinon demander ;
+  sauvegarde dans le scratchpad avant chaque copie.
+- Cette machine : Python 3.15 seulement (**pas de Lua** — `lupa` ne s'installe pas — **ni de node**) : Lua vérifié par `luabal.py` /
+  `lualoc.py` et relecture, web testé dans le navigateur intégré (`python -m http.server` + faux `wwr_onreply`).
+
+## État au 5 déc. 2026 (fait, NON testé dans REAPER sauf mention)
 
 - **JSFX V3.27** : dub A/D, warp, slices « à l'oreille », Slicer (presets complets + fichiers + clear all, Slice Density ≠ Rec Density,
   grille stable après overdub, Auto = grille sur note tenue, Quantize Replace façon Echoplex), One-Shot refait, pitch lisse en Free,
@@ -131,6 +151,10 @@ lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsod
   `rec, rec off *2, rev` = reverse juste après la sortie).
 - **Web** : onglets Launchpad / Twister / Loopers / **Dashboard** (objets libres, grille fine, pages par appareil) / **Slicer**.
 - **Sends aux** (manuels), page 1 du Launchpad IN / LOOPER, 8Waves complet, SL25, Performance (concert + grille alignée), paquet ReaPack préparé.
+- **Modulation** (3-5 déc.) : `mlfo` / `mside` / `moff` / `mwin` / `mp` / `go tmod`, page Twister 10, panneau `dripsody_modulations.lua`,
+  S&H (Lua jusqu'à 4 Hz, `NU_SH.jsfx` au-dessus, jusqu'à 20 Hz), cible = réglage touché dans REAPER ou bougé dans Dripsody.
+  *Vérifié dans REAPER : LFO sur le pitch, base des JSFX.*
+- **Tempo** : rushes `xtpo` / `/tpo` (×2 / ÷2, calés sur la phase du maître). **Dashboard** : boutons Preset Slicer 1..4, GATE tactile.
 
 ## En attente / à vérifier avec l'utilisateur
 
@@ -139,37 +163,18 @@ lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsod
 - Reverse envoyé juste après une sortie de REC (`rec, rec off *2, rev`) : la boucle repart bien en reverse ?
 - Enregistrer aussi **CC / pitch bend / aftertouch** (demandé, pas fait).
 - ReaPack : 1re vraie installation (chemins `../../`, Setup, `__startup.lua`) ; modèle de projet ; notice.
+- **5 déc., en attente de retours** : (1) **Out modulé toujours immobile** : relancer le Launchpad (module `5dec-32`), boucle enregistrée,
+  LFO sur Out, puis lire les lignes « IO » de `Dripsody_mod_diag.txt` ; (2) **GATE du Dashboard** (appuis courts et tactile, `DB.GR`) ;
+  (3) S&H > 4 Hz : `NU_SH` apparaît bien en fin de chaîne et le réglage le suit ? (4) `xtpo` / `/tpo` à l'oreille ; (5) BR bien visé
+  (plus Loop Quantize) ; (6) **question posée** : que doit faire une modulation de Loop Quantize ? (7) bandeau SURVEILLANCE avec un VST,
+  `mside` sur un VST en container, page RC-505 (4a) disparue, son de l'IN1 dans le looper 2 (capture Routing).
+- Essai CPU de l'utilisateur (`NowUndo_V3.28_CPU_Experiment_01`) : à fusionner à la main dans V3.27 (avis favorable, pas fait).
 - Idées en suspens (détail dans l'historique) : « tout est rush », « Quantize global », warp étape 2, miroir 8Waves sur le web,
-  Net Session (Ableton Link via reablink), step séquenceur du Slicer, objets animés du Dashboard, 
+  Net Session (Ableton Link via reablink), step séquenceur du Slicer, objets animés du Dashboard, onglet web Modulation,
+  bouton Launchpad pour la page 10, autres gains CPU (tanh, passe-bas, `exp()`).
 
 ## Journal récent (ajouter ici, quelques lignes par tâche)
 
-- **2 déc.** : `*` sur un looper vide = cycle du maître (`sync_ready` du Scenario ; 1er REC compté depuis l'appui, sortie 30 ms avant) ;
-  une action sans `*` qui attend derrière un `*` n'est plus abandonnée après 3 s (`op.th`). Test `tools/tmaster_star.lua` (5).
-- **3 déc.** : **MODULATION** (LFO / side-chain sur le dernier paramètre touché, modulation native de REAPER) : module `nowundo_mod.lua` (registre `Dripsody_Mod`, ne touche jamais une modulation faite à la main), exécuté par le Launchpad (`VL.mod_cmd` / `VL.mod_tick`) ; rushes `mlfo [vitesse] [forme]`, `mside l3|in2`, `moff`, `mclear` (file `mod_*`) ; le JSFX compte ses clear (gmem `112000 + i*60 + 12`) : clear d'un looper = arrête SES modulations, clear all = tout. Tests `tools/tmod.lua`, `tmod_rush.lua`, `tmod_vl.lua`. **Non vérifié dans REAPER** : unité de `lfo.speed` en tempo sync (`M.beat_speed`), numéro de voie `acs.chan`. **Page Twister 10 « Modulation »** (contextuelle : `go tmod`, le Launchpad retient la page d'avant `nowundo_vl/mod_prev`, push Retour) : cellules `CU.P10` (test `tools/tmod_tw.lua`). À faire : onglet web Modulation (visuel), bouton Launchpad pour ouvrir la page.
-- **3 déc. (soir)** : `mlfo` vise aussi le réglage **bougé via Dripsody** (Twister, MIDI Learn, Launchpad, rushes) : le JSFX publie `gmem[112000+i*60+13]` (id du réglage) et `+14` (compteur) ; `VL.mod_tick` → `M.note_moved` (table `M.ID2P` id → n° de slider) ; `M.last_touched` prend le plus récent entre « touché dans REAPER » et « bougé dans Dripsody ». Module `3dec-8`, build `3dec-mod7`. Non vérifié dans REAPER : la modulation REAPER du slider2 pilote bien le pitch du JSFX. Note : REAPER portable de l'utilisateur → `Dripsody_mod_diag.txt` est dans `P:\nowundosoft\pas touche\`.
-- **3 déc. (nuit)** : **vérifié dans REAPER** : un LFO REAPER sur le slider Pitch (param 1) d'un looper fait bouger le pitch (`NowUndo_ModTest.lua` = test direct du pitch d'un looper, sans détection). Reste à vérifier : `mlfo` en rush après un réglage bougé au Twister / MIDI (bandeau `réglage bougé L1 … retenu`, module `3dec-9`, build `3dec-mod10`).
-- **3 déc. (page 10)** : knob « Base » (baseline) en 1re case de la page Twister 10, « Choix » (quelle modulation regler, push = l arreter) deplace en rangee 2 col 4.
-- **3 déc. (nuit 2)** : `mlfo` verifie OK dans REAPER sur le pitch. Bug Decay corrige : la base a la pose du LFO etait lue dans `mod.baseline` (REAPER renvoie 0.5 par defaut) au lieu de la valeur actuelle du parametre → Decay sautait a 50 %. Maintenant base = `TrackFX_GetParamNormalized`. Quand on bouge un reglage dans Dripsody PENDANT son LFO, le JSFX publie la valeur du slider (`gmem 112000+i*60+15`, `wr_pubv`) et `M.note_moved(..., val)` met a jour la base (`mod.baseline`, normalisation lineaire via `TrackFX_GetParamEx`, approximative pour les sliders `:log`). Module `3dec-10`, build `3dec-mod11`. Non verifie dans REAPER.
-- **3 déc. (sample & hold)** : forme `random` de REAPER (pas par cycle de LFO) ; alias rush `sh`, `snh`, `hold` (ex. `mlfo 1/4 sh`). Module `3dec-21`. A verifier à l oreille : la forme Random de REAPER est bien un échantillonné-bloqué.
-- **3 déc. (In / Out modulables)** : sliders JSFX 76 (In %) et 77 (Out %), appliqués comme cmd d édition 1 / 2 (Out gardé, mode autonome) quand REAPER les écrit ; ils suivent l état réel sinon ; publiés en `112000+i*60+13/14/15` (ids 90 / 91, `M.ID2P`) quand Twister/MIDI bougent In / Out. Banc `tools/tio.py`. Module `3dec-20`. A rouvrir : le projet. Risque : sync_hard_resync à chaque bloc pendant un LFO (clics possibles).
-- **3 déc. (bandeau cible)** : bandeau PERMANENT sous la barre du haut du Launchpad (`VL.target_info`, REF_OY 76 / OY 72*s) : `CIBLE MODULATION > piste | effet : paramètre [LFO actif]` (rouge = aucune, bleu = cible, vert = modulé) + ligne `surveillance : n FX ouverts, n params, dernier mouvement`. Build `3dec-mod15`. Non vu dans REAPER (mise en page à valider).
-- **3 déc. (détection par mouvement)** : comme le script LFO_GUI de l utilisateur (qui marche sur ses VST) : `M.watch_tick` surveille les paramètres des effets des pistes SÉLECTIONNÉES (max 4 pistes, 600 params/effet, hors moteurs Dripsody) ; celui qui BOUGE devient la cible (ignore les déjà modulés). Module `3dec-17`. Même numérotation acs.chan=2 (3/4) et vitesse sync en temps que LFO_GUI.
-- **3 déc. (cible par nom)** : REAPER ne note pas « dernier touché » quand on bouge un VST dans son interface -> `NowUndo_ModTarget.lua` (piste sélectionnée -> effet -> filtre -> paramètre) écrit ExtState `nowundo_vl/mod_target` (`pisteGUID|effetGUID|param|heure`), lu par `M.poll_touched` (module `3dec-16`) ; prioritaire si plus récent. Conversion base : JSFX seulement.
-- **3 déc. (go tmod)** : `go tmod` en TOGGLE (2e appui) ou GATE (relachement) = retour a la page Twister d avant (`twpage_10t` / `twpage_back`, test `tmod_rush` + `tmod_vl`). `note_moved` retient la cible AVANT tout le reste (module `3dec-14`, build `3dec-mod13`).
-- **3 déc. (cible)** : la barre d etat du Launchpad affiche en permanence `CIBLE MODULATION : piste | effet : parametre [LFO actif]` (`M.target_label`, module `3dec-13`, build `3dec-mod12`).
-- **3 déc. (base JSFX)** : **mesuré dans REAPER** : pour un effet JSFX, `mod.baseline` est en **unités du paramètre** (Output Volume 0..2 : base 2 = 200 %), pas 0..1 (avant : base ×0,5 → volume plafonnait à 100 %, Decay ~0). `nowundo_mod.lua` : `M.get/M.set(e, "mod.baseline")` convertissent (normalisé ↔ unités via `TrackFX_GetParamEx`, effets `JS:`), `e.base` reste normalisé. Module `3dec-11`. `NowUndo_ModTest.lua` = test d'un paramètre au choix (looper, n° de slider) qui mesure la base.
-- **3 déc. (vrai sample & hold)** : la forme Random de REAPER fait des rampes → `mlfo [vitesse] sh` (alias `snh`, `hold`) = entrée `kind "sh"` du registre, pilotée par `M.sh_tick` (appelé à chaque cycle du Launchpad) : valeur au hasard autour de la base, TENUE jusqu'au pas suivant (Hz ou temps). Réglages (profondeur, vitesse, base) via les mêmes clés que le LFO (`M.get/M.set` virtuels). Module `3dec-22`, build `3dec-mod16`. Non vérifié dans REAPER (précision du pas ~ cadence du script).
-- **3 déc. (mwin)** : rush `mwin` = ouvre la fenêtre NATIVE de REAPER « Modulation / liaison » (action 41143, `M.show_window`, commande `mod_win`) sur la cible ; REAPER ne l'ouvre que pour le dernier réglage touché : on tente de le lui faire retenir (réécriture de la même valeur), sinon message. Usage : `go tmod, mwin`. Module `3dec-23`, build `3dec-mod17`. **Non vérifié dans REAPER** : numéro d'action 41143, la réécriture rend-elle le réglage « dernier touché » ?
-- **3 déc. (filtres rushes)** : menu FILTRE de la liste des rushes : « Nom / texte contient... » (`H._flt.nm`) + **tags** par rush (champ `tags`, 11e champ de la ligne `M`, minuscules séparées par espaces ; clic droit > « Tags... » = `H._tags_edit`, appliqué à la sélection ; sous-menu Tag : Tous / Sans tag / un tag). Copier / coller / dupliquer gardent les tags. Non vérifié dans REAPER (testé : chargement seulement).
-- **3 déc. (mside voies)** : l'envoi side-chain choisit la 1re paire de voies LIBRE de la piste du réglage (3/4 sinon la suivante ; `e.chan`, évite les voies déjà prises par un envoi entrant), SANS MIDI (`I_MIDIFLAGS` 31), message si REAPER ne crée pas l'envoi, le journal indique « > voies n/m ». Module `3dec-24`, build `3dec-mod18`. Non vérifié dans REAPER (VST dans un container : le signal arrive-t-il au VST ?).
-- **4 déc. (mute des entrées)** : la protection « entrée avec instrument jamais coupée » (`VL.update_input_mutes`) ne vaut plus qu'en mode **MIDI** de l'entrée ; en mode AUDIO retour à l'ancienne règle (entrée sans looper = coupée, même avec un VST dans le container). Recalcul au changement de mode (`VL.set_in_mode`). Build `4dec-in1`. Non testé dans REAPER. À préciser avec l'utilisateur : « couper les entrées audio quand MIDI activé » (couper seulement l'audio matériel de la piste, garder le synthé ?).
-- **4 déc. (entrée audio coupée en MIDI)** : entrée en mode MIDI → `I_RECINPUT` de la piste = -1 si c'était une entrée AUDIO (valeur gardée dans `P_EXT:dripsody_audioin`, remise en mode AUDIO ; entrées MIDI jamais touchées), dans `VL.in_apply_chan`. Build `4dec-in2`. Non testé dans REAPER.
-- **4 déc. (instrument qui baisse)** : passer une entrée de MIDI à AUDIO recalculait la coupure et coupait l'instrument que les boucles MIDI rejouaient. `VL.midi_loops_playing()` (un looper a des notes, gmem `112000+(i*3+part)*20+10`) protège l'instrument même en mode AUDIO. Build `4dec-in3`. Non testé dans REAPER.
-- **4 déc. (panneau mp)** : `dripsody_modulations.lua` (ReaImGui, fourni par l'utilisateur, même dossier que Scenario) = panneau des modulations REAPER (switch, vitesse / amplitude, seuil / release, suppression) ; rush `mp` (`H.mp` / `H._mp`, commande interne `mod_panel`, ouvre le panneau sans passer par le Launchpad). Ne liste PAS les S&H (kind `sh`, pilotés par Dripsody) : à ajouter.
-- **4 déc. (S&H au Twister)** : page 10 : les knobs Profondeur / Vitesse / Sync / Direction / Base règlent aussi un S&H ; knob **Forme** : crans 0..5 = formes REAPER, **cran 6 = S&H** (`M.to_sh` / `M.to_lfo` : même entrée, bascule LFO REAPER <-> S&H en gardant profondeur / vitesse / sync). Module `4dec-25`. Test `tools/tmod_tw.lua`. Non vérifié dans REAPER.
-- **4 déc. (S&H = une forme de plus)** : panneau `dripsody_modulations.lua` : colonne **Forme** (sine…random, **Sample & Hold** en 7e) pour chaque modulation, liste aussi les S&H du registre (`kind "sh"`), switch = pause (`paused`, le réglage revient à sa base), vitesse / amplitude / suppression. Passer à S&H seulement sur une modulation posée par Dripsody (`M.find_entry`), jamais sur une modulation faite à la main. Module `4dec-26`. Non vérifié dans REAPER (le panneau n'est vérifié qu'à la syntaxe).
-- **4 déc. (pitch modulé = gamme du Scaler)** : JSFX V3.27 `@block` : si REAPER (modulation / automation / S&H) pose slider2 hors gamme (`pitch` ≠ `pitch_seen`, valeur de fin du bloc précédent), le Pitch est recalé par `sc_snap` ; les écritures internes (rush pitch absolu, boutons) ne sont pas recalées. Banc `tools/tpitchscale.py`. À rouvrir : le projet. Non vérifié dans REAPER. Vitesse du S&H (plainte « pas en accord ») : cause non identifiée, en attente de précisions (tempo sync : v = temps par cycle, libre : Hz).
 - **5 déc. (session continuée, branche `ccr-f1fd7d65-mh4fv4`)** : essai CPU de l'utilisateur `NowUndo_V3.28_CPU_Experiment_01.jsfx` évalué au banc : caches de dégradation Dub calculés 1 fois par `@block` (au lieu de 2 `exp()` par cellule, jusqu'à 24/échantillon), sortie identique à V3.27 (écart 0,0), gain faible (Dub avec dégradation > 0 et feedback ≠ 1 seulement), cache périmé ≤ 1 bloc. Avis : à adopter, **pas encore intégré** à V3.27 (l'essai est basé sur V3.27 sans mon recalage Pitch/Scaler : fusionner à la main). Non testé dans REAPER (comparer le bandeau CPU : Dub, dégradation ~60 %, feedback ~70 %).
 - **5 déc. (en attente de l'utilisateur)** : (1) vitesse S&H en Hz « toujours pas ça » : lire `Dripsody_mod_diag.txt` (`P:\nowundosoft\pas touche\`) + description de ce qu'il entend ; (2) son de l'IN1 qui arrive dans l'entrée 2 / looper 2 : capture de la fenêtre Routing (suspects : MIDI partagé entre pistes, sends aux 20/21 → looper 2) ; (3) mside sur un VST dans un container non vérifié ; (4) page RC-505 (4a) disparue ; (5) capture du bandeau SURVEILLANCE avec un VST. Non vérifiés dans REAPER : In/Out modulables, `go tmod` toggle, bandeau cible, `mwin` (41143), panneau `mp`, recalage Scaler, règles de mute MIDI/AUDIO (`4dec-in1..3`). Idées : onglet web Modulation, bouton Launchpad page 10, autres gains CPU (tanh, filtre passe-bas, autres `exp()`).
 - **5 déc. (S&H vitesse + moff)** : `M.sh_tick` : un pas est dû quand le temps écoulé depuis le dernier pas ≥ la période ACTUELLE (avant : prochain = maintenant + période, lu seulement à la fin du pas → dérive ~−12 % à 8 Hz avec un cycle Launchpad de ~35 ms, et un changement de vitesse n'agissait qu'après la fin du pas en cours, jusqu'à 20 s à 0,05 Hz) ; plancher 0,05 → 0,01 Hz (= plage du knob). `M.stop_last` (moff / relâchement GATE) : dernier réglage touché s'il a une modulation Dripsody, **sinon la modulation sélectionnée** (`nowundo_vl/mod_sel` : Twister « Choix » / dernière posée par un rush). Banc `tools/tmod_sh.lua`. Non vérifié dans REAPER (cadence réelle : relire `Dripsody_mod_diag.txt`, ligne « intervalle moyen »).
@@ -183,9 +188,6 @@ lignes `M` / `L case id mode` / `P n nom`) · projet : `Dripsody_Dash`, `Dripsod
 - **5 déc. (GATE au tactile, Dashboard)** : au doigt, un appui long déclenchait un geste du navigateur (`pointercancel`, traité comme un relâchement) → un bouton GATE retombait tout de suite. `NowUndo.html` : en mode JEU, les boutons suivent `touchstart` / `touchend` (preventDefault, plusieurs doigts comptés dans `o.tch`), les événements pointer « touch » des boutons sont ignorés, pas de menu sur appui long (`contextmenu`, `-webkit-touch-callout`). Simulé dans le navigateur (appui + annulation + lever : tenu jusqu'au lever ; souris inchangée). Non testé sur un vrai écran tactile.
 - **5 déc. (GATE appui court + diag IO)** : GATE du Dashboard collé sur appui COURT : appui et relâchement arrivaient dans le même cycle du pont (état relu périmé, 2 commandes `+48` écrites dans le même cycle → la 2e écrase la 1re). Pont : `DB.bact` (action d'un bouton), relâchement GATE différé (`DB.GR`, ≥ 80 ms après l'appui `DB.GT`), appliqué par `DB.gflush` avec l'état à jour. Diag IO : plus de filtre sur le nom de l'effet (le looper de l'utilisateur s'affiche « js fx addons/mises à jour du 19 octobre/aNowUndo_V3.6 », dossier introuvable sur P: : REAPER le retrouve sans doute par son nom de fichier). Module `5dec-32`. Out modulé : toujours immobile chez l'utilisateur, en attente des lignes IO. Non testé (pas de Lua ici).
 - **5 déc. (rushes xtpo / /tpo)** : tempo de REAPER ×2 / ÷2 si l'Auto-Tempo s'est trompé d'un facteur 2. Scenario : `H.xtpo` / `H.dtpo` (le mot `/tpo` est lu `dtpo`, car `/` sépare deux actions), file Launchpad `tpo_x2` / `tpo_d2`. Launchpad (`VL.tpo_cmd` / `VL.tpo_tick` / `VL.tpo_apply`, build `5dec-tpo1`) : REAPER en lecture + boucle maître → attend que la phase de l'horloge (`gmem so+3`) repasse par 0, puis `SetCurrentBPM(cur × f)` et `VL.align_reaper(0.003)` (recale seulement si l'écart dépasse 3 ms : ÷2 = une ancienne mesure une fois sur deux) ; sans boucle maître ou à l'arrêt : tout de suite. L'Auto-Tempo ne réapplique pas (il ne réagit qu'à un changement de boucle / de temps forcés). Ne pas ajouter `*` au rush (il attendrait 2 boucles). Non testé (pas de Lua ici, ni REAPER).
-- **2 déc.** : tap NU_MidiTap : l'utilisateur peut insérer ce qu'il veut entre le tap et le synthé ; le Launchpad ne déplace plus le tap s'il est AVANT l'instrument (même dans un autre container / au 1er niveau). Non testé dans REAPER.
-- **2 déc.** : nettoyage : supprimés JSFX V3.6.10 et V3.19..3.26, `8Looper_Panel`, `virtual_launchpad_web`, `DashBoard`, anciens scripts de `NowUndo/Scripts/` (racine), `NowUndo_Web_Package`, `openners`, `__pycache__`. Gardé : `Scripts/__startup.lua`, `NowUndo/README.md` (très ancien, à réécrire).
-- **2 déc.** : base propre : branche `dripsody-dev`, ce fichier résumé, ancien `CLAUDE.md` → `docs/HISTORIQUE.md`.
 
 ## Outils de test (`tools/`)
 
