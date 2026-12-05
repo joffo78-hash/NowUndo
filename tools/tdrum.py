@@ -25,7 +25,7 @@ def load(path):
     eel2py.BUILTIN['file_open'] = '_fopen'; eel2py.BUILTIN['file_close'] = '_fclose'; eel2py.BUILTIN['ld_fread'] = '_fread'
     tmp = os.path.join(HERE, '_drum_src.jsfx'); open(tmp, 'w', encoding='utf-8').write(src)
     eel2py.BUILTIN['midisend'] = '_msend'
-    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=800000, gmemn=200000)
+    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=800000, gmemn=210000)
     fn = os.path.join(HERE, '_gen_drum.py'); open(fn, 'w').write(code)
     spec = importlib.util.spec_from_file_location('gen_drum', fn)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -316,6 +316,45 @@ check(len(s.ons()) > n1, 'pas de temps muet apres la bascule')
 check(int(s.m.v_ls) == 8000 and int(s.m.v_lib_nseg) == int(rk[1]) and int(s.m.v_lib_ok) == 1, 'bascule sur le Rock (banque A, %d grooves)' % s.m.v_lib_nseg)
 s.m.v_slider19 = 5.0; s.m.sec_slider(); s.run_beats(0.1)
 check(int(s.m.v_lib_ok) == 0 and int(s.m.v_lib_err) == 1, 'fichier introuvable : Funk integre + erreur')
+print('12) Ecoute des loopers (6 dec.) : table rythmique gmem 200000')
+def table(sim, i, lows, highs=None, ns=32, silent=()):
+    g = sim.m.GM; b = 200000 + i * 300
+    g[b + 1] = ns; g[b + 2] = 0; g[b + 3] = 1
+    for k in range(ns):
+        g[b + 10 + k] = 0.0 if (k // 16) in silent else (0.3 if k in lows else 0.02)
+        g[b + 140 + k] = 0.0 if (k // 16) in silent else (highs[k] if highs else 0.05)
+def kicks(sim, bars):
+    g = grid(sim, 0, bars); return [sorted(g.get(b, {}).get(36, set())) for b in range(bars)]
+base = Sim(path, pers=0, fills=0, chat=0, human=0, varia=0); base.master(8); base.run_beats(4 * 6)
+kb = kicks(base, 6)
+print('    Rock seul, grosse caisse :', kb[2], kb[3])
+s = Sim(path, pers=0, fills=0, chat=0, human=0, varia=0, react=100, lmask=1); s.master(8); table(s, 0, {6, 13, 22, 29}); s.run_beats(4 * 6)
+ku = kicks(s, 6)
+print('    Unisson (attaques graves 6, 13, 22, 29) :', ku[2], ku[3])
+check(6 in ku[2] and 13 in ku[2] and 6 in ku[3], 'Unisson : grosse caisse ajoutee sur les attaques graves des boucles (sauf pendant un fill)')
+check(set(kb[2]) <= set(ku[2]), 'Unisson : le groove de base reste')
+s = Sim(path, pers=0, fills=0, chat=0, human=0, varia=0, react=0, lmask=1); s.master(8); table(s, 0, {6, 13, 22, 29}); s.run_beats(4 * 6)
+check(kicks(s, 6)[2:] == kb[2:], 'Reaction 0 : rien ne change')
+s = Sim(path, pers=0, fills=0, chat=0, human=0, varia=0, react=100, lmask=2); s.master(8); table(s, 0, {6, 13, 22, 29}); s.run_beats(4 * 6)
+check(kicks(s, 6)[2:] == kb[2:], 'looper pas choisi (L2 au lieu de L1) : rien ne change')
+hit = [k for k in kb[2] if k > 0]
+s = Sim(path, pers=0, fills=0, chat=0, human=0, varia=0, react=100, lmask=1, kmode=1); s.master(8)
+table(s, 0, set(hit) | set(k + 16 for k in hit)); s.run_beats(4 * 6)
+kc = kicks(s, 6)
+print('    Complement (attaques graves sur', hit, ') :', kc[2], kc[3])
+check(all(k not in kc[2] for k in hit) and 0 in kc[2], 'Complement : la grosse caisse laisse la place (garde le 1)')
+check(kc[2] == [0], 'Complement : aigus reguliers = pas de Bavard auto (pas de grosse caisse en plus)')
+s = Sim(path, pers=0, fills=0, chat=50, human=0, varia=0, react=100, lmask=1); s.master(8); table(s, 0, {0, 8}, silent=(1,)); s.run_beats(4 * 8)
+g = grid(s, 0, 8)
+tb_ = [b for b in range(2, 8) if any(n in g.get(b, {}) for n in (50, 47, 43))]
+print('    boucle muette sur la 2e mesure du cycle : mesures avec toms', tb_)
+check(all(b % 2 == 1 for b in tb_) and len(tb_) >= 2, 'fill quand les boucles se taisent (mesures muettes du cycle)')
+hi_busy = [0.3 if k < 16 else 0.01 for k in range(32)]
+s = Sim(path, pers=0, fills=0, chat=50, human=0, varia=0, react=100, lmask=1); s.master(8); table(s, 0, {0}, highs=hi_busy); s.run_beats(4 * 8)
+g = grid(s, 0, 8)
+nb_ = lambda b: sum(len(v) for v in g.get(b, {}).values())
+print('    Bavard auto : notes par mesure (aigus charges sur les mesures paires)', [nb_(b) for b in range(2, 8)])
+check(nb_(2) + nb_(4) + nb_(6) > nb_(3) + nb_(5) + nb_(7), 'Bavard auto : plus de notes quand les aigus des boucles sont charges')
 print('6) Humain : velocites et decalages bornes')
 s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
 vv = [v for (t, n, v) in s.ons()]

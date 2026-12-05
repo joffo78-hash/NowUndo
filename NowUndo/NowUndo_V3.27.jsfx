@@ -151,6 +151,7 @@ base_backup_r = base_backup_l + single_buf_len;
 
 hist_len = base_backup_r + single_buf_len + 1000;   
 i = 0; loop(16, hist_len[i] = 0; i += 1;);
+rt_sr = -1; rt_st = -1; rt_nsp = -1; rt_n = 0; rt_el = 0; rt_eh = 0; rt_mlo = 0; rt_mhi = 0; rt_lp = 0; rt_l2 = 0; rt_l3 = 0;   // 6 dec. : table rythmique
 
 active_part = 1; 
 target_part = 1;
@@ -627,7 +628,8 @@ function mx_trig(b, k) local(ky, nt, ok, v, ch) (
       ok = mx_sc < 64; ok ? ( mx_sl[mx_sc] = ky; mx_sc += 1; );
     );
     // 1er dec. : Out Vol du looper = velocite des notes rejouees (0 = plus de note ; > 100 % renforce, plafond 127)
-    ok ? ( mx_emit(144 + ch, nt, max(1, min(127, floor((v & 127) * out_vol + 0.5))), ky >> 7); mx_son[ky] = 1 + nt + 256 * ch; mx_sst[ky] = b[k * 4]; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1; );
+    ok ? ( mx_emit(144 + ch, nt, max(1, min(127, floor((v & 127) * out_vol + 0.5))), ky >> 7); mx_son[ky] = 1 + nt + 256 * ch; mx_sst[ky] = b[k * 4]; mx_srem[ky] = max(1, b[k * 4 + 1]); mx_nsent += 1;
+      nt < 48 ? ( rt_mlo += 0.3 * (v & 127) / 127 * out_vol; ) : ( rt_mhi += 0.3 * (v & 127) / 127 * out_vol; ); );   // 6 dec. : table rythmique
   );
 );
 // 30 nov. : point ou la tete qui recule RENCONTRE la note (sa vraie fin) ; -1 = jamais dans la fenetre.
@@ -2910,6 +2912,34 @@ file_avail(0) >= 0 ? (
 pf_t0 = time_precise(); pf_k = 0; pf_ev = 0; pf_lb = srate > 0 ? samplesblock / srate : 0.003;   // 1er dec. : pf_ev = etape lourde lancee pendant ce bloc
 pf_fl = analysing ? 1 : (frz_copying ? 2 : (wp_busy ? 3 : (dr_mode ? 4 : (ld_active ? 5 : (cloud_on ? 6 : (grain_mix > 0.001 ? 7
       : ((state == 3 || state == 4 || state == 5 || state == 6) ? 8 : (state == 1 ? 9 : 0))))))));
+// 6 dec. : TABLE RYTHMIQUE pour le batteur (NU_Drummer, « Ecoute ») : ce que le looper fait ENTENDRE (sortie de la boucle apres
+// Mix / Mute / Out Vol, sans l'entree), mesure sur chaque double-croche de la grille du maitre de sa part, en 2 bandes (graves < ~150 Hz,
+// aigus > ~2,5 kHz) + ses notes MIDI rejouees (note < 48 = graves). Toujours a jour (overdub, reverse, pitch). gmem 200000 + i*300 :
+// +0 compteur de cases ecrites, +1 nb de pas du cycle du maitre (0 = pas de maitre), +2 part*10 du maitre suivi, +3 looper qui joue,
+// +10..+137 graves, +140..+267 aigus (niveau efficace par pas, lisse sur les cycles : 30 % ancien, 70 % nouveau).
+rt_b = 200000 + inst_idx * 300; rt_so = (active_part - 1) * 10;
+srate != rt_sr ? ( rt_sr = srate; rt_c1 = 1 - exp(-2 * $pi * 150 / srate); rt_c2 = 1 - exp(-2 * $pi * 2500 / srate); );
+( gmem[rt_so] == 1 && gmem[rt_so + 2] > 0 ) ? (
+  rt_mlen = gmem[rt_so + 2];
+  ( rt_so == 0 && gmem[917] > 0 && gmem[918] >= 1 ) ? (
+    rt_lb = max(1, floor(gmem[918] * 2 ^ floor(log(max(tempo, 20) / gmem[917]) / log(2) + 0.5) + 0.5));
+  ) : ( rt_lb = max(1, floor(rt_mlen / srate * max(tempo, 20) / 60 + 0.5)); );
+  rt_ns = min(128, rt_lb * 4);
+  rt_ns != rt_nsp ? ( rt_i = 0; loop(128, gmem[rt_b + 10 + rt_i] = 0; gmem[rt_b + 140 + rt_i] = 0; rt_i += 1; ); rt_nsp = rt_ns; rt_st = -1; );
+  // une case commence 25 ms AVANT sa limite : une attaque jouee un peu en avance compte pour son pas
+  rt_s = floor((gmem[rt_so + 3] + 0.025 * srate) / rt_mlen * rt_ns); rt_s = max(0, min(rt_ns - 1, rt_s - rt_ns * floor(rt_s / rt_ns)));
+  rt_s != rt_st ? (
+    ( rt_st >= 0 && rt_n > 0 ) ? (
+      rt_vl = sqrt(rt_el / rt_n) + rt_mlo; rt_vh = sqrt(rt_eh / rt_n) + rt_mhi;
+      gmem[rt_b + 10 + rt_st] = gmem[rt_b + 10 + rt_st] * 0.3 + rt_vl * 0.7;
+      gmem[rt_b + 140 + rt_st] = gmem[rt_b + 140 + rt_st] * 0.3 + rt_vh * 0.7;
+      gmem[rt_b] += 1;
+    );
+    rt_st = rt_s; rt_el = 0; rt_eh = 0; rt_n = 0; rt_mlo = 0; rt_mhi = 0;
+  );
+  gmem[rt_b + 1] = rt_ns; gmem[rt_b + 2] = rt_so;
+) : ( gmem[rt_b + 1] = 0; rt_st = -1; rt_nsp = -1; );
+gmem[rt_b + 3] = ( length > 0 && state >= 2 && state <= 6 && !lp_mute ) ? 1 : 0;
 gmem[112000 + inst_idx * 60 + 1] = pf_max * 1000; gmem[112000 + inst_idx * 60 + 2] = pf_tag;
 smp_ev_n = 0; smp_ev_i = 0;
 // 30 nov. : notes des instruments publiees par les taps (NU_MidiTap) depuis le dernier bloc -> file triee par offset (mx_q, 6 valeurs)
@@ -4564,6 +4594,10 @@ mute_g += ((lp_mute ? 0 : 1) - mute_g) * 0.004;   // V3.25 : mute en fondu (~5 m
 bo_on ? bo_write();   // 30 nov. : bounce des instruments (ce qu'on entend, avant Mix / Mute / Out Vol)
 out0 = in0 * dry_gain + wet_s0 * wet_gain * mute_g;
 out1 = in1 * dry_gain + wet_s1 * wet_gain * mute_g;
+// 6 dec. : table rythmique (voir @block) : energie de la boucle entendue, graves / aigus
+rt_x = (wet_s0 + wet_s1) * 0.5 * wet_gain * mute_g * out_vol;
+rt_lp += (rt_x - rt_lp) * rt_c1; rt_l2 += (rt_x - rt_l2) * rt_c2; rt_h1 = rt_x - rt_l2; rt_l3 += (rt_h1 - rt_l3) * rt_c2; rt_hp = rt_h1 - rt_l3;   // aigus : 2 passe-haut a la suite (la basse ne fuit plus)
+rt_el += rt_lp * rt_lp; rt_eh += rt_hp * rt_hp; rt_n += 1;
 
 out0 *= out_vol; out1 *= out_vol;
 out0 = transparent_soft_clip(out0); out1 = transparent_soft_clip(out1);

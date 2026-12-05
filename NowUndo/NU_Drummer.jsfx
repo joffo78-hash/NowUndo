@@ -45,6 +45,9 @@ slider28:n_th=50<0,127,1>-Note tom aigu
 slider29:n_tm=47<0,127,1>-Note tom medium
 slider30:n_tl=43<0,127,1>-Note tom basse
 slider31:n_rim=37<0,127,1>-Note rim (cross stick)
+slider32:lmask=0<0,255,1>-Ecoute : loopers ecoutes (cases L1..L8 dans la fenetre)
+slider33:react=50<0,100,1>Reaction aux loopers ecoutes (%)
+slider34:kmode=0<0,1,1{Unisson (double les graves),Complement (laisse la place)}>Grosse caisse (ecoute)
 
 in_pin:left input
 in_pin:right input
@@ -62,6 +65,8 @@ QB = 5000;         // file des notes a envoyer : QN x (temps, statut, note, velo
 QN = 160;
 QE = -1000000000;  // case vide
 GRD = 6000;        // affichage : 2 mesures x NV x 32 pas
+LSA = 7000; LSH = 7128; LSE = 7256;   // 6 dec. : ecoute des loopers (cycle du maitre, 128 pas au plus) : attaques graves / aigus / energie
+lst_on = 0; lst_live = 0; lst_n = 0; lst_cnt = 0; lst_mean = 0; lst_mh = 0; lst_dchat = 0; lst_k = 0; lst_mc = 0;
 NOFF = 0.06;       // duree des notes (s)
 // 6 dec. : STYLE APPRIS (personnalite 8) = fichier de Data/NowUndo_Drummer (tools/drum_learn.py, Groove MIDI Dataset de Magenta,
 // CC BY 4.0) : de vraies mesures jouees par de vrais batteurs (segments de 4 mesures, tries par densite) et de vrais fills.
@@ -183,13 +188,17 @@ function swd(s) (
 );
 // joue l'instrument v au temps tb (en temps), velocite vel, decalage en ms
 function emit(v, tb, vel, ms, sb) local(t, nt, g) (
-  nt = note_of(v);
-  t = t_abs + (tb - b0) / bps + off_smp + ms * 0.001 * srate;
-  vel = max(1, min(127, floor(vel + 0.5)));
-  q_add(t, 144 + ch, nt, vel);
-  q_add(t + NOFF * srate, 128 + ch, nt, 0);
-  g = GRD + ((cur_gb * NV) + v) * 32 + min(31, sb);
-  g[0] = max(g[0], vel);
+  // 6 dec. : ecoute en mode Complement : pas de grosse caisse sur une attaque grave des boucles (sauf le 1 et les fills)
+  ( v == 0 && lst_on && lst_live && kmode >= 0.5 && sb > 0 && sb < cur_fst && LSA[lst_k] > 0.4 &&
+    hh(cur_vb, sb, 8, 2) < react * 0.01 * LSA[lst_k] ) ? 0 : (
+    nt = note_of(v);
+    t = t_abs + (tb - b0) / bps + off_smp + ms * 0.001 * srate;
+    vel = max(1, min(127, floor(vel + 0.5)));
+    q_add(t, 144 + ch, nt, vel);
+    q_add(t + NOFF * srate, 128 + ch, nt, 0);
+    g = GRD + ((cur_gb * NV) + v) * 32 + min(31, sb);
+    g[0] = max(g[0], vel);
+  );
 );
 // plan d'une mesure : fill (pas de depart), crash au premier temps, variation en debut de phrase
 // 6 dec. : les mesures sont comptees ICI (vbar, +1 a chaque nouvelle mesure jouee) : une boucle de lecture de REAPER (ou un
@@ -221,6 +230,50 @@ function lib_pick_fill(vb, nbt) local(c, w, k, i, ok, best, j, e, cnt) (
   );
   best;
 );
+// 6 dec. : ECOUTE DES LOOPERS (etape 2). Chaque looper publie sa table rythmique (gmem 200000 + i*300, voir NowUndo_V3.27 :
+// ce qu'il fait entendre, par double-croche du cycle du maitre, graves / aigus). On additionne les loopers choisis (cases L1..L8)
+// qui sont sur la MEME grille (meme nombre de pas, meme maitre) et qui jouent, puis on normalise sur le cycle :
+// LSA = attaques graves (le niveau grave monte), LSH = niveau aigu, LSE = energie ; lst_live = 0 si les boucles sont muettes.
+function lst_build() local(i, b, k, ns, l0, lp, mxa, mxh, mxe, sum, sumh) (
+  ns = min(128, lb * 4); lst_n = ns; lst_cnt = 0;
+  memset(LSA, 0, 384);
+  i = 0;
+  loop(8,
+    b = 200000 + i * 300;
+    ( (floor(lmask + 0.5) & (2 ^ i)) && gmem[b + 1] == ns && gmem[b + 2] == so && gmem[b + 3] > 0 ) ? (
+      lst_cnt += 1; k = 0;
+      loop(ns,
+        lp = gmem[b + 10 + (k + ns - 1) % ns]; l0 = gmem[b + 10 + k];
+        LSA[k] += max(0, l0 - lp * 1.1);
+        LSH[k] += gmem[b + 140 + k]; LSE[k] += l0 + gmem[b + 140 + k];
+        k += 1;
+      );
+    );
+    i += 1;
+  );
+  mxa = 0; mxh = 0; mxe = 0; sum = 0; sumh = 0; k = 0;
+  loop(ns, mxa = max(mxa, LSA[k]); mxh = max(mxh, LSH[k]); mxe = max(mxe, LSE[k]); k += 1; );
+  lst_live = ( lst_cnt > 0 && mxe > 0.002 ) ? 1 : 0;
+  k = 0;
+  loop(ns,
+    LSA[k] = mxa > 0.001 ? LSA[k] / mxa : 0; LSH[k] = mxh > 0.0005 ? LSH[k] / mxh : 0; LSE[k] = mxe > 0.0005 ? LSE[k] / mxe : 0;
+    sum += LSE[k]; sumh += LSH[k]; k += 1;
+  );
+  lst_mean = sum / max(1, ns); lst_mh = sumh / max(1, ns);
+);
+// une mesure qui commence : Bavard auto (aigus des boucles), fill quand les boucles se taisent, petit fill en fin de cycle du maitre
+function lst_bar(ba, vb) local(m0, s, k, eb, eh, rc) (
+  lst_build();
+  rc = react * 0.01;
+  ( lst_live && lst_n > 0 ) ? (
+    m0 = (ba * spb) % lst_n; eb = 0; eh = 0; s = 0;
+    loop(spb, k = (m0 + s) % lst_n; eb += LSE[k]; eh += LSH[k]; s += 1; );
+    eb /= spb; eh /= spb;
+    lst_dchat = max(-0.4, min(0.4, rc * (eh - lst_mh) * 1.5));   // mesure plus chargee en aigus que la moyenne du cycle -> plus bavard
+    ( eb < lst_mean * 0.25 && hh(vb, 7, 9, 0) < rc ) ? cur_fst = min(cur_fst, spb - min(8, spb));
+    ( lst_n >= 2 * spb && m0 + spb >= lst_n && hh(vb, 7, 9, 1) < rc * 0.5 ) ? cur_fst = min(cur_fst, spb - 4);
+  ) : ( lst_dchat = 0; );
+);
 function plan(ba) local(bip, f, r, mb, nb, prevf, pcr, vb, fresh) (
   fresh = plan_bar < -999;
   fresh ? ( vbar = vb_force >= 0 ? vb_force : max(0, ba); prevf = 0; ) : ( vbar += 1; prevf = last_fill; );
@@ -245,6 +298,7 @@ function plan(ba) local(bip, f, r, mb, nb, prevf, pcr, vb, fresh) (
       ) : ( ( (bip % 2) == 1 && hh(vb, 3, 9, 1) < f * f * 0.5 ) ? cur_fst = spb - ( hh(vb, 4, 9, 1) < 0.5 ? 2 : 4 ); );
     );
   );
+  lst_on ? lst_bar(ba, vb);   // 6 dec. : ecoute des loopers
   // bouton Fill reste en attente d'une mesure : fill a la fin de celle-ci
   fill_req ? ( nb = min(bpb, f < 0.5 ? 1 : 2); cur_fst = min(cur_fst, spb - nb * 4); fill_req = 0; );
   pcr = bip == 0 ? ( prevf ? 0.95 : 0.15 + 0.5 * loud * 0.01 ) : ( prevf ? 0.35 : 0 );
@@ -310,9 +364,10 @@ function lib_play(n, sb, s, isf) local(i, e, slot, v, fs0, fn, pe) (
   );
 );
 // une double-croche du groove (n = numero absolu du pas)
-function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, fi, fn, x, fv, vel, lbm, pchat, r)
+function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, fi, fn, x, fv, vel, lbm, pchat, r, lka, lkg)
 (
   ba = floor(n / spb); sb = n - ba * spb;
+  lst_k = ( lst_on && lst_n > 0 ) ? n % lst_n : 0;   // 6 dec. : pas du cycle du maitre (table des loopers)
   ba != plan_bar ? plan(ba);
   s = sb < 16 ? sb : 8 + ( (sb - 16) % 8 );
   tb = (n + swd(s)) * 0.25;
@@ -359,6 +414,11 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
                hh(4, s, 1, cur_bip % 2 + 2) < min(1, h / 9 * pchat) ) ) ? 1 : 0;
     );
     v += 1;
+  );
+  // 6 dec. : ecoute en mode Unisson : grosse caisse sur les attaques graves des boucles (si elle n'y est pas deja)
+  ( lst_on && lst_live && kmode < 0.5 && !isf && sb > 0 ) ? (
+    lka = LSA[lst_k]; lkg = GRD + ((cur_gb * NV) + 0) * 32 + min(31, sb);
+    ( lka > 0.45 && lkg[0] == 0 && hh(n, 8, 9, 0) < react * 0.01 * lka ) ? emit(0, tb, (60 + 50 * lka) * pb[5] * vs, (rand(2) - 1) * hm, sb);
   );
   // fill (genere : personnalites fixes, ou style appris sans fill)
   ( isf && ( !libm || cur_lfill < 0 ) ) ? (
@@ -448,6 +508,7 @@ psel = pp;
 pb = PRM + pp * 16;
 ch = max(0, min(15, floor(chan + 0.5) - 1));
 chb = chat * 0.01; ld = loud * 0.01; hum = human * 0.01;
+lst_on ? chb = max(0, min(1, chb + lst_dchat));   // 6 dec. : Bavard auto (aigus des loopers ecoutes)
 vs = 0.55 + 0.7 * ld; vsg = 0.75 + 0.35 * ld;
 pl = phr < 0.5 ? 4 : ( phr < 1.5 ? 8 : 16 );
 ride = ( cym > 1.5 || ( cym < 0.5 && ( pb[8] == 2 || ( pb[8] == 1 && loud >= 80 ) ) ) ) ? 1 : 0;
@@ -532,6 +593,8 @@ rp_prev = play_state & 1;
 // (les notes deja programmees sur l'ancienne horloge sont jetees)
 ( clk_kind != clk_prev && clk_prev > 0 && clk_kind > 0 ) ? ( rp_fresh = 1; q_alloff(); );
 clk_prev = clk_kind;
+lst_on = ( floor(lmask + 0.5) >= 1 && react > 0 && clk_kind == 1 ) ? 1 : 0;   // 6 dec. : ecoute (seulement sur la boucle maitre)
+!lst_on ? ( lst_dchat = 0; lst_live = 0; );
 run < 0.5 ? run_now = 0;
 spb = bpb * 4;
 off_smp = offms * 0.001 * srate;
@@ -562,7 +625,7 @@ t_abs += samplesblock;
 // la position suivie avance d'un bloc (le maitre la corrige au bloc suivant)
 fl_ok ? ( fl_pos += samplesblock; fl_pos >= fl_len ? ( fl_pos -= fl_len; fl_cyc += 1; ); );
 
-@gfx 560 290
+@gfx 560 360
 gfx_set(0.08, 0.07, 0.09, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 gfx_setfont(1, "Arial", 14);
 gfx_set(0.95, 0.75, 0.3, 1); gfx_x = 10; gfx_y = 8; gfx_drawstr("DRIPSODY DRUMMER");
@@ -616,3 +679,39 @@ loop(11,
   r += 1;
 );
 disp_step >= 0 && disp_step < cols ? ( gfx_set(1, 1, 1, 0.8); gfx_rect(gx + disp_step * cw, gy, 2, rh * 11); );
+// 6 dec. : ECOUTE : cases L1..L8 (clic = ecouter / ne plus ecouter ce looper) + ce que le batteur entend sur le cycle du maitre
+gl_y = gy + 11 * rh + 8;
+gfx_set(0.7, 0.7, 0.75, 1); gfx_x = 10; gfx_y = gl_y + 3; gfx_drawstr("Ecoute");
+gl_i = 0;
+loop(8,
+  gl_bx = gx + gl_i * 34; gl_on = (floor(lmask + 0.5) & (2 ^ gl_i)) ? 1 : 0;
+  gl_ok = ( gmem[200000 + gl_i * 300 + 3] > 0 && gmem[200000 + gl_i * 300 + 1] > 0 ) ? 1 : 0;
+  gl_on ? gfx_set(0.95, 0.6, 0.2, 1) : gfx_set(0.2, 0.2, 0.24, 1);
+  gfx_rect(gl_bx, gl_y, 30, 18);
+  gl_on ? gfx_set(0.05, 0.05, 0.05, 1) : ( gl_ok ? gfx_set(0.85, 0.85, 0.9, 1) : gfx_set(0.45, 0.45, 0.5, 1) );
+  gfx_x = gl_bx + 7; gfx_y = gl_y + 3; sprintf(#gl_s, "L%d", gl_i + 1); gfx_drawstr(#gl_s);
+  ( (mouse_cap & 1) && !lst_mc && mouse_x >= gl_bx && mouse_x < gl_bx + 30 && mouse_y >= gl_y && mouse_y < gl_y + 18 ) ? (
+    lmask = floor(lmask + 0.5) ~ (2 ^ gl_i); slider32 = lmask; sliderchange(slider32);
+  );
+  gl_i += 1;
+);
+lst_mc = mouse_cap & 1;
+gfx_x = gx + 8 * 34 + 6; gfx_y = gl_y + 3; gfx_set(0.75, 0.75, 0.8, 1);
+floor(lmask + 0.5) < 1 ? strcpy(#gl_s, "clic sur les loopers a ecouter") :
+( !lst_on ? strcpy(#gl_s, react <= 0 ? "Reaction a 0" : "pas de boucle maitre") :
+( lst_cnt == 0 ? strcpy(#gl_s, "aucun looper choisi ne joue sur la grille du maitre") :
+( !lst_live ? strcpy(#gl_s, "boucles muettes") : sprintf(#gl_s, "%d looper(s), %d pas", lst_cnt, lst_n) ) ) );
+gfx_drawstr(#gl_s);
+( lst_on && lst_n > 0 ) ? (
+  gl_my = gl_y + 24; gl_w = (gfx_w - gx - 10) / lst_n; gl_i = 0;
+  loop(lst_n,
+    gl_x = gx + gl_i * gl_w;
+    gfx_set(0.15, 0.15, 0.18, 1); gfx_rect(gl_x, gl_my, max(1, gl_w - 1), 30);
+    gfx_set(0.35, 0.6, 1, 0.9); gfx_rect(gl_x, gl_my + 15 - LSH[gl_i] * 14, max(1, gl_w - 1), LSH[gl_i] * 14);
+    gfx_set(0.95, 0.55, 0.2, 0.95); gfx_rect(gl_x, gl_my + 15, max(1, gl_w - 1), LSA[gl_i] * 14);
+    gl_i += 1;
+  );
+  gfx_set(1, 1, 1, 0.8); gfx_rect(gx + lst_k * gl_w, gl_my, 2, 30);
+  gfx_set(0.6, 0.6, 0.65, 1); gfx_x = 10; gfx_y = gl_my + 2; gfx_drawstr("aigus");
+  gfx_x = 10; gfx_y = gl_my + 16; gfx_drawstr("graves");
+);
