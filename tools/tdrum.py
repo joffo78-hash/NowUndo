@@ -1,3 +1,4 @@
+import time
 """Banc du batteur NU_Drummer.jsfx (5 dec. 2026).
 python3 tdrum.py <dossier tools> <NU_Drummer.jsfx>
 Fait tourner @init / @slider / @block traduits en Python, avec une fausse boucle maitre (gmem 0..4 + bloc du looper)
@@ -18,12 +19,13 @@ def check(cond, msg):
 def load(path):
     src = open(path, encoding='utf-8').read()
     src = src[:src.index('\n@gfx')] + '\n'
-    # le banc ne lit pas de fichier : lib_load est remplace, la bibliotheque est posee en memoire par lib_put()
-    i0 = src.index('function lib_load()'); i1 = src.index('\n@slider')
-    src = src[:i0] + 'function lib_load() ( lib_file = slider19; );\n' + src[i1:]
+    # 6 dec. (ld1) : fichiers simules : file_open / file_close / ld_read -> fonctions Python (Sim.files = {numero du slider: [nombres]})
+    i0 = src.index('function ld_read()'); i1 = src.index('\n', i0)
+    src = src[:i0] + 'function ld_read() ( ld_fread(); );' + src[i1:]
+    eel2py.BUILTIN['file_open'] = '_fopen'; eel2py.BUILTIN['file_close'] = '_fclose'; eel2py.BUILTIN['ld_fread'] = '_fread'
     tmp = os.path.join(HERE, '_drum_src.jsfx'); open(tmp, 'w', encoding='utf-8').write(src)
     eel2py.BUILTIN['midisend'] = '_msend'
-    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=400000, gmemn=200000)
+    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=800000, gmemn=200000)
     fn = os.path.join(HERE, '_gen_drum.py'); open(fn, 'w').write(code)
     spec = importlib.util.spec_from_file_location('gen_drum', fn)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -35,6 +37,16 @@ class Sim:
         m = s.m
         s.ev = []; s.t = 0
         m._msend = lambda o, a, b, c: (s.ev.append((s.t + int(o), int(a), int(b), int(c))), 0.0)[1]
+        s.files = {}; s.fh = None; s.reads = 0
+        def fopen(x):
+            k = int(x)
+            if k not in s.files: return -1.0
+            s.fh = iter(s.files[k]); return 7.0
+        def fread():
+            s.reads += 1
+            return float(next(s.fh, 0.0))
+        m._fopen = fopen; m._fclose = lambda h: 0.0; m._fread = fread
+        m._time = time.perf_counter
         m.v_srate = SR; m.v_samplesblock = float(BLK); m.v_tempo = 120.0; m.v_ts_num = 4.0; m.v_play_state = 0.0
         m.v_beat_position = 0.0
         for mm in re.finditer(r'^slider\d+:([A-Za-z_][A-Za-z_0-9]*)=([-\d.]+)', src, re.M):
@@ -240,7 +252,7 @@ def lib_put(sim, path_txt):
     m = sim.m; ver, ns_, nb_, nf_, ne_ = nums[:5]; k = 5
     for base, cnt in ((8000, ns_ * 4), (12000, nb_ * 2), (20000, nf_ * 3), (30000, ne_ * 3)):
         for i in range(int(cnt)): m.M[base + i] = nums[k]; k += 1
-    m.v_lib_ok = 1.0; m.v_lib_nseg = ns_; m.v_lib_nbar = nb_; m.v_lib_nfill = nf_; m.v_lib_nev = ne_
+    m.v_lib_ok = 1.0; m.v_lib_nseg = ns_; m.v_lib_nbar = nb_; m.v_lib_nfill = nf_; m.v_lib_nev = ne_; m.v_lib_file = m.v_slider19
     return nums
 
 print('10) Style appris (fichier Funk)')
@@ -281,6 +293,29 @@ vv = [v for (t, n, v) in s4.ons()]
 check(min(vv) >= 1 and max(vv) <= 127, 'velocites 1..127')
 s5 = Sim(path, pers=7, fills=0, chat=50, human=0, varia=0); s5.master(8); s5.run_beats(8)
 check(sum(1 for (t, n, v) in s5.ons() if n == 36) >= 2 and int(s5.m.v_psel) == 7, 'style appris illisible : le Funk integre joue (pas seulement les fills)')
+print('11) Changement de style en arriere-plan (6 dec.)')
+ROCK = os.path.join(os.path.dirname(os.path.abspath(path)), 'Drummer', 'Rock.txt')
+fk = [float(x) for x in open(FUNK).read().split()]; rk = [float(x) for x in open(ROCK).read().split()]
+s = Sim(path, pers=7, fills=0, chat=50, human=0, varia=0); s.files = {0: fk, 1: rk}; s.m.v_lib_file = -1.0; s.master(8)
+s.run_beats(0.05)
+check(int(s.m.v_ld_on) == 1 and int(s.m.v_lib_ok) == 0, 'chargement commence, pas tout lu d un coup (%d nombres lus sur %d)' % (s.reads, len(fk)))
+nb = 0
+while int(s.m.v_ld_on) and nb < 50000: s.run_beats(0.05); nb += 1
+check(int(s.m.v_lib_ok) == 1 and int(s.m.v_ls) == 400000 and s.reads >= len(fk) - 1, 'Funk charge dans la banque B (%d nombres)' % s.reads)
+ns_ = int(fk[1]); check(all(s.m.M[400000 + i] == fk[5 + i] for i in range(ns_ * 4)), 'segments du Funk bien recopies')
+ne_ = int(fk[4]); check(all(s.m.M[422000 + i] == fk[len(fk) - ne_ * 3 + i] for i in range(ne_ * 3)), 'evenements du Funk bien recopies')
+s.m.v_slider19 = 1.0; s.m.sec_slider(); n0 = len(s.ons()); s.run_beats(0.05)
+check(int(s.m.v_ld_on) == 1 and int(s.m.v_lib_ok) == 1 and int(s.m.v_ls) == 400000, 'Rock en chargement : le Funk continue de jouer')
+nb = 0
+while int(s.m.v_ld_on) and nb < 50000: s.run_beats(0.05); nb += 1
+s.run_beats(2)
+for b_ in range(8):
+    n1 = len(s.ons()); s.run_beats(1)
+    if len(s.ons()) == n1: break
+check(len(s.ons()) > n1, 'pas de temps muet apres la bascule')
+check(int(s.m.v_ls) == 8000 and int(s.m.v_lib_nseg) == int(rk[1]) and int(s.m.v_lib_ok) == 1, 'bascule sur le Rock (banque A, %d grooves)' % s.m.v_lib_nseg)
+s.m.v_slider19 = 5.0; s.m.sec_slider(); s.run_beats(0.1)
+check(int(s.m.v_lib_ok) == 0 and int(s.m.v_lib_err) == 1, 'fichier introuvable : Funk integre + erreur')
 print('6) Humain : velocites et decalages bornes')
 s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
 vv = [v for (t, n, v) in s.ons()]

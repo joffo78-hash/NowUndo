@@ -69,7 +69,7 @@ LS = 8000;         // segments : premiere mesure, nb de mesures, densite, bpm (1
 LBT = 12000;       // mesures : premier evenement, nb d'evenements (4000 au plus)
 LFT = 20000;       // fills : premier evenement, nb d'evenements, densite (1000 au plus)
 LEV = 30000;       // evenements : position (temps), voix, velocite (100000 au plus)
-lib_ok = 0; lib_err = 0; psel = 0; lib_file = -1; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; cur_seg = -1; cur_lbar = -1; cur_lfill = -1;
+lib_bank = 0; ld_on = 0; ld_h = -1; ld_i = 0; ld_tot = 0; lib_ok = 0; lib_err = 0; psel = 0; lib_file = -1; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; cur_seg = -1; cur_lbar = -1; cur_lfill = -1;
 
 function digs(b, a, c) local(i, x) (
   i = 0; x = a; loop(8, b[7 - i] = x % 10; x = floor(x / 10); i += 1; );
@@ -385,26 +385,46 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
 
 // lit le fichier de style choisi (slider 19) : que des nombres (voir tools/drum_learn.py)
 // 6 dec. : fichiers a UN nombre par ligne ; lib_err (affiche) : 1 fichier pas ouvert, 2 contenu mal lu (lib_v0..4 = 5 1ers nombres)
-function lib_load() local(h, ver, i, x) (
-  lib_ok = 0; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; lib_err = 1;
+// 6 dec. (ld1) : CHARGEMENT EN ARRIERE-PLAN. Avant : tout le fichier (jusqu'a 44 000 nombres) lu d'un coup dans le fil audio
+// -> REAPER figeait plusieurs secondes a chaque changement de style. Maintenant : l'en-tete est lu tout de suite, le reste par petits
+// morceaux (0,4 ms au plus par bloc audio) dans la DEUXIEME memoire (banque A / B) ; le style en cours continue de jouer, la bascule
+// se fait d'un coup a la fin. Un nouveau changement pendant un chargement l'abandonne et repart sur le nouveau fichier.
+function ld_read() local(x) ( x = 0; file_var(ld_h, x); x; );
+function lib_load() local(ver) (
+  ld_on ? ( file_close(ld_h); ld_on = 0; );
+  lib_file = slider19;
   lib_v0 = -1; lib_v1 = -1; lib_v2 = -1; lib_v3 = -1; lib_v4 = -1;
-  h = file_open(slider19);
-  h >= 0 ? (
-    lib_err = 2;
-    ver = 0; file_var(h, ver);
-    file_var(h, lib_nseg); file_var(h, lib_nbar); file_var(h, lib_nfill); file_var(h, lib_nev);
-    lib_v0 = ver; lib_v1 = lib_nseg; lib_v2 = lib_nbar; lib_v3 = lib_nfill; lib_v4 = lib_nev;
-    ( ver == 1 && lib_nseg >= 1 && lib_nseg <= 1000 && lib_nbar >= 1 && lib_nbar <= 4000 && lib_nfill >= 0 && lib_nfill <= 1000 &&
-      lib_nev >= 1 && lib_nev <= 100000 ) ? (
-      i = 0; loop(lib_nseg * 4, x = 0; file_var(h, x); LS[i] = x; i += 1; );
-      i = 0; loop(lib_nbar * 2, x = 0; file_var(h, x); LBT[i] = x; i += 1; );
-      i = 0; loop(lib_nfill * 3, x = 0; file_var(h, x); LFT[i] = x; i += 1; );
-      i = 0; loop(lib_nev * 3, x = 0; file_var(h, x); LEV[i] = x; i += 1; );
-      lib_ok = 1; lib_err = 0;
-    ) : ( lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; );
-    file_close(h);
+  ld_h = file_open(slider19);
+  ld_h < 0 ? ( lib_ok = 0; lib_err = 1; ) : (
+    ver = ld_read(); ld_ns = ld_read(); ld_nb = ld_read(); ld_nf = ld_read(); ld_ne = ld_read();
+    lib_v0 = ver; lib_v1 = ld_ns; lib_v2 = ld_nb; lib_v3 = ld_nf; lib_v4 = ld_ne;
+    ( ver == 1 && ld_ns >= 1 && ld_ns <= 1000 && ld_nb >= 1 && ld_nb <= 4000 && ld_nf >= 0 && ld_nf <= 1000 &&
+      ld_ne >= 1 && ld_ne <= 100000 ) ? (
+      // banque libre : l'autre que celle qui joue
+      ld_bank = 1 - lib_bank;
+      ld_ls = ld_bank ? 400000 : 8000; ld_lbt = ld_bank ? 404000 : 12000; ld_lft = ld_bank ? 412000 : 20000; ld_lev = ld_bank ? 422000 : 30000;
+      ld_e0 = ld_ns * 4; ld_e1 = ld_e0 + ld_nb * 2; ld_e2 = ld_e1 + ld_nf * 3; ld_tot = ld_e2 + ld_ne * 3;
+      ld_i = 0; ld_on = 1;
+    ) : ( file_close(ld_h); lib_ok = 0; lib_err = 2; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; );
   );
-  lib_file = slider19; cur_seg = -1; cur_lbar = -1; cur_lfill = -1;
+);
+function lib_step() local(t0, n, x) (
+  t0 = time_precise(); n = 0;
+  while ( ld_on && ld_i < ld_tot && ( n < 4 || time_precise() - t0 < 0.0004 ) && n < 20000 ) (
+    x = ld_read();
+    ld_i < ld_e0 ? ld_ls[ld_i] = x : ( ld_i < ld_e1 ? ld_lbt[ld_i - ld_e0] = x : ( ld_i < ld_e2 ? ld_lft[ld_i - ld_e1] = x : ld_lev[ld_i - ld_e2] = x; ); );
+    ld_i += 1; n += 1;
+  );
+  ( ld_on && ld_i >= ld_tot ) ? (
+    file_close(ld_h); ld_on = 0;
+    LS = ld_ls; LBT = ld_lbt; LFT = ld_lft; LEV = ld_lev; lib_bank = ld_bank;
+    lib_nseg = ld_ns; lib_nbar = ld_nb; lib_nfill = ld_nf; lib_nev = ld_ne;
+    lib_ok = 1; lib_err = 0;
+    // la mesure en cours continue avec le nouveau style (avant : silence jusqu'a la mesure suivante)
+    cur_seg = lib_pick_seg();
+    cur_lbar = LS[cur_seg * 4] + ( cur_bip % max(1, LS[cur_seg * 4 + 1]) );
+    cur_lfill = cur_fst < spb ? lib_pick_fill(cur_vb, (spb - cur_fst) * 0.25) : -1;
+  );
 );
 
 @slider
@@ -420,6 +440,7 @@ while (midirecv(mo, m1, m2, m3)) ( midisend(mo, m1, m2, m3); );
 
 pp = max(0, min(7, floor(pers + 0.5)));
 ( pp == 7 && lib_file != slider19 ) ? lib_load();
+ld_on ? lib_step();
 libm = ( pp == 7 && lib_ok ) ? 1 : 0;
 psel = pp;
 // style appris illisible : on joue le Funk integre (le bandeau dit pourquoi)
@@ -563,6 +584,7 @@ ant_warn ? (
 );
 psel == 7 ? (
   gfx_x = 200; gfx_y = 28;
+  ld_on ? ( gfx_set(0.95, 0.8, 0.3, 1); sprintf(#dinfo, "Chargement du style : %d %%", floor(100 * ld_i / max(1, ld_tot))); ) :
   lib_ok ? ( gfx_set(0.6, 0.85, 0.6, 1); sprintf(#dinfo, "Style appris : %d grooves, %d fills", lib_nseg, lib_nfill); )
   : ( lib_err == 1 ? ( gfx_set(1, 0.4, 0.3, 1); strcpy(#dinfo, "Style appris : fichier pas ouvert (Data/NowUndo_Drummer) -> Funk integre"); )
   : ( gfx_set(1, 0.4, 0.3, 1); sprintf(#dinfo, "Style appris : mal lu (%g %g %g %g %g) -> Funk integre", lib_v0, lib_v1, lib_v2, lib_v3, lib_v4); ); );
