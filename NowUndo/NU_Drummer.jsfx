@@ -69,7 +69,7 @@ LS = 8000;         // segments : premiere mesure, nb de mesures, densite, bpm (1
 LBT = 12000;       // mesures : premier evenement, nb d'evenements (4000 au plus)
 LFT = 20000;       // fills : premier evenement, nb d'evenements, densite (1000 au plus)
 LEV = 30000;       // evenements : position (temps), voix, velocite (100000 au plus)
-lib_ok = 0; lib_file = -1; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; cur_seg = -1; cur_lbar = -1; cur_lfill = -1;
+lib_ok = 0; lib_err = 0; psel = 0; lib_file = -1; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; cur_seg = -1; cur_lbar = -1; cur_lfill = -1;
 
 function digs(b, a, c) local(i, x) (
   i = 0; x = a; loop(8, b[7 - i] = x % 10; x = floor(x / 10); i += 1; );
@@ -384,19 +384,23 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
 );
 
 // lit le fichier de style choisi (slider 19) : que des nombres (voir tools/drum_learn.py)
+// 6 dec. : fichiers a UN nombre par ligne ; lib_err (affiche) : 1 fichier pas ouvert, 2 contenu mal lu (lib_v0..4 = 5 1ers nombres)
 function lib_load() local(h, ver, i, x) (
-  lib_ok = 0; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0;
+  lib_ok = 0; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; lib_err = 1;
+  lib_v0 = -1; lib_v1 = -1; lib_v2 = -1; lib_v3 = -1; lib_v4 = -1;
   h = file_open(slider19);
   h >= 0 ? (
+    lib_err = 2;
     ver = 0; file_var(h, ver);
     file_var(h, lib_nseg); file_var(h, lib_nbar); file_var(h, lib_nfill); file_var(h, lib_nev);
+    lib_v0 = ver; lib_v1 = lib_nseg; lib_v2 = lib_nbar; lib_v3 = lib_nfill; lib_v4 = lib_nev;
     ( ver == 1 && lib_nseg >= 1 && lib_nseg <= 1000 && lib_nbar >= 1 && lib_nbar <= 4000 && lib_nfill >= 0 && lib_nfill <= 1000 &&
       lib_nev >= 1 && lib_nev <= 100000 ) ? (
       i = 0; loop(lib_nseg * 4, x = 0; file_var(h, x); LS[i] = x; i += 1; );
       i = 0; loop(lib_nbar * 2, x = 0; file_var(h, x); LBT[i] = x; i += 1; );
       i = 0; loop(lib_nfill * 3, x = 0; file_var(h, x); LFT[i] = x; i += 1; );
       i = 0; loop(lib_nev * 3, x = 0; file_var(h, x); LEV[i] = x; i += 1; );
-      lib_ok = 1;
+      lib_ok = 1; lib_err = 0;
     ) : ( lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; );
     file_close(h);
   );
@@ -417,6 +421,9 @@ while (midirecv(mo, m1, m2, m3)) ( midisend(mo, m1, m2, m3); );
 pp = max(0, min(7, floor(pers + 0.5)));
 ( pp == 7 && lib_file != slider19 ) ? lib_load();
 libm = ( pp == 7 && lib_ok ) ? 1 : 0;
+psel = pp;
+// style appris illisible : on joue le Funk integre (le bandeau dit pourquoi)
+( pp == 7 && !lib_ok ) ? pp = 2;
 pb = PRM + pp * 16;
 ch = max(0, min(15, floor(chan + 0.5) - 1));
 chb = chat * 0.01; ld = loud * 0.01; hum = human * 0.01;
@@ -501,10 +508,11 @@ gfx_set(0.95, 0.75, 0.3, 1); gfx_x = 10; gfx_y = 8; gfx_drawstr("DRIPSODY DRUMME
 gfx_set(0.75, 0.75, 0.8, 1); gfx_x = 170; gfx_y = 8;
 clk_kind == 1 ? sprintf(#dinfo, "Maitre : %d temps / boucle", lb) : ( clk_kind == 2 ? sprintf(#dinfo, "REAPER : %.1f BPM", tempo) : strcpy(#dinfo, "En attente (pas de boucle maitre, REAPER arrete)") );
 gfx_drawstr(#dinfo);
-pp == 7 ? (
-  gfx_x = 230; gfx_y = 28;
+psel == 7 ? (
+  gfx_x = 200; gfx_y = 28;
   lib_ok ? ( gfx_set(0.6, 0.85, 0.6, 1); sprintf(#dinfo, "Style appris : %d grooves, %d fills", lib_nseg, lib_nfill); )
-         : ( gfx_set(1, 0.4, 0.3, 1); strcpy(#dinfo, "Style appris : fichier illisible (Data/NowUndo_Drummer)"); );
+  : ( lib_err == 1 ? ( gfx_set(1, 0.4, 0.3, 1); strcpy(#dinfo, "Style appris : fichier pas ouvert (Data/NowUndo_Drummer) -> Funk integre"); )
+  : ( gfx_set(1, 0.4, 0.3, 1); sprintf(#dinfo, "Style appris : mal lu (%g %g %g %g %g) -> Funk integre", lib_v0, lib_v1, lib_v2, lib_v3, lib_v4); ); );
   gfx_drawstr(#dinfo);
 );
 disp_step >= 0 ? (

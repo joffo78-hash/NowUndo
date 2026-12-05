@@ -238,6 +238,8 @@ fb = [b for b in range(16) if b % 4 == 3]
 check(sum(1 for b in fb if any(n in g.get(b, {}) for n in (50, 47, 43))) >= len(fb) - 1, 'fills appris en fin de phrase (toms)')
 vv = [v for (t, n, v) in s4.ons()]
 check(min(vv) >= 1 and max(vv) <= 127, 'velocites 1..127')
+s5 = Sim(path, pers=7, fills=0, chat=50, human=0, varia=0); s5.master(8); s5.run_beats(8)
+check(sum(1 for (t, n, v) in s5.ons() if n == 36) >= 2 and int(s5.m.v_psel) == 7, 'style appris illisible : le Funk integre joue (pas seulement les fills)')
 print('6) Humain : velocites et decalages bornes')
 s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
 vv = [v for (t, n, v) in s.ons()]

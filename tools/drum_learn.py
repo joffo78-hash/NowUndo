@@ -3,7 +3,8 @@
 python3 drum_learn.py <dossier groove (avec info.csv)> <dossier de sortie>
 
 Lit le Groove MIDI Dataset (Magenta, CC BY 4.0 : https://magenta.withgoogle.com/datasets/groove) et ecrit un fichier de
-style par genre (texte, que des nombres, lu par le JSFX avec file_var) :
+style par genre (texte, UN nombre par ligne, lu par le JSFX avec file_var ; la disposition ci-dessous est
+logique, les nombres sont ecrits les uns sous les autres) :
 
   1                                   version
   nseg nbars nfill nev                nombres
@@ -134,7 +135,8 @@ def learn(root, out):
         lines += ['%g %d %d' % e for e in ev]
         name = NAMES.get(st, st)
         with open(os.path.join(out, name + '.txt'), 'w', encoding='ascii', newline='\n') as fh:
-            fh.write('\n'.join(lines) + '\n')
+            # 6 dec. : UN nombre par ligne (file_var de REAPER lit un nombre par ligne en mode texte)
+            fh.write('\n'.join(x for ln in lines for x in ln.split()) + '\n')
         report.append((name, len(seg_tab), len(bar_tab), len(fill_tab), len(ev)))
     return report
 
