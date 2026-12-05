@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "5dec-tpo1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "5dec-br1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4812,7 +4812,7 @@ function VL.mod_tick(t)
       local okm = tr and fx and pcall(M.note_moved, tr, fx, math.floor(id + 0.5), reaper.gmem_read(112000 + (i - 1) * 60 + 15))
       log(okm and "info" or "warn", "modulation : reglage bouge L%d (id %d) -> %s", i, math.floor(id + 0.5), okm and "retenu comme cible de mlfo" or "PAS retenu (effet du looper introuvable ou reglage non gere)")
       local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
-      if f then f:write(os.date("%H:%M:%S "), "reglage bouge looper ", i, " id=", tostring(id), okm and " -> retenu" or " -> PAS retenu (piste/effet introuvable ou id non gere)", "\n"); f:close() end
+      if f then f:write(os.date("%H:%M:%S "), "reglage bouge looper ", i, " id=", tostring(id), okm and (M.kept and " -> ignore (fraction juste apres le Beat Repeat : la cible reste le BR)" or " -> retenu") or " -> PAS retenu (piste/effet introuvable ou id non gere)", "\n"); f:close() end
     end
     pv[i] = mv
     local c = reaper.gmem_read(112000 + (i - 1) * 60 + 12) or 0

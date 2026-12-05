@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-34"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-35"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -387,13 +387,21 @@ function M.note_moved(tr, fx, id, val)
   if not (tr and fx and p) then return end
   if p >= 61 then p = p + jsfx_shift(tr, fx) end
   local r = rp()
+  local now, tg, fg = r.time_precise(), r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx)
+  -- 5 dec. (4) : un pad « br, brf 1/16 » allume le Beat Repeat (98) PUIS ecrit sa fraction (59 = Loop Quantize) : la fraction ne vole
+  -- pas la cible au BR si elle arrive moins de 1,5 s apres lui sur le meme looper (sinon mlfo visait Loop Quantize)
+  local d = M._dm
+  local keep = id == 59 and d and d.id == 98 and d.tg == tg and d.fg == fg and now - (d.t or 0) < 1.5
   -- 1) la cible est retenue D'ABORD (rien ne peut l'empecher)
-  M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
-  M._user = nil     -- le reglage Dripsody GAGNE tant que tu ne touches pas autre chose DANS REAPER
-  pcall(function()
-    local ltr, lfx, lp = live_touched()
-    if ltr then M._lk = r.GetTrackGUID(ltr) .. "|" .. tostring(r.TrackFX_GetFXGUID(ltr, lfx)) .. "|" .. tostring(lp) end
-  end)
+  M.kept = keep and true or false            -- lu par le Launchpad pour son journal (Dripsody_mod_diag.txt)
+  if not keep then
+    M._dm = { tg = tg, fg = fg, addr = fx, p = p, t = now, id = id }
+    M._user = nil     -- le reglage Dripsody GAGNE tant que tu ne touches pas autre chose DANS REAPER
+    pcall(function()
+      local ltr, lfx, lp = live_touched()
+      if ltr then M._lk = r.GetTrackGUID(ltr) .. "|" .. tostring(r.TrackFX_GetFXGUID(ltr, lfx)) .. "|" .. tostring(lp) end
+    end)
+  end
   -- 2) tu bouges le reglage pendant qu'il est module PAR NOUS : la base suit (sinon REAPER le remet a l'ancienne base a chaque bloc)
   if val and val > -999990 then
     pcall(function()
