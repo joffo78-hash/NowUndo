@@ -2641,12 +2641,47 @@ function LPF.sync_lock_selected(p)
   return true, i
 end
 
+-- tous les loopers vivants sont vides (aucune boucle dans aucune part, aucun REC / attente en cours)
+function LPF.all_loopers_empty()
+  reaper.gmem_attach(GMEM_NAME)
+  for i = 1, NLOOP do
+    if (reaper.gmem_read(100 + (i - 1)) or 0) > 0 then
+      for q = 1, 3 do
+        local b = 1000 + (i - 1) * 600 + (q - 1) * 200
+        local st = math.floor((reaper.gmem_read(b + 2) or 0) + 0.5)
+        if (reaper.gmem_read(b + 46) or 0) > 0 or st == 1 or st == 7 or st == 8 then return false end
+      end
+    end
+  end
+  return true
+end
+
+-- cas particulier (7 dec.) : tous les loopers vides -> la part p passe en Host (un maitre vide est remplace)
+function LPF.sync_to_host(p)
+  local locked = sync_state(p)
+  if locked == 2 then return false end
+  if locked == 1 then
+    local _, mid = sync_state(p)
+    SYNCMOD.mem[p] = { mode = 1, mid = mid }
+    reaper.gmem_attach(GMEM_NAME)
+    reaper.gmem_write(sync_off(p), 0)
+  end
+  sync_set_host(p, true)
+  return true
+end
+
 -- reengage la synchro : par defaut verrouillage sur le looper selectionne ; a defaut le maitre precedent (s'il existe encore), sinon Host Reaper
+-- (tous les loopers vides : Host directement, jamais l'ancien maitre)
 function LPF.sync_engage(p)
   local locked = sync_state(p)
   if locked ~= 0 then return false end
   local ok, who = LPF.sync_lock_selected(p)
   if ok then log("info", "SYNC part %d : verrouille sur le looper %d (selectionne)", p, who); return true end
+  if LPF.all_loopers_empty() then
+    sync_set_host(p, true)
+    log("info", "SYNC part %d : tous les loopers sont vides -> Host", p)
+    return true
+  end
   local m = SYNCMOD.mem[p]
   reaper.gmem_attach(GMEM_NAME)
   if m and m.mode == 1 and LPF.sync_alias_exists(m.mid) then
@@ -2678,6 +2713,19 @@ end
 -- SYNC / UNSYNC : court = part en cours ; long = les 3 parts. Une part engagee -> on libere ; sinon -> on reengage.
 function VL.sync_toggle(all)
   local parts = all and { 1, 2, 3 } or { VL.current_part() }
+  -- cas particulier : tous les loopers vides -> SYNC bascule sur Host (maitre vide ou libre -> Host ; deja Host -> libere)
+  if LPF.all_loopers_empty() then
+    local allhost = true
+    for _, p in ipairs(parts) do if sync_state(p) ~= 2 then allhost = false end end
+    local n = 0
+    for _, p in ipairs(parts) do
+      if allhost then if LPF.sync_release(p) then n = n + 1 end
+      else if LPF.sync_to_host(p) then n = n + 1 end end
+    end
+    log("info", "SYNC (loopers vides) %s : %d part(s)%s", allhost and "OFF (libere)" or "HOST", n, all and " (toutes)" or " (en cours)")
+    if n > 0 and not VL._scn_quiet then VL.scn_emit_glob((allhost and "unsync" or "sync") .. (all and "all" or "")) end   -- [SCN] capture
+    return
+  end
   local any = false
   for _, p in ipairs(parts) do if sync_state(p) ~= 0 then any = true end end
   local n = 0
