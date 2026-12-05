@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "4dec-in3"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "5dec-sh1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -1835,6 +1835,12 @@ function LPF.is_nowundo_fx(tr, fx)
   return false
 end
 
+-- 5 dec. : JSFX NU_SH (S&H rapide, pose / retire par nowundo_mod.lua en fin de chaine) : jamais un slot d'effet, sur aucune piste
+function LPF.is_sh_helper(tr, fx)
+  local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
+  nm = (nm or ""):lower()
+  return nm:find("dripsody s&h", 1, true) ~= nil or nm:find("nu_sh", 1, true) ~= nil
+end
 -- Retourne l'index TrackFX (0-based) du slot logique 1..NSLOT, ou nil si absent
 function LPF.fx_index_for_slot(tr, slot, skip_nowundo)
   if not tr or slot < 1 then return nil end
@@ -1842,7 +1848,7 @@ function LPF.fx_index_for_slot(tr, slot, skip_nowundo)
   local seen = 0
   local iskip = (not skip_nowundo) and LPF.input_skip(tr) or {}   -- 1er dec. : entree = container d'instrument saute
   for fx = 0, n - 1 do
-    if not (skip_nowundo and LPF.is_nowundo_fx(tr, fx)) and not iskip[fx] then
+    if not (skip_nowundo and LPF.is_nowundo_fx(tr, fx)) and not iskip[fx] and not LPF.is_sh_helper(tr, fx) then
       seen = seen + 1
       if seen == slot then return fx end
     end

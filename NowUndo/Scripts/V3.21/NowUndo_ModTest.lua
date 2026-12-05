@@ -13,7 +13,7 @@ local function finish(title)
   r.ShowMessageBox(txt, title or "Dripsody - TEST PITCH LOOPER (nouveau)", 0)
 end
 local ok, M = pcall(dofile, dir() .. "nowundo_mod.lua")
-if not ok or type(M) ~= "table" or M.VERSION ~= "5dec-29" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
+if not ok or type(M) ~= "table" or M.VERSION ~= "5dec-30" then say("nowundo_mod.lua absent ou ancien (" .. tostring(ok and M and M.VERSION or M) .. ") dans " .. dir()); return finish("ECHEC") end
 
 local okq, csv = r.GetUserInputs("Test modulation d'un parametre", 2, "Looper (1-8, ou 0 = dernier parametre touche dans REAPER : VST...),Parametre (numero JSFX : 1 speed 2 pitch 3 mix 15 decay 21 volume ; ignore si looper = 0)", "1,21")
 if not okq then return end

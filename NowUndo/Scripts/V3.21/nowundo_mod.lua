@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-29"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-30"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -21,7 +21,7 @@ local function rp() return rawget(_G, "reaper") end
 local function num(x, d) x = tonumber(x); if x == nil then return d end return x end
 
 -- ---------------------------------------------------------------- registre
-local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir", "chan", "paused" }
+local FIELDS = { "id", "tg", "fg", "addr", "p", "kind", "owner", "name", "src", "srcname", "send", "base", "depth", "spv", "spsync", "dir", "chan", "paused", "hx" }   -- hx : GUID du JSFX NU_SH (S&H rapide)
 function M.load()
   local L = {}
   local _, v = rp().GetProjExtState(0, M.SEC, "list")
@@ -208,7 +208,7 @@ local function tn(tr) local _, n = rp().GetTrackName(tr); return n end
 -- 3 dec. : les reglages INTERNES de Dripsody (numero du tap, du clavier...) posent des parametres toutes les 2 s : REAPER les prend pour
 -- « le dernier touche ». On les ignore : poll_touched() (appele souvent par le Launchpad) retient le dernier parametre touche qui n'est
 -- PAS interne, et c'est lui que les rushes visent.
-M.INTERNAL = { "nu_clavier", "nu_miditap", "nu_dropcapture", "dripsody clavier", "dripsody midi tap", "midi tap" }
+M.INTERNAL = { "nu_clavier", "nu_miditap", "nu_dropcapture", "dripsody clavier", "dripsody midi tap", "midi tap", "nu_sh", "dripsody s&h" }
 local function is_internal(tr, fx)
   local r = rp()
   local _, nm = r.TrackFX_GetFXName(tr, fx, "")
@@ -479,7 +479,7 @@ function M.lfo_last(opts, owner_of)
     put(L, e); M.save(L)
     return e
   end
-  if e.kind == "sh" then e.kind = "lfo" end                   -- retour a un vrai LFO REAPER
+  if e.kind == "sh" then M.sh_fast_off(e, true); e.hx = ""; e.kind = "lfo" end   -- retour a un vrai LFO REAPER
   e.kind = "lfo"
   put(L, e); M.save(L)
   M.enable(e)
@@ -584,6 +584,7 @@ function M.stop(id)
   for i, e in ipairs(L) do
     if e.id == id then
       local tr, fx = M.resolve(e)
+      if e.kind == "sh" then M.sh_fast_off(e, true) end        -- S&H rapide : lien coupe, JSFX NU_SH retire
       if tr then
         local base = tonumber(M.get(e, "mod.baseline")) or e.base   -- base actuelle (normalisee ; suit les reglages a la main ; S&H : e.base)
         M.set(e, "lfo.active", 0); M.set(e, "acs.active", 0); M.set(e, "mod.active", 0)
@@ -651,6 +652,7 @@ end
 -- nettoyage : modulations dont l'effet / la piste a disparu (le projet a change)
 function M.prune()
   for _, e in ipairs(M.load()) do if not M.resolve(e) then
+    if e.kind == "sh" then M.sh_fast_off(e, true) end
     local L = M.load()
     for i, x in ipairs(L) do if x.id == e.id then table.remove(L, i) end end
     M.save(L)
@@ -695,9 +697,10 @@ function M.to_sh(e)
 end
 function M.to_lfo(e, shape)
   if e.kind ~= "sh" then return end
+  M.sh_fast_off(e, true); e.hx = ""
   local d, v, sync, dir = e.depth or M.DEF.depth, e.spv or M.DEF.hz, (e.spsync or 0) == 1, e.dir or 0
   local L = M.load()
-  for i, x in ipairs(L) do if x.id == e.id then x.kind = "lfo"; e.kind = "lfo" end end
+  for i, x in ipairs(L) do if x.id == e.id then x.kind = "lfo"; x.hx = ""; e.kind = "lfo" end end
   M.save(L)
   M.enable(e)
   M.set(e, "lfo.active", 1)
@@ -705,6 +708,116 @@ function M.to_lfo(e, shape)
   M.set(e, "lfo.shape", shape or 0)
   M.set(e, "lfo.strength", d)
   M.apply_speed(e, { sync = sync, v = v })
+end
+
+-- 5 dec. : S&H RAPIDE. Un script Lua n'avance qu'au rythme de REAPER (~33 ms) : au-dessus de 4 Hz les pas deviennent irreguliers.
+-- Au-dessus de 4 Hz (periode < M.SH_FAST), le S&H est donc joue par un petit JSFX (NU_SH, pose en fin de chaine de la piste du reglage,
+-- au rythme de l'audio) et le reglage lui est LIE (lien de parametre natif de REAPER : base 0, echelle 100 % -> reglage = sortie du JSFX).
+-- Transparent : memes reglages (Twister, rushes, panneau mp), bascule automatique dans les deux sens (retour au Lua au-dessus de
+-- M.SH_SLOW, ecart = pas de va-et-vient), JSFX retire a l'arret / au retour LFO / au clear. Reglage dans un container : reste en Lua.
+M.SH_FAST = 0.25
+M.SH_SLOW = 0.30
+M.SH_JS = { "JS:NowUndo/NU_SH.jsfx", "JS:NU_SH.jsfx", "NU_SH.jsfx" }
+M._shx = {}                                                  -- id -> { hx = GUID du JSFX, tg, sig, fail }
+local function cfg(tr, fx, k, v) return rp().TrackFX_SetNamedConfigParm(tr, fx, k, tostring(v)) end
+local function sh_period(e, r)
+  local v = e.spv or 2
+  local period
+  -- tempo sync : la vitesse est en TEMPS par cycle (M.beat_speed : 1/4 = 1 temps, 1/8 = 0,5 temps, 1/1 = 4 temps) ; libre : Hz
+  if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.01, v) end
+  return period
+end
+local function sh_diag(txt)
+  pcall(function()
+    local r = rp()
+    local f = io.open((r.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+    if f then f:write(os.date("%H:%M:%S") .. " " .. txt .. "\n"); f:close() end
+  end)
+end
+-- coupe le S&H rapide : lien retire, reglage remis a sa base, JSFX supprime. nosave : ne pas reecrire le registre (l'appelant le fait)
+function M.sh_fast_off(e, nosave)
+  local r = rp()
+  local x = M._shx[e.id]
+  local g = (x and x.hx) or e.hx
+  if (g == nil or g == "") and not x then return end
+  local tr, fx = M.resolve(e)
+  if tr and fx then
+    cfg(tr, fx, key(e, "plink.active"), 0)
+    cfg(tr, fx, key(e, "mod.active"), 0)
+    if e.base then r.TrackFX_SetParamNormalized(tr, fx, e.p, e.base) end
+  end
+  local ht = tr or track_by_guid((x and x.tg) or e.tg or "")
+  if ht and g and g ~= "" then
+    local h = M.find_fx(ht, g)
+    if h and r.TrackFX_Delete then r.TrackFX_Delete(ht, h) end
+  end
+  M._shx[e.id] = nil
+  if x and x.hx then sh_diag(string.format("S&H %s : retour au Lua (lent), JSFX NU_SH retire", e.name or e.id)) end
+  if not nosave and (e.hx or "") ~= "" then e.hx = ""; sh_save(e) end
+end
+-- pose (ou retrouve) le JSFX NU_SH et le lien ; false = impossible (reste en Lua)
+local function sh_fast_on(e, tr, fx, now)
+  local r = rp()
+  if fx >= 0x2000000 then return false end                    -- reglage dans un container : lien de parametre non gere ici
+  if not (r.TrackFX_AddByName and r.TrackFX_Delete and r.TrackFX_SetParam) then return false end
+  local h = (e.hx or "") ~= "" and M.find_fx(tr, e.hx) or nil
+  if not h then
+    for _, nm in ipairs(M.SH_JS) do
+      h = r.TrackFX_AddByName(tr, nm, false, -1)
+      if h and h >= 0 then break end
+      h = nil
+    end
+    if not h then
+      M._shx[e.id] = { fail = now }
+      sh_diag(string.format("S&H %s : NU_SH.jsfx introuvable (Effects/NowUndo/) -> reste en Lua", e.name or e.id))
+      return false
+    end
+    if r.TrackFX_Show then pcall(r.TrackFX_Show, tr, h, 2) end  -- pas de fenetre flottante
+    e.hx = r.TrackFX_GetFXGUID(tr, h)
+    sh_save(e)
+  end
+  local mn = 0
+  if is_jsfx(tr, fx) then local a = span(tr, fx, e.p); if a then mn = a end end
+  cfg(tr, fx, key(e, "lfo.active"), 0)
+  cfg(tr, fx, key(e, "acs.active"), 0)
+  cfg(tr, fx, key(e, "mod.baseline"), mn)                     -- base 0 (en unites du parametre pour un JSFX) : reglage = sortie du lien
+  cfg(tr, fx, key(e, "plink.effect"), h)
+  cfg(tr, fx, key(e, "plink.param"), 0)
+  cfg(tr, fx, key(e, "plink.scale"), 1)
+  cfg(tr, fx, key(e, "plink.offset"), 0)
+  cfg(tr, fx, key(e, "plink.active"), 1)
+  cfg(tr, fx, key(e, "mod.active"), 1)
+  M._shx[e.id] = { hx = e.hx, tg = e.tg, fg = e.fg, p = e.p, base = e.base, name = e.name, sig = "", h = h }
+  sh_diag(string.format("S&H %s : JSFX NU_SH (rapide, %s %s) | lien : plink.effect=%s active=%s",
+    e.name or e.id, tostring(e.spv), (e.spsync or 0) == 1 and "temps/cycle" or "Hz",
+    tostring(select(2, r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "plink.effect")))), tostring(select(2, r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "plink.active"))))))
+  return true
+end
+-- recopie les reglages du registre dans le JSFX (seulement s'ils ont change) ; verifie le lien 2 fois par seconde
+local function sh_fast_push(e, tr, fx, check)
+  local r = rp()
+  local x = M._shx[e.id]
+  local h = x.h
+  if check or not h or r.TrackFX_GetFXGUID(tr, h) ~= x.hx then
+    h = M.find_fx(tr, x.hx)
+    if not h then M._shx[e.id] = nil; e.hx = ""; sh_save(e); return end   -- JSFX supprime a la main : il sera repose au tick suivant
+    x.h = h
+    local _, pe = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "plink.effect"))
+    local _, pa = r.TrackFX_GetNamedConfigParm(tr, fx, key(e, "plink.active"))
+    if tonumber(pe) ~= h or pa ~= "1" then cfg(tr, fx, key(e, "plink.effect"), h); cfg(tr, fx, key(e, "plink.active"), 1); cfg(tr, fx, key(e, "mod.active"), 1) end
+  end
+  local sync = (e.spsync or 0) == 1
+  local dir = (e.dir or 0) > 0 and 1 or ((e.dir or 0) < 0 and -1 or 0)
+  local sig = string.format("%.6f|%d|%.5f|%.5f|%d|%d", e.spv or 2, sync and 1 or 0, e.base or 0.5, e.depth or 0.4, dir, e.paused == 1 and 0 or 1)
+  if sig == x.sig then return end
+  x.sig = sig
+  r.TrackFX_SetParam(tr, h, 1, sync and 4 or math.max(0.01, math.min(50, e.spv or 2)))
+  r.TrackFX_SetParam(tr, h, 2, sync and 1 or 0)
+  r.TrackFX_SetParam(tr, h, 3, sync and math.max(0.01, math.min(64, e.spv or 1)) or 1)
+  r.TrackFX_SetParam(tr, h, 4, e.base or 0.5)
+  r.TrackFX_SetParam(tr, h, 5, e.depth or 0.4)
+  r.TrackFX_SetParam(tr, h, 6, dir)
+  r.TrackFX_SetParam(tr, h, 7, e.paused == 1 and 0 or 1)
 end
 
 -- SAMPLE & HOLD : toutes les N secondes (ou N temps) une valeur au hasard autour de la base, TENUE jusqu'au pas suivant (escalier).
@@ -716,17 +829,33 @@ function M.sh_tick()
   local r = rp()
   if not (r and r.time_precise and r.TrackFX_SetParamNormalized) then return end
   local now = r.time_precise()
+  local check = false
   if M._shdirty or now - (M._sht or -9) > 0.5 then
-    M._sht, M._shdirty, M._shl = now, false, {}
-    for _, e in ipairs(M.load()) do if e.kind == "sh" and e.paused ~= 1 then M._shl[#M._shl + 1] = e end end
+    M._sht, M._shdirty, M._shl, check = now, false, {}, true
+    local seen = {}
+    for _, e in ipairs(M.load()) do if e.kind == "sh" then M._shl[#M._shl + 1] = e; seen[e.id] = true end end   -- pauses compris (JSFX)
+    for id, x in pairs(M._shx) do                              -- S&H disparu du registre sans passer par M.stop : on range son JSFX
+      if not seen[id] then M.sh_fast_off({ id = id, tg = x.tg, hx = x.hx, fg = x.fg or "", p = x.p or 0, base = x.base, name = x.name }, true) end
+    end
   end
   for _, e in ipairs(M._shl or {}) do
+    -- 5 dec. : bascule Lua <-> JSFX NU_SH selon la vitesse (voir M.SH_FAST)
+    local fast = false
     if e.base then
-      local v = e.spv or 2
-      local period
-      -- tempo sync : la vitesse est en TEMPS par cycle (M.beat_speed : 1/4 = 1 temps, 1/8 = 0,5 temps, 1/1 = 4 temps) ; libre : Hz
-      if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.01, v) end
-      period = math.max(0.03, period)
+      local x = M._shx[e.id]
+      local period = sh_period(e, r)
+      local want = period < ((x and x.hx) and M.SH_SLOW or M.SH_FAST)
+      if want then
+        local tr, fx = M.resolve(e)
+        if tr then
+          if x and x.hx then fast = true
+          elseif not (x and x.fail and now - x.fail < 10) and fx < 0x2000000 then fast = sh_fast_on(e, tr, fx, now) end
+          if fast then sh_fast_push(e, tr, fx, check) end
+        end
+      elseif (x and x.hx) or (e.hx or "") ~= "" then M.sh_fast_off(e) end
+    end
+    if e.base and not fast and e.paused ~= 1 then
+      local period = math.max(0.03, sh_period(e, r))
       -- 5 dec. : le pas est du quand (temps ecoule depuis le dernier pas) >= periode ACTUELLE : un changement de vitesse agit tout de suite
       -- (avant : la nouvelle vitesse n'etait lue qu'a la fin du pas en cours, jusqu'a 20 s avec 0,05 Hz) et la cadence ne derive plus
       -- (avant : prochain = maintenant + periode, donc en retard de la moitie du cycle du Launchpad a chaque pas : 8 Hz sonnait ~6 Hz).
