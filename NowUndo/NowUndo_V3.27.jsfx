@@ -2926,7 +2926,8 @@ pf_fl = analysing ? 1 : (frz_copying ? 2 : (wp_busy ? 3 : (dr_mode ? 4 : (ld_act
 // +10..+137 graves, +140..+267 aigus (niveau efficace par pas, lisse sur les cycles : 30 % ancien, 70 % nouveau).
 rt_b = 200000 + inst_idx * 300; rt_so = (active_part - 1) * 10;
 srate != rt_sr ? ( rt_sr = srate; rt_c1 = 1 - exp(-2 * $pi * 150 / srate); rt_c2 = 1 - exp(-2 * $pi * 2500 / srate); );
-( gmem[rt_so] == 1 && gmem[rt_so + 2] > 0 ) ? (
+// 7 dec. : aussi sous synchro Host (le batteur la suit comme un maitre)
+( (gmem[rt_so] == 1 || gmem[rt_so] == 2) && gmem[rt_so + 2] > 0 ) ? (
   rt_mlen = gmem[rt_so + 2];
   ( rt_so == 0 && gmem[917] > 0 && gmem[918] >= 1 ) ? (
     rt_lb = max(1, floor(gmem[918] * 2 ^ floor(log(max(tempo, 20) / gmem[917]) / log(2) + 0.5) + 0.5));

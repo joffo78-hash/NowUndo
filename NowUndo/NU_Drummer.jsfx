@@ -526,6 +526,8 @@ srcp >= 0 ? (
   mid = gmem[so + 1]; mst = -1; mi = 0; mfi = -1;
   gmem[so] == 1 ? loop(8, mbb = 1000 + mi * 600; ( mfi < 0 && mid > 0 && (gmem[mbb] == mid || gmem[mbb + 1] == mid) ) ? ( mfi = mi; mst = gmem[mbb + srcp * 200 + 2]; ); mi += 1; );
   mfi >= 0 ? ( mfi != m_idx ? ( m_idx = mfi; m_clr = gmem[112000 + m_idx * 60 + 12]; ); );
+  // 7 dec. : synchro Host du MSV3 = un maitre (pas de looper maitre : pas de Clear a suivre ; REAPER joue = maitre qui joue)
+  gmem[so] == 2 ? ( m_idx = -1; mst = (play_state & 1) ? 2 : 0; );
 );
 m_idx >= 0 ? ( cc = gmem[112000 + m_idx * 60 + 12]; cc != m_clr ? ( clr_hold = 1; fl_ok = 0; m_clr = cc; ); );
 clr_hold ? (
@@ -535,12 +537,18 @@ clr_hold ? (
 // 6 dec. (2) : regle de l'utilisateur : LA BOUCLE MAITRE COMMANDE. En Auto, la boucle maitre passe toujours avant REAPER
 // (avant : REAPER en lecture d'abord -> tempo de REAPER != tempo de la boucle, decalage d'une croche) ; REAPER ne sert que
 // sans boucle maitre. Le maitre disparait (verrou rendu, looper seul arrete) : la batterie continue seule (meme tempo / phase).
-( !clr_hold && srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 ) ? (
+// 7 dec. : synchro HOST engagee = comme un maitre (ecoute des loopers, continue seule au Stop de REAPER, fills...) ; elle
+// demarre avec la lecture de REAPER (sa phase vient de la mesure de REAPER, calculee ici : pas de retard d'un bloc).
+( !clr_hold && srcp >= 0 && gmem[so + 2] > 0 && ( gmem[so] == 1 || ( gmem[so] == 2 && ( (play_state & 1) || fl_ok ) ) ) ) ? (
   // boucle maitre (un looper) : on suit sa phase, lissee comme le suivi des loopers (mclk)
   mlen = gmem[so + 2]; mph = gmem[so + 3];
+  ( gmem[so] == 2 && (play_state & 1) ) ? (
+    h_bl = srate * 60 / max(tempo, 20); h_nb = max(1, floor(mlen / h_bl + 0.5));
+    mph = ( beat_position - h_nb * floor(beat_position / h_nb) ) * h_bl;
+  ) : ( ( gmem[so] == 2 && mph_prev >= 0 ) ? ( mph = mph_prev; ); );   // REAPER arrete (curseur revenu en arriere) : phase figee, on continue seul
   // 6 dec. (dr1) : piste calculee A L'AVANCE par REAPER (FX anticipatif, piste non armee) ? La phase du maitre avance alors par
   // a-coups (plusieurs blocs sans bouger puis un saut) au lieu d'un bloc a chaque bloc -> batterie en retard (~200 ms) : voyant rouge
-  ( mst >= 2 && mst <= 6 && mph_prev >= 0 ) ? (
+  ( gmem[so] == 1 && mst >= 2 && mst <= 6 && mph_prev >= 0 ) ? (
     an_adv = mph - mph_prev; an_adv < 0 ? an_adv += mlen;
     an_n += 1; abs(an_adv - samplesblock) > samplesblock * 0.5 ? an_bad += 1;
     an_n >= 64 ? ( ant_warn = an_bad > 16 ? 1 : 0; an_n = 0; an_bad = 0; );
@@ -594,7 +602,7 @@ rp_prev = play_state & 1;
 // (les notes deja programmees sur l'ancienne horloge sont jetees)
 ( clk_kind != clk_prev && clk_prev > 0 && clk_kind > 0 ) ? ( rp_fresh = 1; q_alloff(); );
 clk_prev = clk_kind;
-lst_on = ( floor(lmask + 0.5) >= 1 && react > 0 && clk_kind == 1 ) ? 1 : 0;   // 6 dec. : ecoute (seulement sur la boucle maitre)
+lst_on = ( floor(lmask + 0.5) >= 1 && react > 0 && clk_kind == 1 ) ? 1 : 0;   // 6 dec. : ecoute (seulement sur la boucle maitre ; 7 dec. : ou Host)
 !lst_on ? ( lst_dchat = 0; lst_live = 0; );
 run < 0.5 ? run_now = 0;
 // 7 dec. : Marche vient d'etre allumee (rush « drum », a la main, automation) -> depart au prochain temps 1 (voir plus bas)

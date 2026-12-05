@@ -355,6 +355,25 @@ g = grid(s, 0, 8)
 nb_ = lambda b: sum(len(v) for v in g.get(b, {}).values())
 print('    Bavard auto : notes par mesure (aigus charges sur les mesures paires)', [nb_(b) for b in range(2, 8)])
 check(nb_(2) + nb_(4) + nb_(6) > nb_(3) + nb_(5) + nb_(7), 'Bavard auto : plus de notes quand les aigus des boucles sont charges')
+print('13) Synchro Host du MSV3 (7 dec.) : joue comme avec un maitre')
+s = Sim(path, pers=0, fills=0, chat=50, human=0, varia=0, lmask=1, react=50)
+g = s.m.GM; mlen_h = int(round(4 * 0.5 * SR)); g[0] = 2; g[1] = 0; g[2] = mlen_h; g[3] = 12345
+s.run_beats(4)
+check(len(s.ons()) == 0, 'Host engage, REAPER arrete au depart : silence (%d notes)' % len(s.ons()))
+s.reaper = True; s.rbeat = 0.0; t0 = s.t; s.run_beats(16)
+on_h = [(t, n, v) for (t, n, v) in s.ons() if t >= t0]
+offh = [abs(((t - t0) / (SR * 0.5)) * 4 - round(((t - t0) / (SR * 0.5)) * 4)) for (t, n, v) in on_h]
+check(len(on_h) > 30 and max(offh) * SR * 0.125 < 2, 'REAPER joue : sur la grille de REAPER (%d notes)' % len(on_h))
+check(int(s.m.v_clk_kind) == 1, 'horloge suivie comme un maitre (clk_kind %d)' % int(s.m.v_clk_kind))
+check(int(s.m.v_lst_on) == 1, 'ecoute des loopers active sous Host')
+# Stop de REAPER : curseur revenu a 0, la batterie continue seule sans saut
+s.reaper = False; s.m.v_play_state = 0.0; s.m.v_beat_position = 0.0; n1 = len(s.ons()); s.run_beats(8)
+st_ = s.ons()[n1:]
+offs = [abs(((t - t0) / (SR * 0.5)) * 4 - round(((t - t0) / (SR * 0.5)) * 4)) for (t, n, v) in st_]
+check(len(st_) > 15 and max(offs) * SR * 0.125 < 2, 'Stop de REAPER : continue seule, meme grille (%d notes)' % len(st_))
+s.m.v_run = 0.0; n1 = len(s.ons()); s.run_beats(4)
+check(len(s.ons()) == n1, 'Marche coupee : silence')
+
 print('6) Humain : velocites et decalages bornes')
 s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
 vv = [v for (t, n, v) in s.ons()]

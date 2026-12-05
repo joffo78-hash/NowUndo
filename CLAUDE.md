@@ -209,6 +209,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **7 déc. (4) : rushes dès le démarrage** : Scenario lancé par `__startup.lua` **sans fenêtre** (ExtState `NowUndo_Scn/boot_bg` = heure
   du lancement, valable 10 s → `H._bg = true`) ; relancer le script ouvre la fenêtre. Ajouté au `__startup.lua` local de l'utilisateur
   (`_RSee5640da…`, sauvegarde dans le scratchpad) et au bloc écrit par `NowUndo_Setup.lua` (Rushes cochés par défaut).
+- **7 déc. : SYNC (Launchpad)** : synchro libre + **tous les loopers vides** (aucune boucle, aucun REC / attente) → **Host** directement
+  (`LPF.all_loopers_empty`, dans `LPF.sync_engage`, donc aussi le rush `sync`). Synchro engagée (Host ou maître) = SYNC allumé, l'appui libère.
+  **Batteur sous Host** : synchro Host engagée = comme un maître (`clk_kind` 1 : écoute des loopers, continue seul au Stop de REAPER,
+  phase calculée depuis `beat_position`) ; démarre avec la lecture de REAPER. Les loopers publient aussi leur table rythmique sous Host.
+  Banc `tdrum.py` 13). Non testé dans REAPER. **QuNeo Sampler** (`Effects/QuNeo_Sampler.jsfx`, local seulement, hors dépôt) : glisser un pad
+  = échange, Alt+clic = vider / remettre, dossier glissé = retrouver les sons introuvables. Piège EEL2 vu : `SWB` = `swb` (casse) !
 
 ## Outils de test (`tools/`)
 
