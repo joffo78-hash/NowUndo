@@ -364,9 +364,25 @@ M.ID2P = { [3]=0, [4]=1, [69]=1, [72]=29, [71]=73, [70]=72, [5]=2, [6]=3, [7]=4,
   [33]=31, [37]=35, [39]=37, [42]=41, [43]=42, [44]=43, [47]=46, [48]=47, [49]=48, [50]=49, [55]=54, [58]=56, [61]=59, [60]=58, [51]=50, [62]=61,
   [63]=62, [64]=63, [65]=65, [66]=66, [67]=67, [68]=68,
   [90]=75, [91]=76 }     -- 90 = In, 91 = Out (sliders 76 / 77 du JSFX, en % de la boucle ; publies par les commandes d'edition In / Out)
+-- 5 dec. : le JSFX n'a PAS de slider 61 (60 -> 62). Si REAPER numerote les parametres sans trou, tout slider >= 62 est decale d'un cran
+-- (In = slider 76 serait le parametre 74, pas 75 : In / Out visaient le mauvais parametre, voire un parametre inexistant). On le MESURE
+-- une fois par effet d'apres les noms des parametres (In / Out = « In (% de la boucle) » / « Out (% de la boucle) »).
+local function jsfx_shift(tr, fx)
+  local r = rp()
+  local key = tostring(r.TrackFX_GetFXGUID(tr, fx))
+  M._shift = M._shift or {}
+  if M._shift[key] ~= nil then return M._shift[key] end
+  local function nm(p) local ok, a, n = pcall(r.TrackFX_GetParamName, tr, fx, p, ""); return (ok and a and n) and tostring(n):lower() or "" end
+  local sh
+  if nm(75):find("in (% de la boucle)", 1, true) then sh = 0
+  elseif nm(74):find("in (% de la boucle)", 1, true) then sh = -1 end
+  if sh ~= nil then M._shift[key] = sh end            -- pas trouve : on ne retient pas (reessai au prochain mouvement)
+  return sh or 0
+end
 function M.note_moved(tr, fx, id, val)
   local p = M.ID2P[id]
   if not (tr and fx and p) then return end
+  if p >= 61 then p = p + jsfx_shift(tr, fx) end
   local r = rp()
   -- 1) la cible est retenue D'ABORD (rien ne peut l'empecher)
   M._dm = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
@@ -599,6 +615,15 @@ function M.show_window()
   return true
 end
 
+-- 5 dec. : type de modulation Dripsody du parametre VISE (dernier touche / bouge) : "lfo", "sh", "side" ou "" (aucune).
+-- Le Launchpad le publie (nowundo_vl/mod_state) : le pad toggle des rushes mlfo / mside s'allume dessus et l'arrete d'un appui.
+function M.target_state()
+  local ok, tr, fx, p = pcall(M.last_touched)
+  if not ok or not tr then return "" end
+  local r = rp()
+  local e = M.get_entry(id_for(r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx), p))
+  return (e and e.kind) or ""
+end
 function M.stop_last()
   -- 5 dec. : moff / relachement (GATE) d'un rush : on prend l'ETAT du parametre vise. 1) le dernier parametre touche, s'il a une modulation
   -- Dripsody ; 2) sinon la modulation SELECTIONNEE (Twister « Choix » / derniere posee par un rush) ; 3) sinon un message.

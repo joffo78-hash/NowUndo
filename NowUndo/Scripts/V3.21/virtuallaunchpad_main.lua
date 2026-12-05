@@ -4779,6 +4779,11 @@ function VL.mod_tick(t)
   if (t - (VL._mod_t or 0)) < 0.15 then return end
   VL._mod_t = t
   pcall(M.poll_touched)                                    -- retient le dernier parametre touche (hors reglages internes)
+  do                                                       -- 5 dec. : etat de modulation du parametre vise -> pads toggle mlfo / mside du Scenario
+    local okst, st = pcall(M.target_state)
+    st = okst and st or ""
+    if st ~= VL._mod_state then VL._mod_state = st; reaper.SetExtState("nowundo_vl", "mod_state", st, false) end
+  end
   reaper.gmem_attach(GMEM_NAME)
   local seen, changed, n = VL._mod_seen, {}, 0
   if not seen then seen = {}; VL._mod_seen = seen end

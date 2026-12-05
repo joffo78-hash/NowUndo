@@ -2922,6 +2922,11 @@ local function mac_active(m, targets)
   local t = {}
   for w in act:gmatch("%S+") do t[#t + 1] = (w:gsub("%*[%d%./]*$", "")) end
   if #t == 0 then return false end
+  if t[1] == "mlfo" or t[1] == "mside" then          -- 5 dec. : pad allume = le parametre vise (touche) est module par Dripsody (publie par le Launchpad)
+    local st = reaper.GetExtState("nowundo_vl", "mod_state")
+    if t[1] == "mside" then return st == "side" end
+    return st == "lfo" or st == "sh"
+  end
   if t[1] == "inputs" then return rd(6063) > 0.5 end -- 27 nov. : mode ENTREES du Launchpad
   if t[1] == "in" and #t > 1 and (t[2]:match("^e%d") or t[2] == "mute" or t[2]:match("^aux%d")) then   -- 27 nov. : entree selectionnee (gmem 6062)
     targets = { 100 + math.max(1, math.floor(rd(6062) + .5)) }; table.remove(t, 1)
@@ -3008,6 +3013,7 @@ H._mirror = function(m)
   local inp = w[1] and w[1]:match("^in?[%d%(]") ~= nil
   if w[1] and is_tgt(w[1]) then table.remove(w, 1) end
   if inp and w[1] and w[1]:match("^mute") then return true end        -- mute d'une entree : suit la piste
+  if w[1] == "mlfo" or w[1] == "mside" then return true end   -- 5 dec. : pad suit l'etat reel de la modulation du parametre vise
   if w[1] == "inputs" then return true end            -- 27 nov. : allume = rangee du haut en mode ENTREES (gmem 6063)
   if w[1] == "d" or w[1] == "d*" then return true end  -- interrupteur A / D : suit le mode reel (allume = D)
   if w[1] == "in" and w[2] and w[2]:match("^aux%d") then return true end   -- 27 nov. : send de l'entree selectionnee
