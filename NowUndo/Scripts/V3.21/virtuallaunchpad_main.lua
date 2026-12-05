@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-pq1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-lk1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5896,6 +5896,35 @@ function VL.pq_tick(t)
   end
 end
 
+-- 6 dec. : REAPER SUIT LA BOUCLE MAITRE : en lecture (pas en enregistrement), AUTO-SYNC ON (tempo de REAPER = celui de la boucle),
+-- toutes les 0,5 s : ecart entre la position de REAPER dans son temps et la phase de la boucle dans un temps (la boucle fait un
+-- nombre entier de temps) ; au-dela de 15 ms, REAPER est recale d'un petit saut. GetPlayPosition2 = bloc en cours de traitement,
+-- comme la phase publiee par le looper. Desactivable avec le Play cale : ExtState NowUndo_Clock / align = "0".
+function VL.lock_tick(t)
+  if VL._pq or t - (VL._lk_t or 0) < 0.5 or t - (VL._own_play or -10) < 1 then return end
+  VL._lk_t = t
+  local ps = reaper.GetPlayState() or 0
+  if (ps & 1) == 0 or (ps & 4) ~= 0 then return end
+  if reaper.GetExtState("NowUndo_Clock", "align") == "0" then return end
+  local o = vl_master_off()
+  if not o or (reaper.gmem_read(95) or 0) ~= 1 then return end
+  local bpm = reaper.Master_GetTempo and reaper.Master_GetTempo() or 0
+  if bpm < 20 then return end
+  local Bt = 60 / bpm
+  local sr = vl_srate()
+  local X = reaper.GetPlayPosition2()
+  local bim = reaper.TimeMap2_timeToBeats(0, X)                  -- temps dans la mesure (fraction = position dans le temps)
+  local pr = ((tonumber(bim) or 0) % 1) * Bt
+  local pl = ((reaper.gmem_read(o + 3) or 0) / sr) % Bt
+  local err = pr - pl
+  if err > Bt / 2 then err = err - Bt elseif err < -Bt / 2 then err = err + Bt end
+  if math.abs(err) > 0.015 then
+    reaper.SetEditCurPos2(0, X - err, false, true)
+    VL._own_play = t
+    log("info", "REAPER recale sur la boucle maitre (ecart %.1f ms)", err * 1000)
+  end
+end
+
 -- 5 dec. : TEMPO x2 / /2 (rushes « xtpo » / « /tpo ») : l'Auto-Tempo a pu choisir le double ou la moitie du bon tempo.
 -- Le changement est QUANTIFIE : REAPER en lecture avec une boucle maitre -> applique au prochain debut de la boucle maitre (la phase
 -- de l'horloge des loopers repasse par 0), puis le curseur est recale sur l'horloge des loopers (VL.align_reaper) seulement s'il le
@@ -6000,6 +6029,7 @@ function VL.render(t)
     end
     VL._ps_play = playing
     pcall(VL.pq_tick, t)
+    pcall(VL.lock_tick, t)
     pcall(VL.autotempo_tick, t)
     pcall(VL.tpo_tick, t)
   end
