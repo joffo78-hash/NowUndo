@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-31"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-32"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -831,8 +831,9 @@ function M.io_diag_tick(now)
   for t = 0, r.CountTracks(0) - 1 do                      -- tous les loopers, modulation posee par rush, panneau ou a la main
     local tr = r.GetTrack(0, t)
     for fx = 0, r.TrackFX_GetCount(tr) - 1 do
-      local _, fn = r.TrackFX_GetFXName(tr, fx, "")
-      if tostring(fn or ""):lower():find("looper", 1, true) then
+      -- 5 dec. : pas de filtre sur le NOM de l'effet (le looper de l'utilisateur s'affiche « js fx addons/.../aNowUndo_V3.6 ») :
+      -- un parametre nomme « ... (% de la boucle) » entre 70 et 90 suffit
+      if r.TrackFX_GetNumParams(tr, fx) > 76 then
         for p = 70, math.min(90, r.TrackFX_GetNumParams(tr, fx) - 1) do
           local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
           if tostring(pn or ""):find("de la boucle", 1, true) then

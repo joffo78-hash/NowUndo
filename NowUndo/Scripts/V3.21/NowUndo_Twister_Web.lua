@@ -482,6 +482,29 @@ function DB.bon(i, b)
   if st then return math.floor((reaper.gmem_read(DB.gb(i) + 2) or 0) + 0.5) == tonumber(st) end
   return DB.rd(i, b[7]) > 0.5
 end
+-- action d'un bouton sur le looper i : want = etat voulu (gate) ou nil (bascule / action) ; on = etat actuel
+DB.GR, DB.GT = {}, {}                                  -- 5 dec. : relachements GATE differes, heure du dernier appui GATE
+function DB.bact(i, b, want, on)
+  local pk = b[1]:match("^sl_pre(%d)$")
+  if pk then if want ~= false then DB.param(i, 49, tonumber(pk)) end   -- rappel du preset (rien au relachement en GATE)
+  elseif b[1] == "io_mode" then reaper.gmem_write(6070 + i, ((want == nil) and not on or want) and 1 or 0)
+  elseif b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
+  elseif b[1] == "mute" then DB.cmd(i, 37, want == nil and 0 or (want and 1 or 2))
+  elseif b[1] == "warp" and want ~= nil then DB.cmd(i, 38, want and 1 or 2)
+  elseif b[1] == "dub_ad" and want ~= nil then DB.cmd(i, 39, want and 1 or 2)
+  else DB.cmd(i, b[3], b[5]) end
+end
+function DB.gflush()
+  if not next(DB.GR) then return end
+  local now = reaper.time_precise()
+  for key, r in pairs(DB.GR) do
+    if now >= r.t then
+      DB.GR[key] = nil
+      local on = DB.bon(r.i, r.b)
+      if on then DB.bact(r.i, r.b, false, on) end
+    end
+  end
+end
 -- une commande de la page : V,cible,id,valeur | B,cible,id,1|0,mode (n|g) | M (enregistrer le modele)
 function DB.run(c)
   local op, sc, id, v, md = c:match("^(%a),?([^,]*),?([^,]*),?([^,]*),?([^,]*)$")
@@ -496,22 +519,22 @@ function DB.run(c)
   elseif op == "B" then
     local b, down = DB.BI[id], v == "1"
     if not b then return end
+    local now = reaper.time_precise()
     for _, i in ipairs(DB.targets(sc)) do
       local on = DB.bon(i, b)
-      local function act(want)                         -- want = etat voulu (gate) ou nil (bascule / action)
-        local pk = b[1]:match("^sl_pre(%d)$")
-        if pk then if want ~= false then DB.param(i, 49, tonumber(pk)) end   -- rappel du preset (rien au relachement en GATE)
-        elseif b[1] == "io_mode" then reaper.gmem_write(6070 + i, ((want == nil) and not on or want) and 1 or 0)
-        elseif b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
-        elseif b[1] == "mute" then DB.cmd(i, 37, want == nil and 0 or (want and 1 or 2))
-        elseif b[1] == "warp" and want ~= nil then DB.cmd(i, 38, want and 1 or 2)
-        elseif b[1] == "dub_ad" and want ~= nil then DB.cmd(i, 39, want and 1 or 2)
-        else DB.cmd(i, b[3], b[5]) end
-      end
-      if md == "g" and on ~= nil then                  -- GATE : allume a l'appui, eteint au relachement (si l'etat differe)
-        if on ~= down then act(down) end
+      local key = i .. ":" .. b[1]
+      if md == "g" and on ~= nil then                  -- GATE : allume a l'appui, eteint au relachement
+        -- 5 dec. : appui COURT (doigt, clic rapide) : appui et relachement arrivaient dans le MEME cycle -> l'etat relu au relachement
+        -- etait encore l'ancien (rien n'etait eteint) et deux commandes ecrites dans le meme cycle s'ecrasaient : le bouton restait
+        -- allume. Le relachement est donc differe (>= 80 ms apres l'appui) et applique avec l'etat a jour (DB.gflush).
+        if down then
+          DB.GR[key] = nil                               -- nouvel appui avant le relachement differe : on garde allume
+          if not on then DB.bact(i, b, true, on); DB.GT[key] = now end
+        else
+          DB.GR[key] = { i = i, b = b, t = math.max(now, (DB.GT[key] or 0) + 0.08) }
+        end
       elseif down then
-        act(nil)
+        DB.bact(i, b, nil, on)
       end
     end
   elseif op == "C" then                              -- 30 nov. onglet Slicer : COPIER le preset Slicer courant du looper n
@@ -614,6 +637,7 @@ end
 function DB.tick(t)
   DB.poll_save()                                     -- avant les commandes : « enregistrer comme modele » prend la derniere disposition
   DB.poll_cmd()
+  DB.gflush()
   DB.pflush()
   if t - DB.pt > 1 then                                -- projet change (onglet / ouverture) : disposition relue
     DB.pt = t
