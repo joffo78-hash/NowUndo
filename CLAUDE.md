@@ -206,6 +206,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **7 déc. (3) : Multiply + MIDI** : les notes de la boucle de base sont recopiées à chaque extension (`mx_mb` = copie prise avec
   `base_backup`, drapeau `mx_mbp`, collée dans `multiply_extend`) ; notes jouées pendant le Multiply non dupliquées (comme l'audio).
   Banc `tools/tmultmidi.py` (6 OK ; l'ancienne version échoue).
+- **7 déc. (4) : rushes dès le démarrage** : Scenario lancé par `__startup.lua` **sans fenêtre** (ExtState `NowUndo_Scn/boot_bg` = heure
+  du lancement, valable 10 s → `H._bg = true`) ; relancer le script ouvre la fenêtre. Ajouté au `__startup.lua` local de l'utilisateur
+  (`_RSee5640da…`, sauvegarde dans le scratchpad) et au bloc écrit par `NowUndo_Setup.lua` (Rushes cochés par défaut).
 
 ## Outils de test (`tools/`)
 

@@ -1259,13 +1259,18 @@ local function ld(k, d) return tonumber(reaper.GetExtState(EXT, k)) or d end
 do
   local al = tonumber(reaper.GetExtState("NowUndo_Scn", "alive")) or 0
   if reaper.time_precise() - al < 1 then
-    reaper.SetExtState("NowUndo_Scn", "ui_req", "1", false)
+    if reaper.time_precise() - (tonumber(reaper.GetExtState("NowUndo_Scn", "boot_bg")) or -100) < 10 then reaper.SetExtState("NowUndo_Scn", "boot_bg", "", false)   -- demarrage : deja la, rien a ouvrir
+    else reaper.SetExtState("NowUndo_Scn", "ui_req", "1", false) end
     return
   end
 end
 -- V3.27 : scenario + rushes cote a cote : 1000 px de large au minimum a l'ouverture (la fenetre reste redimensionnable)
 H._open = function() gfx.init("Dripsody Scenario", math.max(1000, ld("w", 1100)), math.max(560, ld("h", 640)), ld("dock", 0), ld("x", 120), ld("y", 120)); H._bg = false end
-H._open()
+-- 7 dec. : lance par __startup.lua (ExtState boot_bg = heure du lancement, valable 10 s) : rushes et scenarios actifs, fenetre
+-- FERMEE ; relancer le script l'ouvre. Un boot_bg oublie ne cache pas la fenetre d'un lancement a la main plus tard.
+if reaper.time_precise() - (tonumber(reaper.GetExtState("NowUndo_Scn", "boot_bg")) or -100) < 10 then
+  reaper.SetExtState("NowUndo_Scn", "boot_bg", "", false); H._bg = true
+else H._open() end
 
 local was_down, last_click_t, last_click_row = false, 0, 0
 local RH, LIST_Y = 24, 78
