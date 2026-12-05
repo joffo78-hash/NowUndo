@@ -253,7 +253,7 @@ body.dash-wide #nav2 { display: none; }
 #db-zoom { display: flex; gap: 4px; align-items: center; }
 #db-zoom .btn { padding: 6px 10px; min-width: 38px; }
 #view-dash.db-editing #db-surf { background-image: radial-gradient(circle, #3a3a44 1.2px, transparent 1.6px); background-size: var(--u) var(--u); }
-.db-obj { position: absolute; padding: 3px; touch-action: none; }
+.db-obj { position: absolute; padding: 3px; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .db-in { width: 100%; height: 100%; border-radius: 10px; background: var(--panel); border: 1px solid var(--border);
   display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; position: relative; }
 .db-l { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 2px 4px 0; flex-shrink: 0; }
@@ -1636,6 +1636,7 @@ body.dash-wide #nav2 { display: none; }
         o.drag = true;
         return;
       }
+      if (o.t === "btn" && ev.pointerType === "touch") return;   // 5 dec. : au doigt, le bouton suit touchstart / touchend (plus bas)
       if (o.t === "btn") { o.down = true; dbSend(null, "B," + o.s + "," + o.f + ",1," + (o.m || "n")); dbUpdate(); return; }
       const now = Date.now();
       if (now - (dbTap[o.uid] || 0) < 320) {        // double appui = valeur d'origine
@@ -1665,7 +1666,8 @@ body.dash-wide #nav2 { display: none; }
       if (o.t === "knob") { if (Math.abs(g.py - ev.clientY) > 2) dbSetN(o, g.n0 + (g.py - ev.clientY) / 180); }
       else if (o.t !== "btn") dbSlide(o, e, ev);
     });
-    function up() {
+    function up(ev) {
+      if (!g && o.t === "btn" && ev && ev.pointerType === "touch") return;   // 5 dec. : bouton au doigt -> touchend
       if (!g) { if (o.t === "btn" && o.down) { o.down = false; dbSend(null, "B," + o.s + "," + o.f + ",0," + (o.m || "n")); dbUpdate(); } return; }
       const gg = g; g = null; o.drag = false; o.hold = Date.now();
       if (gg.ed) {
@@ -1682,6 +1684,25 @@ body.dash-wide #nav2 { display: none; }
     }
     e.el.addEventListener("pointerup", up);
     e.el.addEventListener("pointercancel", up);
+    // 5 dec. : TACTILE. Un appui long au doigt etait pris par le navigateur (menu / geste -> « pointercancel ») et le Dashboard le
+    // traitait comme un relachement : un bouton en GATE retombait tout de suite. En mode JEU, les boutons suivent donc les evenements
+    // tactiles (touchstart / touchend : la fin du contact, rien d'autre) et l'appui long ne sort plus de menu. Plusieurs doigts sur le
+    // meme bouton : relache quand le dernier se leve.
+    e.el.addEventListener("contextmenu", function (ev) { if (!dbEdit) ev.preventDefault(); });
+    e.el.addEventListener("touchstart", function (ev) {
+      if (dbEdit || o.t !== "btn") return;
+      ev.preventDefault();
+      o.tch = (o.tch || 0) + ev.changedTouches.length;
+      if (!o.down) { o.down = true; dbSend(null, "B," + o.s + "," + o.f + ",1," + (o.m || "n")); dbUpdate(); }
+    }, { passive: false });
+    function tend(ev) {
+      if (dbEdit || o.t !== "btn") return;
+      ev.preventDefault();
+      o.tch = Math.max(0, (o.tch || 0) - ev.changedTouches.length);
+      if (o.tch === 0 && o.down) { o.down = false; dbSend(null, "B," + o.s + "," + o.f + ",0," + (o.m || "n")); dbUpdate(); }
+    }
+    e.el.addEventListener("touchend", tend, { passive: false });
+    e.el.addEventListener("touchcancel", tend, { passive: false });
   }
   function dbSlide(o, e, ev) {
     if (!e.tr) return;
