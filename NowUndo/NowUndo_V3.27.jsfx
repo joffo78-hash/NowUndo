@@ -3527,6 +3527,7 @@ loop(3,
   wr_id > 0 ? (
     p != (active_part - 1) ? switch_part(p + 1);
     wr_v = gmem[gmem_base + wr_mo + 1];
+    wr_nopub = 0;        // 5 dec. (3) : 1 = ecriture SANS changement (echo d'un controleur) -> pas annoncee comme « reglage bouge »
     wr_pubv = -999999;   // 3 dec. : valeur reelle du slider apres l'ecriture (publiee ci-dessous, sert de base a la modulation)
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :
     wr_id == 4  ? ( pitch = sc_snap(wr_v); wr_pubv = slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
@@ -3577,7 +3578,9 @@ loop(3,
     wr_id == 61 ? ( slx_mix = max(0, min(1, wr_v)); wr_pubv = slider60 = slx_mix; ) :
     wr_id == 60 ? ( br_mix = max(0, min(1, wr_v)); wr_pubv = slider59 = br_mix; ) :
     wr_id == 59 ? ( // BRF : fraction de quantification (0=Free,1=1/2,2=1/3,3=1/4,4=1/6,5=1/8,6=1/12,7=1/16,8=1/32,9=1/64)
+      wr_lq = loop_quant;
       loop_quant = max(0, min(9, floor(wr_v + 0.5))); wr_pubv = slider24 = loop_quant;   // 5 dec. : valeur publiee (cible de mlfo)
+      loop_quant == wr_lq ? wr_nopub = 1;   // 5 dec. (3) : echo (meme fraction) apres un Beat Repeat ON : volait la cible de mlfo au BR on / off
       br_on ? br_refresh();   // 30 nov. : changer la fraction ne bouge plus In / Out ; elle s'applique au prochain reglage de In ou Out
     ) :
     wr_id == 51 ? ( det_hold_ms = max(30, min(1000, wr_v)); wr_pubv = slider51 = det_hold_ms; ) :
@@ -3589,7 +3592,7 @@ loop(3,
     wr_id == 67 ? ( dub_raw = wr_v > 0.5 ? 1 : 0; wr_pubv = slider68 = dub_raw; ) :
     wr_id == 68 ? ( cloud_lfo_smooth = max(0, min(1, wr_v)); wr_pubv = slider69 = cloud_lfo_smooth; ) :   // V3.27 : lissage du LFO Random   // V3.27 : dub A (0) / D (1)
     0;
-    gmem[112000 + inst_idx * 60 + 15] = wr_pubv; gmem[112000 + inst_idx * 60 + 13] = wr_id; gmem[112000 + inst_idx * 60 + 14] += 1;   // dernier reglage bouge : valeur, id, compteur (modulation : mlfo)
+    !wr_nopub ? ( gmem[112000 + inst_idx * 60 + 15] = wr_pubv; gmem[112000 + inst_idx * 60 + 13] = wr_id; gmem[112000 + inst_idx * 60 + 14] += 1; );   // dernier reglage bouge : valeur, id, compteur (modulation : mlfo)
     gmem[gmem_base + wr_mo] = 0;
     gmem[gmem_base + wr_mo + 1] = 0;
   );
