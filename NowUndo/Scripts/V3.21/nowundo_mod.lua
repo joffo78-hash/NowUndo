@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-30"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-31"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -820,6 +820,40 @@ local function sh_fast_push(e, tr, fx, check)
   r.TrackFX_SetParam(tr, h, 7, e.paused == 1 and 0 or 1)
 end
 
+-- 5 dec. (2) : DIAGNOSTIC In / Out modules (LFO REAPER sur « In / Out (% de la boucle) » d'un looper) : toutes les 10 s, une ligne dans
+-- Dripsody_mod_diag.txt : valeur que REAPER donne au parametre, valeurs vues par le JSFX (gmem 112000+i*60+17/18), nombre de reglages
+-- In / Out appliques depuis REAPER (+16, doit monter si la modulation agit), base et interrupteurs de la modulation.
+function M.io_diag_tick(now)
+  local r = rp()
+  if now - (M._iodt or 0) < 10 or not (r.gmem_read and r.TrackFX_GetParam and r.CountTracks) then return end
+  M._iodt = now
+  local lines = {}
+  for t = 0, r.CountTracks(0) - 1 do                      -- tous les loopers, modulation posee par rush, panneau ou a la main
+    local tr = r.GetTrack(0, t)
+    for fx = 0, r.TrackFX_GetCount(tr) - 1 do
+      local _, fn = r.TrackFX_GetFXName(tr, fx, "")
+      if tostring(fn or ""):lower():find("looper", 1, true) then
+        for p = 70, math.min(90, r.TrackFX_GetNumParams(tr, fx) - 1) do
+          local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
+          if tostring(pn or ""):find("de la boucle", 1, true) then
+            local function g(k) local ok, x = r.TrackFX_GetNamedConfigParm(tr, fx, string.format("param.%d.%s", p, k)); return ok and x or "?" end
+            if g("mod.active") == "1" then
+              lines[#lines + 1] = string.format("IO piste %d %s (param %d) : REAPER donne %.2f | mod.active=%s lfo.active=%s base=%s force=%s vitesse=%s",
+                t + 1, pn, p, r.TrackFX_GetParam(tr, fx, p) or -1, g("mod.active"), g("lfo.active"), g("mod.baseline"), g("lfo.strength"), g("lfo.speed"))
+            end
+          end
+        end
+      end
+    end
+  end
+  if #lines == 0 then return end
+  local js = {}
+  for i = 0, 7 do
+    js[#js + 1] = string.format("L%d Out %.1f In %.1f n=%d", i + 1, r.gmem_read(112000 + i * 60 + 17), r.gmem_read(112000 + i * 60 + 18), math.floor(r.gmem_read(112000 + i * 60 + 16)))
+  end
+  lines[#lines + 1] = "IO vu par les JSFX (n = reglages appliques depuis REAPER, doit monter) : " .. table.concat(js, " | ")
+  sh_diag(table.concat(lines, "\n" .. os.date("%H:%M:%S") .. " "))
+end
 -- SAMPLE & HOLD : toutes les N secondes (ou N temps) une valeur au hasard autour de la base, TENUE jusqu'au pas suivant (escalier).
 -- Appele a chaque cycle du Launchpad (sh_tick) ; la liste des S&H est relue 2 fois par seconde.
 math.randomseed(os.time())
@@ -829,6 +863,7 @@ function M.sh_tick()
   local r = rp()
   if not (r and r.time_precise and r.TrackFX_SetParamNormalized) then return end
   local now = r.time_precise()
+  pcall(M.io_diag_tick, now)
   local check = false
   if M._shdirty or now - (M._sht or -9) > 0.5 then
     M._sht, M._shdirty, M._shl, check = now, false, {}, true
