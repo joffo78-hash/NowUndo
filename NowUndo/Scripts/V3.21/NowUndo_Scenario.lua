@@ -3112,6 +3112,13 @@ local function mac_poll()
         end
         if #targets == 0 then targets = sel_targets() end   -- V3.27 : cible vide (MIDI d'un rush) = selection du Launchpad
         run_macro(m, targets, gst, tonumber(ts))
+        -- 5 dec. : rush joue sur un pad du Launchpad -> selectionne ici (liste deroulee jusqu'a lui) et sa page affichee en bas
+        -- (pas au relachement d'un GATE, ni pendant une capture)
+        if ccell and gst ~= "off" and not capturing then
+          local id0 = tonumber(id)
+          msel = { [id0] = true }; mcur = id0; manchor = id0; mwant = true
+          H._pg = math.max(1, math.min(#H._pages, math.ceil(ccell / 64)))
+        end
       end
     end
   end
@@ -3232,13 +3239,19 @@ H._model_menu = function(x, y)
 end
 
 -- V3.27 : sous-pages de la page 4 (a..z) : ajouter / renommer / supprimer / choisir
+-- 5 dec. : choisir une page ICI l'affiche aussi sur le Launchpad (page 4, sous-page k ; il passe en page 4 s'il etait ailleurs)
+H._pg_go = function(k)
+  if not k or k < 1 or k > #H._pages then return end
+  H._pg = k
+  fire_glob({ qname = "p4page_" .. k })
+end
 H._pg_label = function(k) return string.char(96 + k) .. "  " .. (H._pages[k] or "") end
 H._pg_add = function()
   if #H._pages >= H._PMAX then msg = H._PMAX .. " pages maximum (a..z)."; msg_err = true; return end
   local ok, nm = reaper.GetUserInputs("Nouvelle page de rushes", 1, "Nom de la page :,extrawidth=150", "Rushes " .. (#H._pages + 1))
   if not ok then return end
   H._pages[#H._pages + 1] = mac_clean(nm) ~= "" and mac_clean(nm) or ("Rushes " .. (#H._pages + 1))
-  H._pg = #H._pages; mac_save()
+  mac_save(); H._pg_go(#H._pages)
   msg = "Page 4" .. string.char(96 + H._pg) .. " creee : " .. H._pages[H._pg] .. "  (go 4" .. string.char(96 + H._pg) .. ")"; msg_err = false
 end
 H._pg_ren = function()
@@ -3258,7 +3271,7 @@ H._pg_del = function()
   end
   layout = nl; H._lmode = nm
   table.remove(H._pages, k)
-  H._pg = math.min(k, #H._pages); mac_save()
+  mac_save(); H._pg_go(math.min(k, #H._pages))
   msg = "Page supprimee."; msg_err = false
 end
 -- 5 dec. : DEPLACER la page courante d'un cran (d = -1 vers a, +1 vers z) : elle echange sa place avec sa voisine, avec son nom, ses
@@ -3285,7 +3298,7 @@ H._pg_move = function(d)
     end)
     m.text = t2
   end
-  H._pg = j; mac_save()
+  mac_save(); H._pg_go(j)
   msg = "Page deplacee en 4" .. b .. (n > 0 and (" (" .. n .. " « go 4x » recale(s) dans les rushes)") or "") .. "."; msg_err = false
 end
 H._pg_menu = function(x, y)
@@ -3293,7 +3306,7 @@ H._pg_menu = function(x, y)
   for k = 1, #H._pages do items[k] = (k == H._pg and "!" or "") .. H._pg_label(k) end
   gfx.x, gfx.y = x + (H._ox or 0), y
   local pick = gfx.showmenu(table.concat(items, "|"))
-  if pick and pick > 0 then H._pg = pick end
+  if pick and pick > 0 then H._pg_go(pick) end
 end
 H._pg_count = function(k) local n = 0; for c in pairs(layout) do if math.ceil(c / 64) == k then n = n + 1 end end; return n end
 
@@ -3855,10 +3868,10 @@ local function mac_draw(W, Hh, down)
     local pw = 22
     local plbl = "4" .. H._pg_label(H._pg) .. "  (" .. H._pg_count(H._pg) .. "/64)  v"
     local bwp = math.min(220, gfx.measurestr(plbl) + 20)
-    if btn(12, y2, pw, 22, "<", 0.20, 0.25, 0.35) then H._pg = (H._pg - 2) % #H._pages + 1 end
+    if btn(12, y2, pw, 22, "<", 0.20, 0.25, 0.35) then H._pg_go((H._pg - 2) % #H._pages + 1) end
     if btn(12 + pw + 4, y2, bwp, 22, plbl, 0.20, 0.25, 0.35) then H._pg_menu(12 + pw + 4, y2 + 22) end
     local xx = 12 + pw + 4 + bwp + 4
-    if btn(xx, y2, pw, 22, ">", 0.20, 0.25, 0.35) then H._pg = H._pg % #H._pages + 1 end
+    if btn(xx, y2, pw, 22, ">", 0.20, 0.25, 0.35) then H._pg_go(H._pg % #H._pages + 1) end
     xx = xx + pw + 10
     local wb = math.floor((W - 12 - xx - 6 * 4) / 7)
     local function px(k) return xx + (k - 1) * (wb + 4) end
