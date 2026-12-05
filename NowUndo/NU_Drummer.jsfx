@@ -437,9 +437,10 @@ sw_cur = swing <= 50 ? pb[1] * swing / 50 : pb[1] + (swing - 50) / 50 * (sw_mx -
 srcp = src > 3.5 ? -1 : ( src < 0.5 ? 0 : floor(src + 0.5) - 1 );
 run_now = 0; clk_kind = 0;
 so = srcp * 10;
-// 6 dec. : en Auto, REAPER en lecture passe AVANT la boucle maitre (batterie calee sur la grille / le metronome de REAPER ; le
-// Play cale du Launchpad cale REAPER sur la boucle) ; REAPER arrete : la boucle maitre (la batterie continue si elle s'arrete)
-( srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 && !( src < 0.5 && (play_state & 1) ) ) ? (
+// 6 dec. (2) : regle de l'utilisateur : LA BOUCLE MAITRE COMMANDE. En Auto, la boucle maitre passe toujours avant REAPER
+// (avant : REAPER en lecture d'abord -> tempo de REAPER != tempo de la boucle, decalage d'une croche) ; REAPER ne sert que
+// sans boucle maitre. Le maitre disparait (verrou rendu, looper seul arrete) : la batterie continue seule (meme tempo / phase).
+( srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 ) ? (
   // boucle maitre (un looper) : on suit sa phase, lissee comme le suivi des loopers (mclk)
   mlen = gmem[so + 2]; mph = gmem[so + 3];
   still_n = mph == mph_prev ? still_n + 1 : 0; mph_prev = mph;
@@ -459,7 +460,13 @@ so = srcp * 10;
     );
   );
   // 6 dec. : temps par boucle = tempo de REAPER (avant : les temps de l'Auto-Tempo, gmem 918, d'abord -> x2 / /2 sans effet)
-  lb = lbeats >= 1 ? floor(lbeats) : max(1, floor(mlen / srate * max(tempo, 20) / 60 + 0.5));
+  // 6 dec. (2) : avec l'Auto-Tempo (maitre MAIN) : SES temps par boucle (gmem 918), x2 / /2 si REAPER a ete double / divise
+  // (xtpo, /tpo) ; sans lui : arrondi au tempo de REAPER (un tempo de REAPER faux donnait 7 temps au lieu de 8 = mauvais tempo)
+  ( so == 0 && gmem[917] > 0 && gmem[918] >= 1 ) ? (
+    at_f = 2 ^ floor(log(max(tempo, 20) / gmem[917]) / log(2) + 0.5);
+    lb = max(1, floor(gmem[918] * at_f + 0.5));
+  ) : lb = max(1, floor(mlen / srate * max(tempo, 20) / 60 + 0.5));
+  lbeats >= 1 ? lb = floor(lbeats);
   bpb = bpbs >= 1 ? floor(bpbs) : ( ts_num >= 1 ? ts_num : 4 );
   b0 = fl_cyc * lb + fl_pos / mlen * lb;
   bps = lb / mlen;
@@ -469,13 +476,18 @@ so = srcp * 10;
   // a 0) : les fills tombent a la fin des phrases de REAPER, meme en suivant la boucle maitre
   ( (play_state & 1) && !rp_prev ) ? ( rp_fresh = 1; vb_force = floor((max(0, beat_position) + 0.05) / bpb); );
 ) : (
-  fl_ok = 0;
   ( ( src < 0.5 || src > 3.5 || (srcp >= 0 && gmem[so] == 2) ) && (play_state & 1) ) ? (
     // lecture de REAPER (ou synchro Host du MSV3, qui en derive)
+    fl_ok = 0;
     b0 = beat_position; bps = max(tempo, 20) / 60 / srate;
     bpb = bpbs >= 1 ? floor(bpbs) : ( ts_num >= 1 ? ts_num : 4 );
     clk_kind = 2; run_now = 1;
-  );
+  ) : ( ( fl_ok && fl_len > 0 && src <= 3.5 && run >= 0.5 ) ? (
+    // plus de boucle maitre (verrou rendu) et REAPER arrete : on continue sur l'horloge suivie (dernier tempo, phase qui avance)
+    m_free = 1; still_n = 0; mph_prev = -1;
+    b0 = fl_cyc * lb + fl_pos / fl_len * lb; bps = lb / fl_len;
+    clk_kind = 1; run_now = 1;
+  ) : fl_ok = 0; );
 );
 rp_prev = play_state & 1;
 // changement d'horloge en cours de jeu : les phrases repartent de la mesure de la nouvelle horloge
@@ -517,7 +529,14 @@ gfx_set(0.08, 0.07, 0.09, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 gfx_setfont(1, "Arial", 14);
 gfx_set(0.95, 0.75, 0.3, 1); gfx_x = 10; gfx_y = 8; gfx_drawstr("DRIPSODY DRUMMER");
 gfx_set(0.75, 0.75, 0.8, 1); gfx_x = 170; gfx_y = 8;
-clk_kind == 1 ? sprintf(#dinfo, m_free ? "Maitre arrete : continue seul (%d temps / boucle)" : "Maitre : %d temps / boucle", lb) : ( clk_kind == 2 ? sprintf(#dinfo, "REAPER : %.1f BPM", tempo) : strcpy(#dinfo, "En attente (pas de boucle maitre, REAPER arrete)") );
+// 6 dec. : tempo JOUE toujours affiche (en gros), + horloge suivie + tempo de REAPER pour comparer
+clk_kind > 0 ? (
+  gfx_setfont(2, "Arial", 20, 'b'); gfx_set(0.4, 1, 0.5, 1); gfx_x = 170; gfx_y = 4;
+  sprintf(#dinfo, "%.1f BPM", tbpm); gfx_drawstr(#dinfo);
+  gfx_setfont(1, "Arial", 14); gfx_set(0.75, 0.75, 0.8, 1); gfx_x += 12; gfx_y = 8;
+  clk_kind == 1 ? sprintf(#dinfo, m_free ? "maitre arrete, continue seul (%d temps/boucle) | REAPER %.1f" : "boucle maitre (%d temps/boucle) | REAPER %.1f", lb, tempo)
+  : sprintf(#dinfo, "REAPER (pas de boucle maitre)");
+) : strcpy(#dinfo, "En attente (pas de boucle maitre, REAPER arrete)");
 gfx_drawstr(#dinfo);
 psel == 7 ? (
   gfx_x = 200; gfx_y = 28;

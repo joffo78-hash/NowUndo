@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-lk1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-ck2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5849,6 +5849,30 @@ local function vl_srate()
   if reaper.GetAudioDeviceInfo then local _, v = reaper.GetAudioDeviceInfo("SRATE", ""); sr = tonumber(v) or sr end
   return sr
 end
+-- 6 dec. : diagnostic horloge, sans message : Dripsody_clock_diag.txt (dossier de REAPER), vide au demarrage du script, 3000 lignes au plus
+local function cdiag(fmt, ...)
+  if VL_TEST or not (reaper.GetResourcePath and io and io.open) then return end
+  local ok, msg = pcall(string.format, fmt, ...)
+  if not ok then msg = tostring(fmt) end
+  VL._cd_n = (VL._cd_n or 0) + 1
+  local fresh = VL._cd_n == 1 or VL._cd_n > 3000
+  if VL._cd_n > 3000 then VL._cd_n = 1 end
+  local f = io.open(reaper.GetResourcePath() .. "/Dripsody_clock_diag.txt", fresh and "w" or "a")
+  if not f then return end
+  if fresh then f:write("Dripsody - diagnostic horloge (Launchpad " .. tostring(VL.BUILD) .. ")
+") end
+  f:write(string.format("%.3f  %s
+", now(), msg))
+  f:close()
+end
+VL.cdiag = cdiag
+-- etat de la boucle maitre pour le diagnostic : longueur (s), phase (s), longueur en temps au tempo de REAPER
+local function vl_loopinfo(o, sr)
+  local len, ph = (reaper.gmem_read(o + 2) or 0) / sr, (reaper.gmem_read(o + 3) or 0) / sr
+  local bpm = reaper.Master_GetTempo and reaper.Master_GetTempo() or 0
+  return string.format("boucle %.4f s, phase %.4f s, = %.3f temps a %.3f BPM, AUTO-SYNC %s", len, ph, len * bpm / 60, bpm,
+    (reaper.gmem_read(95) or 0) == 1 and "ON" or "OFF")
+end
 -- debut et longueur (s) de la mesure de REAPER qui contient le temps X
 local function vl_measure(X)
   local _, meas = reaper.TimeMap2_timeToBeats(0, X)
@@ -5864,6 +5888,8 @@ function VL.pq_arm(X, playing)
   if not M or M <= 0 then return false end
   local sr = vl_srate()
   local pin = ((reaper.gmem_read(o + 3) or 0) / sr) % M          -- temps ecoule dans la mesure de la boucle
+  cdiag("PLAY (%s) : position %.4f s, mesure de REAPER %.4f s (longueur %.4f s), phase dans la mesure %.4f s | %s",
+    playing and "a la main" or "Auto-Tempo", X, B, M, pin, vl_loopinfo(o, sr))
   if pin < 0.03 then                                             -- deja sur un temps 1 : on cale sans arreter
     reaper.SetEditCurPos2(0, B + pin, false, playing)
     if not playing and reaper.CSurf_OnPlay then VL._ps_play = true; VL._own_play = now(); reaper.CSurf_OnPlay() end
@@ -5893,6 +5919,8 @@ function VL.pq_tick(t)
     VL._ps_play = true; VL._own_play = now()                     -- notre Play : pas de nouveau calage
     if reaper.CSurf_OnPlay then reaper.CSurf_OnPlay() end
     log("info", "Play cale : REAPER repart (%.3f s)", Q.B + pin)
+    cdiag("  depart cale : curseur %.4f s (%s, phase dans la mesure %.4f s, attente %.3f s) | %s", Q.B + (ok and pin < Q.M / 2 and pin or 0),
+      ok and "temps 1 de la boucle" or "secours", pin, t - Q.t0, vl_loopinfo(Q.o, Q.sr))
   end
 end
 
@@ -5913,14 +5941,32 @@ function VL.lock_tick(t)
   local Bt = 60 / bpm
   local sr = vl_srate()
   local X = reaper.GetPlayPosition2()
-  local bim = reaper.TimeMap2_timeToBeats(0, X)                  -- temps dans la mesure (fraction = position dans le temps)
-  local pr = ((tonumber(bim) or 0) % 1) * Bt
-  local pl = ((reaper.gmem_read(o + 3) or 0) / sr) % Bt
+  -- 6 dec. (ck2) : calage sur la MESURE (avant : dans le temps seulement -> une croche = un demi-temps d'ecart pouvait etre
+  -- recale du mauvais cote, et un temps entier de decalage n'etait jamais vu). Position de la boucle dans la mesure = (cycles x
+  -- temps par boucle + phase) modulo la mesure ; position de REAPER = depuis le debut de sa mesure.
+  local L = (reaper.gmem_read(o + 2) or 0) / sr
+  if L <= 0 then return end
+  local nb = math.floor((reaper.gmem_read(918) or 0) + 0.5)
+  if o ~= 0 or nb < 1 then nb = math.max(1, math.floor(L / Bt + 0.5)) end
+  local B, M = vl_measure(X)
+  if not M or M <= 0 then return end
+  local cyc = reaper.gmem_read(o + 4) or 0
+  local lbeat = cyc * nb + ((reaper.gmem_read(o + 3) or 0) / sr) / L * nb
+  local pl = (lbeat * Bt) % M
+  local pr = (X - B) % M
   local err = pr - pl
-  if err > Bt / 2 then err = err - Bt elseif err < -Bt / 2 then err = err + Bt end
-  if math.abs(err) > 0.015 then
+  if err > M / 2 then err = err - M elseif err < -M / 2 then err = err + M end
+  if math.abs(L - nb * Bt) > 0.003 and t - (VL._lk_tw or -10) > 10 then
+    VL._lk_tw = t
+    cdiag("ATTENTION tempo : boucle %.4f s = %d temps a %.3f BPM, REAPER %.3f BPM (%.1f ms d'ecart par boucle)", L, nb, nb * 60 / L, bpm, (L - nb * Bt) * 1000)
+  end
+  -- 6 dec. (ck1) : seuil 40 ms et au plus un recalage toutes les 5 s (un ecart constant ~18 ms vu chez l'utilisateur = sans doute
+  -- la mesure elle-meme : on ne saute plus pour si peu) ; chaque mesure va dans Dripsody_clock_diag.txt
+  local fix = math.abs(err) > 0.04 and t - (VL._lk_fix or -10) > 5
+  cdiag("ecart REAPER - boucle : %+.1f ms (REAPER %.4f s, dans la mesure %.4f / boucle %.4f, mesure %.4f s)%s", err * 1000, X, pr, pl, M, fix and "  -> RECALE" or "")
+  if fix then
     reaper.SetEditCurPos2(0, X - err, false, true)
-    VL._own_play = t
+    VL._own_play = t; VL._lk_fix = t
     log("info", "REAPER recale sur la boucle maitre (ecart %.1f ms)", err * 1000)
   end
 end
@@ -5992,6 +6038,7 @@ function VL.autotempo_tick(t)
     VL._ps_play = true; VL._own_play = now()                    -- pas de calage dans la mesure au passage en lecture
     just = true
     log("info", "Boucle maitre : PLAY de REAPER, 0 = debut de la boucle (curseur %.3f s)", ph / sr)
+    cdiag("1RE BOUCLE : PLAY de REAPER a %.4f s | %s", ph / sr, vl_loopinfo(0, sr))
   end
   if armed and locked then
     local bpm, rev = rd(917) or 0, rd(919) or 0

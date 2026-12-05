@@ -44,7 +44,7 @@ class Sim:
         s.mlen = 0; s.mpos = 0; s.mcyc = 0; s.mstate = 2; s.reaper = False; s.rbeat = 0.0
     def master(s, beats, bpm=120.0):
         s.mlen = int(round(beats * 60.0 / bpm * SR)); s.m.v_tempo = bpm
-        g = s.m.GM; g[0] = 1; g[1] = 5; g[2] = s.mlen; g[1000] = 5; g[1002] = 2
+        g = s.m.GM; g[0] = 1; g[1] = 5; g[2] = s.mlen; g[1000] = 5; g[1002] = 2; g[917] = bpm; g[918] = beats
     def run_beats(s, nb, bpm=120.0):
         n = int(nb * 60.0 / bpm * SR / BLK)
         g = s.m.GM; m = s.m
@@ -193,10 +193,20 @@ check(nt > 0, 'bouton Fill (Fills a 0) : fill dans la mesure en cours (%d notes 
 s.run_beats(4 * 8)
 check(sum(1 for (t, n, v) in s.ons() if n in (50, 47, 43)) == nt, 'un seul fill par appui')
 print('8) Boucle maitre + Play de REAPER (6 dec.) : les phrases repartent de la mesure de REAPER')
-s = Sim(path, human=0, fills=0); s.master(7.7); s.mpos = 5000; s.run_beats(4)
-s.reaper = True; s.rbeat = 0.0; t0 = s.t; n0 = len(s.ons()); s.run_beats(8)
-offr = [abs(((t - t0) / (SR * 0.5)) * 4 - round(((t - t0) / (SR * 0.5)) * 4)) * SR * 0.125 for (t, n, v) in s.ons()[n0:]]
-check(int(s.m.v_clk_kind) == 2 and max(offr) < 2, 'Auto + REAPER en lecture : calee sur REAPER meme si la boucle ne colle pas (ecart %.1f samples)' % max(offr))
+# 6 dec. (2) : la boucle maitre commande : REAPER en lecture a un autre tempo -> la batterie reste sur la boucle
+s = Sim(path, human=0, fills=0); s.master(8); s.run_beats(4)
+s.m.v_tempo = 112.0; s.reaper = True; s.rbeat = 0.0; n0 = len(s.ons()); s.run_beats(8)
+offr = [abs((t / (SR * 0.5)) * 4 - round((t / (SR * 0.5)) * 4)) * SR * 0.125 for (t, n, v) in s.ons()[n0:]]
+check(int(s.m.v_clk_kind) == 1 and max(offr) < 2 and abs(s.m.v_tbpm - 120) < 0.01,
+      'Auto + REAPER a 112 BPM : reste sur la boucle maitre (%.1f BPM joues, ecart %.1f samples)' % (s.m.v_tbpm, max(offr)))
+# le verrou du maitre disparait (looper seul arrete), REAPER arrete : continue seul sur la grille
+s = Sim(path, human=0, fills=0); s.master(8); s.run_beats(8)
+s.m.GM[0] = 0; s.mlen = 0; n0 = len(s.ons()); s.run_beats(8)
+fz = s.ons()[n0:]
+offz = [abs((t / (SR * 0.5)) * 4 - round((t / (SR * 0.5)) * 4)) * SR * 0.125 for (t, n, v) in fz]
+check(len(fz) > 20 and max(offz) < 2 and int(s.m.v_m_free) == 1, 'plus de maitre, REAPER arrete : continue seul (%d notes, ecart %.1f)' % (len(fz), max(offz) if fz else -1))
+s.m.v_run = 0.0; s.run_beats(2); s.m.v_run = 1.0; n0 = len(s.ons()); s.run_beats(4)
+check(len(s.ons()) == n0, 'Marche coupee puis remise sans maitre : silence (horloge oubliee)')
 s = Sim(path, human=0, fills=0); s.master(8); s.run_beats(4 * 3 + 2)
 s.reaper = True; s.rbeat = 0.0; s.run_beats(1)
 check(int(s.m.v_vbar) == 0, 'REAPER lance a 0 : mesure 1 de la phrase (vbar %d)' % s.m.v_vbar)
