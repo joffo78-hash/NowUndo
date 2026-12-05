@@ -151,9 +151,21 @@ print('5) Arret du maitre, reprise, horloge REAPER')
 s = Sim(path, pers=0, fills=0, chat=50, human=50, varia=0); s.master(8); s.run_beats(8)
 n1 = len(s.ev); s.mstate = 0; s.run_beats(4)
 on_after = [e for e in s.ev[n1:] if 144 <= e[1] < 160]
-check(len(on_after) == 0, 'looper maitre en Stop : plus de notes')
+check(len(on_after) > 10, 'looper maitre en Stop : la batterie continue (%d notes en 4 temps)' % len(on_after))
 s.mstate = 2; s.run_beats(4)
 check(len(s.ons()) > len([e for e in s.ev[:n1] if 144 <= e[1] < 160]), 'reprise au Play du maitre')
+# horloge du maitre figee (le maitre ne publie plus sa phase) : continue, reste sur la grille
+s = Sim(path, pers=0, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(8)
+frozen = s.mpos; n1 = len(s.ons())
+mlen = s.mlen
+def run_frozen(nb):
+    n = int(nb * 0.5 * SR / BLK)
+    for _ in range(n):
+        s.m.GM[3] = frozen; s.m.sec_block(); s.t += BLK
+run_frozen(8)
+fz = s.ons()[n1:]
+offz = [abs((t / (SR * 0.5)) * 4 - round((t / (SR * 0.5)) * 4)) for (t, n, v) in fz]
+check(len(fz) > 20 and max(offz) * SR * 0.125 < 2, 'horloge du maitre figee : continue sur la grille (%d notes)' % len(fz))
 s = Sim(path, pers=1, fills=30, chat=50, human=50, varia=0); s.reaper = True; s.run_beats(4 * 8)
 check(len(s.ons()) > 60, 'sans maitre, suit la lecture de REAPER (%d notes)' % len(s.ons()))
 s.reaper = False; s.m.v_play_state = 0.0; n1 = len(s.ev); s.run_beats(4)
@@ -181,6 +193,10 @@ check(nt > 0, 'bouton Fill (Fills a 0) : fill dans la mesure en cours (%d notes 
 s.run_beats(4 * 8)
 check(sum(1 for (t, n, v) in s.ons() if n in (50, 47, 43)) == nt, 'un seul fill par appui')
 print('8) Boucle maitre + Play de REAPER (6 dec.) : les phrases repartent de la mesure de REAPER')
+s = Sim(path, human=0, fills=0); s.master(7.7); s.mpos = 5000; s.run_beats(4)
+s.reaper = True; s.rbeat = 0.0; t0 = s.t; n0 = len(s.ons()); s.run_beats(8)
+offr = [abs(((t - t0) / (SR * 0.5)) * 4 - round(((t - t0) / (SR * 0.5)) * 4)) * SR * 0.125 for (t, n, v) in s.ons()[n0:]]
+check(int(s.m.v_clk_kind) == 2 and max(offr) < 2, 'Auto + REAPER en lecture : calee sur REAPER meme si la boucle ne colle pas (ecart %.1f samples)' % max(offr))
 s = Sim(path, human=0, fills=0); s.master(8); s.run_beats(4 * 3 + 2)
 s.reaper = True; s.rbeat = 0.0; s.run_beats(1)
 check(int(s.m.v_vbar) == 0, 'REAPER lance a 0 : mesure 1 de la phrase (vbar %d)' % s.m.v_vbar)
