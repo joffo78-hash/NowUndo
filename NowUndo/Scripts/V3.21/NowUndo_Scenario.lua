@@ -2382,7 +2382,8 @@ ED.CATS = {
   { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
-  { "Tempo",          { "xtpo", "/tpo", "drum..." } },   -- 7 dec. : batteur (drum, drum on / off / fill)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
+  { "Tempo",          { "xtpo", "/tpo" } },
+  { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },
@@ -2462,7 +2463,7 @@ function ED.accept(i)
   local w = ED.sug[i or ED.si]
   if not w then return false end
   local k = ALIAS[w] or w
-  local tail = (VALKEYS[k] or k == "part" or k == "qnotes") and " " or ""
+  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
   ED.text = ED.text:sub(1, ED.cur - #ED.pre) .. w .. tail .. ED.text:sub(ED.cur + 1)
   ED.cur = ED.cur - #ED.pre + #w + #tail
   ED.si = 1
