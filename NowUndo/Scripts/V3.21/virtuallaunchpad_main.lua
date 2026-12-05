@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "5dec-br1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-rp0"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5887,6 +5887,21 @@ function VL.autotempo_tick(t)
   local armed = (rd(95) or 0) == 1
   local id, len = rd(1) or 0, rd(2) or 0
   local locked = (rd(0) or 0) == 1 and id > 0
+  -- 6 dec. : une boucle devient maitre de MAIN et REAPER est arrete -> PLAY tout de suite, avec le 0 de REAPER = debut de la
+  -- boucle (curseur = phase de la boucle, quelques ms) ; avant : PLAY seulement une fois le tempo devine, curseur cale dans la
+  -- mesure (REAPER partait au milieu d'une mesure). Le tempo arrive ensuite (REAPER deja en lecture : pas de nouveau calage).
+  local just = false
+  if armed and locked and not A.locked and len > 0 and (reaper.GetPlayState() or 0) == 0 and reaper.CSurf_OnPlay then
+    local sr = 48000
+    if reaper.GetAudioDeviceInfo then local _, v = reaper.GetAudioDeviceInfo("SRATE", ""); sr = tonumber(v) or sr end
+    local ph = rd(3) or 0
+    if ph < 0 or ph >= len then ph = 0 end
+    reaper.SetEditCurPos2(0, ph / sr, false, false)
+    reaper.CSurf_OnPlay()
+    VL._ps_play = true                                          -- pas de calage dans la mesure au passage en lecture
+    just = true
+    log("info", "Boucle maitre : PLAY de REAPER, 0 = debut de la boucle (curseur %.3f s)", ph / sr)
+  end
   if armed and locked then
     local bpm, rev = rd(917) or 0, rd(919) or 0
     local need = (not A.locked) or id ~= A.id or len ~= A.len or rev ~= A.rev or not A.done
@@ -5894,7 +5909,7 @@ function VL.autotempo_tick(t)
       local cur = reaper.Master_GetTempo and reaper.Master_GetTempo() or 0
       if math.abs(bpm - cur) > 0.01 then reaper.SetCurrentBPM(0, bpm, true) end
       local played = false
-      if (reaper.GetPlayState() or 0) == 0 then
+      if (reaper.GetPlayState() or 0) == 0 and not just then
         pcall(VL.align_reaper)                                  -- curseur : debut de mesure = debut de boucle
         if reaper.CSurf_OnPlay then reaper.CSurf_OnPlay(); played = true end
         VL._ps_play = true                                      -- pas de 2e calage au passage en lecture
