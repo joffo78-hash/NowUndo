@@ -31,6 +31,7 @@ slider14:chan=10<1,16,1>Canal MIDI
 slider15:offms=0<-50,50,1>Decalage (ms)
 slider16:newg=0<0,1,1{-,Nouveau groove}>Nouveau groove
 slider17:gseed=1<1,99999,1>-Graine du groove
+slider18:fillnow=0<0,1,1{-,Fill !}>Fill (maintenant)
 slider20:n_k=36<0,127,1>-Note grosse caisse
 slider21:n_s=38<0,127,1>-Note caisse claire
 slider22:n_cl=39<0,127,1>-Note clap
@@ -125,7 +126,7 @@ prm(6, 1, 0.667, 7, 10, 3, 1, 0, 0, 1, 1);
 
 memset(QB, QE, QN * 4);
 memset(GRD, 0, 2 * NV * 32);
-t_abs = 0; ns = 0; was_run = 0; plan_bar = -1000; last_fill = 0; gvar = 0;
+t_abs = 0; ns = 0; was_run = 0; plan_bar = -1000; last_fill = 0; gvar = 0; vbar = 0; cur_vb = 0; fill_req = 0;
 fl_ok = 0; fl_len = 0; fl_pos = 0; fl_cyc = 0; fl_so = -1; mph_prev = -1; still_n = 0;
 clk_kind = 0; disp_bar = 0; disp_step = -1; disp_bip = 0; disp_fill = 0; cur_fst = 99; cur_crash = 0;
 
@@ -179,24 +180,36 @@ function emit(v, tb, vel, ms, sb) local(t, nt, g) (
   g[0] = max(g[0], vel);
 );
 // plan d'une mesure : fill (pas de depart), crash au premier temps, variation en debut de phrase
-function plan(ba) local(bip, f, r, mb, nb, prevf, pcr) (
-  prevf = (ba == plan_bar + 1) ? last_fill : 0;
-  bip = ba - pl * floor(ba / pl);
-  ( bip == 0 && ba > 0 && ba != plan_bar ) ? ( hh(ba, 7, 7, 3) < varia * 0.01 ? gvar += 1; );
+// 6 dec. : les mesures sont comptees ICI (vbar, +1 a chaque nouvelle mesure jouee) : une boucle de lecture de REAPER (ou un
+// recalage) ne ramene plus la phrase au debut (avant : boucle de 2 mesures = jamais de fin de phrase = jamais de fill).
+function plan(ba) local(bip, f, r, mb, nb, prevf, pcr, vb, fresh) (
+  fresh = plan_bar < -999;
+  fresh ? ( vbar = max(0, ba); prevf = 0; ) : ( vbar += 1; prevf = last_fill; );
+  vb = vbar;
+  bip = vb - pl * floor(vb / pl);
+  ( bip == 0 && vb > 0 && !fresh ) ? ( hh(vb, 7, 7, 3) < varia * 0.01 ? gvar += 1; );
   f = fills * 0.01; cur_fst = spb;
-  bip == pl - 1 ? (
-    hh(ba, 1, 9, 0) < min(1, f * 1.25) ? (
-      r = hh(ba, 2, 9, 0);
-      mb = f < 0.34 ? 1 : ( f < 0.67 ? 2 : 4 ); mb = min(mb, bpb);
-      nb = min(mb, 1 + floor(r * r * mb));
-      cur_fst = spb - nb * 4;
+  f > 0 ? (
+    bip == pl - 1 ? (
+      // fin de phrase : Fills 30 = 6 fois sur 10, Fills 70 et plus = toujours ; longueur 1 temps (peu) a 4 temps (beaucoup)
+      hh(vb, 1, 9, 0) < min(1, 0.3 + f) ? (
+        r = hh(vb, 2, 9, 0);
+        mb = f < 0.25 ? 1 : ( f < 0.5 ? 2 : ( f < 0.75 ? 3 : 4 ) ); mb = min(mb, bpb);
+        nb = max(1, min(mb, ceil(mb * (0.5 + 0.5 * r))));
+        cur_fst = spb - nb * 4;
+      );
+    ) : (
+      // toutes les 4 mesures : un fill d'1 temps (2 temps au-dessus de 50) ; mesures paires : petite relance d'1/2 temps
+      ( (bip % 4) == 3 && hh(vb, 3, 9, 0) < f * 0.8 ) ? (
+        cur_fst = spb - ( ( f > 0.5 && hh(vb, 4, 9, 0) < 0.5 ) ? min(8, spb) : 4 );
+      ) : ( ( (bip % 2) == 1 && hh(vb, 3, 9, 1) < f * f * 0.5 ) ? cur_fst = spb - ( hh(vb, 4, 9, 1) < 0.5 ? 2 : 4 ); );
     );
-  ) : (
-    ( (bip % 2) == 1 && hh(ba, 3, 9, 0) < f * f * 0.6 ) ? cur_fst = spb - ( hh(ba, 4, 9, 0) < 0.5 ? 2 : 4 );
   );
+  // bouton Fill reste en attente d'une mesure : fill a la fin de celle-ci
+  fill_req ? ( nb = min(bpb, f < 0.5 ? 1 : 2); cur_fst = min(cur_fst, spb - nb * 4); fill_req = 0; );
   pcr = bip == 0 ? ( prevf ? 0.95 : 0.15 + 0.5 * loud * 0.01 ) : ( prevf ? 0.35 : 0 );
-  cur_crash = ( ba > 0 && hh(ba, 5, 9, 0) < pcr ) ? 1 : 0;
-  cur_bip = bip;
+  cur_crash = ( !fresh && vb > 0 && hh(vb, 5, 9, 0) < pcr ) ? 1 : 0;
+  cur_bip = bip; cur_vb = vb;
   cur_gb = ba % 2;
   memset(GRD + cur_gb * NV * 32, 0, NV * 32);
   last_fill = cur_fst < spb ? 1 : 0;
@@ -265,20 +278,20 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
   // fill
   isf ? (
     fi = sb - cur_fst; fn = spb - cur_fst; x = fi / max(1, fn);
-    play = (s % 2) == 0 ? 1 : ( ( pb[7] == 2 || pb[0] ) ? 0 : ( ( pb[7] == 1 && x < 0.5 ) ? 0 : ( hh(ba, sb, 6, 1) < 0.25 + 0.75 * chb ) ) );
-    ( fi > 0 && fi < fn - 1 && hh(ba, sb, 6, 2) < 0.12 ) ? play = 0;
+    play = (s % 2) == 0 ? 1 : ( ( pb[7] == 2 || pb[0] ) ? 0 : ( ( pb[7] == 1 && x < 0.5 ) ? 0 : ( hh(cur_vb, sb, 6, 1) < 0.25 + 0.75 * chb ) ) );
+    ( fi > 0 && fi < fn - 1 && hh(cur_vb, sb, 6, 2) < 0.12 ) ? play = 0;
     play ? (
       pb[7] == 1 ? (
         fv = 1; vel = 55 + 65 * x;
       ) : pb[7] == 2 ? (
-        r = hh(ba, sb, 6, 3); fv = r < 0.6 ? 1 : ( r < 0.8 ? 9 : 10 ); vel = 62 + 40 * x + ( (s % 4) == 0 ? 10 : 0 );
-        ( (s % 4) == 0 && hh(ba, sb, 6, 4) < 0.4 ) ? emit(0, tb, 80 * vs, (rand(2) - 1) * hm, sb);
+        r = hh(cur_vb, sb, 6, 3); fv = r < 0.6 ? 1 : ( r < 0.8 ? 9 : 10 ); vel = 62 + 40 * x + ( (s % 4) == 0 ? 10 : 0 );
+        ( (s % 4) == 0 && hh(cur_vb, sb, 6, 4) < 0.4 ) ? emit(0, tb, 80 * vs, (rand(2) - 1) * hm, sb);
       ) : (
         fv = x < 0.25 ? 1 : ( x < 0.5 ? 8 : ( x < 0.75 ? 9 : 10 ) );
-        ( fn > 4 && hh(ba, sb, 6, 5) < 0.2 ) ? fv = 1;
+        ( fn > 4 && hh(cur_vb, sb, 6, 5) < 0.2 ) ? fv = 1;
         vel = 85 + 35 * x + ( (s % 4) == 0 ? 8 : 0 );
-        ( (s % 4) == 0 && hh(ba, sb, 6, 6) < 0.5 ) ? emit(0, tb, 100 * pb[5] * vs, (rand(2) - 1) * hm, sb);
-        ( fi == fn - 1 && fn >= 8 && hh(ba, sb, 6, 7) < 0.5 ) ? emit(0, tb, 105 * pb[5] * vs, 0, sb);
+        ( (s % 4) == 0 && hh(cur_vb, sb, 6, 6) < 0.5 ) ? emit(0, tb, 100 * pb[5] * vs, (rand(2) - 1) * hm, sb);
+        ( fi == fn - 1 && fn >= 8 && hh(cur_vb, sb, 6, 7) < 0.5 ) ? emit(0, tb, 105 * pb[5] * vs, 0, sb);
       );
       emit(fv, tb, vel * vs + (rand(2) - 1) * pb[3] * hum, (rand(2) - 1) * hm, sb);
     );
@@ -286,6 +299,7 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
 );
 
 @slider
+fillnow >= 0.5 ? ( fill_req = 1; fillnow = 0; sliderchange(slider18); );
 newg >= 0.5 ? (
   gseed = 1 + floor(rand(99998)); newg = 0; gvar = 0;
   sliderchange(slider16); sliderchange(slider17); slider_automate(slider17);
@@ -345,11 +359,16 @@ run_now ? (
   la = floor(0.03 * srate);
   bend = b0 + (samplesblock + la) * bps;
   // depart, saut (boucle de REAPER, recalage) : on repart du pas qui suit
-  ( !was_run || ns < b0 * 4 - 2 || ns > bend * 4 + 8 ) ? ( ns = max(0, ceil(b0 * 4 - 0.001)); plan_bar = -1000; );
+  ( !was_run || ns < b0 * 4 - 2 || ns > bend * 4 + 8 ) ? ( ns = max(0, ceil(b0 * 4 - 0.001)); plan_bar = was_run ? -500 : -1000; );   // -500 : saut en cours de jeu, la phrase continue
+  // bouton Fill : fill a la fin de la mesure en cours s'il reste au moins 1 temps, sinon a la fin de la suivante (plan)
+  ( fill_req && plan_bar > -999 ) ? (
+    fr_sb = ns - plan_bar * spb; fr_nb = min(bpb, fills < 50 ? 1 : 2);
+    ( fr_sb >= 0 && fr_sb <= spb - 4 ) ? ( cur_fst = min(cur_fst, max(spb - fr_nb * 4, 4 * ceil(fr_sb / 4))); last_fill = 1; fill_req = 0; );
+  );
   while (ns * 0.25 <= bend) ( step(ns); ns += 1; );
   q_flush(t_abs + samplesblock);
   disp_bar = floor(max(0, b0) / bpb); disp_step = floor(max(0, b0) * 4) - disp_bar * spb;
-  disp_bip = disp_bar - pl * floor(disp_bar / pl); disp_fill = cur_fst < spb ? spb - cur_fst : 0;
+  disp_bar == plan_bar ? ( disp_bip = cur_bip; disp_fill = cur_fst < spb ? spb - cur_fst : 0; );
 ) : (
   was_run ? q_alloff();
   disp_step = -1;
@@ -369,7 +388,7 @@ gfx_drawstr(#dinfo);
 disp_step >= 0 ? (
   gfx_x = 10; gfx_y = 28;
   sprintf(#dinfo, "Mesure %d / %d", disp_bip + 1, pl); gfx_drawstr(#dinfo);
-  disp_fill > 0 && disp_bip == cur_bip ? ( gfx_set(1, 0.5, 0.3, 1); gfx_x = 130; gfx_drawstr("FILL"); );
+  disp_fill > 0 ? ( gfx_set(1, 0.5, 0.3, 1); gfx_x = 130; gfx_drawstr("FILL"); );
 );
 gx = 92; gy = 50; rh = 19;
 cols = min(32, spb);

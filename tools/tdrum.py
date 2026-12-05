@@ -160,6 +160,23 @@ s = Sim(path, pers=0, fills=0, chat=50, human=0, varia=0); s.reaper = True; s.ru
 s.rbeat = 0.0; s.run_beats(1)
 check(len(s.ons()) - n1 < 12, 'saut arriere de REAPER : pas de rafale (%d notes sur 1 temps)' % (len(s.ons()) - n1))
 
+print('7) Fills (6 dec.) : reglages par defaut, boucle de REAPER, bouton Fill')
+s = Sim(path); s.master(8); s.run_beats(4 * 64)
+g = grid(s, 0, 64)
+fb = [b for b in range(64) if any(n in g.get(b, {}) for n in (50, 47, 43))]
+print('    defaut (Fills 30, phrase 8) : mesures avec toms', fb)
+check(len(fb) >= 8, 'reglages par defaut : des fills reguliers (%d sur 64 mesures)' % len(fb))
+s = Sim(path); s.reaper = True
+for k in range(16):
+    s.rbeat = 0.0; s.run_beats(8)
+nt = sum(1 for (t, n, v) in s.ons() if n in (50, 47, 43))
+check(nt > 0, 'boucle de REAPER de 2 mesures : les fills arrivent quand meme (%d notes de toms)' % nt)
+s = Sim(path, fills=0, chat=50, human=0); s.master(8); s.run_beats(4 * 2 + 0.5)
+n1 = len(s.ons()); s.m.v_fillnow = 1.0; s.m.sec_slider(); s.run_beats(4)
+nt = sum(1 for (t, n, v) in s.ons()[n1:] if n in (50, 47, 43))
+check(nt > 0, 'bouton Fill (Fills a 0) : fill dans la mesure en cours (%d notes de toms)' % nt)
+s.run_beats(4 * 8)
+check(sum(1 for (t, n, v) in s.ons() if n in (50, 47, 43)) == nt, 'un seul fill par appui')
 print('6) Humain : velocites et decalages bornes')
 s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
 vv = [v for (t, n, v) in s.ons()]
