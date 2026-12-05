@@ -3543,7 +3543,7 @@ loop(3,
     wr_id == 61 ? ( slx_mix = max(0, min(1, wr_v)); wr_pubv = slider60 = slx_mix; ) :
     wr_id == 60 ? ( br_mix = max(0, min(1, wr_v)); wr_pubv = slider59 = br_mix; ) :
     wr_id == 59 ? ( // BRF : fraction de quantification (0=Free,1=1/2,2=1/3,3=1/4,4=1/6,5=1/8,6=1/12,7=1/16,8=1/32,9=1/64)
-      loop_quant = max(0, min(9, floor(wr_v + 0.5))); slider24 = loop_quant;
+      loop_quant = max(0, min(9, floor(wr_v + 0.5))); wr_pubv = slider24 = loop_quant;   // 5 dec. : valeur publiee (cible de mlfo)
       br_on ? br_refresh();   // 30 nov. : changer la fraction ne bouge plus In / Out ; elle s'applique au prochain reglage de In ou Out
     ) :
     wr_id == 51 ? ( det_hold_ms = max(30, min(1000, wr_v)); wr_pubv = slider51 = det_hold_ms; ) :

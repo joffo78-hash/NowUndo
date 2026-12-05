@@ -363,6 +363,7 @@ M.ID2P = { [3]=0, [4]=1, [69]=1, [72]=29, [71]=73, [70]=72, [5]=2, [6]=3, [7]=4,
   [28]=26, [29]=27, [30]=28, [34]=32, [35]=33, [36]=34, [38]=36, [40]=38, [41]=39, [11]=9, [12]=10, [14]=12, [15]=13, [16]=14, [32]=30, [57]=55,
   [33]=31, [37]=35, [39]=37, [42]=41, [43]=42, [44]=43, [47]=46, [48]=47, [49]=48, [50]=49, [55]=54, [58]=56, [61]=59, [60]=58, [51]=50, [62]=61,
   [63]=62, [64]=63, [65]=65, [66]=66, [67]=67, [68]=68,
+  [59]=23,                                   -- 5 dec. : fraction du Beat Repeat (slider 24 « Loop Quantize ») : ecrite par le rush brf / pads, manquait
   [90]=75, [91]=76 }     -- 90 = In, 91 = Out (sliders 76 / 77 du JSFX, en % de la boucle ; publies par les commandes d'edition In / Out)
 -- 5 dec. : le JSFX n'a PAS de slider 61 (60 -> 62). Si REAPER numerote les parametres sans trou, tout slider >= 62 est decale d'un cran
 -- (In = slider 76 serait le parametre 74, pas 75 : In / Out visaient le mauvais parametre, voire un parametre inexistant). On le MESURE
