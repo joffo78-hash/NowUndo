@@ -203,6 +203,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (slices → Slicer), voir la conversation du 7 déc. si elle revient.
 - **7 déc. (2)** : éditeur de rushes, catégorie **Batteur** (`drum`, `drum on`, `drum off`, `drum fill`). Batteur trouvé **aussi dans
   les containers** (imbriqués) : `H._fxall` (Scenario) et `fxall` dans `VL.drum_tick` (Launchpad, build **`7dec-dr1`**).
+- **7 déc. (3) : Multiply + MIDI** : les notes de la boucle de base sont recopiées à chaque extension (`mx_mb` = copie prise avec
+  `base_backup`, drapeau `mx_mbp`, collée dans `multiply_extend`) ; notes jouées pendant le Multiply non dupliquées (comme l'audio).
+  Banc `tools/tmultmidi.py` (6 OK ; l'ancienne version échoue).
 
 ## Outils de test (`tools/`)
 

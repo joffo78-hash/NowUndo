@@ -296,7 +296,8 @@ sq_l = 127400000; sq_sz = 262144;
 mx_base = 127300000; mx_sz = 4800; mx_maxn = 1200;
 mx_n = mx_base + 48000; mx_son = mx_n + 16; mx_srem = mx_son + 2048; mx_ost = mx_srem + 2048; mx_otr = mx_ost + 2048;
 mx_ovl = mx_otr + 2048; mx_prel = mx_ovl + 2048; mx_sl = mx_prel + 2048; mx_ol = mx_sl + 64; mx_q = mx_ol + 64;
-mx_sst = mx_q + 1600; mx_h = mx_sst + 2048; mx_hn = 0; mx_ht = 0;   // 1er dec. : mx_h = 32 dernieres notes jouees hors REC (cle, velocite, debut, fin)   // 30 nov. : debut de la note qui sonne (par cle) : piano roll = seule cette note s'allume
+mx_sst = mx_q + 1600; mx_h = mx_sst + 2048; mx_hn = 0; mx_ht = 0;
+mx_mb = mx_h + 128; mx_mbn = 0; mx_mbp = 0; mx_mbl = 0;   // 7 dec. : notes de la boucle de base du Multiply (mx_maxn * 4 valeurs, fin < sq_l)   // 1er dec. : mx_h = 32 dernieres notes jouees hors REC (cle, velocite, debut, fin)   // 30 nov. : debut de la note qui sonne (par cle) : piano roll = seule cette note s'allume
 memset(mx_n, 0, 16); memset(mx_son, 0, 2048); memset(mx_ost, 0, 2048); memset(mx_prel, 0, 2048);
 mx_sc = 0; mx_oc = 0; mx_qn = 0; mx_qi = 0; mx_p = 0; mx_pci = -1; mx_hp = 0; mx_lp = 0; mx_dpos = 1; mx_ped = 0; mx_s = 0; mx_bt = 0;
 mx_was1 = 0; mx_wasr = 0; mx_tr = 0; mx_nocarry = 0; mx_nrcv = 0; mx_nsent = 0; mx_rd = gmem[130000]; mx_live = 0; mx_pmm = 0; mx_sw = 0; mx_nt = 0; mx_slc = 0; mx_slm = 0; qn_pend = 0; mx_qdone = 0;
@@ -764,7 +765,7 @@ function mx_pack() local(ci, b, n, i, j) (
 );
 // Clear : clear_type 1 = les 3 parts, sinon la part active (+ son historique)
 function mx_clear(full) local(i) (
-  mx_off_all(); mx_forget();
+  mx_off_all(); mx_forget(); mx_mbn = 0; mx_mbp = 0;
   full ? memset(mx_n, 0, 10) : ( mx_n[active_part - 1] = 0; i = 3; loop(7, mx_n[i] = 0; i += 1; ); );
   mx_pci = -1;
 );
@@ -776,6 +777,8 @@ function mx_tick() local(ci, b, n, dd, i, k, ky, p, play, dir, la, h, d, thr, to
   (act && !mx_was1) ? ( mx_forget(); mx_n[ci] = 0; mx_pci = -1; mx_live ? mx_hrec(); n = mx_n[ci]; );
   (!act && mx_was1 && length > 0) ? mx_norm();
   mx_was1 = act;
+  // 7 dec. : Multiply : notes de la boucle de base gardees (comme l'audio dans base_backup), apres la remise en boucle du REC
+  (mx_mbp && !act) ? ( mx_mbp = 0; b = mx_sl0(ci); n = mx_n[ci]; memcpy(mx_mb, b, n * 4); mx_mbn = n; mx_mbl = mult_len; );
   act = (state == 4 || state == 5);
   (!act && mx_wasr) ? mx_pack();
   mx_wasr = act;
@@ -1201,7 +1204,7 @@ function finish_rec(new_state) local(ms_off, k) (
     memcpy(left_buf, left_buf + k, pos); memcpy(right_buf, right_buf + k, pos);
   );
   length = max(pos, 1); base_loop_length = length; mult_len = length;
-  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length);
+  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mx_mbp = 1;
   active_part == 1 ? ( len_part1 = length; base_len_part1 = base_loop_length; );
   active_part == 2 ? ( len_part2 = length; base_len_part2 = base_loop_length; );
   active_part == 3 ? ( len_part3 = length; base_len_part3 = base_loop_length; );
@@ -1943,8 +1946,12 @@ function multiply_extend() local(old_len, n, t) (
   old_len = length; 
   memcpy(left_buf + old_len, base_backup_l, mult_len); 
   memcpy(right_buf + old_len, base_backup_r, mult_len); 
-  length = old_len + mult_len; 
-  dirty_len = max(dirty_len, length); 
+  length = old_len + mult_len;
+  // 7 dec. : les notes MIDI de la boucle de base sont recopiees aussi (avant : seul l'audio -> plus de notes apres le 1er tour)
+  (mx_mbn > 0 && mx_mbl == mult_len) ? (
+    t = 0; loop(mx_mbn, (mx_mb[t * 4] < mult_len && mx_mb[t * 4 + 3] > 0) ? mx_insert(mx_mb[t * 4] + old_len, min(mx_mb[t * 4 + 1], mult_len), mx_mb[t * 4 + 2], mx_mb[t * 4 + 3]); t += 1; );
+  );
+  dirty_len = max(dirty_len, length);
   hist_len[active_history_idx] = length; 
   loop_start = 0; loop_width = length; smooth_start = 0; smooth_width = length; 
   eff_start = 0; eff_end = length; eff_len = max(length, 16); 
@@ -2442,7 +2449,7 @@ function dr_install() local(t, idx, k, i, f, lc, d) (
   mix = 1; slider3 = 1; out_vol = 1; slider21 = 1; stereo_width = 0; slider20 = 0; fade_ms = 0; slider5 = 0;
   dr_L != length ? ( base_loop_length = max(1, floor(base_loop_length * dr_L / max(1, length) + 0.5)); );
   length = dr_L; mult_len = length; dirty_len = max(dirty_len, length);
-  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length);
+  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mx_mbp = 1;
   active_part == 1 ? ( len_part1 = length; base_len_part1 = base_loop_length; );
   active_part == 2 ? ( len_part2 = length; base_len_part2 = base_loop_length; );
   active_part == 3 ? ( len_part3 = length; base_len_part3 = base_loop_length; );
@@ -2582,7 +2589,7 @@ function bo_install() local(t, idx, x, k, f, sl, sr, nl, nr) (
   stereo_width = 0; slider20 = 0; fade_ms = 0; slider5 = 0;
   bo_L != length ? ( base_loop_length = max(1, floor(base_loop_length * bo_L / max(1, length) + 0.5)); );
   length = bo_L; mult_len = length; dirty_len = max(dirty_len, length);
-  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length);
+  memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mx_mbp = 1;
   active_part == 1 ? ( len_part1 = length; base_len_part1 = base_loop_length; );
   active_part == 2 ? ( len_part2 = length; base_len_part2 = base_loop_length; );
   active_part == 3 ? ( len_part3 = length; base_len_part3 = base_loop_length; );
@@ -4097,7 +4104,7 @@ state_target != last_state_target ? (
     state == 5 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(5, 0) : ( push_new_history_state(); state = 5; ar_nopen = 0; ar_olvl = 0; ); dub_pan = (nu_rnd(2.0) - 1.0); );
     (state != 5 && state != 8) ? state_target = 2;
   ) : state_target == 6 ? (
-    state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mult_len = length; ); dub_pan = (nu_rnd(2.0) - 1.0); );
+    state == 6 ? state = 2 : ( state == 1 || state == 8 ? try_finish_rec(6, 0) : ( push_new_history_state(); state = 6; memcpy(base_backup_l, left_buf, length); memcpy(base_backup_r, right_buf, length); mx_mbp = 1; mult_len = length; ); dub_pan = (nu_rnd(2.0) - 1.0); );
     (state != 6 && state != 8) ? state_target = 2;
   ) : state_target == 7 ? (
     state == 1 || state == 8 ? try_finish_rec(2, 0) : ( analysing = 0; one_shot_playing = 0; os_on = 0; os_play = 0; mx_nocarry = 1; switch_history_slot(0); history_head = 0; history_count = 1; hist_undo = 0; hist_redo = 0; dirty_len = 0; pos = 0; master_pos = 0; clk_cyc = 0; length = 0; loop_start = 0; loop_width = 0; base_loop_length = 0; state = 7; trans_count = 0; state_transition_fade = 0; sy_clear(active_part - 1); );
