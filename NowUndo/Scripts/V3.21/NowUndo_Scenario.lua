@@ -1040,11 +1040,26 @@ end
 -- R(n) / G(n) / e<n> -> commande au Virtual Launchpad (ExtState NowUndo_VLcmd/q : lignes "nom<TAB>temps", lu par VL.ext_cmd_poll)
 -- 7 dec. : rush « drum » : tous les NU_Drummer du projet (fichier du JSFX, sinon nom affiche) ; reglages trouves par leur nom
 -- (« Marche », « Fill (maintenant) ») plutot que par leur numero. Bascule : l'etat du 1er batteur decide (ils restent ensemble).
+-- 7 dec. (2) : tous les FX de la piste, y compris DANS les containers (imbriques aussi) : index adressables de REAPER
+H._fxall = function(tr)
+  local out = {}
+  local function walk(idx, depth)
+    out[#out + 1] = idx
+    if depth > 8 or not reaper.TrackFX_GetNamedConfigParm then return end
+    local ok, cc = reaper.TrackFX_GetNamedConfigParm(tr, idx, "container_count")
+    for j = 0, ((ok and tonumber(cc)) or 0) - 1 do
+      local ok2, ci = reaper.TrackFX_GetNamedConfigParm(tr, idx, "container_item." .. j)
+      if ok2 and tonumber(ci) then walk(tonumber(ci), depth + 1) end
+    end
+  end
+  for f = 0, reaper.TrackFX_GetCount(tr) - 1 do walk(f, 0) end
+  return out
+end
 H._drum = function(q)
   local found, want = 0, nil
   for t = 0, reaper.CountTracks(0) - 1 do
     local tr = reaper.GetTrack(0, t)
-    for f = 0, reaper.TrackFX_GetCount(tr) - 1 do
+    for _, f in ipairs(H._fxall(tr)) do
       local id = ""
       if reaper.TrackFX_GetNamedConfigParm then local ok, s = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s or "" end end
       local _, nm = reaper.TrackFX_GetFXName(tr, f, "")

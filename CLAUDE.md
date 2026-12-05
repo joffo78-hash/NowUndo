@@ -201,6 +201,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   « Fill (maintenant) »). Batteur : Marche allumée en cours de mesure → départ au **prochain temps 1** (`st_arm` / `st_wait`) ;
   Arrêt immédiat. `*` ne s'applique pas à `drum` (le temps 1 suffit). Non testé dans REAPER. Idée écartée pour l'instant : import REX2
   (slices → Slicer), voir la conversation du 7 déc. si elle revient.
+- **7 déc. (2)** : éditeur de rushes, catégorie **Batteur** (`drum`, `drum on`, `drum off`, `drum fill`). Batteur trouvé **aussi dans
+  les containers** (imbriqués) : `H._fxall` (Scenario) et `fxall` dans `VL.drum_tick` (Launchpad, build **`7dec-dr1`**).
 
 ## Outils de test (`tools/`)
 

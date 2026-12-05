@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-pf2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "7dec-dr1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5993,11 +5993,26 @@ function VL.drum_tick(t)
       cdiag("Batteur : FX anticipatif coupe sur la piste %s (%s, flags %d -> %d)", tostring(nm), why, pf, pf | 2)
     end
   end
+  -- 7 dec. : le batteur peut etre DANS un container (imbrique aussi) : on parcourt tous les FX adressables de la piste
+  local function fxall(tr)
+    local out = {}
+    local function walk(idx, depth)
+      out[#out + 1] = idx
+      if depth > 8 or not reaper.TrackFX_GetNamedConfigParm then return end
+      local ok, cc = reaper.TrackFX_GetNamedConfigParm(tr, idx, "container_count")
+      for j = 0, ((ok and tonumber(cc)) or 0) - 1 do
+        local ok2, ci = reaper.TrackFX_GetNamedConfigParm(tr, idx, "container_item." .. j)
+        if ok2 and tonumber(ci) then walk(tonumber(ci), depth + 1) end
+      end
+    end
+    for f = 0, reaper.TrackFX_GetCount(tr) - 1 do walk(f, 0) end
+    return out
+  end
   for i = 0, reaper.CountTracks(0) - 1 do
     local tr = reaper.GetTrack(0, i)
-    for k = 0, reaper.TrackFX_GetCount(tr) - 1 do
+    for _, k in ipairs(fxall(tr)) do
       local _, nm = reaper.TrackFX_GetFXName(tr, k, "")
-      if nm and nm:find("Dripsody Drummer", 1, true) then
+      if nm and (nm:find("Dripsody Drummer", 1, true) or nm:find("NU_Drummer", 1, true)) then
         fix(tr, "batteur")
         for s = 0, reaper.GetTrackNumSends(tr, 0) - 1 do
           local d = reaper.GetTrackSendInfo_Value(tr, 0, s, "P_DESTTRACK")
