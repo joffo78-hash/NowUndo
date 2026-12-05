@@ -223,6 +223,13 @@ s.master(8); s.mstate = 1; s.run_beats(2)
 check(len(s.ons()) == n0, 'nouvelle boucle en REC : toujours silence')
 s.mstate = 2; s.mpos = 0; s.run_beats(4)
 check(len(s.ons()) > n0 + 8, 'la nouvelle boucle joue : la batterie repart (%d notes)' % (len(s.ons()) - n0))
+# 6 dec. (dr1) : piste calculee a l'avance (phase du maitre par a-coups) -> voyant ; temps reel -> pas de voyant
+s = Sim(path, human=0, fills=0); s.master(8); s.run_beats(8)
+check(int(s.m.v_ant_warn) == 0, 'temps reel : pas de voyant FX anticipatif')
+for k in range(400):
+    if k % 4 == 0: s.m.GM[3] = (k * BLK) % s.mlen
+    s.m.sec_block(); s.t += BLK
+check(int(s.m.v_ant_warn) == 1, 'phase par a-coups (FX anticipatif) : voyant DECALE')
 print('9) Tempo x2 de REAPER avec la boucle maitre (6 dec.)')
 s = Sim(path, human=0, fills=0, chat=0); s.master(8); s.m.GM[918] = 8; s.run_beats(8)
 n1 = len(s.ons()); s.run_beats(8); a1 = len(s.ons()) - n1

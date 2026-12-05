@@ -138,7 +138,7 @@ prm(7, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1);
 memset(QB, QE, QN * 4);
 memset(GRD, 0, 2 * NV * 32);
 t_abs = 0; ns = 0; was_run = 0; plan_bar = -1000; last_fill = 0; gvar = 0; vbar = 0; cur_vb = 0; fill_req = 0; rp_prev = 0; rp_fresh = 0; vb_force = -1;
-fl_ok = 0; fl_len = 0; fl_pos = 0; fl_cyc = 0; fl_so = -1; mph_prev = -1; still_n = 0;
+ant_warn = 0; an_n = 0; an_bad = 0; fl_ok = 0; fl_len = 0; fl_pos = 0; fl_cyc = 0; fl_so = -1; mph_prev = -1; still_n = 0;
 m_idx = -1; m_clr = 0; clr_hold = 0; clk_kind = 0; clk_prev = 0; m_free = 0; disp_bar = 0; disp_step = -1; disp_bip = 0; disp_fill = 0; cur_fst = 99; cur_crash = 0;
 
 // ---- outils
@@ -455,6 +455,13 @@ clr_hold ? (
 ( !clr_hold && srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 ) ? (
   // boucle maitre (un looper) : on suit sa phase, lissee comme le suivi des loopers (mclk)
   mlen = gmem[so + 2]; mph = gmem[so + 3];
+  // 6 dec. (dr1) : piste calculee A L'AVANCE par REAPER (FX anticipatif, piste non armee) ? La phase du maitre avance alors par
+  // a-coups (plusieurs blocs sans bouger puis un saut) au lieu d'un bloc a chaque bloc -> batterie en retard (~200 ms) : voyant rouge
+  ( mst >= 2 && mst <= 6 && mph_prev >= 0 ) ? (
+    an_adv = mph - mph_prev; an_adv < 0 ? an_adv += mlen;
+    an_n += 1; abs(an_adv - samplesblock) > samplesblock * 0.5 ? an_bad += 1;
+    an_n >= 64 ? ( ant_warn = an_bad > 16 ? 1 : 0; an_n = 0; an_bad = 0; );
+  );
   still_n = mph == mph_prev ? still_n + 1 : 0; mph_prev = mph;
   // looper maitre arrete (Stop / attente) ou horloge figee : 6 dec., la batterie CONTINUE seule (meme tempo, meme phase) ;
   // elle se recale quand le maitre repart. Pour l'arreter : Marche.
@@ -548,6 +555,12 @@ clk_kind > 0 ? (
   : sprintf(#dinfo, "REAPER (pas de boucle maitre)");
 ) : strcpy(#dinfo, clr_hold ? "Arrete (Clear du maitre) : repart avec la prochaine boucle" : "En attente (pas de boucle maitre, REAPER arrete)");
 gfx_drawstr(#dinfo);
+ant_warn ? (
+  gfx_set(1, 0.3, 0.25, 1); gfx_x = 10; gfx_y = gfx_h - 40;
+  gfx_drawstr("DECALE : piste calculee a l'avance par REAPER (FX anticipatif).");
+  gfx_x = 10; gfx_y = gfx_h - 22;
+  gfx_drawstr("Clic droit sur la piste > Performance options > Prevent anticipative FX (ou armer la piste).");
+);
 psel == 7 ? (
   gfx_x = 200; gfx_y = 28;
   lib_ok ? ( gfx_set(0.6, 0.85, 0.6, 1); sprintf(#dinfo, "Style appris : %d grooves, %d fills", lib_nseg, lib_nfill); )
