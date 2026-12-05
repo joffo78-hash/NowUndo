@@ -344,6 +344,9 @@ DB.B = {
   { "sl_src", "SLICER TRANS / GRID", nil, nil, nil, "slicer", "32", 32 },
   { "cloud", "CLOUD", 7, 8, nil, "cloud" }, { "cl_freeze", "CLOUD FREEZE", nil, nil, nil, "cloud", "191", 63 },
   { "cl_posmode", "CLOUD POS LINK", nil, nil, nil, "cloud", "37", 37 },
+  -- 5 dec. : rappel d'un preset du Slicer (comme les boutons 1..4 de l'onglet Slicer) ; allume = preset courant du looper
+  { "sl_pre1", "PRESET SLICER 1", nil, nil, nil, "slicer", "pre1" }, { "sl_pre2", "PRESET SLICER 2", nil, nil, nil, "slicer", "pre2" },
+  { "sl_pre3", "PRESET SLICER 3", nil, nil, nil, "slicer", "pre3" }, { "sl_pre4", "PRESET SLICER 4", nil, nil, nil, "slicer", "pre4" },
 }
 DB.KI, DB.BI = {}, {}
 for _, k in ipairs(DB.K) do DB.KI[k[1]] = k end
@@ -473,6 +476,8 @@ function DB.bon(i, b)
   if b[4] then return (DB.flags(i) & b[4]) ~= 0 end
   if not b[7] then return nil end
   if b[7] == "w" then return (reaper.gmem_read(6070 + i) or 0) > 0.5 end   -- mode Width du looper (partage avec le Twister)
+  local pk = b[7]:match("^pre(%d)$")                   -- preset Slicer courant (gmem bloc + 169)
+  if pk then return math.floor((reaper.gmem_read(DB.gb(i) + 169) or 1) + 0.5) == tonumber(pk) end
   local st = b[7]:match("^s(%d+)$")
   if st then return math.floor((reaper.gmem_read(DB.gb(i) + 2) or 0) + 0.5) == tonumber(st) end
   return DB.rd(i, b[7]) > 0.5
@@ -494,7 +499,9 @@ function DB.run(c)
     for _, i in ipairs(DB.targets(sc)) do
       local on = DB.bon(i, b)
       local function act(want)                         -- want = etat voulu (gate) ou nil (bascule / action)
-        if b[1] == "io_mode" then reaper.gmem_write(6070 + i, ((want == nil) and not on or want) and 1 or 0)
+        local pk = b[1]:match("^sl_pre(%d)$")
+        if pk then if want ~= false then DB.param(i, 49, tonumber(pk)) end   -- rappel du preset (rien au relachement en GATE)
+        elseif b[1] == "io_mode" then reaper.gmem_write(6070 + i, ((want == nil) and not on or want) and 1 or 0)
         elseif b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
         elseif b[1] == "mute" then DB.cmd(i, 37, want == nil and 0 or (want and 1 or 2))
         elseif b[1] == "warp" and want ~= nil then DB.cmd(i, 38, want and 1 or 2)
