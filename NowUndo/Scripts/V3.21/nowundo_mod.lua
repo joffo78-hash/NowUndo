@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-32"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-33"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -455,6 +455,7 @@ local function foreign(tr, fx, p)
   return false
 end
 
+local drop_send   -- 5 dec. : declare ICI (defini plus bas) : M.lfo_last l'appelle (avant : nil -> erreur ligne 472 sur un side-chain)
 -- LFO sur le dernier parametre touche. opts : { speed = "1/4"|"0.5"|nil, shape = "tri"|nil, depth = 0..1|nil, toggle = bool }
 function M.lfo_last(opts, owner_of)
   opts = opts or {}
@@ -501,7 +502,7 @@ function M.source_track(src, tracks)
   if a == "in" and n and tracks.inputs then return tracks.inputs[n] end
 end
 -- supprime l'envoi side-chain cree par nous (jamais un envoi qui existait deja)
-local function drop_send(e, tr)
+drop_send = function(e, tr)
   local r = rp()
   if e.kind ~= "side" or e.send ~= 1 then return end
   local st = track_by_guid(e.src or "")
@@ -855,6 +856,52 @@ function M.io_diag_tick(now)
   lines[#lines + 1] = "IO vu par les JSFX (n = reglages appliques depuis REAPER, doit monter) : " .. table.concat(js, " | ")
   sh_diag(table.concat(lines, "\n" .. os.date("%H:%M:%S") .. " "))
 end
+-- 5 dec. (3) : In / Out MODULES = poussés par le script. Diag REAPER : TrackFX_GetParam donne bien la valeur modulee (36..85) mais le
+-- JSFX ne la recoit jamais dans slider76 / 77 (il voit 66,5 fixe). A chaque cycle du Launchpad, on lit la valeur modulee de « In / Out
+-- (% de la boucle) » de chaque looper dont la modulation est active (posee par Dripsody, le panneau ou a la main) et on la pose dans
+-- gmem 112000+i*60+19 (Out % + 1) / +20 (In % + 1) ; 0 = pas de modulation (le JSFX ne fait rien). Liste des parametres relue toutes les 2 s.
+M._iop = {}
+M._iow = {}
+function M.io_push_tick(now)
+  local r = rp()
+  if not (r.gmem_write and r.TrackFX_GetParam and r.CountTracks) then return end
+  if now - (M._iopt or -9) > 2 then
+    M._iopt = now
+    local L = {}
+    for t = 0, r.CountTracks(0) - 1 do
+      local tr = r.GetTrack(0, t)
+      for fx = 0, r.TrackFX_GetCount(tr) - 1 do
+        local np = r.TrackFX_GetNumParams(tr, fx)
+        if np > 76 then
+          local _, idn = r.TrackFX_GetParamName(tr, fx, 44, "")
+          if tostring(idn or ""):find("Looper ID", 1, true) then
+            local id = math.floor((r.TrackFX_GetParam(tr, fx, 44) or 0) + 0.5)
+            if id < 1 or id > 8 then id = 1 end                    -- 0 = Auto : le JSFX prend 1 (instance_id)
+            for p = 70, math.min(90, np - 1) do
+              local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
+              pn = tostring(pn or "")
+              local slot = pn:find("Out (% de la boucle)", 1, true) and 19 or (pn:find("In (% de la boucle)", 1, true) and 20) or nil
+              if slot then
+                local ok, a = r.TrackFX_GetNamedConfigParm(tr, fx, "param." .. p .. ".mod.active")
+                if ok and a == "1" then L[#L + 1] = { tr = tr, fx = fx, p = p, a = 112000 + (id - 1) * 60 + slot } end
+              end
+            end
+          end
+        end
+      end
+    end
+    M._iop = L
+  end
+  local w = {}
+  for _, e in ipairs(M._iop) do
+    if r.ValidatePtr2 == nil or r.ValidatePtr2(0, e.tr, "MediaTrack*") then
+      local v = r.TrackFX_GetParam(e.tr, e.fx, e.p)
+      if v then r.gmem_write(e.a, math.max(0, math.min(100, v)) + 1); w[e.a] = true end
+    end
+  end
+  for a in pairs(M._iow) do if not w[a] then r.gmem_write(a, 0) end end   -- modulation retiree : le JSFX reprend la main
+  M._iow = w
+end
 -- SAMPLE & HOLD : toutes les N secondes (ou N temps) une valeur au hasard autour de la base, TENUE jusqu'au pas suivant (escalier).
 -- Appele a chaque cycle du Launchpad (sh_tick) ; la liste des S&H est relue 2 fois par seconde.
 math.randomseed(os.time())
@@ -865,6 +912,7 @@ function M.sh_tick()
   if not (r and r.time_precise and r.TrackFX_SetParamNormalized) then return end
   local now = r.time_precise()
   pcall(M.io_diag_tick, now)
+  pcall(M.io_push_tick, now)
   local check = false
   if M._shdirty or now - (M._sht or -9) > 0.5 then
     M._sht, M._shdirty, M._shl, check = now, false, {}, true

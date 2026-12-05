@@ -488,7 +488,7 @@ prev_pitch_ratio_sig = -1; prev_pingpong_on = 0;
 prev_play_mode = -1; prev_state_for_sync = -1;
 sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
-br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
+br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
@@ -3415,6 +3415,11 @@ loop(3,
   // 5 dec. (2) : un changement venu de REAPER = le slider differe de la valeur VUE au bloc d'avant (io_pub_*), pas de l'etat reel.
   // Avant : le slider etait recopie depuis l'etat reel a chaque bloc ; pour REAPER c'est un reglage « a la main » qui recale la base
   // du LFO -> chaque pas du LFO (< 0,05 %) etait absorbe et Out / In ne bougeaient jamais dans REAPER (au banc, si).
+  // 5 dec. (3) : dans REAPER, la valeur MODULEE de In / Out n'arrive pas dans slider76 / 77 (diag : REAPER donne 36..85, le JSFX voit 66,5
+  // fixe). Le module de modulation (nowundo_mod.lua, M.io_push_tick) lit la valeur modulee et la pose ici : gmem 112000+i*60+19 = Out % + 1,
+  // +20 = In % + 1 (0 = aucune modulation). Appliquee comme un reglage venu de REAPER (le slider n'est pas reecrit : la base du LFO reste).
+  io_lo = gmem[112000 + inst_idx * 60 + 19] - 1; io_li = gmem[112000 + inst_idx * 60 + 20] - 1;
+  io_lo < 0 ? io_lua_out = -1; io_li < 0 ? io_lua_in = -1;
   io_did_in = 0; io_did_out = 0;
   (length <= 0 && p == (active_part - 1)) ? ( slider76 = 0; slider77 = 100; io_pub_in = 0; io_pub_out = 100; io_real_in = 0; io_real_out = 100; );
   (length > 0 && p == (active_part - 1) && gmem[gmem_base + 160] == 0) ? (
@@ -3422,6 +3427,10 @@ loop(3,
       gmem[gmem_base + 161] = slider76 * 0.01 * length; gmem[gmem_base + 160] = 1; io_did_in = 1;
     ) : abs(slider77 - io_pub_out) > 0.0001 ? (
       gmem[gmem_base + 162] = slider77 * 0.01 * length; gmem[gmem_base + 160] = 2; io_did_out = 1;
+    ) : (io_lo >= 0 && abs(io_lo - io_lua_out) > 0.0001) ? (
+      gmem[gmem_base + 162] = io_lo * 0.01 * length; gmem[gmem_base + 160] = 2; io_did_out = 1; io_lua_out = io_lo;
+    ) : (io_li >= 0 && abs(io_li - io_lua_in) > 0.0001) ? (
+      gmem[gmem_base + 161] = io_li * 0.01 * length; gmem[gmem_base + 160] = 1; io_did_in = 1; io_lua_in = io_li;
     );
   );
   edit_cmd = gmem[gmem_base + 160];
