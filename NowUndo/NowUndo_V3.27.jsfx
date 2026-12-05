@@ -488,7 +488,7 @@ prev_pitch_ratio_sig = -1; prev_pingpong_on = 0;
 prev_play_mode = -1; prev_state_for_sync = -1;
 sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
-br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
+br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
@@ -3521,6 +3521,13 @@ loop(3,
   (length > 0 && p == (active_part - 1)) ? (
     // 5 dec. (2) : meme regle que In / Out : le slider n'est reecrit que si l'etat a change par une autre voie (pad, Twister...)
     (br_sl >= 0.5) != (br_pub >= 0.5) ? ( do_beat_repeat(br_sl >= 0.5); br_pub = br_sl; br_real = br_on; );
+    // 5 dec. (3) : comme In / Out, la valeur MODULEE n'arrive pas dans le slider : le module la pousse dans gmem 112000+i*60+21 (valeur + 1,
+    // 0 = aucune modulation). Applique quand l'etat pousse change (1re fois : s'il differe de l'etat reel) ; le slider n'est pas reecrit.
+    br_lo = gmem[112000 + inst_idx * 60 + 21] - 1;
+    br_lo < 0 ? br_lua = -1 : (
+      (br_lua < 0 ? ((br_lo >= 0.5) != (br_on >= 0.5)) : ((br_lo >= 0.5) != (br_lua >= 0.5))) ? ( do_beat_repeat(br_lo >= 0.5); br_real = br_on; );
+      br_lua = br_lo;
+    );
     (br_on >= 0.5) != (br_real >= 0.5) ? ( br_sl = br_on; br_pub = br_on; );
     br_real = br_on;
   ) : ( length <= 0 && p == (active_part - 1) ) ? ( br_sl = 0; br_pub = 0; br_real = 0; );

@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-33"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-34"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -880,7 +880,8 @@ function M.io_push_tick(now)
             for p = 70, math.min(90, np - 1) do
               local _, pn = r.TrackFX_GetParamName(tr, fx, p, "")
               pn = tostring(pn or "")
-              local slot = pn:find("Out (% de la boucle)", 1, true) and 19 or (pn:find("In (% de la boucle)", 1, true) and 20) or nil
+              local slot = pn:find("Out (% de la boucle)", 1, true) and 19 or (pn:find("In (% de la boucle)", 1, true) and 20)
+                or (pn:find("Beat Repeat (On / Off)", 1, true) and 21) or nil          -- 21 : Beat Repeat on / off (0..1, seuil 0,5 dans le JSFX)
               if slot then
                 local ok, a = r.TrackFX_GetNamedConfigParm(tr, fx, "param." .. p .. ".mod.active")
                 if ok and a == "1" then L[#L + 1] = { tr = tr, fx = fx, p = p, a = 112000 + (id - 1) * 60 + slot } end
@@ -896,7 +897,7 @@ function M.io_push_tick(now)
   for _, e in ipairs(M._iop) do
     if r.ValidatePtr2 == nil or r.ValidatePtr2(0, e.tr, "MediaTrack*") then
       local v = r.TrackFX_GetParam(e.tr, e.fx, e.p)
-      if v then r.gmem_write(e.a, math.max(0, math.min(100, v)) + 1); w[e.a] = true end
+      if v then r.gmem_write(e.a, math.max(0, math.min(100, v)) + 1); w[e.a] = true end   -- BR : 0..1 -> 1..2
     end
   end
   for a in pairs(M._iow) do if not w[a] then r.gmem_write(a, 0) end end   -- modulation retiree : le JSFX reprend la main
