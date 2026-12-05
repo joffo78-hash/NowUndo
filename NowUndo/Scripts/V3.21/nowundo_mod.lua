@@ -600,11 +600,17 @@ function M.show_window()
 end
 
 function M.stop_last()
+  -- 5 dec. : moff / relachement (GATE) d'un rush : on prend l'ETAT du parametre vise. 1) le dernier parametre touche, s'il a une modulation
+  -- Dripsody ; 2) sinon la modulation SELECTIONNEE (Twister « Choix » / derniere posee par un rush) ; 3) sinon un message.
+  local r = rp()
   local tr, fx, p = M.last_touched()
-  if not tr then return nil, fx end
-  local id = id_for(rp().GetTrackGUID(tr), rp().TrackFX_GetFXGUID(tr, fx), p)
-  if M.get_entry(id) then M.stop(id); return true end
-  return nil, "pas de modulation Dripsody sur ce parametre"
+  if tr then
+    local id = id_for(r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx), p)
+    if M.get_entry(id) then M.stop(id); return true end
+  end
+  local sel = r.GetExtState and r.GetExtState("nowundo_vl", "mod_sel") or ""
+  if sel ~= "" and M.get_entry(sel) then M.stop(sel); return true end
+  return nil, tr and "pas de modulation Dripsody sur ce parametre" or fx
 end
 -- Clear d'un looper : owner = "L3". Sans argument = tout ce que Dripsody a pose.
 function M.clear(owner)
@@ -687,14 +693,20 @@ function M.sh_tick()
     for _, e in ipairs(M.load()) do if e.kind == "sh" and e.paused ~= 1 then M._shl[#M._shl + 1] = e end end
   end
   for _, e in ipairs(M._shl or {}) do
-    if now >= (M._shn[e.id] or 0) then
-      local tr, fx = M.resolve(e)
-      if tr and e.base then
-        local v = e.spv or 2
-        local period
-        -- tempo sync : la vitesse est en TEMPS par cycle (M.beat_speed : 1/4 = 1 temps, 1/8 = 0,5 temps, 1/1 = 4 temps) ; libre : Hz
-        if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.05, v) end
-        M._shn[e.id] = now + math.max(0.03, period)
+    if e.base then
+      local v = e.spv or 2
+      local period
+      -- tempo sync : la vitesse est en TEMPS par cycle (M.beat_speed : 1/4 = 1 temps, 1/8 = 0,5 temps, 1/1 = 4 temps) ; libre : Hz
+      if (e.spsync or 0) == 1 then period = v * 60 / math.max(20, (r.Master_GetTempo and r.Master_GetTempo()) or 120) else period = 1 / math.max(0.01, v) end
+      period = math.max(0.03, period)
+      -- 5 dec. : le pas est du quand (temps ecoule depuis le dernier pas) >= periode ACTUELLE : un changement de vitesse agit tout de suite
+      -- (avant : la nouvelle vitesse n'etait lue qu'a la fin du pas en cours, jusqu'a 20 s avec 0,05 Hz) et la cadence ne derive plus
+      -- (avant : prochain = maintenant + periode, donc en retard de la moitie du cycle du Launchpad a chaque pas : 8 Hz sonnait ~6 Hz).
+      local ls = M._shn[e.id]
+      if not ls or now - ls >= period then
+        M._shn[e.id] = (ls and now - ls < period * 2) and (ls + period) or now
+        local tr, fx = M.resolve(e)
+        if tr then
         -- diagnostic de la VITESSE : intervalles reels entre deux pas, ecrits dans Dripsody_mod_diag.txt toutes les 10 s
         local D = M._shd[e.id]
         if not D then D = { t0 = now, n = 0, mn = 1e9, mx = 0, last = nil }; M._shd[e.id] = D end
@@ -715,6 +727,7 @@ function M.sh_tick()
         local amp, d, rnd = e.depth or 0.4, e.dir or 0, math.random()
         local x = d == 0 and (e.base + (rnd * 2 - 1) * amp * 0.5) or (d > 0 and (e.base + rnd * amp) or (e.base - rnd * amp))
         r.TrackFX_SetParamNormalized(tr, fx, e.p, math.max(0, math.min(1, x)))
+        end
       end
     end
   end
