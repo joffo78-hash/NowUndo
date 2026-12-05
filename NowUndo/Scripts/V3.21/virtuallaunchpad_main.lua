@@ -5859,10 +5859,8 @@ local function cdiag(fmt, ...)
   if VL._cd_n > 3000 then VL._cd_n = 1 end
   local f = io.open(reaper.GetResourcePath() .. "/Dripsody_clock_diag.txt", fresh and "w" or "a")
   if not f then return end
-  if fresh then f:write("Dripsody - diagnostic horloge (Launchpad " .. tostring(VL.BUILD) .. ")
-") end
-  f:write(string.format("%.3f  %s
-", now(), msg))
+  if fresh then f:write("Dripsody - diagnostic horloge (Launchpad " .. tostring(VL.BUILD) .. ")\n") end
+  f:write(string.format("%.3f  %s\n", now(), msg))
   f:close()
 end
 VL.cdiag = cdiag
