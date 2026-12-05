@@ -1,0 +1,394 @@
+desc:Dripsody Drummer (batterie MIDI)
+// 5 dec. 2026 : ETAPE 1 du batteur (idee : le Drummer de Logic). Genere une batterie MIDI (notes GM, canal 10 par defaut)
+// calee sur la boucle maitre de Dripsody (gmem nowundo_sync : part*10 + 2 longueur, + 3 phase, + 4 cycle) ou, sans maitre,
+// sur la lecture de REAPER. A poser sur une piste "Batterie", AVANT un instrument de batterie (ReaSamplOmatic, VST...).
+// L'audio et le MIDI entrants passent sans changement (etape 2 : l'audio des loopers choisis guidera le jeu).
+//
+// Principe : chaque personnalite = une grille de 16 doubles-croches par instrument, avec 2 couches de chiffres 0..9 :
+//   - "coeur" (9 = toujours, sinon probabilite) : le squelette du groove ;
+//   - "bavard" : notes en plus (fantomes, doubles, ouvertures), qui n'apparaissent que vers Bavard.
+// Les tirages sont faits par un hachage (graine + instrument + pas + variante) : le groove est STABLE (il se repete), la couche
+// bavarde varie d'une mesure sur deux, et un nouveau groove n'arrive qu'en debut de phrase (selon Variation) ou par le bouton.
+// Fills : en fin de phrase (probabilite et longueur selon Fills), petits fills d'1/2 temps a 1 temps en milieu de phrase.
+// Crash + grosse caisse au debut de la phrase suivante (presque toujours apres un fill).
+
+options:gmem=nowundo_sync
+
+slider1:pers=0<0,6,1{Rock,Pop,Funk,Hip-hop,Electro,Jazz,Shuffle}>Personnalite
+slider2:chat=40<0,100,1>Discret <-> Bavard
+slider3:fills=30<0,100,1>Fills
+slider4:loud=60<0,100,1>Doux <-> Fort
+slider5:swing=50<0,100,1>Swing (50 = celui du style)
+slider6:human=50<0,100,1>Humain
+slider7:phr=1<0,2,1{4 mesures,8 mesures,16 mesures}>Phrase
+slider8:varia=30<0,100,1>Variation (nouveau groove par phrase)
+slider9:cym=0<0,2,1{Auto,Charley,Ride}>Cymbale
+slider10:run=1<0,1,1{Arret,Marche}>Marche
+slider11:src=0<0,4,1{Auto,Maitre Main,Maitre Chorus,Maitre Bridge,REAPER}>Horloge
+slider12:lbeats=0<0,64,1>Temps par boucle (0 = auto)
+slider13:bpbs=0<0,7,1>Temps par mesure (0 = auto)
+slider14:chan=10<1,16,1>Canal MIDI
+slider15:offms=0<-50,50,1>Decalage (ms)
+slider16:newg=0<0,1,1{-,Nouveau groove}>Nouveau groove
+slider17:gseed=1<1,99999,1>-Graine du groove
+slider20:n_k=36<0,127,1>-Note grosse caisse
+slider21:n_s=38<0,127,1>-Note caisse claire
+slider22:n_cl=39<0,127,1>-Note clap
+slider23:n_h=42<0,127,1>-Note charley ferme
+slider24:n_oh=46<0,127,1>-Note charley ouvert
+slider25:n_ph=44<0,127,1>-Note charley pied
+slider26:n_r=51<0,127,1>-Note ride
+slider27:n_cr=49<0,127,1>-Note crash
+slider28:n_th=50<0,127,1>-Note tom aigu
+slider29:n_tm=47<0,127,1>-Note tom medium
+slider30:n_tl=43<0,127,1>-Note tom basse
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+// instruments : 0 grosse caisse, 1 caisse claire, 2 fantome (caisse claire douce), 3 charley ferme (ou ride),
+// 4 charley ouvert, 5 charley au pied, 6 ride, 7 crash, 8 tom aigu, 9 tom medium, 10 tom basse
+NV = 11;
+P_CORE = 0;        // grilles "coeur"  : ((perso * NV) + instrument) * 16 + pas
+P_CHAT = 2000;     // grilles "bavard"
+PRM = 4000;        // reglages par personnalite : PRM + perso * 16 + k
+QB = 5000;         // file des notes a envoyer : QN x (temps, statut, note, velocite)
+QN = 160;
+QE = -1000000000;  // case vide
+GRD = 6000;        // affichage : 2 mesures x NV x 32 pas
+NOFF = 0.06;       // duree des notes (s)
+
+function digs(b, a, c) local(i, x) (
+  i = 0; x = a; loop(8, b[7 - i] = x % 10; x = floor(x / 10); i += 1; );
+  i = 0; x = c; loop(8, b[15 - i] = x % 10; x = floor(x / 10); i += 1; );
+);
+// pat(perso, instrument, coeur pas 1-8, coeur pas 9-16, bavard pas 1-8, bavard pas 9-16) : un chiffre par double-croche
+function pat(p, v, c1, c2, h1, h2) ( digs(P_CORE + (p * NV + v) * 16, c1, c2); digs(P_CHAT + (p * NV + v) * 16, h1, h2); );
+// reglages : swing en croches (0 = doubles), swing du style (en doubles), humain (ms), humain velocite, caisse claire en retard (ms),
+// force de la grosse caisse, clap a la place de la caisse claire, style de fill (0 toms, 1 roulement, 2 jazz), ride (0 non,
+// 1 si Fort >= 80, 2 toujours), dynamique (1 = accents marques)
+function prm(p, m8, sw, hm, hv, lb, kv, cl, fs, ra, dy) local(b) (
+  b = PRM + p * 16;
+  b[0] = m8; b[1] = sw; b[2] = hm; b[3] = hv; b[4] = lb; b[5] = kv; b[6] = cl; b[7] = fs; b[8] = ra; b[9] = dy;
+);
+
+memset(P_CORE, 0, 2000); memset(P_CHAT, 0, 2000);
+// ---- 0 ROCK
+pat(0, 0, 90000000, 90500000, 30004, 200030);
+pat(0, 1, 9000, 9000, 0, 3);
+pat(0, 2, 0, 0, 300, 302);
+pat(0, 3, 90909090, 90909090, 3030303, 3030303);
+pat(0, 4, 0, 0, 0, 30);
+prm(0, 0, 0, 7, 10, 0, 1, 0, 0, 1, 1);
+// ---- 1 POP
+pat(1, 0, 90000050, 90000000, 0, 300020);
+pat(1, 1, 9000, 9000, 0, 2);
+pat(1, 2, 0, 0, 200, 20);
+pat(1, 3, 90909090, 90909090, 2020202, 2020202);
+pat(1, 4, 0, 0, 0, 40);
+prm(1, 0, 0.05, 5, 8, 0, 0.95, 0, 0, 0, 0.9);
+// ---- 2 FUNK
+pat(2, 0, 90000030, 900000, 300300, 30000300);
+pat(2, 1, 9000, 9000, 0, 0);
+pat(2, 2, 0, 0, 3230323, 3230323);
+pat(2, 3, 90909090, 90909090, 7070707, 7070707);
+pat(2, 4, 0, 0, 40, 50);
+prm(2, 0, 0.12, 5, 14, 0, 1, 0, 0, 0, 1);
+// ---- 3 HIP-HOP (boom bap)
+pat(3, 0, 90000000, 900000, 60, 50000300);
+pat(3, 1, 9000, 9000, 0, 0);
+pat(3, 2, 0, 0, 20, 30);
+pat(3, 3, 90909090, 90909090, 30003, 30003);
+prm(3, 0, 0.35, 9, 10, 12, 1, 0, 1, 0, 0.9);
+// ---- 4 ELECTRO (4 temps au sol, clap, charley ouvert a contretemps)
+pat(4, 0, 90009000, 90009000, 0, 30);
+pat(4, 1, 9000, 9000, 0, 3);
+pat(4, 3, 0, 0, 5050505, 5050505);
+pat(4, 4, 900090, 900090, 0, 0);
+prm(4, 0, 0.08, 0.5, 3, 0, 1, 1, 1, 0, 0.4);
+// ---- 5 JAZZ (ride en croches swing, charley au pied sur 2 et 4, grosse caisse "plume")
+pat(5, 0, 90009000, 90009000, 0, 400000);
+pat(5, 1, 0, 0, 30, 300030);
+pat(5, 3, 90009090, 90009090, 200000, 200000);
+pat(5, 5, 9000, 9000, 0, 0);
+prm(5, 1, 0.667, 9, 14, 0, 0.45, 0, 2, 2, 1);
+// ---- 6 SHUFFLE (rock / blues en croches ternaires)
+pat(6, 0, 90000000, 90000000, 30, 30);
+pat(6, 1, 9000, 9000, 0, 0);
+pat(6, 2, 0, 0, 300030, 200020);
+pat(6, 3, 90909090, 90909090, 0, 0);
+pat(6, 4, 0, 0, 0, 30);
+prm(6, 1, 0.667, 7, 10, 3, 1, 0, 0, 1, 1);
+
+memset(QB, QE, QN * 4);
+memset(GRD, 0, 2 * NV * 32);
+t_abs = 0; ns = 0; was_run = 0; plan_bar = -1000; last_fill = 0; gvar = 0;
+fl_ok = 0; fl_len = 0; fl_pos = 0; fl_cyc = 0; fl_so = -1; mph_prev = -1; still_n = 0;
+clk_kind = 0; disp_bar = 0; disp_step = -1; disp_bip = 0; disp_fill = 0; cur_fst = 99; cur_crash = 0;
+
+// ---- outils
+// hachage stable : meme (graine, variante, a, b, c, d) -> meme tirage 0..1
+function hh(a, b, c, d) local(x) (
+  x = sin(a * 12.9898 + b * 78.233 + c * 37.719 + d * 4.581 + gseed * 0.6173 + gvar * 19.31) * 43758.5453;
+  x - floor(x);
+);
+function q_add(t, st, d1, d2) local(i, f) (
+  i = 0; f = -1;
+  while (f < 0 && i < QN) ( QB[i * 4] <= QE ? f = i; i += 1; );
+  f >= 0 ? ( QB[f * 4] = t; QB[f * 4 + 1] = st; QB[f * 4 + 2] = d1; QB[f * 4 + 3] = d2; );
+);
+// envoie, dans l'ordre, tout ce qui tombe avant tend (en retard = debut du bloc)
+function q_flush(tend) local(i, mi, mt, go) (
+  go = 1;
+  while (go) (
+    mi = -1; mt = tend; i = 0;
+    loop(QN, ( QB[i * 4] > QE && QB[i * 4] < mt ) ? ( mt = QB[i * 4]; mi = i; ); i += 1; );
+    mi >= 0 ? (
+      midisend(max(0, min(samplesblock - 1, floor(mt - t_abs))), QB[mi * 4 + 1], QB[mi * 4 + 2], QB[mi * 4 + 3]);
+      QB[mi * 4] = QE;
+    ) : ( go = 0; );
+  );
+);
+// arret : les notes en cours sont coupees tout de suite, le reste est jete
+function q_alloff() local(i) (
+  i = 0;
+  loop(QN,
+    ( QB[i * 4] > QE && QB[i * 4 + 1] >= 128 && QB[i * 4 + 1] < 144 ) ? midisend(0, QB[i * 4 + 1], QB[i * 4 + 2], 0);
+    QB[i * 4] = QE; i += 1;
+  );
+);
+function note_of(v) (
+  v == 0 ? n_k : ( v == 1 ? ( pb[6] ? n_cl : n_s ) : ( v == 2 ? n_s : ( v == 3 ? ( ride ? n_r : n_h ) : ( v == 4 ? n_oh :
+  ( v == 5 ? n_ph : ( v == 6 ? n_r : ( v == 7 ? n_cr : ( v == 8 ? n_th : ( v == 9 ? n_tm : n_tl ) ) ) ) ) ) ) ) );
+);
+// retard de swing d'un pas, en doubles-croches
+function swd(s) (
+  pb[0] ? ( (s % 4) == 2 ? sw_cur : ( (s % 2) == 1 ? sw_cur * 0.5 : 0 ) ) : ( (s % 2) == 1 ? sw_cur : 0 );
+);
+// joue l'instrument v au temps tb (en temps), velocite vel, decalage en ms
+function emit(v, tb, vel, ms, sb) local(t, nt, g) (
+  nt = note_of(v);
+  t = t_abs + (tb - b0) / bps + off_smp + ms * 0.001 * srate;
+  vel = max(1, min(127, floor(vel + 0.5)));
+  q_add(t, 144 + ch, nt, vel);
+  q_add(t + NOFF * srate, 128 + ch, nt, 0);
+  g = GRD + ((cur_gb * NV) + v) * 32 + min(31, sb);
+  g[0] = max(g[0], vel);
+);
+// plan d'une mesure : fill (pas de depart), crash au premier temps, variation en debut de phrase
+function plan(ba) local(bip, f, r, mb, nb, prevf, pcr) (
+  prevf = (ba == plan_bar + 1) ? last_fill : 0;
+  bip = ba - pl * floor(ba / pl);
+  ( bip == 0 && ba > 0 && ba != plan_bar ) ? ( hh(ba, 7, 7, 3) < varia * 0.01 ? gvar += 1; );
+  f = fills * 0.01; cur_fst = spb;
+  bip == pl - 1 ? (
+    hh(ba, 1, 9, 0) < min(1, f * 1.25) ? (
+      r = hh(ba, 2, 9, 0);
+      mb = f < 0.34 ? 1 : ( f < 0.67 ? 2 : 4 ); mb = min(mb, bpb);
+      nb = min(mb, 1 + floor(r * r * mb));
+      cur_fst = spb - nb * 4;
+    );
+  ) : (
+    ( (bip % 2) == 1 && hh(ba, 3, 9, 0) < f * f * 0.6 ) ? cur_fst = spb - ( hh(ba, 4, 9, 0) < 0.5 ? 2 : 4 );
+  );
+  pcr = bip == 0 ? ( prevf ? 0.95 : 0.15 + 0.5 * loud * 0.01 ) : ( prevf ? 0.35 : 0 );
+  cur_crash = ( ba > 0 && hh(ba, 5, 9, 0) < pcr ) ? 1 : 0;
+  cur_bip = bip;
+  cur_gb = ba % 2;
+  memset(GRD + cur_gb * NV * 32, 0, NV * 32);
+  last_fill = cur_fst < spb ? 1 : 0;
+  plan_bar = ba;
+);
+// velocite de base du groove
+function vbase(v, s) local(w) (
+  w = (s % 4) == 0 ? 1 : ( (s % 2) == 0 ? 0.78 : 0.6 );
+  w = 1 - (1 - w) * pb[9];
+  v == 0 ? 108 * ( (s % 4) == 0 ? 1 : 0.88 ) * pb[5] : (
+  v == 1 ? ( (s % 8) == 4 ? 114 : 74 ) : (
+  v == 2 ? 30 : (
+  v == 3 ? ( ride ? 92 : 96 ) * w : (
+  v == 4 ? 90 : ( v == 5 ? 66 : 100 ) ) ) ) );
+);
+// une double-croche du groove (n = numero absolu du pas)
+function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, fi, fn, x, fv, vel, lbm, pchat, r)
+(
+  ba = floor(n / spb); sb = n - ba * spb;
+  ba != plan_bar ? plan(ba);
+  s = sb < 16 ? sb : 8 + ( (sb - 16) % 8 );
+  tb = (n + swd(s)) * 0.25;
+  hm = pb[2] * hum;
+  isf = sb >= cur_fst;
+  pchat = max(0, (chb - 0.35) / 0.65) * 1.3;
+  ohit = 0;
+  // crash + grosse caisse au premier temps
+  ( sb == 0 && cur_crash ) ? (
+    emit(7, tb, (100 + 20 * ld) * (1 + (rand(2) - 1) * 0.05 * hum), (rand(2) - 1) * hm, sb);
+    emit(0, tb, 112 * pb[5] * vs, (rand(2) - 1) * hm, sb);
+  );
+  v = 0;
+  loop(NV,
+    c = P_CORE[(pp * NV + v) * 16 + s]; h = P_CHAT[(pp * NV + v) * 16 + s];
+    play = 0;
+    ( c > 0 || h > 0 ) ? (
+      pc = c >= 9 ? 1 : min(1, c / 9 * (0.35 + 1.3 * chb));
+      ph = min(1, h / 9 * pchat);
+      // tout discret : charley en noires (sauf electro / jazz)
+      ( v == 3 && c >= 9 && (s % 4) == 2 && chb < 0.2 && pp != 4 && pp != 5 ) ? pc = chb / 0.2;
+      play = ( pc >= 1 || hh(v, s, 0, 0) < pc || hh(v, s, 1, (v == 2 ? cur_bip % 4 : cur_bip % 2) + 2) < ph ) ? 1 : 0;
+      // pendant un fill : seul le charley au pied reste
+      ( isf && v != 5 ) ? play = 0;
+      ( v == 4 && play ) ? ohit = 1;
+      ( v == 3 && (ohit || (sb == 0 && cur_crash)) ) ? play = 0;
+      ( v == 4 && ride ) ? play = 0;
+      ( v == 0 && sb == 0 && cur_crash ) ? play = 0;
+      play ? (
+        bv = vbase(v, s);
+        vel = (v == 2 || v == 5) ? bv * vsg : bv * vs;
+        // couche bavarde seule = un peu plus douce
+        ( c == 0 && v != 2 ) ? vel *= 0.85;
+        vel += (rand(2) - 1) * pb[3] * hum;
+        lbm = v == 1 ? pb[4] * min(1, hum * 2) : 0;
+        emit(v, tb, vel, (rand(2) - 1) * hm + lbm, sb);
+      );
+    );
+    // le charley ouvert (v 4) passe apres le ferme (v 3) : on l'evalue avant
+    v == 2 ? (
+      c = P_CORE[(pp * NV + 4) * 16 + s]; h = P_CHAT[(pp * NV + 4) * 16 + s];
+      ohit = ( !ride && !isf && ( c >= 9 || hh(4, s, 0, 0) < min(1, c / 9 * (0.35 + 1.3 * chb)) ||
+               hh(4, s, 1, cur_bip % 2 + 2) < min(1, h / 9 * pchat) ) ) ? 1 : 0;
+    );
+    v += 1;
+  );
+  // fill
+  isf ? (
+    fi = sb - cur_fst; fn = spb - cur_fst; x = fi / max(1, fn);
+    play = (s % 2) == 0 ? 1 : ( ( pb[7] == 2 || pb[0] ) ? 0 : ( ( pb[7] == 1 && x < 0.5 ) ? 0 : ( hh(ba, sb, 6, 1) < 0.25 + 0.75 * chb ) ) );
+    ( fi > 0 && fi < fn - 1 && hh(ba, sb, 6, 2) < 0.12 ) ? play = 0;
+    play ? (
+      pb[7] == 1 ? (
+        fv = 1; vel = 55 + 65 * x;
+      ) : pb[7] == 2 ? (
+        r = hh(ba, sb, 6, 3); fv = r < 0.6 ? 1 : ( r < 0.8 ? 9 : 10 ); vel = 62 + 40 * x + ( (s % 4) == 0 ? 10 : 0 );
+        ( (s % 4) == 0 && hh(ba, sb, 6, 4) < 0.4 ) ? emit(0, tb, 80 * vs, (rand(2) - 1) * hm, sb);
+      ) : (
+        fv = x < 0.25 ? 1 : ( x < 0.5 ? 8 : ( x < 0.75 ? 9 : 10 ) );
+        ( fn > 4 && hh(ba, sb, 6, 5) < 0.2 ) ? fv = 1;
+        vel = 85 + 35 * x + ( (s % 4) == 0 ? 8 : 0 );
+        ( (s % 4) == 0 && hh(ba, sb, 6, 6) < 0.5 ) ? emit(0, tb, 100 * pb[5] * vs, (rand(2) - 1) * hm, sb);
+        ( fi == fn - 1 && fn >= 8 && hh(ba, sb, 6, 7) < 0.5 ) ? emit(0, tb, 105 * pb[5] * vs, 0, sb);
+      );
+      emit(fv, tb, vel * vs + (rand(2) - 1) * pb[3] * hum, (rand(2) - 1) * hm, sb);
+    );
+  );
+);
+
+@slider
+newg >= 0.5 ? (
+  gseed = 1 + floor(rand(99998)); newg = 0; gvar = 0;
+  sliderchange(slider16); sliderchange(slider17); slider_automate(slider17);
+);
+
+@block
+while (midirecv(mo, m1, m2, m3)) ( midisend(mo, m1, m2, m3); );
+
+pp = max(0, min(6, floor(pers + 0.5)));
+pb = PRM + pp * 16;
+ch = max(0, min(15, floor(chan + 0.5) - 1));
+chb = chat * 0.01; ld = loud * 0.01; hum = human * 0.01;
+vs = 0.55 + 0.7 * ld; vsg = 0.75 + 0.35 * ld;
+pl = phr < 0.5 ? 4 : ( phr < 1.5 ? 8 : 16 );
+ride = ( cym > 1.5 || ( cym < 0.5 && ( pb[8] == 2 || ( pb[8] == 1 && loud >= 80 ) ) ) ) ? 1 : 0;
+sw_mx = pb[0] ? 0.9 : 0.6;
+sw_cur = swing <= 50 ? pb[1] * swing / 50 : pb[1] + (swing - 50) / 50 * (sw_mx - pb[1]);
+
+// ---- horloge
+srcp = src > 3.5 ? -1 : ( src < 0.5 ? 0 : floor(src + 0.5) - 1 );
+run_now = 0; clk_kind = 0;
+so = srcp * 10;
+( srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 ) ? (
+  // boucle maitre (un looper) : on suit sa phase, lissee comme le suivi des loopers (mclk)
+  mlen = gmem[so + 2]; mph = gmem[so + 3];
+  ( !fl_ok || fl_len != mlen || fl_so != so ) ? (
+    fl_pos = mph; fl_len = mlen; fl_so = so; fl_ok = 1; fl_cyc = gmem[so + 4] % 840;
+  ) : (
+    fd = mph - fl_pos; fd -= mlen * floor(fd / mlen + 0.5);
+    fl_pos += abs(fd) > 4096 ? fd : fd * 0.1;
+    fl_pos >= mlen ? ( fl_pos -= mlen; fl_cyc += 1; ) : ( fl_pos < 0 ? ( fl_pos += mlen; fl_cyc -= 1; ); );
+  );
+  still_n = mph == mph_prev ? still_n + 1 : 0; mph_prev = mph;
+  // looper maitre arrete (Stop / attente) : la batterie se tait
+  mid = gmem[so + 1]; mst = -1; mi = 0;
+  loop(8, mbb = 1000 + mi * 600; ( mid > 0 && (gmem[mbb] == mid || gmem[mbb + 1] == mid) ) ? mst = gmem[mbb + srcp * 200 + 2]; mi += 1; );
+  lb = lbeats >= 1 ? floor(lbeats) : ( srcp == 0 && gmem[918] >= 1 ? gmem[918] : max(1, floor(mlen / srate * tempo / 60 + 0.5)) );
+  bpb = bpbs >= 1 ? floor(bpbs) : ( ts_num >= 1 ? ts_num : 4 );
+  b0 = fl_cyc * lb + fl_pos / mlen * lb;
+  bps = lb / mlen;
+  clk_kind = 1;
+  run_now = ( still_n < 3 && mst != 0 && mst != 7 ) ? 1 : 0;
+) : (
+  fl_ok = 0;
+  ( ( src < 0.5 || src > 3.5 || (srcp >= 0 && gmem[so] == 2) ) && (play_state & 1) ) ? (
+    // lecture de REAPER (ou synchro Host du MSV3, qui en derive)
+    b0 = beat_position; bps = max(tempo, 20) / 60 / srate;
+    bpb = bpbs >= 1 ? floor(bpbs) : ( ts_num >= 1 ? ts_num : 4 );
+    clk_kind = 2; run_now = 1;
+  );
+);
+run < 0.5 ? run_now = 0;
+spb = bpb * 4;
+off_smp = offms * 0.001 * srate;
+
+run_now ? (
+  la = floor(0.03 * srate);
+  bend = b0 + (samplesblock + la) * bps;
+  // depart, saut (boucle de REAPER, recalage) : on repart du pas qui suit
+  ( !was_run || ns < b0 * 4 - 2 || ns > bend * 4 + 8 ) ? ( ns = max(0, ceil(b0 * 4 - 0.001)); plan_bar = -1000; );
+  while (ns * 0.25 <= bend) ( step(ns); ns += 1; );
+  q_flush(t_abs + samplesblock);
+  disp_bar = floor(max(0, b0) / bpb); disp_step = floor(max(0, b0) * 4) - disp_bar * spb;
+  disp_bip = disp_bar - pl * floor(disp_bar / pl); disp_fill = cur_fst < spb ? spb - cur_fst : 0;
+) : (
+  was_run ? q_alloff();
+  disp_step = -1;
+);
+was_run = run_now;
+t_abs += samplesblock;
+// la position suivie avance d'un bloc (le maitre la corrige au bloc suivant)
+fl_ok ? ( fl_pos += samplesblock; fl_pos >= fl_len ? ( fl_pos -= fl_len; fl_cyc += 1; ); );
+
+@gfx 560 270
+gfx_set(0.08, 0.07, 0.09, 1); gfx_rect(0, 0, gfx_w, gfx_h);
+gfx_setfont(1, "Arial", 14);
+gfx_set(0.95, 0.75, 0.3, 1); gfx_x = 10; gfx_y = 8; gfx_drawstr("DRIPSODY DRUMMER");
+gfx_set(0.75, 0.75, 0.8, 1); gfx_x = 170; gfx_y = 8;
+clk_kind == 1 ? sprintf(#dinfo, "Maitre : %d temps / boucle", lb) : ( clk_kind == 2 ? sprintf(#dinfo, "REAPER : %.1f BPM", tempo) : strcpy(#dinfo, "En attente (pas de boucle maitre, REAPER arrete)") );
+gfx_drawstr(#dinfo);
+disp_step >= 0 ? (
+  gfx_x = 10; gfx_y = 28;
+  sprintf(#dinfo, "Mesure %d / %d", disp_bip + 1, pl); gfx_drawstr(#dinfo);
+  disp_fill > 0 && disp_bip == cur_bip ? ( gfx_set(1, 0.5, 0.3, 1); gfx_x = 130; gfx_drawstr("FILL"); );
+);
+gx = 92; gy = 50; rh = 19;
+cols = min(32, spb);
+cw = max(4, floor((gfx_w - gx - 10) / cols));
+gb = disp_bar % 2;
+r = 0;
+loop(10,
+  v = r == 0 ? 7 : ( r == 1 ? 4 : ( r == 2 ? 3 : ( r == 3 ? 5 : ( r == 4 ? 8 : ( r == 5 ? 9 : ( r == 6 ? 10 : ( r == 7 ? 1 : ( r == 8 ? 2 : 0 ) ) ) ) ) ) ) );
+  gfx_set(0.7, 0.7, 0.75, 1); gfx_x = 10; gfx_y = gy + r * rh + 3;
+  gfx_drawstr(v == 7 ? "Crash" : ( v == 4 ? "Ouvert" : ( v == 3 ? (ride ? "Ride" : "Charley") : ( v == 5 ? "Pied" : ( v == 8 ? "Tom aigu" :
+    ( v == 9 ? "Tom med." : ( v == 10 ? "Tom basse" : ( v == 1 ? (pb[6] ? "Clap" : "Caisse cl.") : ( v == 2 ? "Fantome" : "Grosse c." ) ) ) ) ) ) ) ));
+  k = 0;
+  loop(cols,
+    cv = GRD[((gb * NV) + v) * 32 + k];
+    gfx_set((k % 4) == 0 ? 0.2 : 0.15, 0.15, 0.18, 1);
+    gfx_rect(gx + k * cw + 1, gy + r * rh + 1, cw - 2, rh - 2);
+    cv > 0 ? ( gfx_set(0.95, 0.55 + cv / 400, 0.2, 0.3 + 0.7 * cv / 127); gfx_rect(gx + k * cw + 1, gy + r * rh + 1, cw - 2, rh - 2); );
+    k += 1;
+  );
+  r += 1;
+);
+disp_step >= 0 && disp_step < cols ? ( gfx_set(1, 1, 1, 0.8); gfx_rect(gx + disp_step * cw, gy, 2, rh * 10); );

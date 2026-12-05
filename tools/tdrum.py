@@ -1,0 +1,167 @@
+"""Banc du batteur NU_Drummer.jsfx (5 dec. 2026).
+python3 tdrum.py <dossier tools> <NU_Drummer.jsfx>
+Fait tourner @init / @slider / @block traduits en Python, avec une fausse boucle maitre (gmem 0..4 + bloc du looper)
+ou la lecture de REAPER, et verifie les notes MIDI envoyees."""
+import sys, re, importlib.util, os
+HERE = sys.argv[1]; sys.path.insert(0, HERE)
+import eel2py
+SR = 48000.0
+BLK = 128
+N_K, N_S, N_CL, N_H, N_OH, N_PH, N_R, N_CR, N_TH, N_TM, N_TL = 36, 38, 39, 42, 46, 44, 51, 49, 50, 47, 43
+NAMES = {36: 'K', 38: 'S', 39: 'C', 42: 'h', 46: 'o', 44: 'p', 51: 'r', 49: 'X', 50: 'T', 47: 'M', 43: 'L'}
+FAILS = []
+
+def check(cond, msg):
+    print(('  ok   ' if cond else '  FAIL ') + msg)
+    if not cond: FAILS.append(msg)
+
+def load(path):
+    src = open(path, encoding='utf-8').read()
+    src = src[:src.index('\n@gfx')] + '\n'
+    tmp = os.path.join(HERE, '_drum_src.jsfx'); open(tmp, 'w', encoding='utf-8').write(src)
+    eel2py.BUILTIN['midisend'] = '_msend'
+    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=20000, gmemn=200000)
+    fn = os.path.join(HERE, '_gen_drum.py'); open(fn, 'w').write(code)
+    spec = importlib.util.spec_from_file_location('gen_drum', fn)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m, src
+
+class Sim:
+    def __init__(s, path, **sl):
+        s.m, src = load(path)
+        m = s.m
+        s.ev = []; s.t = 0
+        m._msend = lambda o, a, b, c: (s.ev.append((s.t + int(o), int(a), int(b), int(c))), 0.0)[1]
+        m.v_srate = SR; m.v_samplesblock = float(BLK); m.v_tempo = 120.0; m.v_ts_num = 4.0; m.v_play_state = 0.0
+        m.v_beat_position = 0.0
+        for mm in re.finditer(r'^slider\d+:([A-Za-z_][A-Za-z_0-9]*)=([-\d.]+)', src, re.M):
+            setattr(m, 'v_' + mm.group(1).lower(), float(mm.group(2)))
+        for k, v in sl.items(): setattr(m, 'v_' + k, float(v))
+        m.sec_init(); m.sec_slider()
+        s.mlen = 0; s.mpos = 0; s.mcyc = 0; s.mstate = 2; s.reaper = False; s.rbeat = 0.0
+    def master(s, beats, bpm=120.0):
+        s.mlen = int(round(beats * 60.0 / bpm * SR)); s.m.v_tempo = bpm
+        g = s.m.GM; g[0] = 1; g[1] = 5; g[2] = s.mlen; g[1000] = 5; g[1002] = 2
+    def run_beats(s, nb, bpm=120.0):
+        n = int(nb * 60.0 / bpm * SR / BLK)
+        g = s.m.GM; m = s.m
+        for _ in range(n):
+            if s.mlen > 0:
+                g[3] = s.mpos; g[4] = s.mcyc; g[1002] = s.mstate
+            if s.reaper:
+                m.v_play_state = 1.0; m.v_beat_position = s.rbeat
+            m.sec_block()
+            s.t += BLK
+            if s.mlen > 0:
+                s.mpos += BLK
+                if s.mpos >= s.mlen: s.mpos -= s.mlen; s.mcyc += 1
+            if s.reaper: s.rbeat += BLK / SR * m.v_tempo / 60.0
+    def ons(s):
+        return [(t, b, c) for (t, a, b, c) in s.ev if 144 <= a < 160]
+
+def grid(sim, bar0, nbars, bpm=120.0, t0=0, steps=16, swing_tol=0.55):
+    """notes jouees -> {bar: {note: set(pas)}} (pas = double-croche la plus proche, tolerance swing / humain)"""
+    spb = SR * 60.0 / bpm / 4.0
+    out = {}
+    for (t, n, v) in sim.ons():
+        x = (t - t0) / spb
+        st = int(x + 0.5)  # le swing et l'humain retardent : arrondi au plus proche
+        b = st // steps
+        if bar0 <= b < bar0 + nbars:
+            out.setdefault(b, {}).setdefault(n, set()).add(st % steps)
+    return out
+
+def show(g, bars, steps=16):
+    for b in bars:
+        row = g.get(b, {})
+        print('    mesure %d' % b)
+        for n in (49, 46, 42, 51, 44, 50, 47, 43, 38, 39, 36):
+            if n in row:
+                print('      %s %s' % (NAMES[n], ''.join('x' if i in row[n] else '.' for i in range(steps))))
+
+path = sys.argv[2]
+
+print('1) Rock, boucle maitre 8 temps, 120 BPM, Fills 0 : grille stable, calage')
+s = Sim(path, pers=0, fills=0, chat=40, human=0, varia=0)
+s.master(8)
+s.run_beats(4 * 16)
+g = grid(s, 0, 16)
+show(g, [2, 3])
+check(all(0 in g[b].get(36, ()) and 8 in g[b].get(36, ()) for b in range(1, 16)), 'grosse caisse sur 1 et 3 a chaque mesure')
+check(all({4, 12} <= g[b].get(38, set()) for b in range(1, 16)), 'caisse claire sur 2 et 4 a chaque mesure')
+check(all(g[b] == g[b + 2] for b in range(1, 12) if b % 4 in (1, 2) and (b + 2) % 4 in (1, 2)) or all(g[b] == g[b + 4] for b in (1, 2, 5, 6, 9)), 'groove stable (meme mesure d une phrase a l autre, hors crash)')
+# calage : sans humain, la grosse caisse du 1 tombe sur le debut de la boucle (+- 1 bloc)
+spb_s = SR * 0.5 / 4
+kt = [t for (t, n, v) in s.ons() if n == 36]
+errs = [min(abs(t - k * spb_s) for k in range(0, 1100)) for t in kt]
+check(max(errs) <= 2, 'calage sur la grille, ecart max %d samples' % max(errs))
+offs = sum(1 for e in s.ev if 128 <= e[1] < 144); onn = len(s.ons())
+check(abs(offs - onn) <= 4, 'note-off pour chaque note-on (%d / %d)' % (onn, offs))
+check(all(e[1] in (144 + 9, 128 + 9) for e in s.ev), 'canal 10')
+# envoi dans l'ordre dans chaque bloc
+okord = True
+for i in range(1, len(s.ev)):
+    if s.ev[i][0] // BLK == s.ev[i - 1][0] // BLK and s.ev[i][0] < s.ev[i - 1][0]: okord = False
+check(okord, 'offsets croissants dans un bloc')
+
+print('2) Discret / bavard : densite')
+dens = []
+for c in (0, 50, 100):
+    s = Sim(path, pers=2, fills=0, chat=c, human=0, varia=0); s.master(8); s.run_beats(4 * 16)
+    dens.append(len(s.ons()))
+    print('    Funk bavard %3d : %d notes / 16 mesures' % (c, dens[-1]))
+check(dens[0] < dens[1] < dens[2], 'plus bavard = plus de notes')
+s = Sim(path, pers=0, fills=0, chat=0, human=0, varia=0); s.master(8); s.run_beats(4 * 8)
+g = grid(s, 0, 8)
+check(all(g[b].get(42, set()) == {0, 4, 8, 12} for b in range(1, 8) if b % 4 != 0), 'Rock tout discret : charley en noires')
+
+print('3) Fills')
+for fv, exp_lo, exp_hi in ((0, 0, 0), (50, 2, 16), (100, 8, 16)):
+    s = Sim(path, pers=0, fills=fv, chat=50, human=0, varia=0, phr=0); s.master(8); s.run_beats(4 * 64)
+    g = grid(s, 0, 64)
+    nf = sum(1 for b in range(64) if any(n in g.get(b, {}) for n in (50, 47, 43)))
+    print('    Fills %3d : %d mesures avec toms sur 64 (phrase 4)' % (fv, nf))
+    check(exp_lo <= nf <= exp_hi or (fv == 100 and nf >= exp_lo), 'Fills %d : nombre de fills plausible' % fv)
+s = Sim(path, pers=0, fills=80, chat=60, human=0, varia=0, phr=0); s.master(8); s.run_beats(4 * 16)
+g = grid(s, 0, 16)
+fb = [b for b in range(16) if any(n in g.get(b, {}) for n in (50, 47, 43))]
+show(g, fb[:1] + [fb[0] + 1] if fb else [])
+check(all(b % 4 == 3 or 38 in g[b] for b in fb), 'les grands fills tombent en fin de phrase')
+check(all(49 in g.get(b + 1, {}) for b in fb if b % 4 == 3 and b + 1 < 16), 'crash apres un fill de fin de phrase')
+
+print('4) Personnalites (2 mesures chacune, bavard 50)')
+for p, nm in enumerate(['Rock', 'Pop', 'Funk', 'Hip-hop', 'Electro', 'Jazz', 'Shuffle']):
+    s = Sim(path, pers=p, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
+    g = grid(s, 0, 4)
+    print('  ' + nm); show(g, [1])
+    check(len(s.ons()) > 20, '%s joue' % nm)
+s = Sim(path, pers=5, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
+rt = [t for (t, n, v) in s.ons() if n == 51]
+sw = [((t / (SR * 0.5)) % 1) for t in rt]
+check(any(0.6 < x < 0.72 for x in sw), 'Jazz : ride sur la ride, croches ternaires (~2/3 du temps)')
+check(any(n == 44 for (t, n, v) in s.ons()), 'Jazz : charley au pied')
+s = Sim(path, pers=4, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
+g = grid(s, 0, 4)
+check(g[1].get(36) == {0, 4, 8, 12} and 39 in g[1], 'Electro : 4 temps au sol + clap')
+
+print('5) Arret du maitre, reprise, horloge REAPER')
+s = Sim(path, pers=0, fills=0, chat=50, human=50, varia=0); s.master(8); s.run_beats(8)
+n1 = len(s.ev); s.mstate = 0; s.run_beats(4)
+on_after = [e for e in s.ev[n1:] if 144 <= e[1] < 160]
+check(len(on_after) == 0, 'looper maitre en Stop : plus de notes')
+s.mstate = 2; s.run_beats(4)
+check(len(s.ons()) > len([e for e in s.ev[:n1] if 144 <= e[1] < 160]), 'reprise au Play du maitre')
+s = Sim(path, pers=1, fills=30, chat=50, human=50, varia=0); s.reaper = True; s.run_beats(4 * 8)
+check(len(s.ons()) > 60, 'sans maitre, suit la lecture de REAPER (%d notes)' % len(s.ons()))
+s.reaper = False; s.m.v_play_state = 0.0; n1 = len(s.ev); s.run_beats(4)
+check(not any(144 <= e[1] < 160 for e in s.ev[n1:]), 'REAPER arrete : silence')
+# boucle de REAPER (retour en arriere) : pas de rafale
+s = Sim(path, pers=0, fills=0, chat=50, human=0, varia=0); s.reaper = True; s.run_beats(8); n1 = len(s.ons())
+s.rbeat = 0.0; s.run_beats(1)
+check(len(s.ons()) - n1 < 12, 'saut arriere de REAPER : pas de rafale (%d notes sur 1 temps)' % (len(s.ons()) - n1))
+
+print('6) Humain : velocites et decalages bornes')
+s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
+vv = [v for (t, n, v) in s.ons()]
+check(min(vv) >= 1 and max(vv) <= 127, 'velocites 1..127 (%d..%d)' % (min(vv), max(vv)))
+print('\n%s' % ('TOUT OK' if not FAILS else '%d ECHEC(S)' % len(FAILS)))
