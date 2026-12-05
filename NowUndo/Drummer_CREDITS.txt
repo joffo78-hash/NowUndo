@@ -1,0 +1,11 @@
+Dripsody Drummer - styles appris (dossier Data/NowUndo_Drummer)
+
+Les fichiers de style (Rock.txt, Funk.txt, Jazz.txt...) sont tires du Groove MIDI Dataset (Magenta, Google),
+sous licence Creative Commons Attribution 4.0 International (CC BY 4.0) :
+https://magenta.withgoogle.com/datasets/groove
+
+Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck, David Bamman.
+"Learning to Groove with Inverse Sequence Transformations." ICML 2019.
+
+Transformation : mesures de 4/4 regroupees par style, notes Roland TD-11 ramenees aux voix du batteur, segments de 4 mesures
+et mesures de fill (outil tools/drum_learn.py du depot Dripsody).

@@ -18,9 +18,12 @@ def check(cond, msg):
 def load(path):
     src = open(path, encoding='utf-8').read()
     src = src[:src.index('\n@gfx')] + '\n'
+    # le banc ne lit pas de fichier : lib_load est remplace, la bibliotheque est posee en memoire par lib_put()
+    i0 = src.index('function lib_load()'); i1 = src.index('\n@slider')
+    src = src[:i0] + 'function lib_load() ( lib_file = slider19; );\n' + src[i1:]
     tmp = os.path.join(HERE, '_drum_src.jsfx'); open(tmp, 'w', encoding='utf-8').write(src)
     eel2py.BUILTIN['midisend'] = '_msend'
-    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=20000, gmemn=200000)
+    code, al = eel2py.translate(tmp, sections_wanted=('init', 'slider', 'block'), memn=400000, gmemn=200000)
     fn = os.path.join(HERE, '_gen_drum.py'); open(fn, 'w').write(code)
     spec = importlib.util.spec_from_file_location('gen_drum', fn)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
@@ -191,6 +194,50 @@ s = Sim(path, human=0, fills=0, chat=0); s.master(8); s.m.GM[918] = 8; s.run_bea
 n1 = len(s.ons()); s.run_beats(8); a1 = len(s.ons()) - n1
 s.m.v_tempo = 240.0; s.run_beats(16, bpm=240.0); n2 = len(s.ons()); s.run_beats(16, bpm=240.0); a2 = len(s.ons()) - n2
 check(1.7 < a2 / max(1, a1) < 2.3, 'tempo x2 : 2 fois plus de notes par boucle (%d -> %d)' % (a1, a2))
+def lib_put(sim, path_txt):
+    nums = [float(x) for x in open(path_txt).read().split()]
+    m = sim.m; ver, ns_, nb_, nf_, ne_ = nums[:5]; k = 5
+    for base, cnt in ((8000, ns_ * 4), (12000, nb_ * 2), (20000, nf_ * 3), (30000, ne_ * 3)):
+        for i in range(int(cnt)): m.M[base + i] = nums[k]; k += 1
+    m.v_lib_ok = 1.0; m.v_lib_nseg = ns_; m.v_lib_nbar = nb_; m.v_lib_nfill = nf_; m.v_lib_nev = ne_
+    return nums
+
+print('10) Style appris (fichier Funk)')
+FUNK = os.path.join(os.path.dirname(os.path.abspath(path)), 'Drummer', 'Funk.txt')
+s = Sim(path, pers=7, fills=0, chat=50, human=0, loud=60, varia=0, phr=2); lib_put(s, FUNK); s.master(8)
+lbars = {}
+for k in range(8):
+    s.run_beats(2); lbars[k] = int(s.m.v_cur_lbar); s.run_beats(2)
+M = s.m.M
+spb_s = SR * 0.5 / 4
+ons = s.ons()
+okc = True
+for k in range(1, 7):
+    lb_ = lbars[k]; nev = int(M[12000 + lb_ * 2 + 1])
+    got = [o for o in ons if int(o[0] / spb_s + 0.5) // 16 == k]
+    if len(got) != nev: okc = False; print('    mesure %d : %d notes jouees, %d dans la mesure apprise %d' % (k, len(got), nev, lb_))
+check(okc, 'chaque mesure joue toutes les notes de la mesure apprise')
+offg = []
+for (t, n, v) in ons:
+    x = t / (SR * 0.5)
+    offg.append(min(abs(x * 4 - round(x * 4)) / 4, abs(x * 3 - round(x * 3)) / 3) * SR * 0.5)
+check(max(offg) <= 2, 'Humain 0 : tout sur la grille (ecart max %.1f samples)' % max(offg))
+s2 = Sim(path, pers=7, fills=0, chat=50, human=50, varia=0, phr=2); lib_put(s2, FUNK); s2.master(8); s2.run_beats(4 * 8)
+offh = [abs((t / (SR * 0.5)) * 4 - round((t / (SR * 0.5)) * 4)) / 4 for (t, n, v) in s2.ons()]
+check(0 < max(offh) < 0.13, 'Humain 50 : le jeu reel (ecarts jusqu a %.3f temps)' % max(offh))
+dl = []
+for c in (0, 100):
+    s3 = Sim(path, pers=7, fills=0, chat=c, human=50, varia=0); lib_put(s3, FUNK); s3.master(8); s3.run_beats(4 * 8)
+    dl.append(len(s3.ons()))
+print('    Bavard 0 : %d notes, Bavard 100 : %d notes (8 mesures)' % tuple(dl))
+check(dl[1] > dl[0] * 1.3, 'Bavard choisit des grooves plus charges')
+s4 = Sim(path, pers=7, fills=100, chat=60, human=50, varia=0, phr=0); lib_put(s4, FUNK); s4.master(8); s4.run_beats(4 * 16)
+g = grid(s4, 0, 16)
+show(g, [2, 3, 4])
+fb = [b for b in range(16) if b % 4 == 3]
+check(sum(1 for b in fb if any(n in g.get(b, {}) for n in (50, 47, 43))) >= len(fb) - 1, 'fills appris en fin de phrase (toms)')
+vv = [v for (t, n, v) in s4.ons()]
+check(min(vv) >= 1 and max(vv) <= 127, 'velocites 1..127')
 print('6) Humain : velocites et decalages bornes')
 s = Sim(path, pers=3, fills=50, chat=100, human=100, loud=100, varia=50); s.master(8); s.run_beats(4 * 32)
 vv = [v for (t, n, v) in s.ons()]
