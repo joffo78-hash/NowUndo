@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "5dec-sh1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "5dec-tpo1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3786,6 +3786,8 @@ function VL.ext_cmd_poll()
         VL._scn_quiet = true; VL.preset_press(pbank, pn); VL._scn_quiet = false
       end
     end
+    -- 5 dec. : rushes xtpo / /tpo : tempo de REAPER x2 / divise par 2, quantifie sur la boucle maitre (VL.tpo_tick)
+    if (name == "tpo_x2" or name == "tpo_d2") and ts and t - tonumber(ts) < 2 then VL.tpo_cmd(name) end
     -- sync / unsync / syncall / unsyncall du script Scenario (comme le pad SYNC/UNSYNC, sans bascule)
     if (name == "sync_on" or name == "sync_off" or name == "sync_all_on" or name == "sync_all_off") and ts and t - tonumber(ts) < 2 then
       VL._scn_quiet = true
@@ -5808,7 +5810,7 @@ end
 -- B2 : au Play de REAPER (pas en enregistrement), le curseur saute d'au plus une demi-mesure pour que la grille du projet
 -- tombe en phase avec l'horloge du looper maitre (qui tourne en permanence, transport arrete ou non).
 -- Desactivable : ExtState NowUndo_Clock / align = "0".
-function VL.align_reaper()
+function VL.align_reaper(minjump)
   reaper.gmem_attach(GMEM_NAME)
   local o
   for p = 0, 2 do
@@ -5827,8 +5829,46 @@ function VL.align_reaper()
   local P = B + ((ph / sr) % M)
   if P - X > M / 2 then P = P - M elseif X - P > M / 2 then P = P + M end
   if P < 0 then P = P + M end
+  if minjump and math.abs(P - X) < minjump then return end   -- 5 dec. : deja cale (tempo x2) : pas de saut inutile
   reaper.SetEditCurPos2(0, P, false, true)
   log("info", "Play REAPER cale sur l'horloge des loopers (%.3f s -> %.3f s)", X, P)
+end
+
+-- 5 dec. : TEMPO x2 / /2 (rushes « xtpo » / « /tpo ») : l'Auto-Tempo a pu choisir le double ou la moitie du bon tempo.
+-- Le changement est QUANTIFIE : REAPER en lecture avec une boucle maitre -> applique au prochain debut de la boucle maitre (la phase
+-- de l'horloge des loopers repasse par 0), puis le curseur est recale sur l'horloge des loopers (VL.align_reaper) seulement s'il le
+-- faut : x2 = la mesure est 2 fois plus courte, deja calee ; /2 = la mesure double, recalage d'une ancienne mesure une fois sur deux.
+-- Sans boucle maitre ou REAPER arrete : tout de suite (le calage se fera au Play). Les loopers ne changent pas (horloge en samples).
+function VL.tpo_cmd(name)
+  VL._tpo = { f = (name == "tpo_x2") and 2 or 0.5, t0 = reaper.time_precise() }
+  log("info", "Tempo %s : en attente du debut de la boucle maitre", name == "tpo_x2" and "x2" or "/2")
+end
+function VL.tpo_apply(T, playing)
+  VL._tpo = nil
+  local cur = reaper.Master_GetTempo and reaper.Master_GetTempo() or 0
+  if cur <= 0 then return end
+  local bpm = cur * T.f
+  if bpm < 20 or bpm > 960 then log("warn", "Tempo %s : %.2f BPM hors limites (20..960), rien change", T.f == 2 and "x2" or "/2", bpm); return end
+  reaper.SetCurrentBPM(0, bpm, true)
+  if playing then pcall(VL.align_reaper, 0.003) end
+  log("info", "Tempo %s : %.2f -> %.2f BPM", T.f == 2 and "x2" or "/2", cur, bpm)
+end
+function VL.tpo_tick(t)
+  local T = VL._tpo
+  if not T or VL.mirror_mode or not (reaper and reaper.SetCurrentBPM and reaper.GetPlayState) then return end
+  reaper.gmem_attach(GMEM_NAME)
+  local o
+  for p = 0, 2 do
+    if (reaper.gmem_read(p * 10) or 0) == 1 and (reaper.gmem_read(p * 10 + 2) or 0) > 0 then o = p * 10 break end
+  end
+  local ps = reaper.GetPlayState() or 0
+  local playing = (ps & 1) == 1
+  if not o or not playing then VL.tpo_apply(T, playing); return end
+  local ph, len = reaper.gmem_read(o + 3) or 0, reaper.gmem_read(o + 2) or 0
+  local sr = 48000
+  if reaper.GetAudioDeviceInfo then local _, v = reaper.GetAudioDeviceInfo("SRATE", ""); sr = tonumber(v) or sr end
+  if (T.ph and ph < T.ph) or t - T.t0 > len / sr + 1 then VL.tpo_apply(T, true); return end   -- la boucle repart (ou securite)
+  T.ph = ph
 end
 
 -- AUTO-TEMPO (21 nov. 2026, remplace le script "NowUndo Auto-Tempo Sync") : le MSV3 (Master Sync) devine les temps de la
@@ -5879,6 +5919,7 @@ function VL.render(t)
     if playing and VL._ps_play == false and reaper.GetExtState("NowUndo_Clock", "align") ~= "0" then pcall(VL.align_reaper) end
     VL._ps_play = playing
     pcall(VL.autotempo_tick, t)
+    pcall(VL.tpo_tick, t)
   end
   -- NowUndo V3.23 : latence aller-retour pour les loopers (gmem 955 auto en samples, 956 decalage ms, 957 2 = coupee)
   -- Reglage : script NowUndo_Latency.lua (ExtState NowUndo_Latency : on, offset_ms)

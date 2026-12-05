@@ -300,6 +300,18 @@ H.mwin = function(v)                                    -- ouvre la fenetre nati
   if H._omode then return {} end
   return { { glob = "mod", qname = "mod_win" } }
 end
+-- 5 dec. : tempo de REAPER x2 / divise par 2 (l'Auto-Tempo a pu se tromper d'un facteur 2), QUANTIFIE par le Launchpad sur le debut
+-- de la boucle maitre (la mesure reste calee sur les loopers). « /tpo » est lu « dtpo » (le / separe sinon deux actions).
+H.xtpo = function(v)
+  if v then return nil, "pas de valeur attendue" end
+  if H._omode then return {} end
+  return { { glob = "mod", qname = "tpo_x2" } }
+end
+H.dtpo = function(v)
+  if v then return nil, "pas de valeur attendue" end
+  if H._omode then return {} end
+  return { { glob = "mod", qname = "tpo_d2" } }
+end
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return {} end                        -- GATE, relachement : on laisse la fenetre ouverte
@@ -704,6 +716,7 @@ local function compile(text, forced, toggle, gate_off)
       for w in s:gmatch("%S+") do
         -- "a" = mot de liaison, sauf en position de mot (V3.27 : a = dub A) : "l1 a", "a" seul dans un rush
         local word_pos = #t == 0 or (#t == 1 and is_tgt(t[1]))
+        if w == "/tpo" then w = "dtpo" end     -- 5 dec. : rush « /tpo » (tempo divise par 2)
         if (w ~= "a" or word_pos) and w ~= "to" and w ~= "at" and w ~= "->" then t[#t + 1] = w end
       end
       local first = t[1] or ""
@@ -1244,6 +1257,8 @@ local HELP = {
   { "mlfo 1/4 sh", "SAMPLE & HOLD : valeur au hasard tenue jusqu'au pas suivant (sauts, pas de rampe) ; alias snh, hold" },
   { "mside l3  mside in2", "side-chain : le parametre suit le niveau du looper 3 / de l'entree 2" },
   { "mp", "ouvre le panneau Dripsody des modulations (liste, switch stop / relance, vitesse + amplitude | seuil + release, suppression)" },
+  { "xtpo", "tempo de REAPER x2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi la moitie" },
+  { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "mwin", "ouvre la fenetre native de REAPER (Modulation / liaison) sur le parametre vise ; a combiner avec go tmod : go tmod, mwin" },
   { "moff  mclear", "moff = arrete la modulation du parametre vise ; l2/l3 mclear = arrete celles de ces loopers (tout sans cible)" },
   { "double-clic", "sur un pas de la liste : l'editer   (GO / Espace : l'executer)" },
@@ -2312,7 +2327,8 @@ ED.CATS = {
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
   { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
-  { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
+  { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
+  { "Tempo",          { "xtpo", "/tpo" } },   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },
