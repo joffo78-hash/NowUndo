@@ -3261,6 +3261,33 @@ H._pg_del = function()
   H._pg = math.min(k, #H._pages); mac_save()
   msg = "Page supprimee."; msg_err = false
 end
+-- 5 dec. : DEPLACER la page courante d'un cran (d = -1 vers a, +1 vers z) : elle echange sa place avec sa voisine, avec son nom, ses
+-- 64 pads et leur mode. Les lettres changent : les « go 4x » des rushes sont recales pour ouvrir la MEME page qu'avant (pas ceux du
+-- MIDI Learn / Twister, qui gardent leur lettre).
+H._pg_move = function(d)
+  local k = H._pg
+  local j = k + d
+  if j < 1 or j > #H._pages then msg = "Deja en " .. (d < 0 and "premiere" or "derniere") .. " position."; msg_err = true; return end
+  local nl, nm = {}, {}
+  for c, id in pairs(layout) do
+    local pg = math.ceil(c / 64)
+    local dc = (pg == k) and c + (j - k) * 64 or ((pg == j) and c - (j - k) * 64 or c)
+    nl[dc] = id; nm[dc] = (H._lmode or {})[c]
+  end
+  layout = nl; H._lmode = nm
+  H._pages[k], H._pages[j] = H._pages[j], H._pages[k]
+  local a, b = string.char(96 + k), string.char(96 + j)
+  local n = 0
+  for _, m in ipairs(macros) do
+    local t2 = tostring(m.text or ""):gsub("(%f[%a][Gg][Oo]%s*[Ll]?[Pp]?%s*4%s*)(%a)(%f[%A])", function(pre, x, post)
+      local lx = x:lower()
+      if lx == a then n = n + 1; return pre .. b .. post elseif lx == b then n = n + 1; return pre .. a .. post end
+    end)
+    m.text = t2
+  end
+  H._pg = j; mac_save()
+  msg = "Page deplacee en 4" .. b .. (n > 0 and (" (" .. n .. " « go 4x » recale(s) dans les rushes)") or "") .. "."; msg_err = false
+end
 H._pg_menu = function(x, y)
   local items = {}
   for k = 1, #H._pages do items[k] = (k == H._pg and "!" or "") .. H._pg_label(k) end
@@ -3833,19 +3860,21 @@ local function mac_draw(W, Hh, down)
     local xx = 12 + pw + 4 + bwp + 4
     if btn(xx, y2, pw, 22, ">", 0.20, 0.25, 0.35) then H._pg = H._pg % #H._pages + 1 end
     xx = xx + pw + 10
-    local wb = math.floor((W - 12 - xx - 4 * 4) / 5)
+    local wb = math.floor((W - 12 - xx - 6 * 4) / 7)
     local function px(k) return xx + (k - 1) * (wb + 4) end
     if btn(px(1), y2, wb, 22, "+ PAGE", 0.15, 0.40, 0.25) then H._pg_add() end
     if btn(px(2), y2, wb, 22, "RENOMMER", 0.20, 0.25, 0.35) then H._pg_ren() end
-    if btn(px(3), y2, wb, 22, "SUPPRIMER", 0.45, 0.15, 0.15) then H._pg_del() end
-    if btn(px(4), y2, wb, 22, "VIDER", 0.45, 0.15, 0.15) then
+    if btn(px(3), y2, wb, 22, "<< DEPL.", 0.20, 0.30, 0.40) then H._pg_move(-1) end      -- 5 dec. : changer l'ordre des pages
+    if btn(px(4), y2, wb, 22, "DEPL. >>", 0.20, 0.30, 0.40) then H._pg_move(1) end
+    if btn(px(5), y2, wb, 22, "SUPPRIMER", 0.45, 0.15, 0.15) then H._pg_del() end
+    if btn(px(6), y2, wb, 22, "VIDER", 0.45, 0.15, 0.15) then
       local n = H._pg_count(H._pg)
       if n > 0 and reaper.MB("Retirer les " .. n .. " rushes de la page " .. H._pg_label(H._pg) .. " ? (ils restent dans la liste)", "Dripsody - rushes", 4) == 6 then
         for c in pairs(layout) do if math.ceil(c / 64) == H._pg then layout[c] = nil end end
         mac_save(); msg = "Page videe."; msg_err = false
       end
     end
-    if btn(px(5), y2, wb, 22, "RETIRER SEL.", 0.35, 0.22, 0.15) then
+    if btn(px(7), y2, wb, 22, "RETIRER SEL.", 0.35, 0.22, 0.15) then
       local ms = sel_ids()
       if #ms == 0 then msg = "Selectionne un ou plusieurs rushes."; msg_err = true else lp_remove(ms) end
     end
