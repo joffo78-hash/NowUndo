@@ -9,11 +9,12 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "4dec-28"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "5dec-29"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
 M.DEF = { depth = 0.3, hz = 0.5, shape = 0, atk = 10, rel = 150, lo = -40, hi = -6, sidestrength = 0.5 }
+M.HZ_MAX = 20                                                    -- 5 dec. : vitesse max en Hz (rush mlfo, knob Vitesse du Twister) ; avant 8
 M.SIDE_CHAN = 2                                                       -- voies 3/4 de la piste modulee (index 0 = voies 1/2)
 
 local function rp() return rawget(_G, "reaper") end
@@ -188,7 +189,7 @@ function M.parse_speed(s)                                            -- "0.5", "
   local d = M.beat_speed(s)
   if d then return { sync = true, v = d, label = s } end
   local n = tonumber(s:match("^([%d%.]+)h?z?$"))
-  if n and n > 0 then return { sync = false, v = math.min(n, 8), label = string.format("%.2g Hz", math.min(n, 8)) } end
+  if n and n > 0 then n = math.min(n, M.HZ_MAX); return { sync = false, v = n, label = string.format("%.2g Hz", n) } end
 end
 function M.apply_speed(e, sp)
   M.set(e, "lfo.temposync", sp.sync and 1 or 0)

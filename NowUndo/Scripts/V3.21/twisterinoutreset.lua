@@ -1183,10 +1183,10 @@ function CU.p10_build()
   P["0,2"] = CU.p10_cell("Vitesse", C_LFO, "lfo", {
     get = function(e) local v = CU.mod_num(e, "lfo.speed", 0.5)
       if sync(e) then for i, d in ipairs(DIVS) do if math.abs(M.beat_speed(d) - v) < 1e-6 then return (i - 1) / #DIVS * 1.0 end end return 0 end
-      return ilg(v, 0.01, 8) end,
+      return ilg(v, 0.01, (M.HZ_MAX or 20)) end,
     set = function(e, n)
       if sync(e) then M.apply_speed(e, { sync = true, v = M.beat_speed(DIVS[math.min(#DIVS, math.floor(n * #DIVS) + 1)]) })
-      else M.apply_speed(e, { sync = false, v = lg(n, 0.01, 8) }) end end,
+      else M.apply_speed(e, { sync = false, v = lg(n, 0.01, (M.HZ_MAX or 20)) }) end end,
     disp = function(e) local v = CU.mod_num(e, "lfo.speed", 0.5)
       if sync(e) then for _, d in ipairs(DIVS) do if math.abs(M.beat_speed(d) - v) < 1e-6 then return d end end return "sync" end
       return string.format("%.2g Hz", v) end })
