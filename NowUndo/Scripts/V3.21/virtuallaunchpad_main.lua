@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-rp0"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-pq1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5834,6 +5834,68 @@ function VL.align_reaper(minjump)
   log("info", "Play REAPER cale sur l'horloge des loopers (%.3f s -> %.3f s)", X, P)
 end
 
+-- 6 dec. : PLAY CALE (remplace le recalage du curseur au Play, qui faisait partir REAPER au milieu d'une mesure) : Play de
+-- REAPER avec une boucle maitre -> REAPER s'arrete, le curseur revient au DEBUT DE SA MESURE (0 si on est a 0) et REAPER repart
+-- au prochain temps 1 de la boucle (attente < 1 mesure ; la boucle fait un nombre entier de mesures au tempo de l'Auto-Tempo).
+-- Deja sur un temps 1 (< 30 ms) : pas d'arret. Sans boucle maitre : Play normal. Desactivable : ExtState NowUndo_Clock / align = "0".
+local function vl_master_off()
+  reaper.gmem_attach(GMEM_NAME)
+  for p = 0, 2 do
+    if (reaper.gmem_read(p * 10) or 0) == 1 and (reaper.gmem_read(p * 10 + 2) or 0) > 0 then return p * 10 end
+  end
+end
+local function vl_srate()
+  local sr = 48000
+  if reaper.GetAudioDeviceInfo then local _, v = reaper.GetAudioDeviceInfo("SRATE", ""); sr = tonumber(v) or sr end
+  return sr
+end
+-- debut et longueur (s) de la mesure de REAPER qui contient le temps X
+local function vl_measure(X)
+  local _, meas = reaper.TimeMap2_timeToBeats(0, X)
+  meas = math.floor(tonumber(meas) or 0)
+  local B = reaper.TimeMap2_beatsToTime(0, 0, meas)
+  local M = reaper.TimeMap2_beatsToTime(0, 0, meas + 1) - B
+  return B, M
+end
+function VL.pq_arm(X, playing)
+  local o = vl_master_off()
+  if not o then return false end
+  local B, M = vl_measure(X)
+  if not M or M <= 0 then return false end
+  local sr = vl_srate()
+  local pin = ((reaper.gmem_read(o + 3) or 0) / sr) % M          -- temps ecoule dans la mesure de la boucle
+  if pin < 0.03 then                                             -- deja sur un temps 1 : on cale sans arreter
+    reaper.SetEditCurPos2(0, B + pin, false, playing)
+    if not playing and reaper.CSurf_OnPlay then VL._ps_play = true; VL._own_play = now(); reaper.CSurf_OnPlay() end
+    log("info", "Play cale : depart mesure %.3f s (sur le temps 1)", B)
+    return true
+  end
+  if playing and reaper.CSurf_OnStop then reaper.CSurf_OnStop() end
+  reaper.SetEditCurPos2(0, B, false, false)
+  VL._pq = { B = B, M = M, o = o, sr = sr, pin = pin, t0 = now() }
+  log("info", "Play cale : attente du prochain temps 1 de la boucle (%.2f s), depart mesure %.3f s", M - pin, B)
+  return true
+end
+function VL.pq_tick(t)
+  local Q = VL._pq
+  if not Q then return end
+  local ps = reaper.GetPlayState() or 0
+  if (ps & 1) == 1 and t - Q.t0 > 0.25 then VL._pq = nil return end   -- relance a la main entre-temps (pas l'arret en cours)
+  local pin, ok = 0, true
+  if (reaper.gmem_read(Q.o) or 0) == 1 and (reaper.gmem_read(Q.o + 2) or 0) > 0 then
+    pin = ((reaper.gmem_read(Q.o + 3) or 0) / Q.sr) % Q.M
+    ok = pin < Q.pin                                             -- la mesure de la boucle vient de repartir
+    Q.pin = pin
+  end
+  if ok or t - Q.t0 > 2 * Q.M + 1 then
+    VL._pq = nil
+    reaper.SetEditCurPos2(0, Q.B + (ok and pin < Q.M / 2 and pin or 0), false, false)
+    VL._ps_play = true; VL._own_play = now()                     -- notre Play : pas de nouveau calage
+    if reaper.CSurf_OnPlay then reaper.CSurf_OnPlay() end
+    log("info", "Play cale : REAPER repart (%.3f s)", Q.B + pin)
+  end
+end
+
 -- 5 dec. : TEMPO x2 / /2 (rushes « xtpo » / « /tpo ») : l'Auto-Tempo a pu choisir le double ou la moitie du bon tempo.
 -- Le changement est QUANTIFIE : REAPER en lecture avec une boucle maitre -> applique au prochain debut de la boucle maitre (la phase
 -- de l'horloge des loopers repasse par 0), puis le curseur est recale sur l'horloge des loopers (VL.align_reaper) seulement s'il le
@@ -5898,7 +5960,7 @@ function VL.autotempo_tick(t)
     if ph < 0 or ph >= len then ph = 0 end
     reaper.SetEditCurPos2(0, ph / sr, false, false)
     reaper.CSurf_OnPlay()
-    VL._ps_play = true                                          -- pas de calage dans la mesure au passage en lecture
+    VL._ps_play = true; VL._own_play = now()                    -- pas de calage dans la mesure au passage en lecture
     just = true
     log("info", "Boucle maitre : PLAY de REAPER, 0 = debut de la boucle (curseur %.3f s)", ph / sr)
   end
@@ -5909,10 +5971,11 @@ function VL.autotempo_tick(t)
       local cur = reaper.Master_GetTempo and reaper.Master_GetTempo() or 0
       if math.abs(bpm - cur) > 0.01 then reaper.SetCurrentBPM(0, bpm, true) end
       local played = false
-      if (reaper.GetPlayState() or 0) == 0 and not just then
-        pcall(VL.align_reaper)                                  -- curseur : debut de mesure = debut de boucle
-        if reaper.CSurf_OnPlay then reaper.CSurf_OnPlay(); played = true end
-        VL._ps_play = true                                      -- pas de 2e calage au passage en lecture
+      if (reaper.GetPlayState() or 0) == 0 and not just and not VL._pq then
+        -- 6 dec. : Play cale (depart au debut de la mesure du curseur, au prochain temps 1 de la boucle)
+        local okq, armed_q = pcall(VL.pq_arm, reaper.GetCursorPosition(), false)
+        if not (okq and armed_q) and reaper.CSurf_OnPlay then VL._ps_play = true; VL._own_play = now(); reaper.CSurf_OnPlay() end
+        played = true
       end
       log("info", "Auto-Tempo : %.2f BPM (%d temps)%s", bpm, math.floor((rd(918) or 0) + 0.5), played and " + PLAY" or "")
       A.id, A.len, A.rev, A.done = id, len, rev, true
@@ -5931,8 +5994,12 @@ function VL.render(t)
   if not VL.mirror_mode and reaper and reaper.GetPlayState then
     local ps = reaper.GetPlayState() or 0
     local playing = (ps & 1) == 1 and (ps & 4) == 0
-    if playing and VL._ps_play == false and reaper.GetExtState("NowUndo_Clock", "align") ~= "0" then pcall(VL.align_reaper) end
+    -- (pas pendant 0,5 s apres un Play lance par le script : REAPER peut mettre un cycle a passer en lecture)
+    if playing and VL._ps_play == false and t - (VL._own_play or -10) > 0.5 and reaper.GetExtState("NowUndo_Clock", "align") ~= "0" then
+      pcall(VL.pq_arm, reaper.GetPlayPosition2(), true)         -- 6 dec. : Play cale (avant : curseur recale au milieu d'une mesure)
+    end
     VL._ps_play = playing
+    pcall(VL.pq_tick, t)
     pcall(VL.autotempo_tick, t)
     pcall(VL.tpo_tick, t)
   end
