@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-pf1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-pf2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -7065,7 +7065,7 @@ if rawget(_G, "VL_TEST") then return VL end
 -- 6 dec. (pf1) : CHRONO. Sur le Ryzen de l'utilisateur, le Launchpad se taisait 1 a 3 s environ toutes les 4 s (trous dans
 -- Dripsody_clock_diag.txt) = fil principal de REAPER bloque (curseurs de 8Waves figes). Chaque fonction de VL / LPF / module de
 -- modulation est chronometree : un appel > 40 ms -> ligne « LENT » ; un trou > 0,3 s entre deux rendus -> ligne « TROU » avec le
--- temps passe dans le Launchpad pendant ce trou (petit = un AUTRE script ou REAPER bloque). Desactivable : ExtState NowUndo_Clock/prof = "0".
+-- temps passe dans le Launchpad pendant ce trou (petit = un AUTRE script ou REAPER bloque). Allumable : ExtState NowUndo_Clock/prof = "1".
 VL.PF = { d = 0, own = 0, last = 0 }
 function VL.pf_done(t0, nm, ok, ...)
   local P = VL.PF
@@ -7098,7 +7098,9 @@ function VL.pf_wrap(tbl, tname)
     end
   end
 end
-if reaper.GetExtState("NowUndo_Clock", "prof") ~= "0" and reaper.time_precise then
+-- 6 dec. (pf2) : cause trouvee (samples du batteur lus sur le cloud) -> chrono COUPE par defaut ; pour le rallumer :
+-- ExtState NowUndo_Clock / prof = "1" (persistant), puis relancer le script
+if reaper.GetExtState("NowUndo_Clock", "prof") == "1" and reaper.time_precise then
   pcall(VL.pf_wrap, VL, "VL"); pcall(VL.pf_wrap, LPF, "LPF")
   if VL.MOD then pcall(VL.pf_wrap, VL.MOD, "MOD") end
   VL.cdiag("chrono actif (build %s)", VL.BUILD)
