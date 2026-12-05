@@ -139,7 +139,7 @@ memset(QB, QE, QN * 4);
 memset(GRD, 0, 2 * NV * 32);
 t_abs = 0; ns = 0; was_run = 0; plan_bar = -1000; last_fill = 0; gvar = 0; vbar = 0; cur_vb = 0; fill_req = 0; rp_prev = 0; rp_fresh = 0; vb_force = -1;
 fl_ok = 0; fl_len = 0; fl_pos = 0; fl_cyc = 0; fl_so = -1; mph_prev = -1; still_n = 0;
-clk_kind = 0; clk_prev = 0; m_free = 0; disp_bar = 0; disp_step = -1; disp_bip = 0; disp_fill = 0; cur_fst = 99; cur_crash = 0;
+m_idx = -1; m_clr = 0; clr_hold = 0; clk_kind = 0; clk_prev = 0; m_free = 0; disp_bar = 0; disp_step = -1; disp_bip = 0; disp_fill = 0; cur_fst = 99; cur_crash = 0;
 
 // ---- outils
 // hachage stable : meme (graine, variante, a, b, c, d) -> meme tirage 0..1
@@ -437,17 +437,27 @@ sw_cur = swing <= 50 ? pb[1] * swing / 50 : pb[1] + (swing - 50) / 50 * (sw_mx -
 srcp = src > 3.5 ? -1 : ( src < 0.5 ? 0 : floor(src + 0.5) - 1 );
 run_now = 0; clk_kind = 0;
 so = srcp * 10;
+// 6 dec. (3) : CLEAR du looper maitre (compteur de clear gmem 112000 + i*60 + 12) -> la batterie s'arrete et ne repart
+// qu'avec une boucle maitre qui rejoue (Play / Dub...) ou un nouveau Play de REAPER. Un simple Stop : elle continue.
+srcp >= 0 ? (
+  mid = gmem[so + 1]; mst = -1; mi = 0; mfi = -1;
+  gmem[so] == 1 ? loop(8, mbb = 1000 + mi * 600; ( mfi < 0 && mid > 0 && (gmem[mbb] == mid || gmem[mbb + 1] == mid) ) ? ( mfi = mi; mst = gmem[mbb + srcp * 200 + 2]; ); mi += 1; );
+  mfi >= 0 ? ( mfi != m_idx ? ( m_idx = mfi; m_clr = gmem[112000 + m_idx * 60 + 12]; ); );
+);
+m_idx >= 0 ? ( cc = gmem[112000 + m_idx * 60 + 12]; cc != m_clr ? ( clr_hold = 1; fl_ok = 0; m_clr = cc; ); );
+clr_hold ? (
+  ( srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 && mst >= 2 && mst <= 6 ) ? clr_hold = 0;
+  ( (play_state & 1) && !rp_prev ) ? clr_hold = 0;
+);
 // 6 dec. (2) : regle de l'utilisateur : LA BOUCLE MAITRE COMMANDE. En Auto, la boucle maitre passe toujours avant REAPER
 // (avant : REAPER en lecture d'abord -> tempo de REAPER != tempo de la boucle, decalage d'une croche) ; REAPER ne sert que
 // sans boucle maitre. Le maitre disparait (verrou rendu, looper seul arrete) : la batterie continue seule (meme tempo / phase).
-( srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 ) ? (
+( !clr_hold && srcp >= 0 && gmem[so] == 1 && gmem[so + 2] > 0 ) ? (
   // boucle maitre (un looper) : on suit sa phase, lissee comme le suivi des loopers (mclk)
   mlen = gmem[so + 2]; mph = gmem[so + 3];
   still_n = mph == mph_prev ? still_n + 1 : 0; mph_prev = mph;
   // looper maitre arrete (Stop / attente) ou horloge figee : 6 dec., la batterie CONTINUE seule (meme tempo, meme phase) ;
   // elle se recale quand le maitre repart. Pour l'arreter : Marche.
-  mid = gmem[so + 1]; mst = -1; mi = 0;
-  loop(8, mbb = 1000 + mi * 600; ( mid > 0 && (gmem[mbb] == mid || gmem[mbb + 1] == mid) ) ? mst = gmem[mbb + srcp * 200 + 2]; mi += 1; );
   m_free = ( still_n >= 3 || mst == 0 || mst == 7 ) ? 1 : 0;
   ( !fl_ok || fl_len != mlen || fl_so != so ) ? (
     fl_pos = mph; fl_len = mlen; fl_so = so; fl_ok = 1; fl_cyc = gmem[so + 4] % 840;
@@ -476,13 +486,13 @@ so = srcp * 10;
   // a 0) : les fills tombent a la fin des phrases de REAPER, meme en suivant la boucle maitre
   ( (play_state & 1) && !rp_prev ) ? ( rp_fresh = 1; vb_force = floor((max(0, beat_position) + 0.05) / bpb); );
 ) : (
-  ( ( src < 0.5 || src > 3.5 || (srcp >= 0 && gmem[so] == 2) ) && (play_state & 1) ) ? (
+  ( !clr_hold && ( src < 0.5 || src > 3.5 || (srcp >= 0 && gmem[so] == 2) ) && (play_state & 1) ) ? (
     // lecture de REAPER (ou synchro Host du MSV3, qui en derive)
     fl_ok = 0;
     b0 = beat_position; bps = max(tempo, 20) / 60 / srate;
     bpb = bpbs >= 1 ? floor(bpbs) : ( ts_num >= 1 ? ts_num : 4 );
     clk_kind = 2; run_now = 1;
-  ) : ( ( fl_ok && fl_len > 0 && src <= 3.5 && run >= 0.5 ) ? (
+  ) : ( ( !clr_hold && fl_ok && fl_len > 0 && src <= 3.5 && run >= 0.5 ) ? (
     // plus de boucle maitre (verrou rendu) et REAPER arrete : on continue sur l'horloge suivie (dernier tempo, phase qui avance)
     m_free = 1; still_n = 0; mph_prev = -1;
     b0 = fl_cyc * lb + fl_pos / fl_len * lb; bps = lb / fl_len;
@@ -536,7 +546,7 @@ clk_kind > 0 ? (
   gfx_setfont(1, "Arial", 14); gfx_set(0.75, 0.75, 0.8, 1); gfx_x += 12; gfx_y = 8;
   clk_kind == 1 ? sprintf(#dinfo, m_free ? "maitre arrete, continue seul (%d temps/boucle) | REAPER %.1f" : "boucle maitre (%d temps/boucle) | REAPER %.1f", lb, tempo)
   : sprintf(#dinfo, "REAPER (pas de boucle maitre)");
-) : strcpy(#dinfo, "En attente (pas de boucle maitre, REAPER arrete)");
+) : strcpy(#dinfo, clr_hold ? "Arrete (Clear du maitre) : repart avec la prochaine boucle" : "En attente (pas de boucle maitre, REAPER arrete)");
 gfx_drawstr(#dinfo);
 psel == 7 ? (
   gfx_x = 200; gfx_y = 28;

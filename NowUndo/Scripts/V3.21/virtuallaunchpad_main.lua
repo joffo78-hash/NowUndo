@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-ck2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-dr1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5969,6 +5969,42 @@ function VL.lock_tick(t)
   end
 end
 
+-- 6 dec. (dr1) : BATTEUR EN RETARD D'UNE CROCHE : REAPER calcule a l'avance (~200 ms, « anticipative FX ») les pistes non armees ;
+-- le batteur y lit la phase de la boucle « maintenant » (loopers armes = temps reel) mais son son sort ~200 ms plus tard.
+-- Toutes les 3 s : piste qui contient « Dripsody Drummer » (et les pistes ou elle envoie) -> I_PERFFLAGS bit 2 (pas de FX
+-- anticipatif), une seule fois par piste (si l'utilisateur le remet, on ne le refait qu'au prochain lancement du script).
+function VL.drum_tick(t)
+  if VL.mirror_mode or t - (VL._dr_t or 0) < 3 then return end
+  VL._dr_t = t
+  VL._dr_done = VL._dr_done or {}
+  local function fix(tr, why)
+    local g = reaper.GetTrackGUID(tr)
+    if VL._dr_done[g] then return end
+    VL._dr_done[g] = true
+    local pf = math.floor(reaper.GetMediaTrackInfo_Value(tr, "I_PERFFLAGS") or 0)
+    if pf & 2 == 0 then
+      reaper.SetMediaTrackInfo_Value(tr, "I_PERFFLAGS", pf | 2)
+      local _, nm = reaper.GetTrackName(tr)
+      log("info", "Batteur : FX anticipatif coupe sur la piste %s (%s)", tostring(nm), why)
+      cdiag("Batteur : FX anticipatif coupe sur la piste %s (%s, flags %d -> %d)", tostring(nm), why, pf, pf | 2)
+    end
+  end
+  for i = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, i)
+    for k = 0, reaper.TrackFX_GetCount(tr) - 1 do
+      local _, nm = reaper.TrackFX_GetFXName(tr, k, "")
+      if nm and nm:find("Dripsody Drummer", 1, true) then
+        fix(tr, "batteur")
+        for s = 0, reaper.GetTrackNumSends(tr, 0) - 1 do
+          local d = reaper.GetTrackSendInfo_Value(tr, 0, s, "P_DESTTRACK")
+          if d then fix(d, "recoit le batteur") end
+        end
+        break
+      end
+    end
+  end
+end
+
 -- 5 dec. : TEMPO x2 / /2 (rushes « xtpo » / « /tpo ») : l'Auto-Tempo a pu choisir le double ou la moitie du bon tempo.
 -- Le changement est QUANTIFIE : REAPER en lecture avec une boucle maitre -> applique au prochain debut de la boucle maitre (la phase
 -- de l'horloge des loopers repasse par 0), puis le curseur est recale sur l'horloge des loopers (VL.align_reaper) seulement s'il le
@@ -6075,6 +6111,7 @@ function VL.render(t)
     VL._ps_play = playing
     pcall(VL.pq_tick, t)
     pcall(VL.lock_tick, t)
+    pcall(VL.drum_tick, t)
     pcall(VL.autotempo_tick, t)
     pcall(VL.tpo_tick, t)
   end
