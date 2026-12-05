@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "6dec-dr1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "6dec-pf1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5961,7 +5961,11 @@ function VL.lock_tick(t)
   -- 6 dec. (ck1) : seuil 40 ms et au plus un recalage toutes les 5 s (un ecart constant ~18 ms vu chez l'utilisateur = sans doute
   -- la mesure elle-meme : on ne saute plus pour si peu) ; chaque mesure va dans Dripsody_clock_diag.txt
   local fix = math.abs(err) > 0.04 and t - (VL._lk_fix or -10) > 5
+  -- 6 dec. (pf1) : une ligne seulement si l'ecart change (> 2 ms), s'il y a un recalage, ou toutes les 10 s (moins d'ecritures disque)
+  if fix or math.abs(err - (VL._lk_le or 99)) > 0.002 or t - (VL._lk_lt or -99) > 10 then
+  VL._lk_le = err; VL._lk_lt = t
   cdiag("ecart REAPER - boucle : %+.1f ms (REAPER %.4f s, dans la mesure %.4f / boucle %.4f, mesure %.4f s)%s", err * 1000, X, pr, pl, M, fix and "  -> RECALE" or "")
+  end
   if fix then
     reaper.SetEditCurPos2(0, X - err, false, true)
     VL._own_play = t; VL._lk_fix = t
@@ -7058,6 +7062,47 @@ if VL.apply_routing then VL.apply_routing() end
 if VL.apply_fx then VL.apply_fx() end
 
 if rawget(_G, "VL_TEST") then return VL end
+-- 6 dec. (pf1) : CHRONO. Sur le Ryzen de l'utilisateur, le Launchpad se taisait 1 a 3 s environ toutes les 4 s (trous dans
+-- Dripsody_clock_diag.txt) = fil principal de REAPER bloque (curseurs de 8Waves figes). Chaque fonction de VL / LPF / module de
+-- modulation est chronometree : un appel > 40 ms -> ligne « LENT » ; un trou > 0,3 s entre deux rendus -> ligne « TROU » avec le
+-- temps passe dans le Launchpad pendant ce trou (petit = un AUTRE script ou REAPER bloque). Desactivable : ExtState NowUndo_Clock/prof = "0".
+VL.PF = { d = 0, own = 0, last = 0 }
+function VL.pf_done(t0, nm, ok, ...)
+  local P = VL.PF
+  P.d = P.d - 1
+  local dt = reaper.time_precise() - t0
+  if P.d == 0 then P.own = P.own + dt end
+  if dt > 0.04 then VL.cdiag("LENT : %s %.0f ms", nm, dt * 1000) end
+  if not ok then error((...), 0) end
+  return ...
+end
+function VL.pf_wrap(tbl, tname)
+  local names = {}
+  for k, f in pairs(tbl) do
+    if type(f) == "function" and k ~= "pf_wrap" and k ~= "pf_done" and k ~= "cdiag" then names[#names + 1] = k end
+  end
+  for _, k in ipairs(names) do
+    local f, nm = tbl[k], tname .. "." .. tostring(k)
+    local is_render = nm == "VL.render"
+    tbl[k] = function(...)
+      local P = VL.PF
+      local t0 = reaper.time_precise()
+      if is_render then
+        if P.last > 0 and t0 - P.last > 0.3 then
+          VL.cdiag("TROU de %.0f ms entre deux rendus du Launchpad (dont %.0f ms dans le Launchpad lui-meme)", (t0 - P.last) * 1000, P.own * 1000)
+        end
+        P.last = t0; P.own = 0
+      end
+      P.d = P.d + 1
+      return VL.pf_done(t0, nm, pcall(f, ...))
+    end
+  end
+end
+if reaper.GetExtState("NowUndo_Clock", "prof") ~= "0" and reaper.time_precise then
+  pcall(VL.pf_wrap, VL, "VL"); pcall(VL.pf_wrap, LPF, "LPF")
+  if VL.MOD then pcall(VL.pf_wrap, VL.MOD, "MOD") end
+  VL.cdiag("chrono actif (build %s)", VL.BUILD)
+end
 VL.run_gfx_test()
 
 
