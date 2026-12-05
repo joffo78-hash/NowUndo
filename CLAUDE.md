@@ -196,6 +196,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **6 déc. (nouvelle base)** : branche **`dripsody-dev2`** créée depuis `ccr-f1fd7d65-mh4fv4` (tout le travail des 5-6 déc.) ;
   journal des 5-6 déc. déplacé dans `docs/HISTORIQUE.md` (« Journal du 5 au 6 déc. ») ; résumé ci-dessus (État, En attente).
+- **7 déc. : rush `drum`** (Scenario, `H.drum` / `H._drum`, exécuté dans `fire_glob`, sans le Launchpad) : `drum` = Marche ↔ Arrêt,
+  `drum on` / `off`, `drum fill` ; tous les `NU_Drummer` du projet (trouvés par `fx_ident`, réglages par leur nom « Marche » /
+  « Fill (maintenant) »). Batteur : Marche allumée en cours de mesure → départ au **prochain temps 1** (`st_arm` / `st_wait`) ;
+  Arrêt immédiat. `*` ne s'applique pas à `drum` (le temps 1 suffit). Non testé dans REAPER. Idée écartée pour l'instant : import REX2
+  (slices → Slicer), voir la conversation du 7 déc. si elle revient.
 
 ## Outils de test (`tools/`)
 

@@ -312,6 +312,24 @@ H.dtpo = function(v)
   if H._omode then return {} end
   return { { glob = "mod", qname = "tpo_d2" } }
 end
+-- 7 dec. : BATTEUR (NU_Drummer.jsfx, trouve par son nom dans tout le projet) : « drum » = Marche <-> Arret, « drum on » / « drum off »,
+-- « drum fill » = bouton Fill. Le batteur part au prochain temps 1 (s'il est deja dans la mesure). GATE : relachement = l'inverse.
+-- Execute ici (H._drum, dans fire_glob) : pas besoin du Launchpad.
+H.drum = function(v)
+  local md = "tog"
+  if v ~= nil then
+    v = tostring(v):lower()
+    if v == "fill" then
+      if H._omode then return {} end
+      return { { glob = "mod", qname = "drum_fill" } }
+    end
+    local w = onoff(v)
+    if w == nil then return nil, "on, off ou fill attendu" end
+    md = w and "on" or "off"
+  end
+  if H._omode and md ~= "tog" then md = (md == "on") and "off" or "on" end
+  return { { glob = "mod", qname = "drum_" .. md } }
+end
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return {} end                        -- GATE, relachement : on laisse la fenetre ouverte
@@ -757,7 +775,7 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
-               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto")
+               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill")
                or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
             if keys[1] == "mlfo" and val then            -- 3 dec. : vitesse ET forme (mlfo 2hz tri)
               while t[idx] and H._modval("mlfo", t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
@@ -1020,8 +1038,42 @@ local function split_steps(text)
 end
 
 -- R(n) / G(n) / e<n> -> commande au Virtual Launchpad (ExtState NowUndo_VLcmd/q : lignes "nom<TAB>temps", lu par VL.ext_cmd_poll)
+-- 7 dec. : rush « drum » : tous les NU_Drummer du projet (fichier du JSFX, sinon nom affiche) ; reglages trouves par leur nom
+-- (« Marche », « Fill (maintenant) ») plutot que par leur numero. Bascule : l'etat du 1er batteur decide (ils restent ensemble).
+H._drum = function(q)
+  local found, want = 0, nil
+  for t = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, t)
+    for f = 0, reaper.TrackFX_GetCount(tr) - 1 do
+      local id = ""
+      if reaper.TrackFX_GetNamedConfigParm then local ok, s = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s or "" end end
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
+      if id:find("NU_Drummer", 1, true) or (nm or ""):find("Dripsody Drummer", 1, true) or (nm or ""):find("NU_Drummer", 1, true) then
+        local pr, pf
+        for p = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
+          local _, pn = reaper.TrackFX_GetParamName(tr, f, p, "")
+          if pn == "Marche" then pr = p elseif pn == "Fill (maintenant)" then pf = p end
+        end
+        if q == "drum_fill" then
+          if pf then reaper.TrackFX_SetParam(tr, f, pf, 1); found = found + 1 end
+        elseif pr then
+          if want == nil then
+            if q == "drum_tog" then want = reaper.TrackFX_GetParam(tr, f, pr) < 0.5 else want = (q == "drum_on") end
+          end
+          reaper.TrackFX_SetParam(tr, f, pr, want and 1 or 0); found = found + 1
+        end
+      end
+    end
+  end
+  if found == 0 then msg = "Batteur : aucun NU_Drummer dans le projet"; msg_err = true; return end
+  msg_err = false
+  if q == "drum_fill" then msg = "Batteur : fill"
+  else msg = want and "Batteur : MARCHE (part au prochain temps 1)" or "Batteur : ARRET" end
+end
+
 local function fire_glob(it)
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
+  if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
   local name
   if it.glob == "fx" then
     name = string.format(it.i >= 100 and "fxin_%d_%d_%s" or "fx_%d_%d_%s", it.i >= 100 and it.i - 100 or it.i, it.slot, it.want == nil and "tog" or (it.want and "on" or "off"))
@@ -1259,6 +1311,8 @@ local HELP = {
   { "mp", "ouvre le panneau Dripsody des modulations (liste, switch stop / relance, vitesse + amplitude | seuil + release, suppression)" },
   { "xtpo", "tempo de REAPER x2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi la moitie" },
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
+  { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
+  { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
   { "mwin", "ouvre la fenetre native de REAPER (Modulation / liaison) sur le parametre vise ; a combiner avec go tmod : go tmod, mwin" },
   { "moff  mclear", "moff = arrete la modulation du parametre vise ; l2/l3 mclear = arrete celles de ces loopers (tout sans cible)" },
   { "double-clic", "sur un pas de la liste : l'editer   (GO / Espace : l'executer)" },
@@ -2310,7 +2364,7 @@ function ED.classic(text)
 end
 -- mots on / off (le bouton OFF leur ajoute "off")
 ED.ONOFF = { rec = 1, replace = 1, autorep = 1, multiply = 1, rev = 1, pp = 1, slicer = 1, cloud = 1, link = 1, auto = 1,
-             oneshot = 1, br = 1, e1 = 1, e2 = 1, e3 = 1, e4 = 1, play = 1, aux1 = 1, aux2 = 1, aux3 = 1, aux4 = 1, aux5 = 1 }
+             oneshot = 1, br = 1, e1 = 1, e2 = 1, e3 = 1, e4 = 1, play = 1, aux1 = 1, aux2 = 1, aux3 = 1, aux4 = 1, aux5 = 1, drum = 1 }
 -- { libelle de categorie, { mot, ... } } ; un mot suivi de "..." ouvre un menu de valeurs
 ED.CATS = {
   { "Derniere action", { "off", "*" } },          -- off : ajoute / retire "off" ; * : armee au point de synchro
@@ -2328,13 +2382,14 @@ ED.CATS = {
   { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
-  { "Tempo",          { "xtpo", "/tpo" } },   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
+  { "Tempo",          { "xtpo", "/tpo", "drum..." } },   -- 7 dec. : batteur (drum, drum on / off / fill)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },
   pitch = { "-12", "-7", "-5", "5", "7", "12", "reset" }, fb = { "0", "0.5", "1", "1.5", "reset" },
   smix = { "0", "25%", "50%", "75%", "1", "reset" }, sdens = { "0", "25", "50", "75", "100", "reset" }, rdens = { "0", "25", "50", "75", "100", "reset" }, brmix = { "0", "25%", "50%", "75%", "1", "reset" },
-  ["in"] = { "0", "0.25", "0.5", "0.75", "reset" }, out = { "0.25", "0.5", "0.75", "1", "reset" },
+  drum = { "on", "off", "fill" },
+  ["in"] = { "0", "0.25", "0.5", "0.75", "reset" }, out ={ "0.25", "0.5", "0.75", "1", "reset" },
   brf = { "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64", "free" }, part = { "1", "2", "3" },
   cdens = { "0", "0.25", "0.5", "0.75", "1", "reset" }, cchaos = { "0", "0.25", "0.5", "0.75", "1", "reset" },
   cspread = { "0", "0.25", "0.5", "0.75", "1", "reset" }, cpitch = { "0", "25", "50", "100", "reset" },

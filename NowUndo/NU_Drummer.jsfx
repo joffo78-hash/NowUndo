@@ -143,6 +143,7 @@ prm(7, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1);
 memset(QB, QE, QN * 4);
 memset(GRD, 0, 2 * NV * 32);
 t_abs = 0; ns = 0; was_run = 0; plan_bar = -1000; last_fill = 0; gvar = 0; vbar = 0; cur_vb = 0; fill_req = 0; rp_prev = 0; rp_fresh = 0; vb_force = -1;
+run_prv = run; st_arm = 0; st_wait = 0;   // 7 dec. : depart de Marche au prochain temps 1 (voir @block)
 ant_warn = 0; an_n = 0; an_bad = 0; fl_ok = 0; fl_len = 0; fl_pos = 0; fl_cyc = 0; fl_so = -1; mph_prev = -1; still_n = 0;
 m_idx = -1; m_clr = 0; clr_hold = 0; clk_kind = 0; clk_prev = 0; m_free = 0; disp_bar = 0; disp_step = -1; disp_bip = 0; disp_fill = 0; cur_fst = 99; cur_crash = 0;
 
@@ -596,6 +597,10 @@ clk_prev = clk_kind;
 lst_on = ( floor(lmask + 0.5) >= 1 && react > 0 && clk_kind == 1 ) ? 1 : 0;   // 6 dec. : ecoute (seulement sur la boucle maitre)
 !lst_on ? ( lst_dchat = 0; lst_live = 0; );
 run < 0.5 ? run_now = 0;
+// 7 dec. : Marche vient d'etre allumee (rush « drum », a la main, automation) -> depart au prochain temps 1 (voir plus bas)
+( run >= 0.5 && run_prv < 0.5 ) ? st_arm = 1;
+run < 0.5 ? st_arm = 0;
+run_prv = run;
 spb = bpb * 4;
 off_smp = offms * 0.001 * srate;
 
@@ -604,7 +609,17 @@ run_now ? (
   tbpm = bps * srate * 60;
   bend = b0 + (samplesblock + la) * bps;
   // depart, saut (boucle de REAPER, recalage) : on repart du pas qui suit
-  ( !was_run || rp_fresh || ns < b0 * 4 - 2 || ns > bend * 4 + 8 ) ? ( ns = max(0, ceil(b0 * 4 - 0.001)); plan_bar = (was_run && !rp_fresh) ? -500 : -1000; );
+  // (st_wait : depart differe au prochain temps 1, le pas vise peut etre jusqu'a une mesure devant)
+  ( !was_run || rp_fresh || ns < b0 * 4 - 2 || ns > bend * 4 + 8 + st_wait * spb ) ? (
+    ns = max(0, ceil(b0 * 4 - 0.001)); plan_bar = (was_run && !rp_fresh) ? -500 : -1000; st_wait = 0;
+    // 7 dec. : Marche juste allumee en cours de mesure (plus d'une double-croche apres le temps 1) : on attend le temps 1 suivant
+    ( st_arm && !was_run ) ? (
+      st_sb = b0 - bpb * floor(b0 / bpb);
+      st_sb > 0.25 ? ( ns = 4 * bpb * (floor(b0 / bpb) + 1); st_wait = 1; );
+    );
+    st_arm = 0;
+  );
+  ( st_wait && ns * 0.25 <= bend ) ? st_wait = 0;
   rp_fresh = 0;   // -500 : saut en cours de jeu, la phrase continue
   // bouton Fill : fill a la fin de la mesure en cours s'il reste au moins 1 temps, sinon a la fin de la suivante (plan)
   ( fill_req && plan_bar > -999 ) ? (
