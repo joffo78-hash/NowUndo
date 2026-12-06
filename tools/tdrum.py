@@ -145,7 +145,7 @@ check(all(b % 4 == 3 or 38 in g[b] for b in fb), 'les grands fills tombent en fi
 check(all(49 in g.get(b + 1, {}) for b in fb if b % 4 == 3 and b + 1 < 16), 'crash apres un fill de fin de phrase')
 
 print('4) Personnalites (2 mesures chacune, bavard 50)')
-for p, nm in enumerate(['Rock', 'Pop', 'Funk', 'Hip-hop', 'Electro', 'Jazz', 'Shuffle']):
+for p, nm in [(i, n) for i, n in enumerate(['Rock', 'Pop', 'Funk', 'Hip-hop', 'Electro', 'Jazz', 'Shuffle', None, 'Reggae', 'Soul', 'Blues', 'Country', 'Latin', 'Afrobeat', 'Punk', 'Dance', 'Gospel', 'Nouvelle-Orleans', 'Highlife', 'Afro-cubain', 'Moyen-Orient']) if n]:
     s = Sim(path, pers=p, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
     g = grid(s, 0, 4)
     print('  ' + nm); show(g, [1])
@@ -156,6 +156,22 @@ sw = [((t / (SR * 0.5)) % 1) for t in rt]
 check(any(0.6 < x < 0.72 for x in sw), 'Jazz : ride sur la ride, croches ternaires (~2/3 du temps)')
 check(any(n == 44 for (t, n, v) in s.ons()), 'Jazz : charley au pied')
 s = Sim(path, pers=4, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
+# 8 dec. : styles ecrits a la main
+s8 = Sim(path, pers=8, fills=0, chat=0, human=0, varia=0); s8.master(8); s8.run_beats(4 * 4)
+g8 = grid(s8, 0, 4)
+check(g8[1].get(36) == {8} and g8[1].get(37) == {8}, 'Reggae : one drop (grosse caisse + cross stick sur le 3 seulement)')
+s15 = Sim(path, pers=15, fills=0, chat=50, human=0, varia=0); s15.master(8); s15.run_beats(4 * 4)
+g15 = grid(s15, 0, 4)
+check(g15[1].get(36) == {0, 4, 8, 12} and g15[1].get(38) == {4, 12} and {2, 6, 10, 14} <= g15[1].get(46, set()), 'Dance : 4 temps au sol, caisse claire 2 et 4, ouvert a contretemps')
+s19 = Sim(path, pers=19, fills=0, chat=50, human=0, varia=0); s19.master(8); s19.run_beats(4 * 4)
+rb = sorted(set(round(((t / (SR * 0.5)) % 1) * 6) / 6 for (t, n, v) in s19.ons() if n == 51))
+check(rb == [0, 1 / 3, 2 / 3], 'Afro-cubain : cloche (ride) en triolets exacts (0, 1/3, 2/3 du temps) : %s' % rb)
+s20 = Sim(path, pers=20, fills=0, chat=0, human=0, varia=0); s20.master(8); s20.run_beats(4 * 4)
+g20 = grid(s20, 0, 4)
+check(g20[1].get(36) == {0, 8} and g20[1].get(37) == {2, 6, 12}, 'Moyen-Orient : maqsum (doum 1 et 3, tek 1-et, 2-et, 4)')
+s13 = Sim(path, pers=13, fills=0, chat=0, human=0, varia=0); s13.master(8); s13.run_beats(4 * 4)
+s13b = Sim(path, pers=13, fills=0, chat=0, human=0, varia=0); s13b.master(8); s13b.run_beats(4 * 4)
+check([o for o in s13.ons()] == [o for o in s13b.ons()], 'Afrobeat : meme reglage -> meme jeu (stable)')
 g = grid(s, 0, 4)
 check(g[1].get(36) == {0, 4, 8, 12} and 39 in g[1], 'Electro : 4 temps au sol + clap')
 
