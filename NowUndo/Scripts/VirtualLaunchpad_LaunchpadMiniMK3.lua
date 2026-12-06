@@ -1909,23 +1909,9 @@ end
 local function paint_apply(key, pnt)
   if paint and pnt and not paint.visited[key] then
     paint.visited[key] = true
+    paint.n = (paint.n or 1) + 1
     pnt.set(paint.value)
   end
-end
-
--- Pad peignable qui a AUSSI un appui long (ex. activation d'effet : long = editeur) : rien ne bascule a l'appui.
--- Relache avant 1 s = bascule ; maintenu 1 s = appui long ; un 2e pad touche pendant le maintien = geste de peinture.
-local function pending_paint_down()
-  for k, d in pairs(down) do
-    if d.pending_paint and not d.long_fired then return k, d end
-  end
-end
-local function promote_pending(except_key)
-  local k, d = pending_paint_down()
-  if not k or k == except_key then return end
-  paint = { page = S.page, value = not d.pending_paint.get(), visited = { [k] = true }, first = k }
-  d.pending_paint.set(paint.value)
-  d.paint, d.pending_paint, d.short_done = true, nil, true
 end
 
 local function end_paint()
@@ -1949,19 +1935,17 @@ function VL.on_pad_pressed(row, col, t)
     if g then pnt = membership_pnt(col, g); if gkey then down[gkey].consumed = true end end
   end
   if pnt then                                         -- cellule de matrice / looper-membre : geste de peinture
-    if not paint then promote_pending(key) end        -- un pad "appui long" est deja maintenu : on peint a partir de lui
-    if not paint and b.long and pnt == b.short.paint then
-      down[key] = { t = t or now(), b = b, pending_paint = pnt, short_done = false, long_fired = false }
-      VL.sync_out()
-      return
-    end
+    local starts = false
     if paint and paint.page == S.page then
       paint_apply(key, pnt)                           -- pad presse pendant qu'un autre est maintenu
     elseif not paint then
-      paint = { page = S.page, value = not pnt.get(), visited = { [key] = true }, first = key }
-      pnt.set(paint.value)
+      paint = { page = S.page, value = not pnt.get(), visited = { [key] = true }, first = key, n = 1 }
+      pnt.set(paint.value)                            -- bascule A L'APPUI (jamais au relachement)
+      starts = true
     end
-    down[key] = { b = b, paint = true, short_done = true }
+    -- appui long autorise si ce pad a lance le geste et reste seul (ex. effet : long = editeur d'effet)
+    down[key] = { t = t or now(), b = b, paint = true, short_done = true, long_fired = false,
+                  long_ok = starts and b.long ~= nil and pnt == b.short.paint }
   else
     down[key] = { t = t or now(), b = b, short_done = false, long_fired = false }
     if (not b.long and not b.defer) or b.instant then dispatch(b.short); down[key].short_done = true end
@@ -1974,7 +1958,6 @@ function VL.on_pad_dragged(row, col)
   local key = row .. "," .. col
   local b = BIND[S.page][key]
   local pnt = b and b.short.paint
-  if not paint and pnt then promote_pending(key) end  -- glisser depuis un pad "appui long" vers un autre = peinture
   if not paint or paint.page ~= S.page then return end
   if row == 0 then
     local g = held_group()
@@ -2004,8 +1987,9 @@ function VL.tick(t)
   if VL.poll_looper_feedback then VL.poll_looper_feedback() end
   VL.fire_pump(t)
   local fired = false
-  for _, d in pairs(down) do
-    if d.b.long and not d.paint and not d.long_fired and (t - d.t) >= LONG_PRESS_S then
+  for key, d in pairs(down) do
+    local can_long = not d.paint or (d.long_ok and paint and paint.first == key and (paint.n or 1) == 1)
+    if d.b.long and can_long and not d.long_fired and (t - d.t) >= LONG_PRESS_S then
       d.long_fired = true
       dispatch(d.b.long)
       fired = true
