@@ -14,25 +14,25 @@ desc:Dripsody Drummer (batterie MIDI)
 
 options:gmem=nowundo_sync
 
-slider1:pers=0<0,20,1{Rock,Pop,Funk,Hip-hop,Electro,Jazz,Shuffle,Reggae,Soul,Blues (12/8),Country,Latin (bossa),Afrobeat,Punk,Dance,Gospel,Nouvelle-Orleans,Highlife,Afro-cubain (12/8),Moyen-Orient,Style appris (fichier)}>Personnalite
-slider2:chat=40<0,100,1>Discret <-> Bavard
-slider3:fills=30<0,100,1>Fills
-slider4:loud=60<0,100,1>Doux <-> Fort
-slider5:swing=50<0,100,1>Swing (50 = celui du style)
-slider6:human=50<0,100,1>Humain
-slider7:phr=1<0,2,1{4 mesures,8 mesures,16 mesures}>Phrase
-slider8:varia=30<0,100,1>Variation (nouveau groove par phrase)
-slider9:cym=0<0,2,1{Auto,Charley,Ride}>Cymbale
-slider10:run=1<0,1,1{Arret,Marche}>Marche
-slider11:src=0<0,4,1{Auto,Maitre Main,Maitre Chorus,Maitre Bridge,REAPER}>Horloge
-slider12:lbeats=0<0,64,1>Temps par boucle (0 = auto)
-slider13:bpbs=0<0,7,1>Temps par mesure (0 = auto)
-slider14:chan=10<1,16,1>Canal MIDI
-slider15:offms=0<-50,50,1>Decalage (ms)
-slider16:newg=0<0,1,1{-,Nouveau groove}>Nouveau groove
+slider1:pers=0<0,20,1{Rock,Pop,Funk,Hip-hop,Electro,Jazz,Shuffle,Reggae,Soul,Blues (12/8),Country,Latin (bossa),Afrobeat,Punk,Dance,Gospel,Nouvelle-Orleans,Highlife,Afro-cubain (12/8),Moyen-Orient,Style appris (fichier)}>-Personnalite
+slider2:chat=40<0,100,1>Discret <->- Bavard
+slider3:fills=30<0,100,1>-Fills
+slider4:loud=60<0,100,1>Doux <->- Fort
+slider5:swing=50<0,100,1>-Swing (50 = celui du style)
+slider6:human=50<0,100,1>-Humain
+slider7:phr=1<0,2,1{4 mesures,8 mesures,16 mesures}>-Phrase
+slider8:varia=30<0,100,1>-Variation (nouveau groove par phrase)
+slider9:cym=0<0,2,1{Auto,Charley,Ride}>-Cymbale
+slider10:run=1<0,1,1{Arret,Marche}>-Marche
+slider11:src=0<0,4,1{Auto,Maitre Main,Maitre Chorus,Maitre Bridge,REAPER}>-Horloge
+slider12:lbeats=0<0,64,1>-Temps par boucle (0 = auto)
+slider13:bpbs=0<0,7,1>-Temps par mesure (0 = auto)
+slider14:chan=10<1,16,1>-Canal MIDI
+slider15:offms=0<-50,50,1>-Decalage (ms)
+slider16:newg=0<0,1,1{-,Nouveau groove}>-Nouveau groove
 slider17:gseed=1<1,99999,1>-Graine du groove
-slider18:fillnow=0<0,1,1{-,Fill !}>Fill (maintenant)
-slider19:/NowUndo_Drummer:Funk.txt:Style appris (fichier)
+slider18:fillnow=0<0,1,1{-,Fill !}>-Fill (maintenant)
+slider19:/NowUndo_Drummer:Funk.txt:-Style appris (fichier)
 slider20:n_k=36<0,127,1>-Note grosse caisse
 slider21:n_s=38<0,127,1>-Note caisse claire
 slider22:n_cl=39<0,127,1>-Note clap
@@ -46,9 +46,18 @@ slider29:n_tm=47<0,127,1>-Note tom medium
 slider30:n_tl=43<0,127,1>-Note tom basse
 slider31:n_rim=37<0,127,1>-Note rim (cross stick)
 slider32:lmask=0<0,255,1>-Ecoute : loopers ecoutes (cases L1..L8 dans la fenetre)
-slider33:react=50<0,100,1>Reaction aux loopers ecoutes (%)
-slider34:kmode=0<0,1,1{Unisson (double les graves),Complement (laisse la place)}>Grosse caisse (ecoute)
+slider33:react=50<0,100,1>-Reaction aux loopers ecoutes (%)
+slider34:kmode=0<0,1,1{Unisson (double les graves),Complement (laisse la place)}>-Grosse caisse (ecoute)
 slider35:pfmt=0<0,1,1>-Numerotation des personnalites (1 = Style appris en dernier)
+slider36:perc=0<0,100,1>-Percussions (0 = sans, 50 = motif du style, 100 = bavardes)
+slider37:pchan=0<0,16,1>-Canal MIDI des percussions (0 = celui de la batterie)
+slider38:n_sh=70<0,127,1>-Note shaker
+slider39:n_tb=54<0,127,1>-Note tambourin
+slider40:n_cgh=63<0,127,1>-Note conga aigue
+slider41:n_cgl=64<0,127,1>-Note conga grave
+slider42:n_cb=56<0,127,1>-Note cloche
+slider43:n_clv=75<0,127,1>-Note claves
+slider44:n_bg=60<0,127,1>-Note bongo
 
 in_pin:left input
 in_pin:right input
@@ -58,16 +67,17 @@ out_pin:right output
 @init
 // instruments : 0 grosse caisse, 1 caisse claire, 2 fantome (caisse claire douce), 3 charley ferme (ou ride),
 // 4 charley ouvert, 5 charley au pied, 6 ride, 7 crash, 8 tom aigu, 9 tom medium, 10 tom basse, 11 rim (cross stick)
-NV = 12;
+// 8 dec. : + 7 PERCUSSIONS : 12 shaker, 13 tambourin, 14 conga aigue, 15 conga grave, 16 cloche, 17 claves, 18 bongo
+NV = 19;
 LRN = 20;          // 8 dec. : numero du Style appris (le dernier du menu)
 // 8 dec. : 21 personnalites (13 de plus, ecrites a la main) : les grilles passent apres la 2e banque du style appris (722000)
-P_CORE = 740000;   // grilles "coeur"  : ((perso * NV) + instrument) * 16 + pas (21 x 12 x 16 = 4032)
-P_CHAT = 745000;   // grilles "bavard"
-PRM = 750000;      // reglages par personnalite : PRM + perso * 16 + k (k = 10 : charley garde tel quel en Discret)
+P_CORE = 740000;   // grilles "coeur"  : ((perso * NV) + instrument) * 16 + pas (21 x 19 x 16 = 6384)
+P_CHAT = 748000;   // grilles "bavard"
+PRM = 756000;      // reglages par personnalite : PRM + perso * 16 + k (k = 10 : charley garde tel quel en Discret)
 QB = 5000;         // file des notes a envoyer : QN x (temps, statut, note, velocite)
 QN = 160;
 QE = -1000000000;  // case vide
-GRD = 6000;        // affichage : 2 mesures x NV x 32 pas
+GRD = 760000;      // affichage : 2 mesures x NV x 32 pas (8 dec. : etait a 6000, trop petit pour 19 voix)
 LSA = 7000; LSH = 7128; LSE = 7256;   // 6 dec. : ecoute des loopers (cycle du maitre, 128 pas au plus) : attaques graves / aigus / energie
 lst_on = 0; lst_live = 0; lst_n = 0; lst_cnt = 0; lst_mean = 0; lst_mh = 0; lst_dchat = 0; lst_k = 0; lst_mc = 0;
 NOFF = 0.06;       // duree des notes (s)
@@ -93,7 +103,7 @@ function prm(p, m8, sw, hm, hv, lb, kv, cl, fs, ra, dy) local(b) (
   b[0] = m8; b[1] = sw; b[2] = hm; b[3] = hv; b[4] = lb; b[5] = kv; b[6] = cl; b[7] = fs; b[8] = ra; b[9] = dy;
 );
 
-memset(P_CORE, 0, 4096); memset(P_CHAT, 0, 4096); memset(PRM, 0, 21 * 16);
+memset(P_CORE, 0, 21 * NV * 16); memset(P_CHAT, 0, 21 * NV * 16); memset(PRM, 0, 21 * 16);
 // ---- 0 ROCK
 pat(0, 0, 90000000, 90500000, 30004, 200030);
 pat(0, 1, 9000, 9000, 0, 3);
@@ -223,6 +233,56 @@ pat(19, 3, 0, 0, 20202020, 20202020);
 prm(19, 0, 0.05, 5, 12, 0, 0.9, 0, 1, 0, 1);
 // ---- 20 STYLE APPRIS (toujours en dernier ; 8 dec. : etait le 7) (le jeu vient du fichier)
 prm(20, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1);
+// ---- 8 dec. : PERCUSSIONS de chaque style (voix 12 shaker, 13 tambourin, 14 conga aigue, 15 conga grave, 16 cloche, 17 claves,
+// 18 bongo). Curseur Percussions : 0 = rien, 50 = le coeur du motif, 100 = + la couche bavarde.
+pat(0, 13, 9000, 9000, 50505050, 50505050);         // Rock : tambourin sur 2 et 4, croches en plus
+pat(0, 12, 0, 0, 33333333, 33333333);
+pat(1, 12, 97979797, 97979797, 0, 0);               // Pop : shaker en doubles, tambourin 2 et 4
+pat(1, 13, 9000, 9000, 505050, 505050);
+pat(2, 13, 9000, 9000, 33333333, 33333333);         // Funk : tambourin, congas en bavard
+pat(2, 14, 0, 0, 300300, 300300);
+pat(2, 15, 0, 0, 0, 30);
+pat(3, 12, 70707070, 70707070, 0, 0);               // Hip-hop : shaker en croches, tambourin sur le 4
+pat(3, 13, 0, 0, 0, 9000);
+pat(4, 12, 97979797, 97979797, 0, 0);               // Electro : shaker en doubles, claves en tresillo
+pat(4, 17, 0, 0, 90090090, 0);
+pat(5, 12, 0, 0, 20202020, 20202020);               // Jazz : presque rien
+pat(6, 13, 9000, 9000, 50505050, 50505050);         // Shuffle : tambourin 2 et 4 + croches ternaires
+pat(7, 12, 75757575, 75757575, 0, 0);               // Reggae : shaker, congas (nyabinghi) en bavard
+pat(7, 15, 0, 0, 50000000, 50000000);
+pat(7, 14, 0, 0, 300003, 300003);
+pat(8, 13, 90009000, 90009000, 505050, 505050);     // Soul : tambourin sur les 4 temps (Motown)
+pat(8, 12, 0, 0, 30303030, 30303030);
+pat(9, 13, 9000, 9000, 0, 0);                       // Blues 12/8 : tambourin 2 et 4, shaker en triolets
+pat(9, 12, 0, 0, 33303330, 33303330);
+pat(10, 12, 97979797, 97979797, 0, 0);              // Country : shaker en doubles, tambourin 2 et 4
+pat(10, 13, 9000, 9000, 0, 0);
+pat(11, 12, 97979797, 97979797, 0, 0);              // Latin : shaker, conga aigue
+pat(11, 14, 3003, 3003, 30030, 30030);
+pat(11, 15, 0, 0, 90, 0);
+pat(12, 12, 97979797, 97979797, 0, 0);              // Afrobeat : shaker, cloche, congas
+pat(12, 16, 90909009, 9090090, 0, 0);
+pat(12, 14, 9009, 9009, 300300, 300300);
+pat(12, 15, 90, 90, 0, 0);
+pat(13, 13, 9000, 9000, 50505050, 50505050);        // Punk : tambourin 2 et 4
+pat(14, 13, 900090, 900090, 3030303, 3030303);      // Dance : tambourin a contretemps, congas
+pat(14, 14, 0, 0, 3003, 30030);
+pat(14, 15, 90, 0, 0, 90);
+pat(15, 13, 9000, 9000, 33333333, 33333333);        // Gospel : tambourin 2 et 4 + doubles
+pat(16, 13, 9000, 9000, 50505050, 50505050);        // Nouvelle-Orleans : tambourin, cloche
+pat(16, 16, 0, 0, 90000090, 90000090);
+pat(17, 12, 90909090, 90909090, 0, 0);              // Highlife : shaker, cloche, congas
+pat(17, 16, 0, 0, 90909009, 9090090);
+pat(17, 14, 9009, 9009, 0, 0);
+pat(17, 15, 0, 0, 0, 90);
+pat(18, 16, 90900990, 9009090, 0, 0);               // Afro-cubain 12/8 : cloche standard, shaker en triolets, conga
+pat(18, 12, 77707770, 77707770, 0, 0);
+pat(18, 14, 0, 0, 9000, 9000);
+pat(18, 15, 0, 660, 0, 0);
+pat(19, 13, 900090, 9000, 33333333, 33333333);      // Moyen-Orient : riq (tambourin) sur les tek + roulements
+pat(19, 18, 0, 0, 9000, 300);
+pat(20, 12, 97979797, 97979797, 0, 0);              // Style appris : shaker + tambourin 2 et 4
+pat(20, 13, 9000, 9000, 0, 0);
 // charley garde tel quel en Discret (sinon : charley en noires)
 PRM[4 * 16 + 10] = 1; PRM[5 * 16 + 10] = 1; PRM[14 * 16 + 10] = 1; PRM[18 * 16 + 10] = 1;
 
@@ -265,24 +325,26 @@ function q_alloff() local(i) (
   );
 );
 function note_of(v) (
+  v >= 12 ? ( v == 12 ? n_sh : ( v == 13 ? n_tb : ( v == 14 ? n_cgh : ( v == 15 ? n_cgl : ( v == 16 ? n_cb : ( v == 17 ? n_clv : n_bg ) ) ) ) ) ) : (
   v == 0 ? n_k : ( v == 1 ? ( pb[6] ? n_cl : n_s ) : ( v == 2 ? n_s : ( v == 3 ? ( ride ? n_r : n_h ) : ( v == 4 ? n_oh :
   ( v == 5 ? n_ph : ( v == 6 ? ( cym > 0.5 && cym < 1.5 ? n_h : n_r ) : ( v == 7 ? n_cr : ( v == 8 ? n_th : ( v == 9 ? n_tm :
-  ( v == 10 ? n_tl : n_rim ) ) ) ) ) ) ) ) ) );
+  ( v == 10 ? n_tl : n_rim ) ) ) ) ) ) ) ) ) ) );
 );
 // retard de swing d'un pas, en doubles-croches
 function swd(s) (
   pb[0] ? ( (s % 4) == 2 ? sw_cur : ( (s % 2) == 1 ? sw_cur * 0.5 : 0 ) ) : ( (s % 2) == 1 ? sw_cur : 0 );
 );
 // joue l'instrument v au temps tb (en temps), velocite vel, decalage en ms
-function emit(v, tb, vel, ms, sb) local(t, nt, g) (
+function emit(v, tb, vel, ms, sb) local(t, nt, g, pc_ch) (
   // 6 dec. : ecoute en mode Complement : pas de grosse caisse sur une attaque grave des boucles (sauf le 1 et les fills)
   ( v == 0 && lst_on && lst_live && kmode >= 0.5 && sb > 0 && sb < cur_fst && LSA[lst_k] > 0.4 &&
     hh(cur_vb, sb, 8, 2) < react * 0.01 * LSA[lst_k] ) ? 0 : (
     nt = note_of(v);
     t = t_abs + (tb - b0) / bps + off_smp + ms * 0.001 * srate;
     vel = max(1, min(127, floor(vel + 0.5)));
-    q_add(t, 144 + ch, nt, vel);
-    q_add(t + NOFF * srate, 128 + ch, nt, 0);
+    pc_ch = v >= 12 ? pch : ch;   // 8 dec. : percussions sur leur canal (0 = celui de la batterie)
+    q_add(t, 144 + pc_ch, nt, vel);
+    q_add(t + NOFF * srate, 128 + pc_ch, nt, 0);
     g = GRD + ((cur_gb * NV) + v) * 32 + min(31, sb);
     g[0] = max(g[0], vel);
   );
@@ -410,7 +472,8 @@ function vbase(v, s) local(w) (
   v == 1 ? ( (s % 8) == 4 ? 114 : 74 ) : (
   v == 2 ? 30 : (
   v == 3 ? ( ride ? 92 : 96 ) * w : (
-  v == 4 ? 90 : ( v == 5 ? 66 : ( v == 6 ? 94 * w : ( v == 11 ? 90 * w : 100 ) ) ) ) ) ) );
+  v == 4 ? 90 : ( v == 5 ? 66 : ( v == 6 ? 94 * w : ( v == 11 ? 90 * w : ( v == 12 ? 72 * w : ( v == 13 ? 88 * w :
+  ( v == 14 ? 90 * w : ( v == 15 ? 95 * w : ( v == 16 ? 92 * w : ( v == 17 ? 88 : ( v == 18 ? 85 * w : 100 ) ) ) ) ) ) ) ) ) ) ) ) ) );
 );
 // evenements appris qui tombent sur ce pas (slot = double-croche la plus proche) ; position recalee : Humain 0 = sur la grille
 // (double-croche ou triolet le plus proche), 50 = comme joue, 100 = ecarts doubles
@@ -468,18 +531,20 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
     emit(7, tb, (100 + 20 * ld) * (1 + (rand(2) - 1) * 0.05 * hum), (rand(2) - 1) * hm, sb);
     emit(0, tb, 112 * pb[5] * vs, (rand(2) - 1) * hm, sb);
   );
-  v = 0;
-  loop(libm ? 0 : NV,
+  // 8 dec. : style appris = seulement les percussions ici (le reste vient du fichier) ; percussions a 0 = on s'arrete avant
+  v = libm ? 12 : 0;
+  loop(( libm ? NV - 12 : NV ) - ( pk > 0 ? 0 : 7 ),
     c = P_CORE[(pp * NV + v) * 16 + s]; h = P_CHAT[(pp * NV + v) * 16 + s];
     play = 0;
     ( c > 0 || h > 0 ) ? (
       pc = c >= 9 ? 1 : min(1, c / 9 * (0.35 + 1.3 * chb));
       ph = min(1, h / 9 * pchat);
+      v >= 12 ? ( pc *= min(1, pk * 2); ph = min(1, h / 9 * max(0, pk * 2 - 1) * (0.5 + chb)); );
       // tout discret : charley en noires (sauf electro / jazz)
       ( v == 3 && c >= 9 && (s % 4) == 2 && chb < 0.2 && !pb[10] ) ? pc = chb / 0.2;
       play = ( pc >= 1 || hh(v, s, 0, 0) < pc || hh(v, s, 1, (v == 2 ? cur_bip % 4 : cur_bip % 2) + 2) < ph ) ? 1 : 0;
       // pendant un fill : seul le charley au pied reste
-      ( isf && v != 5 ) ? play = 0;
+      ( isf && v != 5 && ( v < 12 || v == 14 || v == 15 || v == 18 ) ) ? play = 0;   // 8 dec. : shaker, tambourin, cloche, claves continuent
       ( v == 4 && play ) ? ohit = 1;
       ( v == 3 && (ohit || (sb == 0 && cur_crash)) ) ? play = 0;
       ( v == 4 && ride ) ? play = 0;
@@ -489,6 +554,7 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
         vel = (v == 2 || v == 5) ? bv * vsg : bv * vs;
         // couche bavarde seule = un peu plus douce
         ( c == 0 && v != 2 ) ? vel *= 0.85;
+        v >= 12 ? vel *= 0.8 + 0.2 * min(1, pk * 2);
         vel += (rand(2) - 1) * pb[3] * hum;
         lbm = v == 1 ? pb[4] * min(1, hum * 2) : 0;
         emit(v, tb, vel, (rand(2) - 1) * hm + lbm, sb);
@@ -584,7 +650,7 @@ function pfmt_fix() (
 
 @slider
 pfmt_fix();
-( floor(pers + 0.5) == LRN && lib_file != slider19 ) ? lib_load();
+( floor(pers + 0.5) == LRN && lib_file != slider19 && !lf_probe ) ? lib_load();
 fillnow >= 0.5 ? ( fill_req = 1; fillnow = 0; sliderchange(slider18); );
 newg >= 0.5 ? (
   gseed = 1 + floor(rand(99998)); newg = 0; gvar = 0;
@@ -596,7 +662,8 @@ while (midirecv(mo, m1, m2, m3)) ( midisend(mo, m1, m2, m3); );
 
 pfmt_fix();
 pp = max(0, min(20, floor(pers + 0.5)));
-( pp == LRN && lib_file != slider19 ) ? lib_load();
+// 8 dec. : lf_probe = la fenetre essaie le fichier suivant (fin de liste ?) : on attend sa reponse avant de charger
+( pp == LRN && lib_file != slider19 && !lf_probe ) ? lib_load();
 ld_on ? lib_step();
 libm = ( pp == LRN && lib_ok ) ? 1 : 0;
 psel = pp;
@@ -605,6 +672,7 @@ psel = pp;
 pb = PRM + pp * 16;
 ch = max(0, min(15, floor(chan + 0.5) - 1));
 chb = chat * 0.01; ld = loud * 0.01; hum = human * 0.01;
+pk = max(0, min(1, perc * 0.01)); pch = pchan >= 0.5 ? max(0, min(15, floor(pchan + 0.5) - 1)) : ch;   // 8 dec. : percussions
 lst_on ? chb = max(0, min(1, chb + lst_dchat));   // 6 dec. : Bavard auto (aigus des loopers ecoutes)
 vs = 0.55 + 0.7 * ld; vsg = 0.75 + 0.35 * ld;
 pl = phr < 0.5 ? 4 : ( phr < 1.5 ? 8 : 16 );
@@ -744,7 +812,52 @@ t_abs += samplesblock;
 // la position suivie avance d'un bloc (le maitre la corrige au bloc suivant)
 fl_ok ? ( fl_pos += samplesblock; fl_pos >= fl_len ? ( fl_pos -= fl_len; fl_cyc += 1; ); );
 
-@gfx 560 360
+@gfx 760 540
+// 8 dec. : FENETRE COMPLETE. Tous les reglages sont ici (les curseurs de REAPER sont caches : noms en "-"). Onglets Batteur /
+// Notes MIDI. Clic (ou glisser) sur une barre = valeur ; clic droit = valeur par defaut ; menus au clic.
+function ui_msk(i) ( 2 ^ (i - 1); );
+function ui_set(i, x) ( slider(i) = x; sliderchange(ui_msk(i)); slider_automate(ui_msk(i)); );
+function ui_lab(x, y, lab) ( gfx_set(0.7, 0.7, 0.75, 1); gfx_x = x; gfx_y = y + 3; gfx_drawstr(lab); );
+// barre : slider i, de mn a mx par pas stp, df = defaut (clic droit ; -9999 = aucun)
+function ui_bar(i, x, y, w, lab, mn, mx, stp, df) local(v, f, bx, bw, nv) (
+  v = slider(i); ui_lab(x, y, lab);
+  bx = x + 104; bw = w - 104 - 44;
+  gfx_set(0.16, 0.16, 0.19, 1); gfx_rect(bx, y + 3, bw, 14);
+  f = max(0, min(1, (v - mn) / max(0.0001, mx - mn)));
+  gfx_set(0.95, 0.6, 0.2, ui_drag == i ? 1 : 0.8); gfx_rect(bx, y + 3, max(1, floor(f * bw)), 14);
+  gfx_set(0.9, 0.9, 0.95, 1); gfx_x = bx + bw + 6; gfx_y = y + 3; sprintf(#ui_s, "%d", floor(v + 0.5)); gfx_drawstr(#ui_s);
+  ( mouse_x >= bx && mouse_x < bx + bw && mouse_y >= y && mouse_y < y + 20 ) ? (
+    ui_clk ? ui_drag = i;
+    ( ui_rclk && df > -9999 ) ? ui_set(i, df);
+  );
+  ( ui_drag == i && (mouse_cap & 1) ) ? (
+    nv = mn + max(0, min(1, (mouse_x - bx) / bw)) * (mx - mn); nv = floor(nv / stp + 0.5) * stp;
+    nv != v ? ui_set(i, nv);
+  );
+);
+// menu : slider i (valeurs mn, mn+1...), items = "a|b|c" ; affiche le nom de la valeur en cours
+function ui_menu(i, x, y, w, lab, mn, items) local(bx, bw, r) (
+  ui_lab(x, y, lab);
+  bx = x + 104; bw = w - 104 - 4;
+  gfx_set(0.2, 0.2, 0.24, 1); gfx_rect(bx, y + 2, bw, 16);
+  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = bx + 5; gfx_y = y + 3; strcpy_fromslider(#ui_s, i); gfx_drawstr(#ui_s);
+  gfx_x = bx + bw - 12; gfx_drawstr("v");
+  ( ui_clk && mouse_x >= bx && mouse_x < bx + bw && mouse_y >= y && mouse_y < y + 20 ) ? (
+    gfx_x = bx; gfx_y = y + 18; r = gfx_showmenu(items); r > 0 ? ui_set(i, mn + r - 1); ui_clk = 0;
+  );
+);
+// bouton : renvoie 1 au clic
+function ui_btn(x, y, w, lab, on) local(r) (
+  on ? gfx_set(0.95, 0.6, 0.2, 1) : gfx_set(0.22, 0.22, 0.26, 1); gfx_rect(x, y + 1, w, 18);
+  on ? gfx_set(0.05, 0.05, 0.05, 1) : gfx_set(0.9, 0.9, 0.95, 1);
+  gfx_measurestr(lab, ui_tw, ui_th); gfx_x = x + (w - ui_tw) / 2; gfx_y = y + 3; gfx_drawstr(lab);
+  r = ( ui_clk && mouse_x >= x && mouse_x < x + w && mouse_y >= y && mouse_y < y + 20 ) ? 1 : 0;
+  r ? ui_clk = 0;
+  r;
+);
+ui_clk = (mouse_cap & 1) && !ui_prv; ui_rclk = (mouse_cap & 2) && !ui_prv2;
+ui_prv = mouse_cap & 1; ui_prv2 = mouse_cap & 2;
+!(mouse_cap & 1) ? ui_drag = 0;
 gfx_set(0.08, 0.07, 0.09, 1); gfx_rect(0, 0, gfx_w, gfx_h);
 gfx_setfont(1, "Arial", 14);
 gfx_set(0.95, 0.75, 0.3, 1); gfx_x = 10; gfx_y = 8; gfx_drawstr("DRIPSODY DRUMMER");
@@ -777,19 +890,78 @@ disp_step >= 0 ? (
   sprintf(#dinfo, "Mesure %d / %d", disp_bip + 1, pl); gfx_drawstr(#dinfo);
   disp_fill > 0 ? ( gfx_set(1, 0.5, 0.3, 1); gfx_x = 130; gfx_drawstr("FILL"); );
 );
-gx = 92; gy = 50; rh = 19;
+// onglets
+ui_btn(gfx_w - 196, 28, 90, "Batteur", ui_page == 0) ? ui_page = 0;
+ui_btn(gfx_w - 100, 28, 90, "Notes MIDI", ui_page == 1) ? ui_page = 1;
+ui_page == 1 ? (
+  // NOTES MIDI (clic droit = note General MIDI par defaut)
+  gfx_set(0.6, 0.6, 0.65, 1); gfx_x = 10; gfx_y = 56; gfx_drawstr("Note jouee pour chaque instrument (clic droit = valeur General MIDI)");
+  ui_bar(20, 10, 80, 360, "Grosse caisse", 0, 127, 1, 36);   ui_bar(21, 10, 102, 360, "Caisse claire", 0, 127, 1, 38);
+  ui_bar(22, 10, 124, 360, "Clap", 0, 127, 1, 39);           ui_bar(23, 10, 146, 360, "Charley ferme", 0, 127, 1, 42);
+  ui_bar(24, 10, 168, 360, "Charley ouvert", 0, 127, 1, 46); ui_bar(25, 10, 190, 360, "Charley pied", 0, 127, 1, 44);
+  ui_bar(26, 10, 212, 360, "Ride", 0, 127, 1, 51);           ui_bar(27, 10, 234, 360, "Crash", 0, 127, 1, 49);
+  ui_bar(28, 10, 256, 360, "Tom aigu", 0, 127, 1, 50);       ui_bar(29, 10, 278, 360, "Tom medium", 0, 127, 1, 47);
+  ui_bar(30, 10, 300, 360, "Tom basse", 0, 127, 1, 43);      ui_bar(31, 10, 322, 360, "Rim", 0, 127, 1, 37);
+  ui_bar(38, 390, 80, 360, "Shaker", 0, 127, 1, 70);         ui_bar(39, 390, 102, 360, "Tambourin", 0, 127, 1, 54);
+  ui_bar(40, 390, 124, 360, "Conga aigue", 0, 127, 1, 63);   ui_bar(41, 390, 146, 360, "Conga grave", 0, 127, 1, 64);
+  ui_bar(42, 390, 168, 360, "Cloche", 0, 127, 1, 56);        ui_bar(43, 390, 190, 360, "Claves", 0, 127, 1, 75);
+  ui_bar(44, 390, 212, 360, "Bongo", 0, 127, 1, 60);
+  ui_bar(14, 390, 256, 360, "Canal batterie", 1, 16, 1, 10);
+  ui_bar(37, 390, 278, 360, "Canal percus.", 0, 16, 1, 0);
+  gfx_set(0.6, 0.6, 0.65, 1); gfx_x = 390 + 104; gfx_y = 300; gfx_drawstr("(canal percus. 0 = celui de la batterie)");
+);
+ui_page == 0 ? (
+  // REGLAGES (3 colonnes)
+  ux1 = 10; ux2 = 262; ux3 = 514; uw = 240; uy = 50; uh = 21;
+  ui_menu(1, ux1, uy, uw, "Personnalite", 0, "Rock|Pop|Funk|Hip-hop|Electro|Jazz|Shuffle|Reggae|Soul|Blues (12/8)|Country|Latin (bossa)|Afrobeat|Punk|Dance|Gospel|Nouvelle-Orleans|Highlife|Afro-cubain (12/8)|Moyen-Orient|Style appris (fichier)");
+  ui_bar(2, ux1, uy + uh, uw, "Discret/Bavard", 0, 100, 1, 40);
+  ui_bar(3, ux1, uy + uh * 2, uw, "Fills", 0, 100, 1, 30);
+  ui_bar(4, ux1, uy + uh * 3, uw, "Doux/Fort", 0, 100, 1, 60);
+  ui_bar(5, ux1, uy + uh * 4, uw, "Swing", 0, 100, 1, 50);
+  ui_bar(6, ux1, uy + uh * 5, uw, "Humain", 0, 100, 1, 50);
+  ui_bar(8, ux1, uy + uh * 6, uw, "Variation", 0, 100, 1, 30);
+  ui_bar(36, ux1, uy + uh * 7, uw, "Percussions", 0, 100, 1, 0);
+  // colonne 2 : marche / fill / nouveau groove, phrase, cymbale, style appris, graine
+  ui_btn(ux2, uy, 76, run >= 0.5 ? "Marche" : "Arret", run >= 0.5) ? ui_set(10, run >= 0.5 ? 0 : 1);
+  ui_btn(ux2 + 82, uy, 60, "Fill !", fill_req) ? fill_req = 1;
+  ui_btn(ux2 + 148, uy, 92, "Nouv. groove", 0) ? ( gseed = 1 + floor(rand(99998)); gvar = 0; ui_set(17, gseed); );
+  ui_menu(7, ux2, uy + uh, uw, "Phrase", 0, "4 mesures|8 mesures|16 mesures");
+  ui_menu(9, ux2, uy + uh * 2, uw, "Cymbale", 0, "Auto|Charley|Ride");
+  ui_bar(17, ux2, uy + uh * 3, uw, "Graine", 1, 99999, 1, -9999);
+  // style appris : fichier precedent / suivant (on ne peut pas lister le dossier : on essaie le suivant, vide = retour au 1er)
+  lf_probe ? (
+    strcpy_fromslider(#ui_s, 19);
+    strlen(#ui_s) == 0 ? ( lf_max = max(0, slider19 - 1); ui_set(19, 0); );
+    lf_probe = 0;
+  );
+  ui_lab(ux2, uy + uh * 4, "Style appris");
+  ui_btn(ux2 + 104, uy + uh * 4, 20, "<", 0) ? ( slider19 > 0 ? ui_set(19, slider19 - 1) : ( lf_max > 0 ? ui_set(19, lf_max); ); );
+  ui_btn(ux2 + uw - 20, uy + uh * 4, 20, ">", 0) ? ( lf_probe = 1; ui_set(19, slider19 + 1); );
+  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = ux2 + 130; gfx_y = uy + uh * 4 + 3; strcpy_fromslider(#ui_s, 19); gfx_drawstr(#ui_s);
+  ui_bar(33, ux2, uy + uh * 5, uw, "Reaction", 0, 100, 1, 50);
+  ui_menu(34, ux2, uy + uh * 6, uw, "Grosse caisse", 0, "Unisson (double les graves)|Complement (laisse la place)");
+  ui_bar(37, ux2, uy + uh * 7, uw, "Canal percus.", 0, 16, 1, 0);
+  // colonne 3 : horloge
+  ui_menu(11, ux3, uy, uw, "Horloge", 0, "Auto|Maitre Main|Maitre Chorus|Maitre Bridge|REAPER");
+  ui_bar(12, ux3, uy + uh, uw, "Temps/boucle", 0, 64, 1, 0);
+  ui_bar(13, ux3, uy + uh * 2, uw, "Temps/mesure", 0, 7, 1, 0);
+  ui_bar(15, ux3, uy + uh * 3, uw, "Decalage ms", -50, 50, 1, 0);
+  ui_bar(14, ux3, uy + uh * 4, uw, "Canal MIDI", 1, 16, 1, 10);
+  gfx_set(0.5, 0.5, 0.55, 1); gfx_x = ux3; gfx_y = uy + uh * 5 + 3; gfx_drawstr("0 = auto (boucle / mesure)");
+  gfx_x = ux3; gfx_y = uy + uh * 6 + 3; gfx_drawstr("clic droit = valeur par defaut");
+gx = 92; gy = uy + uh * 8 + 8; rh = 17;
 cols = min(32, spb);
 cw = max(4, floor((gfx_w - gx - 10) / cols));
 gb = disp_bar % 2;
 r = 0;
-loop(11,
-  v = r == 10 ? 11 : ( r == 0 ? 7 : ( r == 1 ? 4 : ( r == 2 ? 3 : ( r == 3 ? 5 : ( r == 4 ? 8 : ( r == 5 ? 9 : ( r == 6 ? 10 : ( r == 7 ? 1 : ( r == 8 ? 2 : 0 ) ) ) ) ) ) ) ) );
+loop(12,
+  v = r == 11 ? 99 : ( r == 10 ? 11 : ( r == 0 ? 7 : ( r == 1 ? 4 : ( r == 2 ? 3 : ( r == 3 ? 5 : ( r == 4 ? 8 : ( r == 5 ? 9 : ( r == 6 ? 10 : ( r == 7 ? 1 : ( r == 8 ? 2 : 0 ) ) ) ) ) ) ) ) ) );
   gfx_set(0.7, 0.7, 0.75, 1); gfx_x = 10; gfx_y = gy + r * rh + 3;
   gfx_drawstr(v == 7 ? "Crash" : ( v == 4 ? "Ouvert" : ( v == 3 ? (ride ? "Ride" : "Charley") : ( v == 5 ? "Pied" : ( v == 8 ? "Tom aigu" :
-    ( v == 9 ? "Tom med." : ( v == 10 ? "Tom basse" : ( v == 1 ? (pb[6] ? "Clap" : "Caisse cl.") : ( v == 2 ? "Fantome" : ( v == 11 ? "Rim" : "Grosse c." ) ) ) ) ) ) ) ) ));
+    ( v == 9 ? "Tom med." : ( v == 10 ? "Tom basse" : ( v == 1 ? (pb[6] ? "Clap" : "Caisse cl.") : ( v == 2 ? "Fantome" : ( v == 11 ? "Rim" : ( v == 99 ? "Percus." : "Grosse c." ) ) ) ) ) ) ) ) ) ));
   k = 0;
   loop(cols,
-    cv = GRD[((gb * NV) + v) * 32 + k];
+    v == 99 ? ( cv = 0; gv = 12; loop(7, cv = max(cv, GRD[((gb * NV) + gv) * 32 + k]); gv += 1; ); ) : cv = GRD[((gb * NV) + v) * 32 + k];
     gfx_set((k % 4) == 0 ? 0.2 : 0.15, 0.15, 0.18, 1);
     gfx_rect(gx + k * cw + 1, gy + r * rh + 1, cw - 2, rh - 2);
     cv > 0 ? ( gfx_set(0.95, 0.55 + cv / 400, 0.2, 0.3 + 0.7 * cv / 127); gfx_rect(gx + k * cw + 1, gy + r * rh + 1, cw - 2, rh - 2); );
@@ -797,9 +969,9 @@ loop(11,
   );
   r += 1;
 );
-disp_step >= 0 && disp_step < cols ? ( gfx_set(1, 1, 1, 0.8); gfx_rect(gx + disp_step * cw, gy, 2, rh * 11); );
+disp_step >= 0 && disp_step < cols ? ( gfx_set(1, 1, 1, 0.8); gfx_rect(gx + disp_step * cw, gy, 2, rh * 12); );
 // 6 dec. : ECOUTE : cases L1..L8 (clic = ecouter / ne plus ecouter ce looper) + ce que le batteur entend sur le cycle du maitre
-gl_y = gy + 11 * rh + 8;
+gl_y = gy + 12 * rh + 8;
 gfx_set(0.7, 0.7, 0.75, 1); gfx_x = 10; gfx_y = gl_y + 3; gfx_drawstr("Ecoute");
 gl_i = 0;
 loop(8,
@@ -833,4 +1005,5 @@ gfx_drawstr(#gl_s);
   gfx_set(1, 1, 1, 0.8); gfx_rect(gx + lst_k * gl_w, gl_my, 2, 30);
   gfx_set(0.6, 0.6, 0.65, 1); gfx_x = 10; gfx_y = gl_my + 2; gfx_drawstr("aigus");
   gfx_x = 10; gfx_y = gl_my + 16; gfx_drawstr("graves");
+);
 );
