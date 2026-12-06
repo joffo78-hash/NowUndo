@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "7dec-dr1"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "8dec-fxed"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2040,7 +2040,7 @@ function VL.set_page(p)
 end
 function VL.set_fighter_page(n)
   local prev = S.fighter_page
-  S.fighter_page = clamp(n, 1, 10)                     -- V3.27 : 9 = page Looper ; 3 dec. : 10 = page MODULATION (contextuelle, go tmod)
+  S.fighter_page = clamp(n, 1, 11)                     -- V3.27 : 9 = page Looper ; 3 dec. : 10 = page MODULATION (contextuelle, go tmod) ; 8 dec. : 11 = EDITION D'EFFET
   if S.fighter_page == 10 and prev ~= 10 and reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "mod_prev", tostring(prev), false) end
   if S.fighter_page == 10 and VL.MOD and #VL.MOD.load() == 0 then log("warn", "page modulation : aucune modulation (touche un parametre puis rush mlfo / mside l3) : le Twister reste sur sa page") end
   VL.hooks.fighter_page(S.fighter_page)
@@ -3162,7 +3162,8 @@ function VL.toggle_fx(kind, id, slot) return VL.set_fx(kind, id, slot, not S.fx[
 -- on reste sur la page Effets, positionne sur un effet encore actif ; plus aucun effet actif -> page Volume.
 -- Slot vide : rien.
 function VL.fx_nav(kind, id, slot)
-  if not S.fx_present[kind][id][slot] then VL.set_fx_slot(slot) return end   -- slot vide : on le selectionne (choix de l'effet au rotatif)
+  if not S.fx_present[kind][id][slot] then VL.set_fx_slot(slot) return end
+  if VL.FXED and VL.FXED.guid and S.fighter_page == VL.FX_EDIT_PAGE then return end   -- 8 dec. : editeur d'effet ouvert : le Twister y reste   -- slot vide : on le selectionne (choix de l'effet au rotatif)
   local on_slot = S.fx[kind][id][slot] and slot or nil
   if not on_slot then
     for k = 1, NSLOT do if S.fx_present[kind][id][k] and S.fx[kind][id][k] then on_slot = k break end end
@@ -4641,7 +4642,8 @@ function VL.on_pad_pressed(row, col, t)
       local kind, id, list = VL.src_targets()
       local mode = VL.aux_pad_mode(a)
       local cur = VL.aux_src_open(kind, id, a)
-      down[key] = { t = tt, b = b, short_done = true, aux_pad = true, aux_slot = a, aux_mode = mode, aux_targets = list }
+      down[key] = { t = tt, b = b, short_done = true, aux_pad = true, aux_slot = a, aux_mode = mode, aux_targets = list,
+                    tw0 = S.fighter_page }   -- 8 dec. : page Twister d'avant l'appui (rendue a la fermeture de l'editeur d'effet)
       if cur ~= nil then VL.aux_pad_apply(list, a, mode == "gate" or not cur) end
       VL.sync_out()
       return
@@ -4664,7 +4666,8 @@ function VL.on_pad_pressed(row, col, t)
       -- cibles : le looper selectionne, ou tous les loopers de son groupe (capturees a l'appui)
       local _, _, targets = VL.src_targets()           -- 27 nov. : groupe de loopers OU d'entrees
       down[key] = { t = tt, b = b, short_done = true, fx_mirror = true, fx_slot = slot,
-                    fx_source = source, fx_kind = kind, fx_id = id, fx_mode = mode, fx_targets = targets }
+                    fx_source = source, fx_kind = kind, fx_id = id, fx_mode = mode, fx_targets = targets,
+                    tw0 = S.fighter_page }   -- 8 dec. : page Twister d'avant l'appui (fx_nav peut la changer juste apres)
       local newval = (mode == "gate") and true or (not S.fx[kind][id][slot])
       for _, tg in ipairs(targets) do
         if S.fx_present[tg[1]][tg[2]][slot] then VL.set_fx(tg[1], tg[2], slot, newval) end
@@ -4865,7 +4868,18 @@ function VL.tick(t)
   if VL.macros_poll then VL.macros_poll(t) end
   VL.fire_pump(t)
   local fired = false
-  for _, d in pairs(down) do
+  for key, d in pairs(down) do
+    -- 8 dec. : appui long (1 s) sur FX SLOT D5-D8 / SEND C5-C8 = editeur d'effet. L'activation a deja eu lieu A L'APPUI
+    -- (rien n'est annule). Jamais en mode Gate (le maintien sert au gate) ni pendant un combo (ex. PAGE 1 maintenue).
+    if (d.fx_mirror or d.aux_pad) and not d.long_fired and d.t and (t - d.t) >= LONG_PRESS_S then
+      d.long_fired = true
+      local gate = (d.fx_mirror and d.fx_mode == "gate") or (d.aux_pad and d.aux_mode == "gate")
+      if not gate and VL.only_pad_down(key) and not VL.mirror_mode then
+        if d.fx_mirror then VL.fx_editor("slot", d.fx_kind, d.fx_id, d.fx_slot, d.tw0)
+        else VL.fx_editor("send", nil, nil, d.aux_slot, d.tw0) end
+        fired = true
+      end
+    end
     if d.in_long and not d.long_fired and d.t and (t - d.t) >= LONG_PRESS_S then   -- 27 nov. : appui long sur une entree = in mute
       d.long_fired = true
       VL.set_input_mute(d.in_long, "tog")
@@ -4890,6 +4904,13 @@ function VL.tick(t)
     end
   end
   if fired then VL.sync_out() end
+  VL.fx_editor_tick(t)
+end
+
+-- vrai si `key` est le SEUL pad enfonce
+function VL.only_pad_down(key)
+  for k in pairs(down) do if k ~= key then return false end end
+  return true
 end
 
 --------------------------------------------------------------------------
@@ -5025,6 +5046,105 @@ end
 function VL.looper_button_long(i)
   VL.select_looper(i)
   VL.open_looper_window(S.sel_looper)
+end
+
+--------------------------------------------------------------------------
+-- 8 dec. : EDITEUR D'EFFET. Appui long sur FX SLOT (D5-D8) ou SEND (C5-C8) de la page Main, en mode Toggle :
+--   fenetre flottante de l'effet + Twister sur la page 11 (16 parametres de CET effet).
+--   Fermer la fenetre (ou nouvel appui long sur le meme pad) = le Twister revient a la page d'avant l'appui.
+-- Effet vise : slot = 1er effet DANS le container du slot (sinon le slot lui-meme) ; send = 1er effet de la piste aux
+-- (1er effet dans son container s'il y en a un). Echange avec le Twister : nowundo_vl/fx_edit = "GUID piste|GUID effet|libelle".
+--------------------------------------------------------------------------
+VL.FXED = { tr = nil, addr = nil, guid = nil, prev = nil, t_open = 0, t_chk = 0 }
+VL.FX_EDIT_PAGE = 11
+
+function LPF.fx_inner(tr, fx)                  -- 1er effet dans un container (recursif), sinon l'effet lui-meme
+  local kids = LPF.fx_kids(tr, fx)
+  if kids and kids[1] then return LPF.fx_inner(tr, kids[1]) end
+  return fx
+end
+function LPF.fx_find_guid(tr, guid, list)       -- adresse (1er niveau ou dans un container) de l'effet GUID, ou nil
+  if not list then
+    list = {}
+    for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do list[#list + 1] = fx end
+  end
+  for _, fx in ipairs(list) do
+    if reaper.TrackFX_GetFXGUID(tr, fx) == guid then return fx end
+    local kids = LPF.fx_kids(tr, fx)
+    if kids then local a = LPF.fx_find_guid(tr, guid, kids); if a then return a end end
+  end
+end
+function LPF.fxed_addr()                         -- adresse actuelle de l'effet edite (elle bouge si la chaine change)
+  local E = VL.FXED
+  if not (E.guid and E.tr and reaper.ValidatePtr2(0, E.tr, "MediaTrack*")) then return nil end
+  if E.addr and reaper.TrackFX_GetFXGUID(E.tr, E.addr) == E.guid then return E.addr end
+  E.addr = LPF.fx_find_guid(E.tr, E.guid)
+  return E.addr
+end
+function LPF.fx_float_open(tr, fx) return reaper.TrackFX_GetFloatingWindow(tr, fx) ~= nil end
+
+function VL.fx_editor_close(restore)
+  local E = VL.FXED
+  local fx = LPF.fxed_addr()
+  if fx and LPF.fx_float_open(E.tr, fx) then reaper.TrackFX_Show(E.tr, fx, 2) end
+  local prev, was = E.prev, E.guid
+  E.tr, E.addr, E.guid, E.prev = nil, nil, nil, nil
+  reaper.SetExtState("nowundo_vl", "fx_edit", "", false)
+  -- la page n'est rendue que si le Twister est encore sur la page d'edition (l'utilisateur a pu en changer)
+  if restore ~= false and prev and S.fighter_page == VL.FX_EDIT_PAGE then VL.set_fighter_page(prev) end
+  if was then log("info", "editeur d'effet ferme") end
+end
+
+-- what = "slot" (kind, id, slot) | "send" (a = numero d'aux) ; tw0 = page Twister avant l'appui
+function VL.fx_editor(what, kind, id, slot, tw0)
+  if not (reaper and reaper.CountTracks) then return false end
+  local tr, top, label
+  if what == "send" then
+    tr = LPF.aux_track(slot)
+    top = tr and reaper.TrackFX_GetCount(tr) > 0 and 0 or nil
+    label = "SEND " .. slot
+  else
+    local tk = VL.resolve_tracks(false)
+    tr = (kind == "input") and tk.inputs[id] or tk.loopers[id]
+    top = tr and LPF.fx_index_for_slot(tr, slot, kind == "looper")
+    label = ((kind == "input") and ("IN" .. id) or ("L" .. id)) .. " FX" .. slot
+  end
+  if not (tr and top) then log("warn", "editeur d'effet : %s vide", label) return false end
+  local fx = LPF.fx_inner(tr, top)
+  local guid = reaper.TrackFX_GetFXGUID(tr, fx)
+  if not guid then return false end
+  local E = VL.FXED
+  if E.guid == guid then                         -- meme effet : 2e appui long = fermer
+    VL.fx_editor_close()
+    return true
+  end
+  if E.guid then                                 -- un seul effet edite a la fois (la page a rendre reste la 1re)
+    local ofx = LPF.fxed_addr()
+    if ofx and LPF.fx_float_open(E.tr, ofx) then reaper.TrackFX_Show(E.tr, ofx, 2) end
+  end
+  local prev = E.prev
+  if not prev then
+    prev = tw0 or S.fighter_page
+    if prev == VL.FX_EDIT_PAGE then prev = 6 end
+  end
+  if not LPF.fx_float_open(tr, fx) then reaper.TrackFX_Show(tr, fx, 3) end   -- 3 = fenetre flottante
+  local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
+  nm = (nm or ""):gsub("^%w+:%s*", "")
+  E.tr, E.addr, E.guid, E.prev, E.t_open = tr, fx, guid, prev, now()
+  reaper.SetExtState("nowundo_vl", "fx_edit",
+    reaper.GetTrackGUID(tr) .. "|" .. guid .. "|" .. ((label .. " : " .. nm):gsub("|", "/")), false)
+  VL.set_fighter_page(VL.FX_EDIT_PAGE)
+  log("info", "editeur d'effet : %s : %s (retour Twister page %d a la fermeture)", label, nm, prev)
+  return true
+end
+
+-- fenetre fermee a la main / effet supprime -> fin de l'edition, Twister rendu (appele par VL.tick, 6x / s)
+function VL.fx_editor_tick(t)
+  local E = VL.FXED
+  if not E.guid or (t - E.t_chk) < 0.15 or (t - E.t_open) < 0.5 then return end
+  E.t_chk = t
+  local fx = LPF.fxed_addr()
+  if not fx or not LPF.fx_float_open(E.tr, fx) then VL.fx_editor_close() end
 end
 
 -- compatibilite : bascule ouvre/ferme
@@ -6537,7 +6657,15 @@ function VL.run_gfx_test()
   end
   VL._lp_owner = true
   reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false)
-  reaper.atexit(function() reaper.SetExtState("nowundo_vl", "lp_hb", "0", false) end)
+  reaper.atexit(function()
+    reaper.SetExtState("nowundo_vl", "lp_hb", "0", false)
+    if VL.FXED.guid then                           -- 8 dec. : editeur d'effet en cours : le Twister retrouve sa page
+      reaper.SetExtState("nowundo_vl", "fx_edit", "", false)
+      if VL.FXED.prev and S.fighter_page == VL.FX_EDIT_PAGE then
+        reaper.SetExtState("nowundo_vl", "fighter_page", tostring(VL.FXED.prev), false)
+      end
+    end
+  end)
   LPF.lp_refresh_devices()
   -- Taille de référence (design)
   local REF_CELL = 56

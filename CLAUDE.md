@@ -217,6 +217,15 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   = échange, Alt+clic = vider / remettre, dossier glissé = retrouver les sons introuvables. Piège EEL2 vu : `SWB` = `swb` (casse) !
 - **8 déc. : batteur** : 13 styles écrits à la main en plus (20 + Style appris, **mis en dernier** : slider 35 caché `pfmt`, anciens projets convertis 7 → 20, 8..20 → 7..19). **Percussions** (voix 12..18 : shaker, tambourin, congas, cloche, claves, bongo ; curseur Percussions 0 / 50 = motif / 100 = bavardes, canal à part, notes réglables). **Fenêtre complète** : tous les curseurs de REAPER cachés (`-`), onglets Batteur / Notes MIDI, clic droit = défaut ; style appris par un menu (slider 45 `lsty`, fichier ouvert par son nom `NowUndo_Drummer/<nom>.txt` ; le curseur-fichier 19 ne sert plus : vu dans REAPER, l'écrire depuis le code ne change pas le fichier ouvert). Widgets façon looper (valeur passée / rendue, `sliderchange` dans l'appelant) : les chaînes `i == 2 ? slider2` ne marchaient pas dans REAPER. Mémoire : grilles 740000 / 748000, PRM 756000, GRD 760000. Bancs `tdrum.py` 14) et `tdrumui.py`. Testé dans REAPER : menus, barres, Marche, choix du style appris (Funk 107 fills → Rock 130). Pas écouté.
 
+- **8 déc. : ÉDITEUR D'EFFET** (Launchpad + Twister) : **appui long (1 s) sur FX SLOT D5-D8 ou SEND C5-C8** (page Main, mode **Toggle**)
+  = fenêtre flottante de l'effet (slot : 1er effet DANS le container ; send : 1er effet de la piste aux) + **Twister page 11
+  « Edition FX »** (16 paramètres de l'effet, banques de 16 par `< >` du bandeau, push = valeur à l'ouverture, valeur affichée par REAPER).
+  Activation toujours **à l'appui** (jamais au relâchement, rien d'annulé par l'appui long). Fermer la fenêtre / 2e appui long =
+  Twister rendu à sa page **d'avant l'appui** (sauf si on a changé de page à la main). Pas d'éditeur en **Gate** ni en combo
+  (PAGE 1 maintenue). Pendant l'édition, `VL.fx_nav` ne change plus la page. ExtState `nowundo_vl/fx_edit` = `GUID piste|GUID effet|libellé`.
+  Launchpad build **`8dec-fxed`**, Twister **3.6-fxed**. Code : `VL.fx_editor*`, `VL.FXED`, `LPF.fx_inner` / `fx_find_guid` (Launchpad) ; `CU.FE`, `CU.p11_cells` (Twister). Bancs `tfxedit.lua` (22) et
+  `tfxedit_tw.lua` (11). Non testé dans REAPER. Rushes (ex-page FX) : pas d'appui long éditeur (à voir).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

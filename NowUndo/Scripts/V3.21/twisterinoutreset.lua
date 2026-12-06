@@ -1,5 +1,5 @@
 -- @description NowUndo Twister Control - Multi pages virtuelles
--- @version 3.5
+-- @version 3.6
 -- @about
 --   Page 1 Vol/Feedback | 2 Pitch/Speed | 3 In/Out | 4 Slicer | 5 Cloud | 6 Effets (FX Router)
 --   (v3.3 : pages 1 et 3 permutees ; chaque page garde sa couleur : Vol/Feedback rouge, In/Out vert.
@@ -7,6 +7,8 @@
 --   Page 5 Cloud (V3.27) : Pos (push Link/Free) | Density | Size | Agitation / Spread | LFO (Sine/Saw/InvSaw/Random) | Rate |
 --     Depth / Width | Diffuse (push = Freeze) | - | Smooth (Random) / - | - | - | Dry/Wet
 --   Page 6 : colonne = slot 1..4 de la source courante du FX Router, ligne = parametre 1..4 ; push = valeur par defaut.
+--   Page 11 EDITION D'EFFET (8 dec.) : ouverte par un appui long sur FX SLOT / SEND du Launchpad (nowundo_vl/fx_edit) ;
+--     16 knobs = 16 parametres de l'effet ouvert (banques de 16 : < > du bandeau) ; push = valeur a l'ouverture.
 --   Page 7 Custom (v3.4) : 16 knobs + 16 push assignes dans le MIDI Learn (menus) ; agissent sur le looper selectionne
 --     et les membres de son groupe (knobs : meme delta, chacun garde son ecart ; push : chacun selon son etat) ;
 --     couleur de chaque encodeur = famille de sa fonction (jaune slicer, rose pitch, vert in/out, bleu cloud, rouge lecture).
@@ -41,6 +43,7 @@ local PAGE_COL = {
   [8] = {0.55, 0.57, 0.62},  -- Display
   [9] = {0.85, 0.85, 0.88},  -- Looper (V3.27 : reglages principaux du looper selectionne, chaque knob a sa couleur)
   [10] = {0.25, 0.80, 0.90}, -- Modulation (3 dec. : page contextuelle, appelee par go tmod)
+  [11] = {1.00, 0.55, 0.15}, -- Edition d'effet (8 dec. : page contextuelle, appui long FX SLOT / SEND du Launchpad)
 }
 -- Page 6 : couleur par colonne (slot 1..4) — teintes adoucies
 local PAGE6_COL = {
@@ -51,7 +54,7 @@ local PAGE6_COL = {
 }
 local PAGE_NAME = {
   [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
-  [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper", [10] = "Modulation",
+  [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper", [10] = "Modulation", [11] = "Edition FX",
 }
 
 --------------------------------------------------------------------------
@@ -156,7 +159,8 @@ local PAGE_SLOT_SWAP = { [1] = 3, [3] = 1 }
 local P10_OK = function() return false end               -- 3 dec. : vrai seulement s'il y a une modulation a regler (defini avec la page 10)
 local function fighter_page()
   local p = tonumber(reaper.GetExtState(VL_SEC, "fighter_page")) or 1
-  p = math.max(1, math.min(10, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod)
+  p = math.max(1, math.min(11, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod) ; 11 = EDITION D'EFFET
+  if p == 11 and reaper.GetExtState(VL_SEC, "fx_edit") == "" then p = 6 end   -- aucun effet ouvert : page Effets
   if p == 10 and not P10_OK() then                      -- rien a moduler : la page ne prend JAMAIS la main, on reste sur la page d'avant
     p = math.max(1, math.min(9, math.floor(tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9)))
   end
@@ -1235,7 +1239,112 @@ P10_OK = function()                                     -- au plus une lecture d
   if t - (CU._p10t or -1) > 0.3 then CU._p10t = t; CU._p10n = CU.MOD and #CU.MOD.load() or 0 end
   return (CU._p10n or 0) > 0
 end
-function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 end return CU.P8 end
+function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 elseif page == 11 then return CU.p11_cells() end return CU.P8 end
+
+--------------------------------------------------------------------------
+-- 8 dec. : page 11 EDITION D'EFFET. Le Launchpad publie l'effet ouvert : nowundo_vl/fx_edit = "GUID piste|GUID effet|libelle".
+-- Knob idx 0..15 = parametre (banque * 16 + idx) de l'effet, sans Wet / Bypass / Delta ajoutes par REAPER.
+--------------------------------------------------------------------------
+CU.FE = { sig = nil, tr = nil, guid = nil, fx = nil, label = "", bank = 0, params = {}, np = -1, init = {}, cells = {}, csig = "" }
+function CU.fe_find(tr, guid, list)             -- adresse de l'effet (1er niveau ou dans un container), ou nil
+  if not list then list = {}; for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do list[#list + 1] = fx end end
+  for _, fx in ipairs(list) do
+    if reaper.TrackFX_GetFXGUID(tr, fx) == guid then return fx end
+    local ok, cnt = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_count")
+    if ok and tonumber(cnt) then
+      local kids = {}
+      for n = 0, tonumber(cnt) - 1 do
+        local _, a = reaper.TrackFX_GetNamedConfigParm(tr, fx, "container_item." .. n)
+        if tonumber(a) then kids[#kids + 1] = tonumber(a) end
+      end
+      local a = CU.fe_find(tr, guid, kids); if a then return a end
+    end
+  end
+end
+function CU.fe_target()                          -- piste, adresse de l'effet edite (nil si aucun)
+  local F = CU.FE
+  local raw = reaper.GetExtState(VL_SEC, "fx_edit") or ""
+  if raw ~= F.sig then
+    F.sig, F.tr, F.guid, F.fx, F.bank, F.params, F.np, F.init = raw, nil, nil, nil, 0, {}, -1, {}
+    local tg, fg, lbl = raw:match("^([^|]+)|([^|]+)|?(.*)$")
+    F.label = lbl or ""
+    if tg then
+      for t = 0, reaper.CountTracks(0) - 1 do
+        local tr = reaper.GetTrack(0, t)
+        if reaper.GetTrackGUID(tr) == tg then F.tr = tr; break end
+      end
+      F.guid = fg
+    end
+  end
+  local tr = F.tr
+  if not (tr and F.guid and reaper.ValidatePtr2(0, tr, "MediaTrack*")) then return nil end
+  if not (F.fx and reaper.TrackFX_GetFXGUID(tr, F.fx) == F.guid) then F.fx = CU.fe_find(tr, F.guid) end
+  if not F.fx then return nil end
+  local np = reaper.TrackFX_GetNumParams(tr, F.fx)
+  if np ~= F.np then                             -- parametres utiles
+    F.np, F.params = np, {}
+    local skip = {}
+    for _, id in ipairs({ ":wet", ":bypass", ":delta" }) do
+      local pi = reaper.TrackFX_GetParamFromIdent and reaper.TrackFX_GetParamFromIdent(tr, F.fx, id)
+      if pi and pi >= 0 then skip[pi] = true end
+    end
+    for pi = 0, np - 1 do if not skip[pi] then F.params[#F.params + 1] = pi end end
+    if F.bank * 16 >= #F.params then F.bank = 0 end
+  end
+  return tr, F.fx
+end
+function CU.fe_nbanks() return math.max(1, math.ceil(#CU.FE.params / 16)) end
+function CU.fe_param(idx)
+  local tr, fx = CU.fe_target()
+  if not tr then return nil end
+  local pi = CU.FE.params[CU.FE.bank * 16 + idx + 1]
+  if pi then return tr, fx, pi end
+end
+function CU.fe_get(idx)
+  local tr, fx, pi = CU.fe_param(idx)
+  if not tr then return 0 end
+  local v = reaper.TrackFX_GetParamNormalized(tr, fx, pi) or 0
+  if CU.FE.init[pi] == nil then CU.FE.init[pi] = v end   -- valeur a l'ouverture (push = retour)
+  return v
+end
+function CU.fe_set(idx, n)
+  local tr, fx, pi = CU.fe_param(idx)
+  if not tr then return end
+  if CU.FE.init[pi] == nil then CU.FE.init[pi] = reaper.TrackFX_GetParamNormalized(tr, fx, pi) end
+  reaper.TrackFX_SetParamNormalized(tr, fx, pi, clamp(n, 0, 1))
+end
+function CU.p11_cells()                          -- reconstruit seulement si l'effet / la banque / le nb de parametres changent
+  local F = CU.FE
+  local tr = CU.fe_target()
+  local sig = tostring(F.sig) .. "#" .. F.bank .. "#" .. F.np .. "#" .. tostring(tr ~= nil)
+  if sig == F.csig then return F.cells end
+  F.csig, F.cells = sig, {}
+  if not tr then return F.cells end
+  for idx = 0, 15 do
+    local tr2, fx, pi = CU.fe_param(idx)
+    if tr2 then
+      local _, nm = reaper.TrackFX_GetParamName(tr2, fx, pi, "")
+      nm = (nm and nm ~= "") and nm or ("P" .. (pi + 1))
+      F.cells[math.floor(idx / 4) .. "," .. (idx % 4)] = {
+        label = nm:sub(1, 10), col = PAGE_COL[11], twc = 72,
+        get = function() return CU.fe_get(idx) end,
+        set = function(_, n) CU.fe_set(idx, n) end,
+        to_n = function(n) return n end, from_n = function(n) return n end,
+        push = function()
+          local t3, f3, p3 = CU.fe_param(idx)
+          if t3 and F.init[p3] ~= nil then reaper.TrackFX_SetParamNormalized(t3, f3, p3, F.init[p3]) end
+        end,
+        disp = function()
+          local t3, f3, p3 = CU.fe_param(idx)
+          if not t3 then return "-" end
+          local ok, txt = reaper.TrackFX_GetFormattedParamValue(t3, f3, p3, "")
+          return (ok and txt and txt ~= "") and txt:sub(1, 10) or string.format("%.0f%%", CU.fe_get(idx) * 100)
+        end,
+      }
+    end
+  end
+  return F.cells
+end
 
 local PAGES = {
   [2] = make_scalar_page_pitch_speed(),
@@ -1695,7 +1804,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.5-web"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.6-fxed"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 local ui_open = true
 
 function init()
@@ -1851,11 +1960,11 @@ local function read_knob_norm(page, idx, now_t)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     return clamp(fx_get_param_norm(s, p) or 0, 0, 1)
-  elseif page == 7 or page == 8 or page == 9 or page == 10 then
+  elseif page == 7 or page == 8 or page == 9 or page == 10 or page == 11 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if not spec then return 0 end
     local li = spec.looper or sel_looper()
-    if page ~= 10 and not looper_alive(li, now_t) then return 0 end
+    if page < 10 and not looper_alive(li, now_t) then return 0 end
     return clamp(spec.to_n(spec.get(li)), 0, 1)
   end
   return 0
@@ -1961,7 +2070,7 @@ local function twister_send_colors(page)
     log_sent(0xB0, 2, enc, v)
     pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB2, enc, v))
   end
-  if page == 7 or page == 8 or page == 9 or page == 10 then
+  if page == 7 or page == 8 or page == 9 or page == 10 or page == 11 then
     local cells = (page ~= 8) and CU.page_cells(page) or {}
     for enc = 0, 15 do
       local spec = cells[math.floor(enc / 4) .. "," .. (enc % 4)]
@@ -2179,7 +2288,7 @@ local function midi_apply_knob(idx, norm, page)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     fx_set_param(s, p, norm)
-  elseif page == 7 or page == 9 or page == 10 then
+  elseif page == 7 or page == 9 or page == 10 or page == 11 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if spec then spec.set(nil, norm) end
   end                                                  -- page 8 : affichage seul
@@ -2232,7 +2341,7 @@ local function midi_apply_btn(idx, page)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     fx_reset_param(s, p)
-  elseif page == 7 or page == 9 or page == 10 then
+  elseif page == 7 or page == 9 or page == 10 or page == 11 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if spec and spec.push then spec.push() end
   end
@@ -2641,6 +2750,11 @@ function main()
 
   local page = fighter_page()
   if page == 7 then CU.cells() end
+  if page == 11 then                                   -- 8 dec. : autre effet / autre banque = renvoi complet (valeurs + couleurs)
+    local k = tostring(CU.FE.sig) .. "#" .. CU.FE.bank
+    CU.p11_cells()
+    if k ~= CU.FE.fbk then CU.FE.fbk = k; last_fighter_page = -1 end
+  end
   if page ~= last_fighter_page or (page == 7 and CU.recolor) then
     last_fighter_page = page
     CU.recolor = false
@@ -2700,7 +2814,7 @@ function main()
   local lk_hov = gfx.mouse_x >= lk_x and gfx.mouse_y >= lk_y and gfx.mouse_y <= lk_y + 11 * s
   if mouse_click and lk_hov then
     reaper.SetExtState(VL_SEC, "tw_lock", lk_on and "0" or "1", true)
-  elseif mouse_click and gfx.mouse_y < 26 * s and not (page == 7 and CU.sub_hov) then
+  elseif mouse_click and gfx.mouse_y < 26 * s and not (page == 7 and CU.sub_hov) and not (page == 11 and CU.FE.bank_hov) then
     pick_midi_out()
   end
   if page == 7 then
@@ -2739,6 +2853,26 @@ function main()
     local e, L, i = CU.mod_cur()
     if not CU.MOD then gfx.set(1, 0.4, 0.4, 1); gfx.drawstr("MODULATION indisponible : nowundo_mod.lua introuvable (a copier a cote de twisterinoutreset.lua)")
     else gfx.drawstr("MODULATION  " .. (e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune  -> touche un parametre puis rush : mlfo  /  mside l3")) end
+  elseif page == 11 then                               -- 8 dec. : effet edite + banques < >
+    local tr = CU.fe_target()
+    gfx.setfont(1, "Arial", math.floor(9 * s))
+    gfx.set(col[1], col[2], col[3], 1)
+    gfx.x, gfx.y = 6 * s, 16 * s
+    gfx.drawstr(tr and CU.FE.label or "aucun effet ouvert")
+    local nb = CU.fe_nbanks()
+    CU.FE.bank_hov = false
+    if tr and nb > 1 then                              -- banques de 16 parametres : < > sur la ligne du haut, a droite
+      gfx.setfont(1, "Arial", math.floor(10 * s), "b")
+      local txt = string.format("<  %d/%d  >", CU.FE.bank + 1, nb)
+      local tw = gfx.measurestr(txt)
+      local bx = w - tw - 6 * s
+      gfx.x, gfx.y = bx, 3 * s
+      gfx.drawstr(txt)
+      CU.FE.bank_hov = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx - 4 * s
+      if mouse_click and CU.FE.bank_hov then
+        CU.FE.bank = (CU.FE.bank + ((gfx.mouse_x < bx + tw * 0.5) and -1 or 1)) % nb
+      end
+    end
   elseif page == 6 then
     local st6 = fx_struct()
     local info = st6.label .. "  ·  slot " .. fx_slot_sel()
