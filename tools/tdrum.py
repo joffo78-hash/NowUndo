@@ -51,6 +51,7 @@ class Sim:
         m.v_beat_position = 0.0
         for mm in re.finditer(r'^slider\d+:([A-Za-z_][A-Za-z_0-9]*)=([-\d.]+)', src, re.M):
             setattr(m, 'v_' + mm.group(1).lower(), float(mm.group(2)))
+        m.v_pfmt = 1.0   # 8 dec. : numerotation actuelle (Style appris = 20), sauf si le test donne pfmt=0
         for k, v in sl.items(): setattr(m, 'v_' + k, float(v))
         m.sec_init(); m.sec_slider()
         s.mlen = 0; s.mpos = 0; s.mcyc = 0; s.mstate = 2; s.reaper = False; s.rbeat = 0.0
@@ -145,7 +146,7 @@ check(all(b % 4 == 3 or 38 in g[b] for b in fb), 'les grands fills tombent en fi
 check(all(49 in g.get(b + 1, {}) for b in fb if b % 4 == 3 and b + 1 < 16), 'crash apres un fill de fin de phrase')
 
 print('4) Personnalites (2 mesures chacune, bavard 50)')
-for p, nm in [(i, n) for i, n in enumerate(['Rock', 'Pop', 'Funk', 'Hip-hop', 'Electro', 'Jazz', 'Shuffle', None, 'Reggae', 'Soul', 'Blues', 'Country', 'Latin', 'Afrobeat', 'Punk', 'Dance', 'Gospel', 'Nouvelle-Orleans', 'Highlife', 'Afro-cubain', 'Moyen-Orient']) if n]:
+for p, nm in [(i, n) for i, n in enumerate(['Rock', 'Pop', 'Funk', 'Hip-hop', 'Electro', 'Jazz', 'Shuffle', 'Reggae', 'Soul', 'Blues', 'Country', 'Latin', 'Afrobeat', 'Punk', 'Dance', 'Gospel', 'Nouvelle-Orleans', 'Highlife', 'Afro-cubain', 'Moyen-Orient']) if n]:
     s = Sim(path, pers=p, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
     g = grid(s, 0, 4)
     print('  ' + nm); show(g, [1])
@@ -157,20 +158,24 @@ check(any(0.6 < x < 0.72 for x in sw), 'Jazz : ride sur la ride, croches ternair
 check(any(n == 44 for (t, n, v) in s.ons()), 'Jazz : charley au pied')
 s = Sim(path, pers=4, fills=0, chat=50, human=0, varia=0); s.master(8); s.run_beats(4 * 4)
 # 8 dec. : styles ecrits a la main
-s8 = Sim(path, pers=8, fills=0, chat=0, human=0, varia=0); s8.master(8); s8.run_beats(4 * 4)
+s8 = Sim(path, pers=7, fills=0, chat=0, human=0, varia=0); s8.master(8); s8.run_beats(4 * 4)
 g8 = grid(s8, 0, 4)
 check(g8[1].get(36) == {8} and g8[1].get(37) == {8}, 'Reggae : one drop (grosse caisse + cross stick sur le 3 seulement)')
-s15 = Sim(path, pers=15, fills=0, chat=50, human=0, varia=0); s15.master(8); s15.run_beats(4 * 4)
+s15 = Sim(path, pers=14, fills=0, chat=50, human=0, varia=0); s15.master(8); s15.run_beats(4 * 4)
 g15 = grid(s15, 0, 4)
 check(g15[1].get(36) == {0, 4, 8, 12} and g15[1].get(38) == {4, 12} and {2, 6, 10, 14} <= g15[1].get(46, set()), 'Dance : 4 temps au sol, caisse claire 2 et 4, ouvert a contretemps')
-s19 = Sim(path, pers=19, fills=0, chat=50, human=0, varia=0); s19.master(8); s19.run_beats(4 * 4)
+s19 = Sim(path, pers=18, fills=0, chat=50, human=0, varia=0); s19.master(8); s19.run_beats(4 * 4)
 rb = sorted(set(round(((t / (SR * 0.5)) % 1) * 6) / 6 for (t, n, v) in s19.ons() if n == 51))
 check(rb == [0, 1 / 3, 2 / 3], 'Afro-cubain : cloche (ride) en triolets exacts (0, 1/3, 2/3 du temps) : %s' % rb)
-s20 = Sim(path, pers=20, fills=0, chat=0, human=0, varia=0); s20.master(8); s20.run_beats(4 * 4)
+s20 = Sim(path, pers=19, fills=0, chat=0, human=0, varia=0); s20.master(8); s20.run_beats(4 * 4)
 g20 = grid(s20, 0, 4)
 check(g20[1].get(36) == {0, 8} and g20[1].get(37) == {2, 6, 12}, 'Moyen-Orient : maqsum (doum 1 et 3, tek 1-et, 2-et, 4)')
-s13 = Sim(path, pers=13, fills=0, chat=0, human=0, varia=0); s13.master(8); s13.run_beats(4 * 4)
-s13b = Sim(path, pers=13, fills=0, chat=0, human=0, varia=0); s13b.master(8); s13b.run_beats(4 * 4)
+# 8 dec. : ancien projet (pas de slider 35) : 7 = Style appris -> 20 ; 8 (Reggae) -> 7 ; 0 reste 0
+for old, new in [(7, 20), (8, 7), (20, 19), (0, 0), (6, 6)]:
+    so = Sim(path, pers=old, pfmt=0, fills=0, chat=50, human=0, varia=0)
+    check(so.m.v_pers == new and so.m.v_pfmt == 1, 'ancien projet : personnalite %d -> %d' % (old, new))
+s13 = Sim(path, pers=12, fills=0, chat=0, human=0, varia=0); s13.master(8); s13.run_beats(4 * 4)
+s13b = Sim(path, pers=12, fills=0, chat=0, human=0, varia=0); s13b.master(8); s13b.run_beats(4 * 4)
 check([o for o in s13.ons()] == [o for o in s13b.ons()], 'Afrobeat : meme reglage -> meme jeu (stable)')
 g = grid(s, 0, 4)
 check(g[1].get(36) == {0, 4, 8, 12} and 39 in g[1], 'Electro : 4 temps au sol + clap')
@@ -273,7 +278,7 @@ def lib_put(sim, path_txt):
 
 print('10) Style appris (fichier Funk)')
 FUNK = os.path.join(os.path.dirname(os.path.abspath(path)), 'Drummer', 'Funk.txt')
-s = Sim(path, pers=7, fills=0, chat=50, human=0, loud=60, varia=0, phr=2); lib_put(s, FUNK); s.master(8)
+s = Sim(path, pers=20, fills=0, chat=50, human=0, loud=60, varia=0, phr=2); lib_put(s, FUNK); s.master(8)
 lbars = {}
 for k in range(8):
     s.run_beats(2); lbars[k] = int(s.m.v_cur_lbar); s.run_beats(2)
@@ -291,28 +296,28 @@ for (t, n, v) in ons:
     x = t / (SR * 0.5)
     offg.append(min(abs(x * 4 - round(x * 4)) / 4, abs(x * 3 - round(x * 3)) / 3) * SR * 0.5)
 check(max(offg) <= 2, 'Humain 0 : tout sur la grille (ecart max %.1f samples)' % max(offg))
-s2 = Sim(path, pers=7, fills=0, chat=50, human=50, varia=0, phr=2); lib_put(s2, FUNK); s2.master(8); s2.run_beats(4 * 8)
+s2 = Sim(path, pers=20, fills=0, chat=50, human=50, varia=0, phr=2); lib_put(s2, FUNK); s2.master(8); s2.run_beats(4 * 8)
 offh = [abs((t / (SR * 0.5)) * 4 - round((t / (SR * 0.5)) * 4)) / 4 for (t, n, v) in s2.ons()]
 check(0 < max(offh) < 0.13, 'Humain 50 : le jeu reel (ecarts jusqu a %.3f temps)' % max(offh))
 dl = []
 for c in (0, 100):
-    s3 = Sim(path, pers=7, fills=0, chat=c, human=50, varia=0); lib_put(s3, FUNK); s3.master(8); s3.run_beats(4 * 8)
+    s3 = Sim(path, pers=20, fills=0, chat=c, human=50, varia=0); lib_put(s3, FUNK); s3.master(8); s3.run_beats(4 * 8)
     dl.append(len(s3.ons()))
 print('    Bavard 0 : %d notes, Bavard 100 : %d notes (8 mesures)' % tuple(dl))
 check(dl[1] > dl[0] * 1.3, 'Bavard choisit des grooves plus charges')
-s4 = Sim(path, pers=7, fills=100, chat=60, human=50, varia=0, phr=0); lib_put(s4, FUNK); s4.master(8); s4.run_beats(4 * 16)
+s4 = Sim(path, pers=20, fills=100, chat=60, human=50, varia=0, phr=0); lib_put(s4, FUNK); s4.master(8); s4.run_beats(4 * 16)
 g = grid(s4, 0, 16)
 show(g, [2, 3, 4])
 fb = [b for b in range(16) if b % 4 == 3]
 check(sum(1 for b in fb if any(n in g.get(b, {}) for n in (50, 47, 43))) >= len(fb) - 1, 'fills appris en fin de phrase (toms)')
 vv = [v for (t, n, v) in s4.ons()]
 check(min(vv) >= 1 and max(vv) <= 127, 'velocites 1..127')
-s5 = Sim(path, pers=7, fills=0, chat=50, human=0, varia=0); s5.master(8); s5.run_beats(8)
-check(sum(1 for (t, n, v) in s5.ons() if n == 36) >= 2 and int(s5.m.v_psel) == 7, 'style appris illisible : le Funk integre joue (pas seulement les fills)')
+s5 = Sim(path, pers=20, fills=0, chat=50, human=0, varia=0); s5.master(8); s5.run_beats(8)
+check(sum(1 for (t, n, v) in s5.ons() if n == 36) >= 2 and int(s5.m.v_psel) == 20, 'style appris illisible : le Funk integre joue (pas seulement les fills)')
 print('11) Changement de style en arriere-plan (6 dec.)')
 ROCK = os.path.join(os.path.dirname(os.path.abspath(path)), 'Drummer', 'Rock.txt')
 fk = [float(x) for x in open(FUNK).read().split()]; rk = [float(x) for x in open(ROCK).read().split()]
-s = Sim(path, pers=7, fills=0, chat=50, human=0, varia=0); s.files = {0: fk, 1: rk}; s.m.v_lib_file = -1.0; s.master(8)
+s = Sim(path, pers=20, fills=0, chat=50, human=0, varia=0); s.files = {0: fk, 1: rk}; s.m.v_lib_file = -1.0; s.master(8)
 s.run_beats(0.05)
 check(int(s.m.v_ld_on) == 1 and int(s.m.v_lib_ok) == 0, 'chargement commence, pas tout lu d un coup (%d nombres lus sur %d)' % (s.reads, len(fk)))
 nb = 0

@@ -14,7 +14,7 @@ desc:Dripsody Drummer (batterie MIDI)
 
 options:gmem=nowundo_sync
 
-slider1:pers=0<0,20,1{Rock,Pop,Funk,Hip-hop,Electro,Jazz,Shuffle,Style appris (fichier),Reggae,Soul,Blues (12/8),Country,Latin (bossa),Afrobeat,Punk,Dance,Gospel,Nouvelle-Orleans,Highlife,Afro-cubain (12/8),Moyen-Orient}>Personnalite
+slider1:pers=0<0,20,1{Rock,Pop,Funk,Hip-hop,Electro,Jazz,Shuffle,Reggae,Soul,Blues (12/8),Country,Latin (bossa),Afrobeat,Punk,Dance,Gospel,Nouvelle-Orleans,Highlife,Afro-cubain (12/8),Moyen-Orient,Style appris (fichier)}>Personnalite
 slider2:chat=40<0,100,1>Discret <-> Bavard
 slider3:fills=30<0,100,1>Fills
 slider4:loud=60<0,100,1>Doux <-> Fort
@@ -48,6 +48,7 @@ slider31:n_rim=37<0,127,1>-Note rim (cross stick)
 slider32:lmask=0<0,255,1>-Ecoute : loopers ecoutes (cases L1..L8 dans la fenetre)
 slider33:react=50<0,100,1>Reaction aux loopers ecoutes (%)
 slider34:kmode=0<0,1,1{Unisson (double les graves),Complement (laisse la place)}>Grosse caisse (ecoute)
+slider35:pfmt=0<0,1,1>-Numerotation des personnalites (1 = Style appris en dernier)
 
 in_pin:left input
 in_pin:right input
@@ -58,6 +59,7 @@ out_pin:right output
 // instruments : 0 grosse caisse, 1 caisse claire, 2 fantome (caisse claire douce), 3 charley ferme (ou ride),
 // 4 charley ouvert, 5 charley au pied, 6 ride, 7 crash, 8 tom aigu, 9 tom medium, 10 tom basse, 11 rim (cross stick)
 NV = 12;
+LRN = 20;          // 8 dec. : numero du Style appris (le dernier du menu)
 // 8 dec. : 21 personnalites (13 de plus, ecrites a la main) : les grilles passent apres la 2e banque du style appris (722000)
 P_CORE = 740000;   // grilles "coeur"  : ((perso * NV) + instrument) * 16 + pas (21 x 12 x 16 = 4032)
 P_CHAT = 745000;   // grilles "bavard"
@@ -69,7 +71,7 @@ GRD = 6000;        // affichage : 2 mesures x NV x 32 pas
 LSA = 7000; LSH = 7128; LSE = 7256;   // 6 dec. : ecoute des loopers (cycle du maitre, 128 pas au plus) : attaques graves / aigus / energie
 lst_on = 0; lst_live = 0; lst_n = 0; lst_cnt = 0; lst_mean = 0; lst_mh = 0; lst_dchat = 0; lst_k = 0; lst_mc = 0;
 NOFF = 0.06;       // duree des notes (s)
-// 6 dec. : STYLE APPRIS (personnalite 8) = fichier de Data/NowUndo_Drummer (tools/drum_learn.py, Groove MIDI Dataset de Magenta,
+// 6 dec. : STYLE APPRIS (personnalite 21, la derniere ; 8 dec. : etait la 8e) = fichier de Data/NowUndo_Drummer (tools/drum_learn.py, Groove MIDI Dataset de Magenta,
 // CC BY 4.0) : de vraies mesures jouees par de vrais batteurs (segments de 4 mesures, tries par densite) et de vrais fills.
 LS = 8000;         // segments : premiere mesure, nb de mesures, densite, bpm (1000 au plus)
 LBT = 12000;       // mesures : premier evenement, nb d'evenements (4000 au plus)
@@ -138,91 +140,91 @@ pat(6, 2, 0, 0, 300030, 200020);
 pat(6, 3, 90909090, 90909090, 0, 0);
 pat(6, 4, 0, 0, 0, 30);
 prm(6, 1, 0.667, 7, 10, 3, 1, 0, 0, 1, 1);
-// ---- 7 STYLE APPRIS (le jeu vient du fichier)
-prm(7, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1);
 // 8 dec. : styles ecrits a la main pour les genres de la base (plus stables que les styles appris)
-// ---- 8 REGGAE (one drop : grosse caisse + cross stick sur le 3, charley en croches un peu balancees)
-pat(8, 0, 0, 90000000, 0, 30);
-pat(8, 11, 0, 90000000, 0, 0);
-pat(8, 3, 90909090, 90909090, 3030303, 3030303);
+// ---- 7 REGGAE (one drop : grosse caisse + cross stick sur le 3, charley en croches un peu balancees)
+pat(7, 0, 0, 90000000, 0, 30);
+pat(7, 11, 0, 90000000, 0, 0);
+pat(7, 3, 90909090, 90909090, 3030303, 3030303);
+pat(7, 4, 0, 0, 0, 30);
+prm(7, 1, 0.3, 6, 10, 0, 1, 0, 0, 0, 0.8);
+// ---- 8 SOUL (Stax / Motown : grosse caisse 1, 3, 3-et, fantomes legers)
+pat(8, 0, 90000000, 90900000, 30, 0);
+pat(8, 1, 9000, 9000, 0, 0);
+pat(8, 2, 0, 0, 300302, 300302);
+pat(8, 3, 90909090, 90909090, 2020202, 2020202);
 pat(8, 4, 0, 0, 0, 30);
-prm(8, 1, 0.3, 6, 10, 0, 1, 0, 0, 0, 0.8);
-// ---- 9 SOUL (Stax / Motown : grosse caisse 1, 3, 3-et, fantomes legers)
-pat(9, 0, 90000000, 90900000, 30, 0);
+prm(8, 0, 0.08, 6, 12, 4, 1, 0, 0, 0, 1);
+// ---- 9 BLUES lent en 12/8 (triolets : pas 1, 2, 3 de chaque temps)
+pat(9, 0, 90000050, 90000000, 0, 30);
 pat(9, 1, 9000, 9000, 0, 0);
-pat(9, 2, 0, 0, 300302, 300302);
-pat(9, 3, 90909090, 90909090, 2020202, 2020202);
-pat(9, 4, 0, 0, 0, 30);
-prm(9, 0, 0.08, 6, 12, 4, 1, 0, 0, 0, 1);
-// ---- 10 BLUES lent en 12/8 (triolets : pas 1, 2, 3 de chaque temps)
-pat(10, 0, 90000050, 90000000, 0, 30);
+pat(9, 2, 0, 0, 200000, 200000);
+pat(9, 3, 99909990, 99909990, 0, 0);
+prm(9, 1, 0.667, 8, 12, 6, 1, 0, 0, 1, 1);
+// ---- 10 COUNTRY (train beat : caisse claire en doubles, accents sur 2 et 4, grosse caisse 1 et 3)
+pat(10, 0, 90000000, 90000000, 0, 30);
 pat(10, 1, 9000, 9000, 0, 0);
-pat(10, 2, 0, 0, 200000, 200000);
-pat(10, 3, 99909990, 99909990, 0, 0);
-prm(10, 1, 0.667, 8, 12, 6, 1, 0, 0, 1, 1);
-// ---- 11 COUNTRY (train beat : caisse claire en doubles, accents sur 2 et 4, grosse caisse 1 et 3)
-pat(11, 0, 90000000, 90000000, 0, 30);
-pat(11, 1, 9000, 9000, 0, 0);
-pat(11, 2, 97970797, 97970797, 0, 0);
-pat(11, 5, 9000, 9000, 0, 0);
-prm(11, 0, 0.1, 5, 10, 0, 0.9, 0, 1, 0, 1);
-// ---- 12 LATIN (bossa nova : grosse caisse 1 . . a, clave 3-2 au cross stick)
-pat(12, 0, 90079007, 90079007, 0, 0);
-pat(12, 11, 90090090, 909000, 0, 0);
-pat(12, 3, 90909090, 90909090, 2020202, 2020202);
-prm(12, 0, 0.05, 6, 10, 0, 0.8, 0, 0, 0, 0.8);
-// ---- 13 AFROBEAT (charley en doubles, grosse caisse decalee, charley ouvert sur 2-et / 4-et)
-pat(13, 0, 90000050, 900400, 0, 30);
+pat(10, 2, 97970797, 97970797, 0, 0);
+pat(10, 5, 9000, 9000, 0, 0);
+prm(10, 0, 0.1, 5, 10, 0, 0.9, 0, 1, 0, 1);
+// ---- 11 LATIN (bossa nova : grosse caisse 1 . . a, clave 3-2 au cross stick)
+pat(11, 0, 90079007, 90079007, 0, 0);
+pat(11, 11, 90090090, 909000, 0, 0);
+pat(11, 3, 90909090, 90909090, 2020202, 2020202);
+prm(11, 0, 0.05, 6, 10, 0, 0.8, 0, 0, 0, 0.8);
+// ---- 12 AFROBEAT (charley en doubles, grosse caisse decalee, charley ouvert sur 2-et / 4-et)
+pat(12, 0, 90000050, 900400, 0, 30);
+pat(12, 1, 9000, 9000, 0, 0);
+pat(12, 2, 0, 0, 3000303, 3000303);
+pat(12, 3, 96969696, 96969696, 0, 0);
+pat(12, 4, 50, 40, 0, 0);
+prm(12, 0, 0.08, 5, 12, 2, 1, 0, 0, 0, 1);
+// ---- 13 PUNK (croches droites, grosse caisse 1, 3, 3-et ; ride des que Fort >= 80)
+pat(13, 0, 90000000, 90900000, 30, 30);
 pat(13, 1, 9000, 9000, 0, 0);
-pat(13, 2, 0, 0, 3000303, 3000303);
-pat(13, 3, 96969696, 96969696, 0, 0);
-pat(13, 4, 50, 40, 0, 0);
-prm(13, 0, 0.08, 5, 12, 2, 1, 0, 0, 0, 1);
-// ---- 14 PUNK (croches droites, grosse caisse 1, 3, 3-et ; ride des que Fort >= 80)
-pat(14, 0, 90000000, 90900000, 30, 30);
+pat(13, 3, 90909090, 90909090, 0, 0);
+prm(13, 0, 0, 3, 6, 0, 1.05, 0, 0, 1, 0.5);
+// ---- 14 DANCE (disco : 4 temps au sol, caisse claire 2 et 4, charley ouvert a contretemps, ferme en doubles)
+pat(14, 0, 90009000, 90009000, 0, 0);
 pat(14, 1, 9000, 9000, 0, 0);
-pat(14, 3, 90909090, 90909090, 0, 0);
-prm(14, 0, 0, 3, 6, 0, 1.05, 0, 0, 1, 0.5);
-// ---- 15 DANCE (disco : 4 temps au sol, caisse claire 2 et 4, charley ouvert a contretemps, ferme en doubles)
-pat(15, 0, 90009000, 90009000, 0, 0);
+pat(14, 3, 90909090, 90909090, 6060606, 6060606);
+pat(14, 4, 900090, 900090, 0, 0);
+prm(14, 0, 0.04, 2, 5, 0, 1, 0, 1, 0, 0.6);
+// ---- 15 GOSPEL (doubles balancees, grosse caisse chargee, caisse claire en arriere, beaucoup de fantomes)
+pat(15, 0, 90000050, 900000, 30003, 30003);
 pat(15, 1, 9000, 9000, 0, 0);
-pat(15, 3, 90909090, 90909090, 6060606, 6060606);
-pat(15, 4, 900090, 900090, 0, 0);
-prm(15, 0, 0.04, 2, 5, 0, 1, 0, 1, 0, 0.6);
-// ---- 16 GOSPEL (doubles balancees, grosse caisse chargee, caisse claire en arriere, beaucoup de fantomes)
-pat(16, 0, 90000050, 900000, 30003, 30003);
-pat(16, 1, 9000, 9000, 0, 0);
-pat(16, 2, 0, 0, 3030232, 3032032);
-pat(16, 3, 90909090, 90909090, 5050505, 5050505);
-pat(16, 4, 0, 0, 0, 50);
-prm(16, 0, 0.2, 6, 14, 6, 1, 0, 0, 1, 1);
-// ---- 17 NOUVELLE-ORLEANS (second line : caisse claire syncopee et roulee, charley au pied sur 2 et 4)
-pat(17, 0, 90000090, 90000000, 0, 30);
-pat(17, 1, 9000, 9009, 0, 0);
-pat(17, 2, 7070707, 7070700, 300030, 300000);
-pat(17, 5, 9000, 9000, 0, 0);
-pat(17, 3, 0, 0, 50505050, 50505050);
-prm(17, 0, 0.3, 8, 14, 4, 0.95, 0, 1, 0, 1);
-// ---- 18 HIGHLIFE (motif de cloche joue a la ride, cross stick sur 2 et 4)
-pat(18, 0, 90000000, 900000, 50, 0);
-pat(18, 6, 90909009, 9090090, 0, 0);
-pat(18, 11, 9000, 9000, 0, 0);
-pat(18, 2, 0, 0, 300003, 300003);
-pat(18, 3, 0, 0, 3030303, 3030303);
-prm(18, 0, 0.1, 6, 10, 0, 0.9, 0, 0, 0, 0.9);
-// ---- 19 AFRO-CUBAIN en 12/8 (bembe : cloche standard a la ride, grosse caisse sur les temps, tumbao au tom basse)
-pat(19, 0, 90007000, 90007000, 0, 0);
-pat(19, 6, 90900990, 9009090, 0, 0);
-pat(19, 11, 7000, 7000, 0, 0);
-pat(19, 10, 0, 660, 0, 0);
-prm(19, 1, 0.667, 6, 12, 0, 0.85, 0, 0, 0, 1);
-// ---- 20 MOYEN-ORIENT (maqsum : doum = grosse caisse, tek = cross stick ; ornements en Bavard)
-pat(20, 0, 90000000, 90000000, 0, 0);
-pat(20, 11, 900090, 9000, 3000303, 3030303);
-pat(20, 3, 0, 0, 20202020, 20202020);
-prm(20, 0, 0.05, 5, 12, 0, 0.9, 0, 1, 0, 1);
+pat(15, 2, 0, 0, 3030232, 3032032);
+pat(15, 3, 90909090, 90909090, 5050505, 5050505);
+pat(15, 4, 0, 0, 0, 50);
+prm(15, 0, 0.2, 6, 14, 6, 1, 0, 0, 1, 1);
+// ---- 16 NOUVELLE-ORLEANS (second line : caisse claire syncopee et roulee, charley au pied sur 2 et 4)
+pat(16, 0, 90000090, 90000000, 0, 30);
+pat(16, 1, 9000, 9009, 0, 0);
+pat(16, 2, 7070707, 7070700, 300030, 300000);
+pat(16, 5, 9000, 9000, 0, 0);
+pat(16, 3, 0, 0, 50505050, 50505050);
+prm(16, 0, 0.3, 8, 14, 4, 0.95, 0, 1, 0, 1);
+// ---- 17 HIGHLIFE (motif de cloche joue a la ride, cross stick sur 2 et 4)
+pat(17, 0, 90000000, 900000, 50, 0);
+pat(17, 6, 90909009, 9090090, 0, 0);
+pat(17, 11, 9000, 9000, 0, 0);
+pat(17, 2, 0, 0, 300003, 300003);
+pat(17, 3, 0, 0, 3030303, 3030303);
+prm(17, 0, 0.1, 6, 10, 0, 0.9, 0, 0, 0, 0.9);
+// ---- 18 AFRO-CUBAIN en 12/8 (bembe : cloche standard a la ride, grosse caisse sur les temps, tumbao au tom basse)
+pat(18, 0, 90007000, 90007000, 0, 0);
+pat(18, 6, 90900990, 9009090, 0, 0);
+pat(18, 11, 7000, 7000, 0, 0);
+pat(18, 10, 0, 660, 0, 0);
+prm(18, 1, 0.667, 6, 12, 0, 0.85, 0, 0, 0, 1);
+// ---- 19 MOYEN-ORIENT (maqsum : doum = grosse caisse, tek = cross stick ; ornements en Bavard)
+pat(19, 0, 90000000, 90000000, 0, 0);
+pat(19, 11, 900090, 9000, 3000303, 3030303);
+pat(19, 3, 0, 0, 20202020, 20202020);
+prm(19, 0, 0.05, 5, 12, 0, 0.9, 0, 1, 0, 1);
+// ---- 20 STYLE APPRIS (toujours en dernier ; 8 dec. : etait le 7) (le jeu vient du fichier)
+prm(20, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1);
 // charley garde tel quel en Discret (sinon : charley en noires)
-PRM[4 * 16 + 10] = 1; PRM[5 * 16 + 10] = 1; PRM[15 * 16 + 10] = 1; PRM[19 * 16 + 10] = 1;
+PRM[4 * 16 + 10] = 1; PRM[5 * 16 + 10] = 1; PRM[14 * 16 + 10] = 1; PRM[18 * 16 + 10] = 1;
 
 memset(QB, QE, QN * 4);
 memset(GRD, 0, 2 * NV * 32);
@@ -572,8 +574,17 @@ function lib_step() local(t0, n, x) (
   );
 );
 
+// 8 dec. : anciens projets / presets (pas de slider 35) : Style appris etait le 7, les styles 8..20 sont decales d'un cran
+function pfmt_fix() (
+  pfmt < 0.5 ? (
+    floor(pers + 0.5) == 7 ? pers = LRN : ( floor(pers + 0.5) >= 8 ? pers = floor(pers + 0.5) - 1; );
+    pfmt = 1; sliderchange(slider1); sliderchange(slider35);
+  );
+);
+
 @slider
-( floor(pers + 0.5) == 7 && lib_file != slider19 ) ? lib_load();
+pfmt_fix();
+( floor(pers + 0.5) == LRN && lib_file != slider19 ) ? lib_load();
 fillnow >= 0.5 ? ( fill_req = 1; fillnow = 0; sliderchange(slider18); );
 newg >= 0.5 ? (
   gseed = 1 + floor(rand(99998)); newg = 0; gvar = 0;
@@ -583,13 +594,14 @@ newg >= 0.5 ? (
 @block
 while (midirecv(mo, m1, m2, m3)) ( midisend(mo, m1, m2, m3); );
 
+pfmt_fix();
 pp = max(0, min(20, floor(pers + 0.5)));
-( pp == 7 && lib_file != slider19 ) ? lib_load();
+( pp == LRN && lib_file != slider19 ) ? lib_load();
 ld_on ? lib_step();
-libm = ( pp == 7 && lib_ok ) ? 1 : 0;
+libm = ( pp == LRN && lib_ok ) ? 1 : 0;
 psel = pp;
 // style appris illisible : on joue le Funk integre (le bandeau dit pourquoi)
-( pp == 7 && !lib_ok ) ? pp = 2;
+( pp == LRN && !lib_ok ) ? pp = 2;
 pb = PRM + pp * 16;
 ch = max(0, min(15, floor(chan + 0.5) - 1));
 chb = chat * 0.01; ld = loud * 0.01; hum = human * 0.01;
@@ -752,7 +764,7 @@ ant_warn ? (
   gfx_x = 10; gfx_y = gfx_h - 22;
   gfx_drawstr("Clic droit sur la piste > Performance options > Prevent anticipative FX (ou armer la piste).");
 );
-psel == 7 ? (
+psel == LRN ? (
   gfx_x = 200; gfx_y = 28;
   ld_on ? ( gfx_set(0.95, 0.8, 0.3, 1); sprintf(#dinfo, "Chargement du style : %d %%", floor(100 * ld_i / max(1, ld_tot))); ) :
   lib_ok ? ( gfx_set(0.6, 0.85, 0.6, 1); sprintf(#dinfo, "Style appris : %d grooves, %d fills", lib_nseg, lib_nfill); )
