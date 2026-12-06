@@ -32,7 +32,7 @@ slider15:offms=0<-50,50,1>-Decalage (ms)
 slider16:newg=0<0,1,1{-,Nouveau groove}>-Nouveau groove
 slider17:gseed=1<1,99999,1>-Graine du groove
 slider18:fillnow=0<0,1,1{-,Fill !}>-Fill (maintenant)
-slider19:/NowUndo_Drummer:Funk.txt:-Style appris (fichier)
+slider19:/NowUndo_Drummer:Funk.txt:-Style appris (ancien, plus utilise : voir slider 45)
 slider20:n_k=36<0,127,1>-Note grosse caisse
 slider21:n_s=38<0,127,1>-Note caisse claire
 slider22:n_cl=39<0,127,1>-Note clap
@@ -58,6 +58,7 @@ slider41:n_cgl=64<0,127,1>-Note conga grave
 slider42:n_cb=56<0,127,1>-Note cloche
 slider43:n_clv=75<0,127,1>-Note claves
 slider44:n_bg=60<0,127,1>-Note bongo
+slider45:lsty=5<0,17,1{Afro-cubain,Afrobeat,Blues,Country,Dance,Funk,Gospel,Highlife,Hip-hop,Jazz,Latin,Moyen-Orient,Nouvelle-Orleans,Pop,Punk,Reggae,Rock,Soul}>-Style appris (8 dec. : remplace le curseur-fichier 19)
 
 in_pin:left input
 in_pin:right input
@@ -609,12 +610,24 @@ function step(n) local(ba, sb, s, v, c, h, pc, ph, play, tb, hm, bv, ohit, isf, 
 // -> REAPER figeait plusieurs secondes a chaque changement de style. Maintenant : l'en-tete est lu tout de suite, le reste par petits
 // morceaux (0,4 ms au plus par bloc audio) dans la DEUXIEME memoire (banque A / B) ; le style en cours continue de jouer, la bascule
 // se fait d'un coup a la fin. Un nouveau changement pendant un chargement l'abandonne et repart sur le nouveau fichier.
+// 8 dec. (3) : le style appris est ouvert PAR SON NOM (Data/NowUndo_Drummer/<nom>.txt, slider 45). Vu dans REAPER : un
+// curseur-fichier (slider19) change par la fenetre garde le fichier choisi par REAPER (file_open rouvrait toujours Funk).
+strcpy(#lsty_l, "Afro-cubain|Afrobeat|Blues|Country|Dance|Funk|Gospel|Highlife|Hip-hop|Jazz|Latin|Moyen-Orient|Nouvelle-Orleans|Pop|Punk|Reggae|Rock|Soul");
+function sty_path(k) local(n, j, st, c, ix) (
+  n = strlen(#lsty_l); j = 0; st = 0; ix = 0; strcpy(#lsty_n, "");
+  while (j <= n) (
+    c = j < n ? str_getchar(#lsty_l, j) : 124;
+    c == 124 ? ( ix == k ? strcpy_substr(#lsty_n, #lsty_l, st, j - st); ix += 1; st = j + 1; );
+    j += 1;
+  );
+  sprintf(#lpath, "NowUndo_Drummer/%s.txt", #lsty_n);
+);
 function ld_read() local(x) ( x = 0; file_var(ld_h, x); x; );
 function lib_load() local(ver) (
   ld_on ? ( file_close(ld_h); ld_on = 0; );
-  lib_file = slider19;
+  lib_file = floor(lsty + 0.5); sty_path(lib_file);
   lib_v0 = -1; lib_v1 = -1; lib_v2 = -1; lib_v3 = -1; lib_v4 = -1;
-  ld_h = file_open(slider19);
+  ld_h = file_open(#lpath);
   ld_h < 0 ? ( lib_ok = 0; lib_err = 1; ) : (
     ver = ld_read(); ld_ns = ld_read(); ld_nb = ld_read(); ld_nf = ld_read(); ld_ne = ld_read();
     lib_v0 = ver; lib_v1 = ld_ns; lib_v2 = ld_nb; lib_v3 = ld_nf; lib_v4 = ld_ne;
@@ -658,7 +671,7 @@ function pfmt_fix() (
 
 @slider
 pfmt_fix();
-( floor(pers + 0.5) == LRN && lib_file != slider19 && !lf_probe ) ? lib_load();
+( floor(pers + 0.5) == LRN && lib_file != floor(lsty + 0.5) ) ? lib_load();
 fillnow >= 0.5 ? ( fill_req = 1; fillnow = 0; sliderchange(slider18); );
 newg >= 0.5 ? (
   gseed = 1 + floor(rand(99998)); newg = 0; gvar = 0;
@@ -670,8 +683,7 @@ while (midirecv(mo, m1, m2, m3)) ( midisend(mo, m1, m2, m3); );
 
 pfmt_fix();
 pp = max(0, min(20, floor(pers + 0.5)));
-// 8 dec. : lf_probe = la fenetre essaie le fichier suivant (fin de liste ?) : on attend sa reponse avant de charger
-( pp == LRN && lib_file != slider19 && !lf_probe ) ? lib_load();
+( pp == LRN && lib_file != floor(lsty + 0.5) ) ? lib_load();
 ld_on ? lib_step();
 libm = ( pp == LRN && lib_ok ) ? 1 : 0;
 psel = pp;
@@ -823,15 +835,9 @@ fl_ok ? ( fl_pos += samplesblock; fl_pos >= fl_len ? ( fl_pos -= fl_len; fl_cyc 
 @gfx 760 540
 // 8 dec. : FENETRE COMPLETE. Tous les reglages sont ici (les curseurs de REAPER sont caches : noms en "-"). Onglets Batteur /
 // Notes MIDI. Clic (ou glisser) sur une barre = valeur ; clic droit = valeur par defaut ; menus au clic.
-function ui_msk(i) ( 2 ^ (i - 1); );
-// 8 dec. (2) : lecture / ecriture par les variables slider1..slider44 (comme le looper), pas par slider(i)
-function ui_get(i) (
-  i == 1 ? slider1 : ( i == 2 ? slider2 : ( i == 3 ? slider3 : ( i == 4 ? slider4 : ( i == 5 ? slider5 : ( i == 6 ? slider6 : ( i == 7 ? slider7 : ( i == 8 ? slider8 : ( i == 9 ? slider9 : ( i == 10 ? slider10 : ( i == 11 ? slider11 : ( i == 12 ? slider12 : ( i == 13 ? slider13 : ( i == 14 ? slider14 : ( i == 15 ? slider15 : ( i == 17 ? slider17 : ( i == 19 ? slider19 : ( i == 20 ? slider20 : ( i == 21 ? slider21 : ( i == 22 ? slider22 : ( i == 23 ? slider23 : ( i == 24 ? slider24 : ( i == 25 ? slider25 : ( i == 26 ? slider26 : ( i == 27 ? slider27 : ( i == 28 ? slider28 : ( i == 29 ? slider29 : ( i == 30 ? slider30 : ( i == 31 ? slider31 : ( i == 33 ? slider33 : ( i == 34 ? slider34 : ( i == 36 ? slider36 : ( i == 37 ? slider37 : ( i == 38 ? slider38 : ( i == 39 ? slider39 : ( i == 40 ? slider40 : ( i == 41 ? slider41 : ( i == 42 ? slider42 : ( i == 43 ? slider43 : ( slider44 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) );
-);
-function ui_put(i, x) (
-  i == 1 ? ( slider1 = x; ) : ( i == 2 ? ( slider2 = x; ) : ( i == 3 ? ( slider3 = x; ) : ( i == 4 ? ( slider4 = x; ) : ( i == 5 ? ( slider5 = x; ) : ( i == 6 ? ( slider6 = x; ) : ( i == 7 ? ( slider7 = x; ) : ( i == 8 ? ( slider8 = x; ) : ( i == 9 ? ( slider9 = x; ) : ( i == 10 ? ( slider10 = x; ) : ( i == 11 ? ( slider11 = x; ) : ( i == 12 ? ( slider12 = x; ) : ( i == 13 ? ( slider13 = x; ) : ( i == 14 ? ( slider14 = x; ) : ( i == 15 ? ( slider15 = x; ) : ( i == 17 ? ( slider17 = x; ) : ( i == 19 ? ( slider19 = x; ) : ( i == 20 ? ( slider20 = x; ) : ( i == 21 ? ( slider21 = x; ) : ( i == 22 ? ( slider22 = x; ) : ( i == 23 ? ( slider23 = x; ) : ( i == 24 ? ( slider24 = x; ) : ( i == 25 ? ( slider25 = x; ) : ( i == 26 ? ( slider26 = x; ) : ( i == 27 ? ( slider27 = x; ) : ( i == 28 ? ( slider28 = x; ) : ( i == 29 ? ( slider29 = x; ) : ( i == 30 ? ( slider30 = x; ) : ( i == 31 ? ( slider31 = x; ) : ( i == 33 ? ( slider33 = x; ) : ( i == 34 ? ( slider34 = x; ) : ( i == 36 ? ( slider36 = x; ) : ( i == 37 ? ( slider37 = x; ) : ( i == 38 ? ( slider38 = x; ) : ( i == 39 ? ( slider39 = x; ) : ( i == 40 ? ( slider40 = x; ) : ( i == 41 ? ( slider41 = x; ) : ( i == 42 ? ( slider42 = x; ) : ( i == 43 ? ( slider43 = x; ) : ( ( slider44 = x; ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) );
-);
-function ui_set(i, x) ( ui_put(i, x); sliderchange(ui_msk(i)); slider_automate(ui_msk(i)); );
+// 8 dec. (3) : comme le looper : chaque barre / menu RECOIT la valeur de sa variable et RENVOIE la nouvelle (ui_chg = 1 si elle
+// a change) ; l'appelant ecrit la variable et previent REAPER (sliderchange / slider_automate sur sliderN). Vu dans REAPER le 8 dec. :
+// une fonction qui cherche le reglage par son numero (chaine i == 1 ? slider1 : ...) ne lisait que le 1er (tout le reste a 0).
 // k-ieme element (0 = premier) de "a|b|c" -> #ui_s
 function ui_item(items, k) local(n, j, st, c, ix) (
   n = strlen(items); j = 0; st = 0; ix = 0; strcpy(#ui_s, "");
@@ -854,42 +860,46 @@ function ui_check(items, k) local(n, j, st, c, ix) (
   );
 );
 function ui_lab(x, y, lab) ( gfx_set(0.7, 0.7, 0.75, 1); gfx_x = x; gfx_y = y + 3; gfx_drawstr(lab); );
-// barre : slider i, de mn a mx par pas stp, df = defaut (clic droit ; -9999 = aucun)
-function ui_bar(i, x, y, w, lab, mn, mx, stp, df) local(v, f, bx, bw, nv) (
-  v = ui_get(i); ui_lab(x, y, lab);
+// barre : de mn a mx par pas stp, df = defaut (clic droit ; -9999 = aucun) ; id = numero unique pour le glisser
+function ui_bar(id, x, y, w, lab, val, mn, mx, stp, df) local(f, bx, bw, nv) (
+  ui_chg = 0; ui_lab(x, y, lab);
   bx = x + 104; bw = w - 104 - 44;
-  gfx_set(0.16, 0.16, 0.19, 1); gfx_rect(bx, y + 3, bw, 14);
-  f = max(0, min(1, (v - mn) / max(0.0001, mx - mn)));
-  gfx_set(0.95, 0.6, 0.2, ui_drag == i ? 1 : 0.8); gfx_rect(bx, y + 3, max(1, floor(f * bw)), 14);
-  gfx_set(0.9, 0.9, 0.95, 1); gfx_x = bx + bw + 6; gfx_y = y + 3; sprintf(#ui_s, "%d", floor(v + 0.5)); gfx_drawstr(#ui_s);
   ( mouse_x >= bx && mouse_x < bx + bw && mouse_y >= y && mouse_y < y + 20 ) ? (
-    ui_clk ? ui_drag = i;
-    ( ui_rclk && df > -9999 ) ? ui_set(i, df);
+    ui_clk ? ui_drag = id;
+    ( ui_rclk && df > -9999 ) ? ( val = df; ui_chg = 1; );
   );
-  ( ui_drag == i && (mouse_cap & 1) ) ? (
+  ( ui_drag == id && (mouse_cap & 1) ) ? (
     nv = mn + max(0, min(1, (mouse_x - bx) / bw)) * (mx - mn); nv = floor(nv / stp + 0.5) * stp;
-    nv != v ? ui_set(i, nv);
+    nv != val ? ( val = nv; ui_chg = 1; );
   );
+  gfx_set(0.16, 0.16, 0.19, 1); gfx_rect(bx, y + 3, bw, 14);
+  f = max(0, min(1, (val - mn) / max(0.0001, mx - mn)));
+  gfx_set(0.95, 0.6, 0.2, ui_drag == id ? 1 : 0.8); gfx_rect(bx, y + 3, max(1, floor(f * bw)), 14);
+  gfx_set(0.9, 0.9, 0.95, 1); gfx_x = bx + bw + 6; gfx_y = y + 3; sprintf(#ui_s, "%d", floor(val + 0.5)); gfx_drawstr(#ui_s);
+  val;
 );
-// menu : slider i (valeurs mn, mn+1...), items = "a|b|c" ; affiche le nom de la valeur en cours
-function ui_menu(i, x, y, w, lab, mn, items) local(bx, bw, r, k) (
-  ui_lab(x, y, lab);
+// menu : valeurs mn, mn+1... ; items = "a|b|c" ; affiche le nom de la valeur en cours, coche dans le menu
+function ui_menu(x, y, w, lab, val, mn, items) local(bx, bw, r, k) (
+  ui_chg = 0; ui_lab(x, y, lab);
   bx = x + 104; bw = w - 104 - 4;
+  k = floor(val + 0.5) - mn;
   gfx_set(0.2, 0.2, 0.24, 1); gfx_rect(bx, y + 2, bw, 16);
-  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = bx + 5; gfx_y = y + 3; k = floor(ui_get(i) + 0.5) - mn; ui_item(items, k); gfx_drawstr(#ui_s);
+  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = bx + 5; gfx_y = y + 3; ui_item(items, k); gfx_drawstr(#ui_s);
   gfx_x = bx + bw - 12; gfx_drawstr("v");
   ( ui_clk && mouse_x >= bx && mouse_x < bx + bw && mouse_y >= y && mouse_y < y + 20 ) ? (
-    gfx_x = bx; gfx_y = y + 18; ui_check(items, k); r = gfx_showmenu(#ui_m); r > 0 ? ui_set(i, mn + r - 1); ui_clk = 0;
+    gfx_x = bx; gfx_y = y + 18; ui_check(items, k); r = gfx_showmenu(#ui_m);
+    r > 0 ? ( val = mn + r - 1; ui_chg = 1; );
+    ui_clk = 0;
   );
+  val;
 );
-// bouton : renvoie 1 au clic
-function ui_btn(x, y, w, lab, on) local(r) (
-  on ? gfx_set(0.95, 0.6, 0.2, 1) : gfx_set(0.22, 0.22, 0.26, 1); gfx_rect(x, y + 1, w, 18);
+// bouton : renvoie 1 au clic (8 dec. (3) : meme forme que le bouton du looper, qui marche dans REAPER)
+function ui_btn(x, y, w, lab, on) local(hov, tw, th) (
+  hov = mouse_x >= x && mouse_x < x + w && mouse_y >= y && mouse_y < y + 20;
+  on ? gfx_set(0.95, 0.6, 0.2, 1) : ( hov ? gfx_set(0.3, 0.3, 0.35, 1) : gfx_set(0.22, 0.22, 0.26, 1) ); gfx_rect(x, y + 1, w, 18);
   on ? gfx_set(0.05, 0.05, 0.05, 1) : gfx_set(0.9, 0.9, 0.95, 1);
-  gfx_measurestr(lab, ui_tw, ui_th); gfx_x = x + (w - ui_tw) / 2; gfx_y = y + 3; gfx_drawstr(lab);
-  r = ( ui_clk && mouse_x >= x && mouse_x < x + w && mouse_y >= y && mouse_y < y + 20 ) ? 1 : 0;
-  r ? ui_clk = 0;
-  r;
+  gfx_measurestr(lab, tw, th); gfx_x = x + (w - tw) * 0.5; gfx_y = y + 3; gfx_drawstr(lab);
+  ui_clk && hov;
 );
 ui_clk = (mouse_cap & 1) && !ui_prv; ui_rclk = (mouse_cap & 2) && !ui_prv2;
 ui_prv = mouse_cap & 1; ui_prv2 = mouse_cap & 2;
@@ -917,7 +927,7 @@ psel == LRN ? (
   gfx_x = 200; gfx_y = 28;
   ld_on ? ( gfx_set(0.95, 0.8, 0.3, 1); sprintf(#dinfo, "Chargement du style : %d %%", floor(100 * ld_i / max(1, ld_tot))); ) :
   lib_ok ? ( gfx_set(0.6, 0.85, 0.6, 1); sprintf(#dinfo, "Style appris : %d grooves, %d fills", lib_nseg, lib_nfill); )
-  : ( lib_err == 1 ? ( gfx_set(1, 0.4, 0.3, 1); strcpy(#dinfo, "Style appris : fichier pas ouvert (Data/NowUndo_Drummer) -> Funk integre"); )
+  : ( lib_err == 1 ? ( gfx_set(1, 0.4, 0.3, 1); sprintf(#dinfo, "Style appris : %s pas ouvert -> Funk integre", #lpath); )
   : ( gfx_set(1, 0.4, 0.3, 1); sprintf(#dinfo, "Style appris : mal lu (%g %g %g %g %g) -> Funk integre", lib_v0, lib_v1, lib_v2, lib_v3, lib_v4); ); );
   gfx_drawstr(#dinfo);
 );
@@ -927,62 +937,53 @@ disp_step >= 0 ? (
   disp_fill > 0 ? ( gfx_set(1, 0.5, 0.3, 1); gfx_x = 130; gfx_drawstr("FILL"); );
 );
 // onglets
-ui_btn(gfx_w - 196, 28, 90, "Batteur", ui_page == 0) ? ui_page = 0;
-ui_btn(gfx_w - 100, 28, 90, "Notes MIDI", ui_page == 1) ? ui_page = 1;
+ui_btn(gfx_w - 196, 28, 90, "Batteur", ui_page == 0) ? ( ui_page = 0; );
+ui_btn(gfx_w - 100, 28, 90, "Notes MIDI", ui_page == 1) ? ( ui_page = 1; );
 ui_page == 1 ? (
   // NOTES MIDI (clic droit = note General MIDI par defaut)
   gfx_set(0.6, 0.6, 0.65, 1); gfx_x = 10; gfx_y = 56; gfx_drawstr("Note jouee pour chaque instrument (clic droit = valeur General MIDI)");
-  ui_bar(20, 10, 80, 360, "Grosse caisse", 0, 127, 1, 36);   ui_bar(21, 10, 102, 360, "Caisse claire", 0, 127, 1, 38);
-  ui_bar(22, 10, 124, 360, "Clap", 0, 127, 1, 39);           ui_bar(23, 10, 146, 360, "Charley ferme", 0, 127, 1, 42);
-  ui_bar(24, 10, 168, 360, "Charley ouvert", 0, 127, 1, 46); ui_bar(25, 10, 190, 360, "Charley pied", 0, 127, 1, 44);
-  ui_bar(26, 10, 212, 360, "Ride", 0, 127, 1, 51);           ui_bar(27, 10, 234, 360, "Crash", 0, 127, 1, 49);
-  ui_bar(28, 10, 256, 360, "Tom aigu", 0, 127, 1, 50);       ui_bar(29, 10, 278, 360, "Tom medium", 0, 127, 1, 47);
-  ui_bar(30, 10, 300, 360, "Tom basse", 0, 127, 1, 43);      ui_bar(31, 10, 322, 360, "Rim", 0, 127, 1, 37);
-  ui_bar(38, 390, 80, 360, "Shaker", 0, 127, 1, 70);         ui_bar(39, 390, 102, 360, "Tambourin", 0, 127, 1, 54);
-  ui_bar(40, 390, 124, 360, "Conga aigue", 0, 127, 1, 63);   ui_bar(41, 390, 146, 360, "Conga grave", 0, 127, 1, 64);
-  ui_bar(42, 390, 168, 360, "Cloche", 0, 127, 1, 56);        ui_bar(43, 390, 190, 360, "Claves", 0, 127, 1, 75);
-  ui_bar(44, 390, 212, 360, "Bongo", 0, 127, 1, 60);
-  ui_bar(14, 390, 256, 360, "Canal batterie", 1, 16, 1, 10);
-  ui_bar(37, 390, 278, 360, "Canal percus.", 0, 16, 1, 0);
+  ui_v = ui_bar(20, 10, 80, 360, "Grosse caisse", n_k, 0, 127, 1, 36); ui_chg ? ( n_k = ui_v; sliderchange(slider20); slider_automate(slider20); );   ui_v = ui_bar(21, 10, 102, 360, "Caisse claire", n_s, 0, 127, 1, 38); ui_chg ? ( n_s = ui_v; sliderchange(slider21); slider_automate(slider21); );
+  ui_v = ui_bar(22, 10, 124, 360, "Clap", n_cl, 0, 127, 1, 39); ui_chg ? ( n_cl = ui_v; sliderchange(slider22); slider_automate(slider22); );           ui_v = ui_bar(23, 10, 146, 360, "Charley ferme", n_h, 0, 127, 1, 42); ui_chg ? ( n_h = ui_v; sliderchange(slider23); slider_automate(slider23); );
+  ui_v = ui_bar(24, 10, 168, 360, "Charley ouvert", n_oh, 0, 127, 1, 46); ui_chg ? ( n_oh = ui_v; sliderchange(slider24); slider_automate(slider24); ); ui_v = ui_bar(25, 10, 190, 360, "Charley pied", n_ph, 0, 127, 1, 44); ui_chg ? ( n_ph = ui_v; sliderchange(slider25); slider_automate(slider25); );
+  ui_v = ui_bar(26, 10, 212, 360, "Ride", n_r, 0, 127, 1, 51); ui_chg ? ( n_r = ui_v; sliderchange(slider26); slider_automate(slider26); );           ui_v = ui_bar(27, 10, 234, 360, "Crash", n_cr, 0, 127, 1, 49); ui_chg ? ( n_cr = ui_v; sliderchange(slider27); slider_automate(slider27); );
+  ui_v = ui_bar(28, 10, 256, 360, "Tom aigu", n_th, 0, 127, 1, 50); ui_chg ? ( n_th = ui_v; sliderchange(slider28); slider_automate(slider28); );       ui_v = ui_bar(29, 10, 278, 360, "Tom medium", n_tm, 0, 127, 1, 47); ui_chg ? ( n_tm = ui_v; sliderchange(slider29); slider_automate(slider29); );
+  ui_v = ui_bar(30, 10, 300, 360, "Tom basse", n_tl, 0, 127, 1, 43); ui_chg ? ( n_tl = ui_v; sliderchange(slider30); slider_automate(slider30); );      ui_v = ui_bar(31, 10, 322, 360, "Rim", n_rim, 0, 127, 1, 37); ui_chg ? ( n_rim = ui_v; sliderchange(slider31); slider_automate(slider31); );
+  ui_v = ui_bar(38, 390, 80, 360, "Shaker", n_sh, 0, 127, 1, 70); ui_chg ? ( n_sh = ui_v; sliderchange(slider38); slider_automate(slider38); );         ui_v = ui_bar(39, 390, 102, 360, "Tambourin", n_tb, 0, 127, 1, 54); ui_chg ? ( n_tb = ui_v; sliderchange(slider39); slider_automate(slider39); );
+  ui_v = ui_bar(40, 390, 124, 360, "Conga aigue", n_cgh, 0, 127, 1, 63); ui_chg ? ( n_cgh = ui_v; sliderchange(slider40); slider_automate(slider40); );   ui_v = ui_bar(41, 390, 146, 360, "Conga grave", n_cgl, 0, 127, 1, 64); ui_chg ? ( n_cgl = ui_v; sliderchange(slider41); slider_automate(slider41); );
+  ui_v = ui_bar(42, 390, 168, 360, "Cloche", n_cb, 0, 127, 1, 56); ui_chg ? ( n_cb = ui_v; sliderchange(slider42); slider_automate(slider42); );        ui_v = ui_bar(43, 390, 190, 360, "Claves", n_clv, 0, 127, 1, 75); ui_chg ? ( n_clv = ui_v; sliderchange(slider43); slider_automate(slider43); );
+  ui_v = ui_bar(44, 390, 212, 360, "Bongo", n_bg, 0, 127, 1, 60); ui_chg ? ( n_bg = ui_v; sliderchange(slider44); slider_automate(slider44); );
+  ui_v = ui_bar(14, 390, 256, 360, "Canal batterie", chan, 1, 16, 1, 10); ui_chg ? ( chan = ui_v; sliderchange(slider14); slider_automate(slider14); );
+  ui_v = ui_bar(37, 390, 278, 360, "Canal percus.", pchan, 0, 16, 1, 0); ui_chg ? ( pchan = ui_v; sliderchange(slider37); slider_automate(slider37); );
   gfx_set(0.6, 0.6, 0.65, 1); gfx_x = 390 + 104; gfx_y = 300; gfx_drawstr("(canal percus. 0 = celui de la batterie)");
 );
 ui_page == 0 ? (
   // REGLAGES (3 colonnes)
   ux1 = 10; ux2 = 262; ux3 = 514; uw = 240; uy = 50; uh = 21;
-  ui_menu(1, ux1, uy, uw, "Personnalite", 0, "Rock|Pop|Funk|Hip-hop|Electro|Jazz|Shuffle|Reggae|Soul|Blues (12/8)|Country|Latin (bossa)|Afrobeat|Punk|Dance|Gospel|Nouvelle-Orleans|Highlife|Afro-cubain (12/8)|Moyen-Orient|Style appris (fichier)");
-  ui_bar(2, ux1, uy + uh, uw, "Discret/Bavard", 0, 100, 1, 40);
-  ui_bar(3, ux1, uy + uh * 2, uw, "Fills", 0, 100, 1, 30);
-  ui_bar(4, ux1, uy + uh * 3, uw, "Doux/Fort", 0, 100, 1, 60);
-  ui_bar(5, ux1, uy + uh * 4, uw, "Swing", 0, 100, 1, 50);
-  ui_bar(6, ux1, uy + uh * 5, uw, "Humain", 0, 100, 1, 50);
-  ui_bar(8, ux1, uy + uh * 6, uw, "Variation", 0, 100, 1, 30);
-  ui_bar(36, ux1, uy + uh * 7, uw, "Percussions", 0, 100, 1, 0);
+  ui_v = ui_menu(ux1, uy, uw, "Personnalite", pers, 0, "Rock|Pop|Funk|Hip-hop|Electro|Jazz|Shuffle|Reggae|Soul|Blues (12/8)|Country|Latin (bossa)|Afrobeat|Punk|Dance|Gospel|Nouvelle-Orleans|Highlife|Afro-cubain (12/8)|Moyen-Orient|Style appris (fichier)"); ui_chg ? ( pers = ui_v; sliderchange(slider1); slider_automate(slider1); );
+  ui_v = ui_bar(2, ux1, uy + uh, uw, "Discret/Bavard", chat, 0, 100, 1, 40); ui_chg ? ( chat = ui_v; sliderchange(slider2); slider_automate(slider2); );
+  ui_v = ui_bar(3, ux1, uy + uh * 2, uw, "Fills", fills, 0, 100, 1, 30); ui_chg ? ( fills = ui_v; sliderchange(slider3); slider_automate(slider3); );
+  ui_v = ui_bar(4, ux1, uy + uh * 3, uw, "Doux/Fort", loud, 0, 100, 1, 60); ui_chg ? ( loud = ui_v; sliderchange(slider4); slider_automate(slider4); );
+  ui_v = ui_bar(5, ux1, uy + uh * 4, uw, "Swing", swing, 0, 100, 1, 50); ui_chg ? ( swing = ui_v; sliderchange(slider5); slider_automate(slider5); );
+  ui_v = ui_bar(6, ux1, uy + uh * 5, uw, "Humain", human, 0, 100, 1, 50); ui_chg ? ( human = ui_v; sliderchange(slider6); slider_automate(slider6); );
+  ui_v = ui_bar(8, ux1, uy + uh * 6, uw, "Variation", varia, 0, 100, 1, 30); ui_chg ? ( varia = ui_v; sliderchange(slider8); slider_automate(slider8); );
+  ui_v = ui_bar(36, ux1, uy + uh * 7, uw, "Percussions", perc, 0, 100, 1, 0); ui_chg ? ( perc = ui_v; sliderchange(slider36); slider_automate(slider36); );
   // colonne 2 : marche / fill / nouveau groove, phrase, cymbale, style appris, graine
-  ui_btn(ux2, uy, 76, run >= 0.5 ? "Marche" : "Arret", run >= 0.5) ? ui_set(10, run >= 0.5 ? 0 : 1);
-  ui_btn(ux2 + 82, uy, 60, "Fill !", fill_req) ? fill_req = 1;
-  ui_btn(ux2 + 148, uy, 92, "Nouv. groove", 0) ? ( gseed = 1 + floor(rand(99998)); gvar = 0; ui_set(17, gseed); );
-  ui_menu(7, ux2, uy + uh, uw, "Phrase", 0, "4 mesures|8 mesures|16 mesures");
-  ui_menu(9, ux2, uy + uh * 2, uw, "Cymbale", 0, "Auto|Charley|Ride");
-  ui_bar(17, ux2, uy + uh * 3, uw, "Graine", 1, 99999, 1, -9999);
-  // style appris : fichier precedent / suivant (on ne peut pas lister le dossier : on essaie le suivant, vide = retour au 1er)
-  lf_probe ? (
-    strcpy_fromslider(#ui_s, slider19);
-    strlen(#ui_s) == 0 ? ( lf_max = max(0, slider19 - 1); ui_set(19, 0); );
-    lf_probe = 0;
-  );
-  ui_lab(ux2, uy + uh * 4, "Style appris");
-  ui_btn(ux2 + 104, uy + uh * 4, 20, "<", 0) ? ( slider19 > 0 ? ui_set(19, slider19 - 1) : ( lf_max > 0 ? ui_set(19, lf_max); ); );
-  ui_btn(ux2 + uw - 20, uy + uh * 4, 20, ">", 0) ? ( lf_probe = 1; ui_set(19, slider19 + 1); );
-  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = ux2 + 130; gfx_y = uy + uh * 4 + 3; strcpy_fromslider(#ui_s, slider19); gfx_drawstr(#ui_s);
-  ui_bar(33, ux2, uy + uh * 5, uw, "Reaction", 0, 100, 1, 50);
-  ui_menu(34, ux2, uy + uh * 6, uw, "Grosse caisse", 0, "Unisson (double les graves)|Complement (laisse la place)");
-  ui_bar(37, ux2, uy + uh * 7, uw, "Canal percus.", 0, 16, 1, 0);
+  ui_btn(ux2, uy, 76, run >= 0.5 ? "Marche" : "Arret", run >= 0.5) ? ( run >= 0.5 ? ( run = 0; ) : ( run = 1; ); sliderchange(slider10); slider_automate(slider10); );
+  ui_btn(ux2 + 82, uy, 60, "Fill !", fill_req) ? ( fill_req = 1; );
+  ui_btn(ux2 + 148, uy, 92, "Nouv. groove", 0) ? ( gseed = 1 + floor(rand(99998)); gvar = 0; sliderchange(slider17); slider_automate(slider17); );
+  ui_v = ui_menu(ux2, uy + uh, uw, "Phrase", phr, 0, "4 mesures|8 mesures|16 mesures"); ui_chg ? ( phr = ui_v; sliderchange(slider7); slider_automate(slider7); );
+  ui_v = ui_menu(ux2, uy + uh * 2, uw, "Cymbale", cym, 0, "Auto|Charley|Ride"); ui_chg ? ( cym = ui_v; sliderchange(slider9); slider_automate(slider9); );
+  ui_v = ui_bar(17, ux2, uy + uh * 3, uw, "Graine", gseed, 1, 99999, 1, -9999); ui_chg ? ( gseed = ui_v; sliderchange(slider17); slider_automate(slider17); );
+  ui_v = ui_menu(ux2, uy + uh * 4, uw, "Style appris", lsty, 0, "Afro-cubain|Afrobeat|Blues|Country|Dance|Funk|Gospel|Highlife|Hip-hop|Jazz|Latin|Moyen-Orient|Nouvelle-Orleans|Pop|Punk|Reggae|Rock|Soul"); ui_chg ? ( lsty = ui_v; sliderchange(slider45); slider_automate(slider45); );
+  ui_v = ui_bar(33, ux2, uy + uh * 5, uw, "Reaction", react, 0, 100, 1, 50); ui_chg ? ( react = ui_v; sliderchange(slider33); slider_automate(slider33); );
+  ui_v = ui_menu(ux2, uy + uh * 6, uw, "Grosse caisse", kmode, 0, "Unisson (double les graves)|Complement (laisse la place)"); ui_chg ? ( kmode = ui_v; sliderchange(slider34); slider_automate(slider34); );
+  ui_v = ui_bar(37, ux2, uy + uh * 7, uw, "Canal percus.", pchan, 0, 16, 1, 0); ui_chg ? ( pchan = ui_v; sliderchange(slider37); slider_automate(slider37); );
   // colonne 3 : horloge
-  ui_menu(11, ux3, uy, uw, "Horloge", 0, "Auto|Maitre Main|Maitre Chorus|Maitre Bridge|REAPER");
-  ui_bar(12, ux3, uy + uh, uw, "Temps/boucle", 0, 64, 1, 0);
-  ui_bar(13, ux3, uy + uh * 2, uw, "Temps/mesure", 0, 7, 1, 0);
-  ui_bar(15, ux3, uy + uh * 3, uw, "Decalage ms", -50, 50, 1, 0);
-  ui_bar(14, ux3, uy + uh * 4, uw, "Canal MIDI", 1, 16, 1, 10);
+  ui_v = ui_menu(ux3, uy, uw, "Horloge", src, 0, "Auto|Maitre Main|Maitre Chorus|Maitre Bridge|REAPER"); ui_chg ? ( src = ui_v; sliderchange(slider11); slider_automate(slider11); );
+  ui_v = ui_bar(12, ux3, uy + uh, uw, "Temps/boucle", lbeats, 0, 64, 1, 0); ui_chg ? ( lbeats = ui_v; sliderchange(slider12); slider_automate(slider12); );
+  ui_v = ui_bar(13, ux3, uy + uh * 2, uw, "Temps/mesure", bpbs, 0, 7, 1, 0); ui_chg ? ( bpbs = ui_v; sliderchange(slider13); slider_automate(slider13); );
+  ui_v = ui_bar(15, ux3, uy + uh * 3, uw, "Decalage ms", offms, -50, 50, 1, 0); ui_chg ? ( offms = ui_v; sliderchange(slider15); slider_automate(slider15); );
+  ui_v = ui_bar(14, ux3, uy + uh * 4, uw, "Canal MIDI", chan, 1, 16, 1, 10); ui_chg ? ( chan = ui_v; sliderchange(slider14); slider_automate(slider14); );
   gfx_set(0.5, 0.5, 0.55, 1); gfx_x = ux3; gfx_y = uy + uh * 5 + 3; gfx_drawstr("0 = auto (boucle / mesure)");
   gfx_x = ux3; gfx_y = uy + uh * 6 + 3; gfx_drawstr("clic droit = valeur par defaut");
 gx = 92; gy = uy + uh * 8 + 8; rh = 17;

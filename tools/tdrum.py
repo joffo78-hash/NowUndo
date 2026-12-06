@@ -22,6 +22,7 @@ def load(path):
     # 6 dec. (ld1) : fichiers simules : file_open / file_close / ld_read -> fonctions Python (Sim.files = {numero du slider: [nombres]})
     i0 = src.index('function ld_read()'); i1 = src.index('\n', i0)
     src = src[:i0] + 'function ld_read() ( ld_fread(); );' + src[i1:]
+    src = src.replace('file_open(#lpath)', 'file_open(lsty)')   # 8 dec. : le banc choisit le fichier par le numero de style (slider 45)
     eel2py.BUILTIN['file_open'] = '_fopen'; eel2py.BUILTIN['file_close'] = '_fclose'; eel2py.BUILTIN['ld_fread'] = '_fread'
     tmp = os.path.join(HERE, '_drum_src.jsfx'); open(tmp, 'w', encoding='utf-8').write(src)
     eel2py.BUILTIN['midisend'] = '_msend'
@@ -273,7 +274,7 @@ def lib_put(sim, path_txt):
     m = sim.m; ver, ns_, nb_, nf_, ne_ = nums[:5]; k = 5
     for base, cnt in ((8000, ns_ * 4), (12000, nb_ * 2), (20000, nf_ * 3), (30000, ne_ * 3)):
         for i in range(int(cnt)): m.M[base + i] = nums[k]; k += 1
-    m.v_lib_ok = 1.0; m.v_lib_nseg = ns_; m.v_lib_nbar = nb_; m.v_lib_nfill = nf_; m.v_lib_nev = ne_; m.v_lib_file = m.v_slider19
+    m.v_lib_ok = 1.0; m.v_lib_nseg = ns_; m.v_lib_nbar = nb_; m.v_lib_nfill = nf_; m.v_lib_nev = ne_; m.v_lib_file = float(int(m.v_lsty + 0.5))
     return nums
 
 print('10) Style appris (fichier Funk)')
@@ -333,7 +334,7 @@ check(len(set(segs[1:])) == 1, 'Style appris : le Bavard auto de l ecoute ne cha
 print('11) Changement de style en arriere-plan (6 dec.)')
 ROCK = os.path.join(os.path.dirname(os.path.abspath(path)), 'Drummer', 'Rock.txt')
 fk = [float(x) for x in open(FUNK).read().split()]; rk = [float(x) for x in open(ROCK).read().split()]
-s = Sim(path, pers=20, fills=0, chat=50, human=0, varia=0); s.files = {0: fk, 1: rk}; s.m.v_lib_file = -1.0; s.master(8)
+s = Sim(path, pers=20, lsty=0, fills=0, chat=50, human=0, varia=0); s.files = {0: fk, 1: rk}; s.m.v_lib_file = -1.0; s.master(8)
 s.run_beats(0.05)
 check(int(s.m.v_ld_on) == 1 and int(s.m.v_lib_ok) == 0, 'chargement commence, pas tout lu d un coup (%d nombres lus sur %d)' % (s.reads, len(fk)))
 nb = 0
@@ -341,7 +342,7 @@ while int(s.m.v_ld_on) and nb < 50000: s.run_beats(0.05); nb += 1
 check(int(s.m.v_lib_ok) == 1 and int(s.m.v_ls) == 400000 and s.reads >= len(fk) - 1, 'Funk charge dans la banque B (%d nombres)' % s.reads)
 ns_ = int(fk[1]); check(all(s.m.M[400000 + i] == fk[5 + i] for i in range(ns_ * 4)), 'segments du Funk bien recopies')
 ne_ = int(fk[4]); check(all(s.m.M[422000 + i] == fk[len(fk) - ne_ * 3 + i] for i in range(ne_ * 3)), 'evenements du Funk bien recopies')
-s.m.v_slider19 = 1.0; s.m.sec_slider(); n0 = len(s.ons()); s.run_beats(0.05)
+s.m.v_lsty = 1.0; s.m.sec_slider(); n0 = len(s.ons()); s.run_beats(0.05)
 check(int(s.m.v_ld_on) == 1 and int(s.m.v_lib_ok) == 1 and int(s.m.v_ls) == 400000, 'Rock en chargement : le Funk continue de jouer')
 nb = 0
 while int(s.m.v_ld_on) and nb < 50000: s.run_beats(0.05); nb += 1
@@ -351,7 +352,7 @@ for b_ in range(8):
     if len(s.ons()) == n1: break
 check(len(s.ons()) > n1, 'pas de temps muet apres la bascule')
 check(int(s.m.v_ls) == 8000 and int(s.m.v_lib_nseg) == int(rk[1]) and int(s.m.v_lib_ok) == 1, 'bascule sur le Rock (banque A, %d grooves)' % s.m.v_lib_nseg)
-s.m.v_slider19 = 5.0; s.m.sec_slider(); s.run_beats(0.1)
+s.m.v_lsty = 5.0; s.m.sec_slider(); s.run_beats(0.1)
 check(int(s.m.v_lib_ok) == 0 and int(s.m.v_lib_err) == 1, 'fichier introuvable : Funk integre + erreur')
 print('12) Ecoute des loopers (6 dec.) : table rythmique gmem 200000')
 def table(sim, i, lows, highs=None, ns=32, silent=()):
