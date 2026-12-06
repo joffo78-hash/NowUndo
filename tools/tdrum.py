@@ -314,6 +314,22 @@ vv = [v for (t, n, v) in s4.ons()]
 check(min(vv) >= 1 and max(vv) <= 127, 'velocites 1..127')
 s5 = Sim(path, pers=20, fills=0, chat=50, human=0, varia=0); s5.master(8); s5.run_beats(8)
 check(sum(1 for (t, n, v) in s5.ons() if n == 36) >= 2 and int(s5.m.v_psel) == 20, 'style appris illisible : le Funk integre joue (pas seulement les fills)')
+# 8 dec. : moins de variation dans le style appris
+def lbars(sim, nb):
+    g = grid(sim, 0, nb)
+    return [tuple(sorted((n, tuple(sorted(st))) for n, st in g.get(b, {}).items() if n != 49)) for b in range(nb)]
+sv = Sim(path, pers=20, fills=0, chat=50, human=0, varia=0, phr=1); lib_put(sv, FUNK); sv.master(8); sv.run_beats(4 * 8)
+lb0 = lbars(sv, 8)
+check(len(set(lb0[1:8])) == 1, 'Style appris, Variation 0 : la meme mesure en boucle sur la phrase')
+sv = Sim(path, pers=20, fills=0, chat=50, human=0, varia=40, phr=1); lib_put(sv, FUNK); sv.master(8); sv.run_beats(4 * 8)
+lb1 = lbars(sv, 8)
+check(lb1[2] == lb1[4] == lb1[6] and lb1[3] == lb1[5] == lb1[7], 'Style appris, Variation 40 : 2 mesures qui alternent (A B A B)')
+sv = Sim(path, pers=20, fills=0, chat=50, human=0, varia=0, phr=1); lib_put(sv, FUNK); sv.master(8)
+segs = []
+for k in range(8):
+    sv.m.v_lst_dchat = 0.4 if k % 2 else -0.4   # Bavard auto qui bouge a chaque mesure
+    sv.run_beats(4); segs.append(int(sv.m.v_cur_seg))
+check(len(set(segs[1:])) == 1, 'Style appris : le Bavard auto de l ecoute ne change pas de groove en pleine phrase %s' % segs)
 print('11) Changement de style en arriere-plan (6 dec.)')
 ROCK = os.path.join(os.path.dirname(os.path.abspath(path)), 'Drummer', 'Rock.txt')
 fk = [float(x) for x in open(FUNK).read().split()]; rk = [float(x) for x in open(ROCK).read().split()]

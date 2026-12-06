@@ -87,7 +87,7 @@ LS = 8000;         // segments : premiere mesure, nb de mesures, densite, bpm (1
 LBT = 12000;       // mesures : premier evenement, nb d'evenements (4000 au plus)
 LFT = 20000;       // fills : premier evenement, nb d'evenements, densite (1000 au plus)
 LEV = 30000;       // evenements : position (temps), voix, velocite (100000 au plus)
-lib_bank = 0; ld_on = 0; ld_h = -1; ld_i = 0; ld_tot = 0; lib_ok = 0; lib_err = 0; psel = 0; lib_file = -1; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; cur_seg = -1; cur_lbar = -1; cur_lfill = -1;
+lib_bank = 0; ld_on = 0; ld_h = -1; ld_i = 0; ld_tot = 0; lib_ok = 0; lib_err = 0; psel = 0; lib_file = -1; lib_nseg = 0; lib_nbar = 0; lib_nfill = 0; lib_nev = 0; cur_seg = -1; lib_nd = 1; lib_pch = -1; lib_pgv = -1; lib_psd = -1; cur_lbar = -1; cur_lfill = -1;
 
 function digs(b, a, c) local(i, x) (
   i = 0; x = a; loop(8, b[7 - i] = x % 10; x = floor(x / 10); i += 1; );
@@ -353,8 +353,9 @@ function emit(v, tb, vel, ms, sb) local(t, nt, g, pc_ch) (
 // 6 dec. : les mesures sont comptees ICI (vbar, +1 a chaque nouvelle mesure jouee) : une boucle de lecture de REAPER (ou un
 // recalage) ne ramene plus la phrase au debut (avant : boucle de 2 mesures = jamais de fin de phrase = jamais de fill).
 // segment de groove : autour du rang voulu par Bavard (+- 8 %), le plus proche du tempo (un peu de hasard stable)
+// 8 dec. : choisi sur le curseur Bavard lui-meme (pas sur le Bavard auto de l'ecoute, qui bouge a chaque mesure)
 function lib_pick_seg() local(c, w, i0, i1, best, bs, i, sc) (
-  c = floor(chb * (lib_nseg - 1) + 0.5); w = max(2, floor(lib_nseg * 0.08));
+  c = floor(chat * 0.01 * (lib_nseg - 1) + 0.5); w = max(2, floor(lib_nseg * 0.08));
   i0 = max(0, c - w); i1 = min(lib_nseg - 1, c + w);
   best = c; bs = 1000000; i = i0;
   loop(i1 - i0 + 1,
@@ -455,8 +456,14 @@ function plan(ba) local(bip, f, r, mb, nb, prevf, pcr, vb, fresh) (
   cur_bip = bip; cur_vb = vb;
   libm ? (
     // groove : segment choisi par Bavard (densite), le tempo le plus proche, la graine et la variation ; mesure = rang dans la phrase
-    cur_seg = lib_pick_seg();
-    cur_lbar = LS[cur_seg * 4] + ( bip % max(1, LS[cur_seg * 4 + 1]) );
+    // 8 dec. : MOINS DE VARIATION. Le groove ne change qu'en debut de phrase (ou si on bouge Bavard / Nouveau groove) ; dans le
+    // groove, Variation dit combien de mesures differentes tournent : < 25 = 1 (la meme mesure en boucle), < 60 = 2 (A B A B),
+    // sinon les 4 mesures jouees par le batteur
+    ( cur_seg < 0 || bip == 0 || lib_pch != floor(chat + 0.5) || lib_pgv != gvar || lib_psd != gseed ) ? (
+      cur_seg = lib_pick_seg(); lib_pch = floor(chat + 0.5); lib_pgv = gvar; lib_psd = gseed;
+    );
+    lib_nd = varia < 25 ? 1 : ( varia < 60 ? 2 : 4 );
+    cur_lbar = LS[cur_seg * 4] + ( bip % max(1, min(lib_nd, LS[cur_seg * 4 + 1])) );
     cur_lfill = cur_fst < spb ? lib_pick_fill(vb, (spb - cur_fst) * 0.25) : -1;
   );
   cur_gb = ba % 2;
@@ -498,7 +505,7 @@ function lib_play(n, sb, s, isf) local(i, e, slot, v, fs0, fn, pe) (
     loop(LBT[cur_lbar * 2 + 1],
       pe = lib_pos(e); slot = lib_slot(pe); v = e[1];
       ( slot == s && ( !isf || v == 5 ) && !( sb == 0 && cur_crash && (v == 7 || v == 0) ) &&
-        !( v == 2 && chb < 0.2 && hh(cur_vb, slot, 13, 1) > chb * 5 ) ) ? lib_ev(e, n, pe, slot, sb);
+        !( v == 2 && chb < 0.2 && hh(cur_bip % max(1, lib_nd), slot, 13, 1) > chb * 5 ) ) ? lib_ev(e, n, pe, slot, sb);   // 8 dec. : memes fantomes a chaque repetition
       e += 3;
     );
   );
@@ -634,8 +641,9 @@ function lib_step() local(t0, n, x) (
     lib_nseg = ld_ns; lib_nbar = ld_nb; lib_nfill = ld_nf; lib_nev = ld_ne;
     lib_ok = 1; lib_err = 0;
     // la mesure en cours continue avec le nouveau style (avant : silence jusqu'a la mesure suivante)
-    cur_seg = lib_pick_seg();
-    cur_lbar = LS[cur_seg * 4] + ( cur_bip % max(1, LS[cur_seg * 4 + 1]) );
+    cur_seg = lib_pick_seg(); lib_pch = floor(chat + 0.5); lib_pgv = gvar; lib_psd = gseed;
+    lib_nd = varia < 25 ? 1 : ( varia < 60 ? 2 : 4 );
+    cur_lbar = LS[cur_seg * 4] + ( cur_bip % max(1, min(lib_nd, LS[cur_seg * 4 + 1])) );
     cur_lfill = cur_fst < spb ? lib_pick_fill(cur_vb, (spb - cur_fst) * 0.25) : -1;
   );
 );
