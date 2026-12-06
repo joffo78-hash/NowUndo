@@ -824,11 +824,39 @@ fl_ok ? ( fl_pos += samplesblock; fl_pos >= fl_len ? ( fl_pos -= fl_len; fl_cyc 
 // 8 dec. : FENETRE COMPLETE. Tous les reglages sont ici (les curseurs de REAPER sont caches : noms en "-"). Onglets Batteur /
 // Notes MIDI. Clic (ou glisser) sur une barre = valeur ; clic droit = valeur par defaut ; menus au clic.
 function ui_msk(i) ( 2 ^ (i - 1); );
-function ui_set(i, x) ( slider(i) = x; sliderchange(ui_msk(i)); slider_automate(ui_msk(i)); );
+// 8 dec. (2) : lecture / ecriture par les variables slider1..slider44 (comme le looper), pas par slider(i)
+function ui_get(i) (
+  i == 1 ? slider1 : ( i == 2 ? slider2 : ( i == 3 ? slider3 : ( i == 4 ? slider4 : ( i == 5 ? slider5 : ( i == 6 ? slider6 : ( i == 7 ? slider7 : ( i == 8 ? slider8 : ( i == 9 ? slider9 : ( i == 10 ? slider10 : ( i == 11 ? slider11 : ( i == 12 ? slider12 : ( i == 13 ? slider13 : ( i == 14 ? slider14 : ( i == 15 ? slider15 : ( i == 17 ? slider17 : ( i == 19 ? slider19 : ( i == 20 ? slider20 : ( i == 21 ? slider21 : ( i == 22 ? slider22 : ( i == 23 ? slider23 : ( i == 24 ? slider24 : ( i == 25 ? slider25 : ( i == 26 ? slider26 : ( i == 27 ? slider27 : ( i == 28 ? slider28 : ( i == 29 ? slider29 : ( i == 30 ? slider30 : ( i == 31 ? slider31 : ( i == 33 ? slider33 : ( i == 34 ? slider34 : ( i == 36 ? slider36 : ( i == 37 ? slider37 : ( i == 38 ? slider38 : ( i == 39 ? slider39 : ( i == 40 ? slider40 : ( i == 41 ? slider41 : ( i == 42 ? slider42 : ( i == 43 ? slider43 : ( slider44 ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) );
+);
+function ui_put(i, x) (
+  i == 1 ? ( slider1 = x; ) : ( i == 2 ? ( slider2 = x; ) : ( i == 3 ? ( slider3 = x; ) : ( i == 4 ? ( slider4 = x; ) : ( i == 5 ? ( slider5 = x; ) : ( i == 6 ? ( slider6 = x; ) : ( i == 7 ? ( slider7 = x; ) : ( i == 8 ? ( slider8 = x; ) : ( i == 9 ? ( slider9 = x; ) : ( i == 10 ? ( slider10 = x; ) : ( i == 11 ? ( slider11 = x; ) : ( i == 12 ? ( slider12 = x; ) : ( i == 13 ? ( slider13 = x; ) : ( i == 14 ? ( slider14 = x; ) : ( i == 15 ? ( slider15 = x; ) : ( i == 17 ? ( slider17 = x; ) : ( i == 19 ? ( slider19 = x; ) : ( i == 20 ? ( slider20 = x; ) : ( i == 21 ? ( slider21 = x; ) : ( i == 22 ? ( slider22 = x; ) : ( i == 23 ? ( slider23 = x; ) : ( i == 24 ? ( slider24 = x; ) : ( i == 25 ? ( slider25 = x; ) : ( i == 26 ? ( slider26 = x; ) : ( i == 27 ? ( slider27 = x; ) : ( i == 28 ? ( slider28 = x; ) : ( i == 29 ? ( slider29 = x; ) : ( i == 30 ? ( slider30 = x; ) : ( i == 31 ? ( slider31 = x; ) : ( i == 33 ? ( slider33 = x; ) : ( i == 34 ? ( slider34 = x; ) : ( i == 36 ? ( slider36 = x; ) : ( i == 37 ? ( slider37 = x; ) : ( i == 38 ? ( slider38 = x; ) : ( i == 39 ? ( slider39 = x; ) : ( i == 40 ? ( slider40 = x; ) : ( i == 41 ? ( slider41 = x; ) : ( i == 42 ? ( slider42 = x; ) : ( i == 43 ? ( slider43 = x; ) : ( ( slider44 = x; ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) ) );
+);
+function ui_set(i, x) ( ui_put(i, x); sliderchange(ui_msk(i)); slider_automate(ui_msk(i)); );
+// k-ieme element (0 = premier) de "a|b|c" -> #ui_s
+function ui_item(items, k) local(n, j, st, c, ix) (
+  n = strlen(items); j = 0; st = 0; ix = 0; strcpy(#ui_s, "");
+  while (j <= n) (
+    c = j < n ? str_getchar(items, j) : 124;
+    c == 124 ? ( ix == k ? strcpy_substr(#ui_s, items, st, j - st); ix += 1; st = j + 1; );
+    j += 1;
+  );
+);
+// meme liste avec une coche (!) devant l'element k -> #ui_m
+function ui_check(items, k) local(n, j, st, c, ix) (
+  n = strlen(items); j = 0; st = 0; ix = 0; strcpy(#ui_m, "");
+  while (j <= n) (
+    c = j < n ? str_getchar(items, j) : 124;
+    c == 124 ? (
+      ix > 0 ? strcat(#ui_m, "|"); ix == k ? strcat(#ui_m, "!");
+      strcpy_substr(#ui_t, items, st, j - st); strcat(#ui_m, #ui_t); ix += 1; st = j + 1;
+    );
+    j += 1;
+  );
+);
 function ui_lab(x, y, lab) ( gfx_set(0.7, 0.7, 0.75, 1); gfx_x = x; gfx_y = y + 3; gfx_drawstr(lab); );
 // barre : slider i, de mn a mx par pas stp, df = defaut (clic droit ; -9999 = aucun)
 function ui_bar(i, x, y, w, lab, mn, mx, stp, df) local(v, f, bx, bw, nv) (
-  v = slider(i); ui_lab(x, y, lab);
+  v = ui_get(i); ui_lab(x, y, lab);
   bx = x + 104; bw = w - 104 - 44;
   gfx_set(0.16, 0.16, 0.19, 1); gfx_rect(bx, y + 3, bw, 14);
   f = max(0, min(1, (v - mn) / max(0.0001, mx - mn)));
@@ -844,14 +872,14 @@ function ui_bar(i, x, y, w, lab, mn, mx, stp, df) local(v, f, bx, bw, nv) (
   );
 );
 // menu : slider i (valeurs mn, mn+1...), items = "a|b|c" ; affiche le nom de la valeur en cours
-function ui_menu(i, x, y, w, lab, mn, items) local(bx, bw, r) (
+function ui_menu(i, x, y, w, lab, mn, items) local(bx, bw, r, k) (
   ui_lab(x, y, lab);
   bx = x + 104; bw = w - 104 - 4;
   gfx_set(0.2, 0.2, 0.24, 1); gfx_rect(bx, y + 2, bw, 16);
-  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = bx + 5; gfx_y = y + 3; strcpy_fromslider(#ui_s, i); gfx_drawstr(#ui_s);
+  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = bx + 5; gfx_y = y + 3; k = floor(ui_get(i) + 0.5) - mn; ui_item(items, k); gfx_drawstr(#ui_s);
   gfx_x = bx + bw - 12; gfx_drawstr("v");
   ( ui_clk && mouse_x >= bx && mouse_x < bx + bw && mouse_y >= y && mouse_y < y + 20 ) ? (
-    gfx_x = bx; gfx_y = y + 18; r = gfx_showmenu(items); r > 0 ? ui_set(i, mn + r - 1); ui_clk = 0;
+    gfx_x = bx; gfx_y = y + 18; ui_check(items, k); r = gfx_showmenu(#ui_m); r > 0 ? ui_set(i, mn + r - 1); ui_clk = 0;
   );
 );
 // bouton : renvoie 1 au clic
@@ -938,14 +966,14 @@ ui_page == 0 ? (
   ui_bar(17, ux2, uy + uh * 3, uw, "Graine", 1, 99999, 1, -9999);
   // style appris : fichier precedent / suivant (on ne peut pas lister le dossier : on essaie le suivant, vide = retour au 1er)
   lf_probe ? (
-    strcpy_fromslider(#ui_s, 19);
+    strcpy_fromslider(#ui_s, slider19);
     strlen(#ui_s) == 0 ? ( lf_max = max(0, slider19 - 1); ui_set(19, 0); );
     lf_probe = 0;
   );
   ui_lab(ux2, uy + uh * 4, "Style appris");
   ui_btn(ux2 + 104, uy + uh * 4, 20, "<", 0) ? ( slider19 > 0 ? ui_set(19, slider19 - 1) : ( lf_max > 0 ? ui_set(19, lf_max); ); );
   ui_btn(ux2 + uw - 20, uy + uh * 4, 20, ">", 0) ? ( lf_probe = 1; ui_set(19, slider19 + 1); );
-  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = ux2 + 130; gfx_y = uy + uh * 4 + 3; strcpy_fromslider(#ui_s, 19); gfx_drawstr(#ui_s);
+  gfx_set(0.95, 0.85, 0.6, 1); gfx_x = ux2 + 130; gfx_y = uy + uh * 4 + 3; strcpy_fromslider(#ui_s, slider19); gfx_drawstr(#ui_s);
   ui_bar(33, ux2, uy + uh * 5, uw, "Reaction", 0, 100, 1, 50);
   ui_menu(34, ux2, uy + uh * 6, uw, "Grosse caisse", 0, "Unisson (double les graves)|Complement (laisse la place)");
   ui_bar(37, ux2, uy + uh * 7, uw, "Canal percus.", 0, 16, 1, 0);
