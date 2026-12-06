@@ -1,5 +1,5 @@
 -- @description NowUndo MIDI Learn — Launchpad + Twister
--- @version 1.3
+-- @version 1.4
 -- @about
 --   Mapping MIDI pour actions NowUndo + navigation + 16 knobs / 16 boutons Twister.
 --
@@ -177,7 +177,7 @@ end
 
 local function fighter_page()
   local p = tonumber(reaper.GetExtState(VL_SEC, "fighter_page")) or 1
-  return math.max(1, math.min(5, math.floor(p)))
+  return math.max(1, math.min(6, math.floor(p)))   -- 6 = page FX (geree par VirtualTwister : rien a appliquer ici)
 end
 
 --------------------------------------------------------------------------
@@ -632,7 +632,7 @@ local function draw()
   gfx.set(0.7, 0.7, 0.7)
   gfx.x, gfx.y = S(220), S(8)
   gfx.drawstr(string.format("%d maps  |  Twister page %d (%s)  |  zoom %.0f%%",
-    nmap, fighter_page(), FIGHTER_NAMES[fighter_page()] or "?", ui_scale * 100))
+    nmap, fighter_page(), FIGHTER_NAMES[fighter_page()] or (fighter_page() == 6 and "FX" or "?"), ui_scale * 100))
 
   if learn_id then
     gfx.set(1, 0.4, 0.2)

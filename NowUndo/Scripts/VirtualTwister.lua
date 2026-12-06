@@ -1,7 +1,9 @@
 -- @description NowUndo Twister Control - Multi pages virtuelles
--- @version 2.8
+-- @version 2.9
 -- @about
---   Page 1 In/Out | 2 Pitch/Speed | 3 Vol/Feedback | 4 Slicer | 5 Cloud
+--   Page 1 In/Out | 2 Pitch/Speed | 3 Vol/Feedback | 4 Slicer | 5 Cloud | 6 FX (editeur d'effet)
+--   Page 6 : ouverte par un appui long sur un pad d'activation d'effet du Launchpad (ExtState nowundo_vl/fx_edit) ;
+--     16 knobs = 16 parametres de l'effet (banques de 16 : fleches du bandeau), push = valeur a l'ouverture.
 --   Selection via Launchpad fighter page (ExtState nowundo_vl/fighter_page)
 --   Mode A groupes : deltas relatifs pour pages 1-3
 --   Pages 4-5 : looper (ou membres du groupe) selectionne
@@ -22,10 +24,11 @@ local PAGE_COL = {
   [3] = {0.90, 0.25, 0.25},  -- rouge
   [4] = {0.95, 0.85, 0.20},  -- jaune
   [5] = {0.25, 0.55, 0.95},  -- bleu
+  [6] = {1.00, 0.55, 0.15},  -- orange : editeur d'effet
 }
 local PAGE_NAME = {
   [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
-  [4] = "Slicer", [5] = "Cloud",
+  [4] = "Slicer", [5] = "Cloud", [6] = "FX",
 }
 
 --------------------------------------------------------------------------
@@ -114,7 +117,7 @@ end
 
 local function fighter_page()
   local p = tonumber(reaper.GetExtState(VL_SEC, "fighter_page")) or 1
-  return math.max(1, math.min(5, math.floor(p)))
+  return math.max(1, math.min(6, math.floor(p)))
 end
 
 local function sel_looper()
@@ -132,6 +135,126 @@ local function page_targets()
     return t
   end
   return { s }
+end
+
+--------------------------------------------------------------------------
+-- Page 6 : editeur d'effet. Le Launchpad publie l'effet edite dans nowundo_vl/fx_edit = "GUID piste|GUID effet|libelle".
+-- Knob idx 0..15 = parametre (bank * 16 + idx) de l'effet, hors Bypass / Wet / Delta ajoutes par REAPER.
+--------------------------------------------------------------------------
+local FXT = { sig = nil, tr = nil, guid = nil, fx = nil, label = "", bank = 0, params = nil, nparams = -1, init = {} }
+
+local function fx_edit_target()
+  local raw = reaper.GetExtState(VL_SEC, "fx_edit") or ""
+  if raw ~= FXT.sig then
+    FXT.sig, FXT.tr, FXT.guid, FXT.fx = raw, nil, nil, nil
+    FXT.bank, FXT.params, FXT.nparams, FXT.init = 0, nil, -1, {}
+    local tg, fg, lbl = raw:match("^([^|]+)|([^|]+)|?(.*)$")
+    FXT.label = lbl or ""
+    if tg then
+      local mt = reaper.GetMasterTrack(0)
+      if reaper.GetTrackGUID(mt) == tg then FXT.tr = mt end
+      for t = 0, reaper.CountTracks(0) - 1 do
+        local tr = reaper.GetTrack(0, t)
+        if reaper.GetTrackGUID(tr) == tg then FXT.tr = tr; break end
+      end
+      FXT.guid = fg
+    end
+  end
+  local tr = FXT.tr
+  if not (tr and FXT.guid and reaper.ValidatePtr2(0, tr, "MediaTrack*")) then return nil end
+  local n = reaper.TrackFX_GetCount(tr)
+  if not (FXT.fx and FXT.fx < n and reaper.TrackFX_GetFXGUID(tr, FXT.fx) == FXT.guid) then
+    FXT.fx = nil                                     -- l'effet a pu changer de place dans la chaine
+    for fx = 0, n - 1 do
+      if reaper.TrackFX_GetFXGUID(tr, fx) == FXT.guid then FXT.fx = fx; break end
+    end
+  end
+  if not FXT.fx then return nil end
+  local np = reaper.TrackFX_GetNumParams(tr, FXT.fx)
+  if np ~= FXT.nparams then                         -- liste des parametres utiles
+    FXT.nparams, FXT.params = np, {}
+    local skip = {}
+    if reaper.TrackFX_GetParamFromIdent then
+      for _, ident in ipairs({ ":wet", ":bypass", ":delta" }) do
+        local pi = reaper.TrackFX_GetParamFromIdent(tr, FXT.fx, ident)
+        if pi and pi >= 0 then skip[pi] = true end
+      end
+    else
+      for pi = math.max(0, np - 3), np - 1 do
+        local _, nm = reaper.TrackFX_GetParamName(tr, FXT.fx, pi, "")
+        if nm == "Bypass" or nm == "Wet" or nm == "Delta" then skip[pi] = true end
+      end
+    end
+    for pi = 0, np - 1 do if not skip[pi] then FXT.params[#FXT.params + 1] = pi end end
+    if FXT.bank * 16 >= #FXT.params then FXT.bank = 0 end
+  end
+  return tr, FXT.fx
+end
+
+local function fx_nbanks() return math.max(1, math.ceil(#(FXT.params or {}) / 16)) end
+
+-- index REAPER du parametre sous le knob idx (0..15), ou nil
+local function fx_param(idx)
+  local tr, fx = fx_edit_target()
+  if not tr then return nil end
+  local pi = FXT.params[FXT.bank * 16 + idx + 1]
+  if not pi then return nil end
+  return tr, fx, pi
+end
+
+local function fx_get_norm(idx)
+  local tr, fx, pi = fx_param(idx)
+  if not tr then return nil end
+  local v = reaper.TrackFX_GetParamNormalized(tr, fx, pi) or 0
+  if FXT.init[pi] == nil then FXT.init[pi] = v end   -- valeur a l'ouverture (push = retour a cette valeur)
+  return v
+end
+
+local function fx_set_norm(idx, n)
+  local tr, fx, pi = fx_param(idx)
+  if not tr then return end
+  if FXT.init[pi] == nil then FXT.init[pi] = reaper.TrackFX_GetParamNormalized(tr, fx, pi) end
+  reaper.TrackFX_SetParamNormalized(tr, fx, pi, math.max(0, math.min(1, n)))
+end
+
+local function fx_push(idx)
+  local tr, fx, pi = fx_param(idx)
+  if tr and FXT.init[pi] ~= nil then reaper.TrackFX_SetParamNormalized(tr, fx, pi, FXT.init[pi]) end
+end
+
+local function fx_param_name(idx)
+  local tr, fx, pi = fx_param(idx)
+  if not tr then return nil end
+  local _, nm = reaper.TrackFX_GetParamName(tr, fx, pi, "")
+  nm = nm or ("P" .. (pi + 1))
+  if #nm > 9 then nm = nm:sub(1, 9) end
+  return nm
+end
+
+local function fx_param_text(idx)
+  local tr, fx, pi = fx_param(idx)
+  if not tr then return nil end
+  local ok, txt = reaper.TrackFX_GetFormattedParamValue(tr, fx, pi, "")
+  if not ok or not txt or txt == "" then return nil end
+  if #txt > 10 then txt = txt:sub(1, 10) end
+  return txt
+end
+
+local function fx_page_cells()
+  local cells = {}
+  for idx = 0, 15 do
+    local name = fx_param_name(idx)
+    if name then
+      cells[math.floor(idx / 4) .. "," .. (idx % 4)] = {
+        label = name, looper = nil, vtext = function() return fx_param_text(idx) end,
+        get = function() return fx_get_norm(idx) or 0 end,
+        set = function(_, v) fx_set_norm(idx, v) end,
+        to_n = function(v) return v end, from_n = function(n) return n end,
+        push = function() fx_push(idx) end,
+      }
+    end
+  end
+  return cells
 end
 
 --------------------------------------------------------------------------
@@ -437,7 +560,7 @@ local function draw_arc(cx, cy, r, a0, a1)
   end
 end
 
-local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim)
+local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim, vtext)
   local ua = dim and 0.35 or 1
   local led_r = r + 3
   local cr, cg, cb = col[1], col[2], col[3]
@@ -469,7 +592,7 @@ local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim)
   gfx.x = cx - tw * 0.5
   gfx.y = cy + r + 6 * s
   gfx.drawstr(label or "")
-  local vs = string.format("%.0f%%", val * 100)
+  local vs = vtext or string.format("%.0f%%", val * 100)
   gfx.set(1, 1, 1, 0.85 * ua)
   tw = gfx.measurestr(vs)
   gfx.x = cx - tw * 0.5
@@ -605,6 +728,8 @@ local function read_knob_norm(page, idx, now_t)
     local b = gbase(i, active_part(i))
     local v = reaper.gmem_read(b + sp[1]) or sp[2]
     return clamp((v - sp[2]) / math.max(1e-9, sp[3] - sp[2]), 0, 1)
+  elseif page == 6 then
+    return clamp(fx_get_norm(idx) or 0, 0, 1)
   end
   return 0
 end
@@ -823,12 +948,15 @@ local function midi_apply_knob(idx, norm)
     for _, i in ipairs(page_targets()) do
       if looper_alive(i, now_t) then write_param(i, sp[1], v) end
     end
+  elseif page == 6 then
+    fx_set_norm(idx, norm)
   end
 end
 
 local function midi_apply_btn(idx)
   local page = fighter_page()
   local now_t = reaper.time_precise()
+  if page == 6 then fx_push(idx) return end
   if page == 1 then
     local looper = math.floor(idx / 2) + 1
     local is_out = (idx % 2) == 1
@@ -934,6 +1062,11 @@ function main()
   end
 
   local page = fighter_page()
+  if page == 6 then
+    local sig, bank = FXT.sig, FXT.bank
+    fx_edit_target()
+    if FXT.sig ~= sig or FXT.bank ~= bank then last_fighter_page = -1 end   -- autre effet / autre banque
+  end
   if page ~= last_fighter_page then
     last_fighter_page = page
     for i = 0, 15 do midi_fb_last[i] = -1 end  -- forcer renvoi complet
@@ -963,16 +1096,36 @@ function main()
   local fb = midi_fb_status
   if fb == "" then fb = "OUT: " .. midi_out_name() .. " | clic ici = port MIDI" end
   gfx.drawstr(fb)
-  if mouse_click and gfx.mouse_y < 26 * s then
-    pick_midi_out()
-  end
-  if page >= 4 then
+  if page == 6 then
+    local tr = fx_edit_target()
+    gfx.setfont(1, "Arial", math.floor(9 * s))
+    gfx.set(1, 1, 1, 0.9)
+    gfx.x, gfx.y = 6 * s, 16 * s
+    gfx.drawstr(tr and FXT.label or "aucun effet (appui long sur un FX du Launchpad)")
+    local nb = fx_nbanks()
+    if tr and nb > 1 then                            -- banques de 16 parametres : clic sur < >
+      local txt = string.format("<  %d/%d  >", FXT.bank + 1, nb)
+      local tw = gfx.measurestr(txt)
+      local bx = w - tw - 6 * s
+      gfx.set(col[1], col[2], col[3], 1)
+      gfx.x, gfx.y = bx, 4 * s
+      gfx.drawstr(txt)
+      if mouse_click and gfx.mouse_y < 14 * s and gfx.mouse_x >= bx - 4 * s then
+        local step = (gfx.mouse_x < bx + tw * 0.5) and -1 or 1
+        FXT.bank = (FXT.bank + step) % nb
+        mouse_click = false
+      end
+    end
+  elseif page >= 4 then
     gfx.setfont(1, "Arial", math.floor(9 * s))
     gfx.set(0.7, 0.7, 0.7, 1)
     gfx.x = 6 * s
     gfx.y = 16 * s
     local tg = page_targets()
     gfx.drawstr("→ L" .. table.concat(tg, ",L"))
+  end
+  if mouse_click and gfx.mouse_y < 26 * s then
+    pick_midi_out()
   end
 
   local cell_w, cell_h = 58 * s, 72 * s
@@ -1102,7 +1255,7 @@ function main()
     ------------------------------------------------------------------
     -- PAGES 2-5 : grille declarative
     ------------------------------------------------------------------
-    local cells = PAGES[page] or {}
+    local cells = (page == 6) and fx_page_cells() or PAGES[page] or {}
     for row = 0, ROWS - 1 do
       for coln = 0, COLS - 1 do
         local key = row .. "," .. coln
@@ -1183,7 +1336,7 @@ function main()
           local grouped = li and group_of(li) > 0
           if page >= 4 then grouped = #page_targets() > 1 end
           if alive then
-            draw_knob(cx, cy, kr, val, spec.label, col, s, grouped, false)
+            draw_knob(cx, cy, kr, val, spec.label, col, s, grouped, false, spec.vtext and spec.vtext() or nil)
           else
             gfx.set(0.15, 0.15, 0.18)
             gfx.circle(cx, cy, 16 * s, 1)
