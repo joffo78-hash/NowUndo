@@ -461,6 +461,7 @@ VL.hooks = {
   fx_changed      = function(slots) VL.apply_fx(slots) end,
   layer_changed   = function(id) end,
   find_looper_fx  = nil,                 -- (i) -> track, fxindex ; defaut : voir plus bas
+  fx_is_gate      = nil,                 -- (kind, id, slot) -> true si l'effet est en mode gate (pas d'editeur)
 }
 VL.config = {
   -- Reglages propres a ce script (hors S.cfg : la synchro avec le miroir / la remote web ecrase S.cfg)
@@ -1906,6 +1907,12 @@ function VL.is_holdable(row, col)
   return b ~= nil and (b.short.paint ~= nil or (col == 9 and row >= 1 and row <= NGROUP))
 end
 
+-- vrai si `key` est le SEUL pad enfonce (un combo de maintien n'ouvre pas l'editeur d'effet)
+function VL.only_pad_down(key)
+  for k in pairs(down) do if k ~= key then return false end end
+  return true
+end
+
 local function paint_apply(key, pnt)
   if paint and pnt and not paint.visited[key] then
     paint.visited[key] = true
@@ -1988,7 +1995,8 @@ function VL.tick(t)
   VL.fire_pump(t)
   local fired = false
   for key, d in pairs(down) do
-    local can_long = not d.paint or (d.long_ok and paint and paint.first == key and (paint.n or 1) == 1)
+    local can_long = not d.paint or (d.long_ok and paint and paint.first == key and (paint.n or 1) == 1
+                                     and VL.only_pad_down(key))   -- ex. PAGE 1 maintenu + FX = gate : pas d'editeur
     if d.b.long and can_long and not d.long_fired and (t - d.t) >= LONG_PRESS_S then
       d.long_fired = true
       dispatch(d.b.long)
@@ -2205,6 +2213,8 @@ end
 
 -- Appui long sur un pad d'activation d'effet
 function VL.fx_editor(kind, id, slot)
+  -- effet en mode gate (maintien = effet actif) : l'appui long sert au gate, pas a l'edition
+  if VL.hooks.fx_is_gate and VL.hooks.fx_is_gate(kind, id, slot) then return false end
   local tr, fx = VL.fx_target(kind, id, slot)
   if not tr then log("warn", "effet %s %d slot %d : introuvable", kind, id, slot or 1) return false end
   local label
