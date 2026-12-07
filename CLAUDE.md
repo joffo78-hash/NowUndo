@@ -294,6 +294,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (12) : Twister, Link P/S en MAGENTA** : encodeurs Speed / Pitch d'un looper en Link P/S (gmem +9) = couleur `CU.LINK_TWC = 100`
   (page 2 : par looper ; page 9 : looper sélectionné, cases 1,0 / 1,1) ; couleurs renvoyées dès que le link change (`CU.link_sig`).
   Twister **`3.10-link`**. Banc `tools/ttw_link.lua` (5 OK, fausse sortie MIDI). Non testé sur le vrai Twister (teinte 100 vs rose 108 de la page 2 : à juger).
+  **(2)** « ça marche pas, ni sur le vrai ni dans la fenêtre » → teinte **115** (100 trop proche du rose 108), magenta aussi dans la
+  fenêtre et le web (`CU.LINK_COL`), en-tête **« LINK L1 L3 »** = loopers que le Twister voit en link (diagnostic). Twister **`3.11-link`**.
+  Banc `ttw_link.lua` (7 OK, fenêtre dessinée au banc : `getchar` = 0 + champs `gfx` numériques). Non testé sur le vrai Twister.
 
 ## Outils de test (`tools/`)
 

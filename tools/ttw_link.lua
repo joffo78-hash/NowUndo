@@ -16,7 +16,8 @@ reaper = setmetatable({
   SendMIDIMessageToHardware = function(_, m) local s, d1, d2 = m:byte(1, 3); if s == 0xB1 then COL[d1] = d2 end end,
   MIDI_GetRecentInputEvent = function() return 0 end,
 }, { __index = function(t, k) return function() return nil end end })
-gfx = setmetatable({ w = 800, h = 600, mouse_cap = 0, getchar = function() return -1 end, dock = function() return 0,0,0,0,0 end }, { __index = function() return function() return 0 end end })
+TXT = {}; SETS = {}
+gfx = setmetatable({ mouse_x = 0, mouse_y = 0, mouse_wheel = 0, mouse_hwheel = 0, x = 0, y = 0, texth = 10, a = 1, r = 0, g = 0, b = 0, measurestr = function(t) return 6 * #tostring(t), 10 end, drawstr = function(t) TXT[#TXT+1] = t end, set = function(r, g, b) SETS[#SETS+1] = string.format("%.2f,%.2f,%.2f", r, g or 0, b or 0) end, w = 800, h = 600, mouse_cap = 0, getchar = function() return 0 end, dock = function() return 0,0,0,0,0 end }, { __index = function() return function() return 0 end end })
 dofile("twisterinoutreset.lua")
 for k = 1, 5 do if DEFER then local f = DEFER; DEFER = nil; CLOCK = CLOCK + 0.03; f() end end
 -- loopers 1..3 vivants, groupe 1 = L1 L2, selection L2
@@ -27,7 +28,7 @@ EXT["nowundo_vl/sel_looper"] = "2"; EXT["nowundo_vl/fighter_page"] = "9"
 local function run(n) for k = 1, n do CLOCK = CLOCK + 0.03; for i = 1, 3 do GM[100+i-1] = CLOCK; GM[130+i-1] = CLOCK end; if DEFER then local f = DEFER; DEFER = nil; f() end end end
 local fails = 0
 local function ck(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c then fails = fails + 1 end end
-local M = 100
+local M = 115
 EXT["nowundo_vl/fighter_page"] = "2"; CLOCK = CLOCK + 2; run(3)
 ck(COL[0] == 108 and COL[8] == 108, "page 2 sans link : rose (" .. tostring(COL[0]) .. ")")
 GM[base(1) + 9] = 1; COL = {}; CLOCK = CLOCK + 2; run(3)
@@ -37,4 +38,10 @@ GM[base(1) + 9] = 0; COL = {}; CLOCK = CLOCK + 2; run(3)
 ck(COL[0] == 108 and COL[8] == 108, "link coupe : retour au rose (" .. tostring(COL[0]) .. ")")
 EXT["nowundo_vl/fighter_page"] = "9"; GM[base(2) + 9] = 1; COL = {}; CLOCK = CLOCK + 2; run(3)
 ck(COL[4] == M and COL[5] == M and COL[6] ~= M, "page 9, L2 selectionne en link : Speed + Pitch magenta, Scaler non (" .. tostring(COL[4]) .. "/" .. tostring(COL[5]) .. "/" .. tostring(COL[6]) .. ")")
+TXT = {}; SETS = {}; run(2)
+local hl, mg = false, 0
+for _, t in ipairs(TXT) do if t:find("LINK L2", 1, true) then hl = true end end
+for _, c in ipairs(SETS) do if c == "1.00,0.15,1.00" then mg = mg + 1 end end
+ck(hl, "en-tete de la fenetre : LINK L2")
+ck(mg >= 3, "fenetre : magenta dessine (" .. mg .. " fois)")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

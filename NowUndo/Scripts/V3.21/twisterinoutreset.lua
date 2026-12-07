@@ -1823,7 +1823,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.10-link"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.11-link"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2080,7 +2080,8 @@ local function midi_feedback_page(page)
 end
 
 -- 9 dec. : Speed / Pitch d'un looper en LINK P/S (gmem +9) = encodeur MAGENTA (page 2 : chaque looper ; page 9 : looper selectionne)
-CU.LINK_TWC = 100                                      -- couleur du vrai Twister (meme echelle que TW_PAGE_COLOR)
+CU.LINK_TWC = 115                                      -- couleur du vrai Twister (meme echelle que TW_PAGE_COLOR ; 100 = trop proche du rose 108 de la page 2)
+CU.LINK_COL = { 1.00, 0.15, 1.00 }                     -- magenta dans la fenetre et sur le web
 CU.link_last = ""
 local function tw_linked(li) return li and read_fb(li, 9) > 0.5 end
 function CU.link_sig(page)
@@ -2678,6 +2679,7 @@ function CU.web_tick()
       local n = read_knob_norm(page, idx, now)
       if disp == "" then disp = string.format("%.0f%%", n * 100) end
       local kc = (page == 6) and (PAGE6_COL[c] or col) or (spec.col or col)
+      if CU.link_twc(page, idx, spec) then kc = CU.LINK_COL end                     -- 9 dec. : Link P/S = magenta
       local hex = string.format("%02X%02X%02X", math.floor(kc[1] * 255 + 0.5), math.floor(kc[2] * 255 + 0.5), math.floor(kc[3] * 255 + 0.5))
       local flags = ((spec.inactive and spec.inactive()) or not alive) and "d" or ""
       if page == 8 then flags = flags .. "r" end                    -- page Display : lecture seule
@@ -2839,6 +2841,10 @@ function main()
   -- 9 dec. : version (verifier la copie qui tourne) + SOLO tant que l'inhibe groupe est recue
   if tw_inhib() then gfx.set(1, 0.55, 0.1, 1); gfx.drawstr("   SOLO (groupe inhibe)") end
   gfx.set(col[1], col[2], col[3], 0.6); gfx.drawstr("   v" .. SCRIPT_VERSION)
+  do   -- 9 dec. : loopers que le Twister voit en Link P/S (gmem +9)
+    local t = {} for i = 1, 8 do if tw_linked(i) then t[#t + 1] = "L" .. i end end
+    if #t > 0 then gfx.set(1, 0.15, 1, 1); gfx.drawstr("   LINK " .. table.concat(t, " ")) end
+  end
   gfx.setfont(1, "Arial", math.floor(8 * s))
   gfx.set(0.65, 0.65, 0.7, 1)
   gfx.x, gfx.y = 6 * s, 16 * s
@@ -3070,6 +3076,7 @@ function main()
         local cy = start_y + row * cell_h + 22 * s
         -- couleur par colonne sur la page 6, sinon couleur de page
         local kcol = (page == 6) and (PAGE6_COL[coln] or col) or ((spec and spec.col) or col)
+        if spec and CU.link_twc(page, row * 4 + coln, spec) then kcol = CU.LINK_COL end   -- 9 dec. : Link P/S = magenta
         if not spec then
           -- empty cell
           gfx.set(0.12, 0.12, 0.14, 0.5)
