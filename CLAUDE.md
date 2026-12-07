@@ -322,6 +322,15 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **(4)** pads `xgrid <valeur>` en mode **normal** aussi : allumés seulement sur la grille active (Scenario publie `id@case`,
   Launchpad `state()` les traite comme un toggle). Launchpad **`9dec-xg`**. Banc `txgrid_rush.lua` (17 OK). Non testé dans REAPER.
 
+- **9 déc. (15) : clavier à entrée fixe** (« doit jouer son entrée même si elle n'est pas sélectionnée, jamais les autres ») : cause probable
+  = REAPER perd le **bus MIDI** dans les envois de la piste Clavier (jamais vérifié) → le tap voyait bus 0 = « entrée sélectionnée ».
+  Maintenant `NU_Clavier` ne passe plus par les envois : il publie son MIDI dans l'**anneau gmem 147000** (compteur + 512 × 5 :
+  heure, offset, status, d1 + d2*256, n° du clavier ; `147999` = 2 = nouveau Clavier actif) ; chaque `NU_MidiTap` le lit (fonction
+  `live`) et ignore alors le MIDI reçu sur un bus 1..15. **gmem `129950+k`** = 1 (Launchpad, `VL.IN.ownoff`) : l'entrée MIDI propre de la
+  piste IN k est un clavier coché ou « tous les MIDI » → ce MIDI (bus 0) est ignoré (sinon doublon / entrée sélectionnée).
+  Launchpad **`9dec-clav`**. Banc **`tools/tclavtap.py`** (9 OK : 3 taps + 2 claviers traduits en Python). Non testé dans REAPER
+  (**projet à rouvrir** : 2 JSFX changés).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

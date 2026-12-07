@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-xg"         -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-clav"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -887,6 +887,7 @@ function VL.in_publish()
   local L = VL.clav_list()
   for n = 1, 15 do reaper.gmem_write(129910 + n, L[n] and L[n].tgt or -1) end   -- -1 = pas de clavier n : ne joue rien
   reaper.gmem_write(129930, VL.IN.kbshare and 1 or 0)
+  for k = 1, NIN do reaper.gmem_write(129950 + k, (VL.IN.ownoff and VL.IN.ownoff[k]) and 1 or 0) end
 end
 -- canaux d'arrivee des envois entree k -> loopers : MIDI = 5/6 (bounce), AUDIO = 1/2
 function VL.in_apply_chan(k)
@@ -1044,6 +1045,17 @@ function VL.clav_tracks()
     end
   end
   VL.IN.kbshare = share
+  -- 9 dec. : entree dont la PROPRE entree MIDI est un clavier coche (ou « tous les MIDI ») : le tap ignore ce MIDI-la (le clavier
+  -- arrive deja par l'anneau gmem 147000 avec son numero ; sinon il jouerait aussi l'entree selectionnee, ou 2 fois)
+  VL.IN.ownoff = {}
+  for k = 1, NIN do
+    local it = tracks.inputs[k]
+    local ri = it and math.floor(reaper.GetMediaTrackInfo_Value(it, "I_RECINPUT") or -1) or -1
+    if not loopm and #L > 0 and ri >= 4096 then
+      local d = (ri >> 5) & 63
+      if d == 63 or devs[d] then VL.IN.ownoff[k] = true end
+    end
+  end
 end
 -- toutes les 2 s (pas en miroir) : taps poses / numerotes sur les entrees, envois, pistes Clavier, publication
 function VL.instr_tick(t)

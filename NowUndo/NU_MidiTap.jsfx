@@ -11,6 +11,10 @@ desc:Dripsody MIDI Tap (clavier -> instrument de l'entree, notes -> loopers, bou
 // - Notes rejouees par les loopers (gmem 134000 + looper*1600 : compteur, puis 256 x 6) : seulement celles de CETTE entree,
 //   jouees un bloc apres le bloc ou le looper les a ecrites (le looper vise un bloc en avance).
 // gmem 129900 = battement d'un tap (heure).
+// 9 dec. : les claviers arrivent par l'anneau gmem 147000 (publie par NU_Clavier avec le numero du clavier), plus par les envois
+// (REAPER pouvait perdre le bus : un clavier a entree fixe suivait l'entree selectionnee). Le MIDI encore recu sur un bus 1..15
+// (ancien NU_Clavier) est ignore des que le nouveau tourne (gmem 147999 = 2). gmem 129950+n = 1 : l'entree MIDI de la piste
+// est un clavier coche (ou « tous les MIDI ») : ce MIDI-la est ignore (il passe deja par l'anneau, sinon il jouerait 2 fois).
 slider1:inst=0<0,32,1>Entree n (posee par Dripsody)
 options:gmem=nowundo_sync
 in_pin:left
@@ -28,6 +32,7 @@ ob = 4200;         // sortie du bloc : 4 valeurs x 2048
 was = 12500;       // clavier n : visait cette entree au bloc d'avant (16)
 hl = 13000;        // notes tenues : (bus*16 + canal d'origine)*128 + note -> canal joue + 1
 pn = 0; on = 0;
+KR = 147000; krd = gmem[KR];
 d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_bus = -1; d_last = 0; d_loop = 0; d_rel = 0;
 i = 0; loop(8, rd[i] = gmem[TR + i * RS]; i += 1; );
 memset(hl, 0, 32768); memset(was, 0, 16);
@@ -40,23 +45,8 @@ function pub(o, a, b, c) local(n, e) (
 // suit l'ENTREE SELECTIONNEE comme un clavier "selection" (avant : passait toujours = toutes les entrees jouaient)
 function aim(kb) local(t) ( kb == 0 ? ( floor(gmem[6062] + 0.5) == me; ) : ( t = floor(gmem[129910 + kb] + 0.5); t == 0 ? ( t = floor(gmem[6062] + 0.5); ); t == me; ); );
 
-@block
-bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[129900] = bt;
-me = floor(inst + 0.5);
-pch = floor(gmem[129940 + me] + 0.5);
-on = 0;
-// un clavier qui ne vise plus cette entree : ses notes tenues sont relachees
-k = 0;
-loop(16,
-  s = aim(k);
-  (!s && was[k]) ? (
-    i = k * 2048; loop(2048, hl[i] ? ( d_rel += 1; add(0, 128 + hl[i] - 1, i & 127, 0); pub(0, 128 + hl[i] - 1, i & 127, 0); hl[i] = 0; ); i += 1; );
-  );
-  was[k] = s; k += 1;
-);
-// 1. en direct
-while (midirecv(o, m1, m2, m3)) (
-  kb = max(0, min(15, midi_bus));
+// 9 dec. : un message canal en direct (kb = numero du clavier, 0 = MIDI de la piste elle-meme)
+function live(o, m1, m2, m3, kb) local(t, idx, c) (
   t = m1 & 240;
   (t == 144 && m3 > 0) ? ( d_on += 1; d_bus = kb; ) : ( (t == 128 || t == 144) ? d_off += 1; );
   (t >= 128 && t < 240) ? d_last = m1 * 65536 + m2 * 256 + m3;
@@ -76,6 +66,39 @@ while (midirecv(o, m1, m2, m3)) (
       );
     );
   );
+);
+@block
+bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[129900] = bt;
+me = floor(inst + 0.5);
+pch = floor(gmem[129940 + me] + 0.5);
+on = 0;
+// un clavier qui ne vise plus cette entree : ses notes tenues sont relachees
+k = 0;
+loop(16,
+  s = aim(k);
+  (!s && was[k]) ? (
+    i = k * 2048; loop(2048, hl[i] ? ( d_rel += 1; add(0, 128 + hl[i] - 1, i & 127, 0); pub(0, 128 + hl[i] - 1, i & 127, 0); hl[i] = 0; ); i += 1; );
+  );
+  was[k] = s; k += 1;
+);
+// 1. en direct : MIDI de la piste (bus 0), puis claviers (anneau 147000)
+newkb = floor(gmem[147999] + 0.5) == 2;
+own_off = gmem[129950 + me] > 0.5;
+while (midirecv(o, m1, m2, m3)) (
+  kb = max(0, min(15, midi_bus));
+  (m1 < 128 || m1 >= 240) ? add(o, m1, m2, m3) : (
+    (kb == 0 && !own_off) || (kb > 0 && !newkb) ? live(o, m1, m2, m3, kb);
+  );
+);
+c = gmem[KR];
+c < krd ? krd = c;
+c - krd > 512 ? krd = c - 512;
+while (krd < c) (
+  e = KR + 1 + (krd & 511) * 5;
+  kb = max(1, min(15, floor(gmem[e + 4] + 0.5)));
+  x = floor(gmem[e + 3] + 0.5);
+  live(max(0, min(samplesblock - 1, floor(gmem[e + 1] + 0.5))), floor(gmem[e + 2] + 0.5), x & 255, (x >> 8) & 255, kb);
+  krd += 1;
 );
 // 2. notes des loopers reportees du bloc precedent
 i = 0; loop(pn, add(pd[i * 4], pd[i * 4 + 1], pd[i * 4 + 2], pd[i * 4 + 3]); i += 1; );
