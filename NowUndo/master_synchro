@@ -13,6 +13,8 @@ slider9:rephase_ms=2<0.5,20,0.5>-Re-phase tolerance (ms)
 slider10:at_force=0<0,64,1>-Auto-Tempo : temps forces (0 = Auto)
 
 @init
+// 9 dec. : le code lit sync_grid / sync_start (le NOM du reglage), plus slider6 / slider7 : un reglage nomme n'est pas relu sous sliderN,
+// le rush xgrid (parametre de REAPER) restait sans effet.
 ext_noinit = 1;
 max_instances = 5;
 ep_prev = 100;   // memoire des etats Host precedents (3 cases)
@@ -123,8 +125,8 @@ function handle_host_sync_all() local(beats_meas, host_bpm, b_len, m_len, total_
     );
 
     gmem[912] = master_bpm_val;
-    gmem[99] = max(0, min(4, floor(slider6 + 0.5)));
-    gmem[94] = slider7 > 0.5 ? 1 : 0;
+    gmem[99] = max(0, min(4, floor(sync_grid + 0.5)));
+    gmem[94] = sync_start > 0.5 ? 1 : 0;
     gmem[93] = rephase_on > 0.5 ? 1 : 0;
     gmem[92] = rephase_ms;
 );
@@ -412,8 +414,8 @@ gi_ = 0;
 loop(5,
     gx_ = 10 + gi_ * 62; gy_ = 214; gw_ = 58; gh_ = 22;
     ghov_ = mx >= gx_ && mx <= gx_ + gw_ && my >= gy_ && my <= gy_ + gh_;
-    floor(slider6 + 0.5) == gi_ ? gfx_set(0.55, 0.40, 0.08, 1) : gfx_set(0.20, 0.25, 0.35, 1);
-    ghov_ ? ( floor(slider6 + 0.5) == gi_ ? gfx_set(0.65, 0.48, 0.12, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
+    floor(sync_grid + 0.5) == gi_ ? gfx_set(0.55, 0.40, 0.08, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+    ghov_ ? ( floor(sync_grid + 0.5) == gi_ ? gfx_set(0.65, 0.48, 0.12, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
     draw_rect(gx_, gy_, gw_, gh_);
     gfx_set(1, 1, 1, 0.2); draw_frame(gx_, gy_, gw_, gh_);
     gfx_setfont(2, "Arial", f_ui_sz, 'b');
@@ -421,7 +423,7 @@ loop(5,
     set_pos(gx_ + 8, gy_ + 6);
     gi_ == 0 ? gfx_drawstr("BAR") : gi_ == 1 ? gfx_drawstr("BEAT") : gi_ == 2 ? gfx_drawstr("1/8") : gi_ == 3 ? gfx_drawstr("TRIPLET") : gfx_drawstr("1/16");
     mouse_click && ghov_ ? (
-        slider6 = gi_;
+        sync_grid = gi_;
         sliderchange(32);
         slider_automate(32);
         gmem[99] = gi_;
@@ -432,19 +434,19 @@ loop(5,
 // --- OPTION : ATTENDRE LE POINT DE SYNCHRO AVANT D'ENTRER EN REC (meme grille que la sortie) ---
 sx_ = 10; sy_ = 242; sw_ = 310; sh_ = 22;
 shov_ = mx >= sx_ && mx <= sx_ + sw_ && my >= sy_ && my <= sy_ + sh_;
-slider7 > 0.5 ? gfx_set(0.15, 0.50, 0.30, 1) : gfx_set(0.20, 0.25, 0.35, 1);
-shov_ ? ( slider7 > 0.5 ? gfx_set(0.20, 0.60, 0.38, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
+sync_start > 0.5 ? gfx_set(0.15, 0.50, 0.30, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+shov_ ? ( sync_start > 0.5 ? gfx_set(0.20, 0.60, 0.38, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
 draw_rect(sx_, sy_, sw_, sh_);
 gfx_set(1, 1, 1, 0.2); draw_frame(sx_, sy_, sw_, sh_);
 gfx_setfont(2, "Arial", f_ui_sz, 'b');
 gfx_set(1, 1, 1, 0.9);
 set_pos(sx_ + 10, sy_ + 6);
-slider7 > 0.5 ? gfx_drawstr("START SYNC : ON  (1er REC, hors Auto-Rec)") : gfx_drawstr("START SYNC : OFF  (REC immediat)");
+sync_start > 0.5 ? gfx_drawstr("START SYNC : ON  (1er REC, hors Auto-Rec)") : gfx_drawstr("START SYNC : OFF  (REC immediat)");
 mouse_click && shov_ ? (
-    slider7 = slider7 > 0.5 ? 0 : 1;
+    sync_start = sync_start > 0.5 ? 0 : 1;
     sliderchange(64);
     slider_automate(64);
-    gmem[94] = slider7;
+    gmem[94] = sync_start;
 );
 
 // --- OPTION : RE-PHASAGE DES LOOPERS SYNCHRO HOST SUR L'HORLOGE DE REAPER ---

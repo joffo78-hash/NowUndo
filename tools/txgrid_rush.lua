@@ -12,7 +12,7 @@ reaper = setmetatable({
   GetResourcePath = function() return "/nonexistent" end, get_action_context = function() return false, "/nonexistent/x.lua" end,
   defer = function(f) LOOP = f end, atexit = function() end,
   JS_Window_Find = function() return nil end,
-  CountTracks = function() return 2 end, GetTrack = function(_, i) return { i = i } end,
+  CountTracks = function() return 2 end, GetTrack = function(_, i) return { i = i } end, GetMasterTrack = function() return { i = -1 } end,
   TrackFX_GetCount = function(tr) return tr.i == 1 and 1 or 0 end,
   TrackFX_GetNamedConfigParm = function(tr, f, k) if k == "fx_ident" then return true, "Effects/NowUndo/master_synchro" end return false, "" end,
   TrackFX_GetFXName = function() return true, "JS: Dripsody Master Sync (Central Timebase)" end,
@@ -37,6 +37,7 @@ for i = 0, 7 do
 end
 GM[6003] = 1; GM[6005] = 1; GM[6004] = 2; GM[6008] = 2     -- groupe 1 = L3, L5 ; groupe 2 = L4, L8
 local function jsfx()
+  GM[99] = MS[5] or 0
   for i = 0, 7 do
     local b = 1000 + i * 600
     local c = gr(b + 48)
@@ -67,4 +68,20 @@ for n = 1, 6 do fire(n, R[n], "on"); ck(MS[5] == want[n], R[n] .. " -> grille " 
 fire(7, "xgrid 1/16 (gate) appui", "on"); ck(MS[5] == 4, "gate appui : 1/16 (" .. tostring(MS[5]) .. ")")
 fire(7, "xgrid 1/16 (gate) relache", "off"); ck(MS[5] == 1, "gate relache : grille d'avant (beat) (" .. tostring(MS[5]) .. ")")
 fire(8, "xgrid zzz", "on"); ck(MS[5] == 1, "valeur inconnue : rien ne change")
+-- exclusivite : 5 pads en mode toggle, un seul allume (celui de la grille du MSV3)
+local R2 = { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16" }
+lines = { "NOWUNDO_MACROS 1" }
+for n, t in ipairs(R2) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 1, 0, 0 }, "\t") end
+EXT["NowUndo_Macros/set"] = table.concat(lines, "\n"); EXT["NowUndo_Macros/rev"] = "bench2"
+MS[5] = 0; run(40)
+local function lit()
+  local o = {}
+  for id in (EXT["NowUndo_Macros/on"] or ""):gmatch("%d+") do o[#o + 1] = tonumber(id) end
+  table.sort(o); return table.concat(o, ",")
+end
+print("allumes au depart :", lit()); ck(lit() == "1", "depart : seul bar allume (" .. lit() .. ")")
+for _, n in ipairs({ 3, 5, 2, 4 }) do
+  fire(n, R2[n], "on"); run(10); ck(MS[5] == n - 1 and lit() == tostring(n), R2[n] .. " : grille " .. tostring(MS[5]) .. ", allumes " .. lit())
+end
+fire(4, "xgrid tri (2e appui = toggle off)", "off"); run(10); ck(MS[5] == 1 and lit() == "2", "toggle off : retour beat, allumes " .. lit())
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

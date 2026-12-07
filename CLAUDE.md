@@ -312,6 +312,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `xgrid bar | beat | 1/8 | tri | 1/16`, `xgrid` seul = suivante ; GATE / toggle off = grille d'avant (`H._xg_prev`). Exécuté dans
   `fire_glob` (`H._xgrid` : MSV3 trouvé par `fx_ident` / nom, aussi en container, réglage par son nom) ; pas besoin du Launchpad.
   Éditeur : catégorie « Sortie REC sync ». Scenario reste à 192 locales (tout dans `H`). Banc `tools/txgrid_rush.lua` (9 OK). Non testé dans REAPER.
+  **(2)** « ça ne change rien au statut de SYNC » : le **MSV3 lisait `slider6` / `slider7`** alors que ces réglages ont un nom
+  (`sync_grid` / `sync_start`) → changer le paramètre depuis REAPER (rush) restait sans effet ; le code lit maintenant les noms
+  (**projet à rouvrir**). Pads `xgrid <valeur>` en **toggle** = **exclusifs** : allumé seulement si le MSV3 est sur cette grille
+  (gmem 99, `mac_active` + `H._mirror`) ; 2e appui = grille d'avant. MSV3 cherché aussi sur la piste master ; diagnostic
+  `Dripsody_xgrid_diag.txt`. Banc `txgrid_rush.lua` (15 OK). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

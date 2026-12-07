@@ -1099,13 +1099,15 @@ end
 
 H._xgrid = function(q)
   local hit, cur, set = 0, nil, nil
-  for t = 0, reaper.CountTracks(0) - 1 do
-    local tr = reaper.GetTrack(0, t)
+  local dg, seen = {}, {}                              -- 9 dec. : diagnostic Dripsody_xgrid_diag.txt (dossier de REAPER)
+  for t = -1, reaper.CountTracks(0) - 1 do             -- -1 = piste master (le MSV3 peut y etre)
+    local tr = (t < 0) and reaper.GetMasterTrack(0) or reaper.GetTrack(0, t)
     for _, f in ipairs(H._fxall(tr)) do
       local id = ""
       if reaper.TrackFX_GetNamedConfigParm then local ok, s = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s or "" end end
       local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
       local l = (id .. "|" .. (nm or "")):lower()
+      if #seen < 80 then seen[#seen + 1] = string.format("  piste %d fx %d : %s | %s", t + 1, f, tostring(nm), id) end
       if l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) then
         local pg = 5                                    -- slider6 = 6e parametre
         for p = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
@@ -1119,11 +1121,22 @@ H._xgrid = function(q)
           else set = tonumber(q:match("^xgrid_(%d)$")) or cur end
           if q ~= "xgrid_back" then H._xg_prev = cur end
         end
+        local before = reaper.TrackFX_GetParam(tr, f, pg)
         reaper.TrackFX_SetParam(tr, f, pg, set); hit = hit + 1
+        local _, pn = reaper.TrackFX_GetParamName(tr, f, pg, "")
+        dg[#dg + 1] = string.format("  TROUVE piste %d fx %d (%s) : parametre %d « %s » %s -> %s, relu %s", t + 1, f, tostring(nm), pg, tostring(pn),
+          tostring(before), tostring(set), tostring(reaper.TrackFX_GetParam(tr, f, pg)))
       end
     end
   end
-  if hit == 0 then msg = "Grille de sortie : Master Sync (MSV3) introuvable dans le projet"; msg_err = true; return end
+  local fd = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_xgrid_diag.txt", "w")
+  if fd then
+    fd:write(string.format("%s  rush %s  gmem99 (grille lue par les loopers) = %s\n", os.date("%H:%M:%S"), q, tostring(rd(99))))
+    for _, l in ipairs(dg) do fd:write(l, "\n") end
+    if hit == 0 then fd:write("MSV3 introuvable. Effets vus :\n"); for _, l in ipairs(seen) do fd:write(l, "\n") end end
+    fd:close()
+  end
+  if hit == 0 then msg = "Grille de sortie : Master Sync (MSV3) introuvable dans le projet (voir Dripsody_xgrid_diag.txt)"; msg_err = true; return end
   msg_err = false
   msg = "Sortie du REC synchro : " .. (H._xgn[set] or tostring(set))
 end
@@ -3064,6 +3077,10 @@ local function mac_active(m, targets)
     if t[1] == "mside" then return st == "side" end
     return st == "lfo" or st == "sh"
   end
+  if t[1] == "xgrid" then                            -- 9 dec. : allume = le MSV3 est sur CETTE grille (gmem 99) : un seul pad xgrid allume a la fois
+    local g = H._xg[t[2] or ""]
+    return g ~= nil and math.floor(rd(99) + 0.5) == g
+  end
   if t[1] == "inputs" then return rd(6063) > 0.5 end -- 27 nov. : mode ENTREES du Launchpad
   if t[1] == "in" and #t > 1 and (t[2]:match("^e%d") or t[2] == "mute" or t[2]:match("^aux%d")) then   -- 27 nov. : entree selectionnee (gmem 6062)
     targets = { 100 + math.max(1, math.floor(rd(6062) + .5)) }; table.remove(t, 1)
@@ -3152,6 +3169,7 @@ H._mirror = function(m)
   if inp and w[1] and w[1]:match("^mute") then return true end        -- mute d'une entree : suit la piste
   if w[1] == "mlfo" or w[1] == "mside" then return true end   -- 5 dec. : pad suit l'etat reel de la modulation du parametre vise
   if w[1] == "inputs" then return true end            -- 27 nov. : allume = rangee du haut en mode ENTREES (gmem 6063)
+  if w[1] == "xgrid" and w[2] then return true end    -- 9 dec. : grille de sortie : le pad suit la grille reelle du MSV3 (exclusifs)
   if w[1] == "d" or w[1] == "d*" then return true end  -- interrupteur A / D : suit le mode reel (allume = D)
   if w[1] == "in" and w[2] and w[2]:match("^aux%d") then return true end   -- 27 nov. : send de l'entree selectionnee
   if w[1] and (w[1]:match("^aux%d") or w[1] == "from") then return true end -- 27 nov. : sends aux : suit l'etat reel du send
