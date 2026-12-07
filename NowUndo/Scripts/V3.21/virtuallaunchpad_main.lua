@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-solo"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-solo2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3307,7 +3307,8 @@ end
 -- GROUP n : tap = selectionne / quitte le groupe (cf. VL.select_group). MAINTENU + tap sur un looper (rangee du haut)
 -- = ajoute / retire ce looper du groupe. Avec Ctrl enfonce, le tap choisit le groupe edite (cf. VL.group_pad_tap).
 for g = 1, NGROUP do
-  bind_all(g, 9, fn(function() VL.group_pad_tap(g) end, function() return S.sel_group == g and "on" or "idle" end), nil, false, true)
+  bind_all(g, 9, fn(function() VL.group_pad_tap(g) end,
+                    function() return S.sel_group == g and (VL.solo and "armed" or "on") or "idle" end), nil, false, true)   -- 9 dec. : SOLO = clignote
 end
 -- PAGE 2 / PAGE 3 : tap = on va sur la page (et on y reste) ; MAINTIEN = page TEMPORAIRE : au relachement on revient a la
 -- page de depart (maintien >= 0,4 s, ou un pad touche pendant le maintien).
@@ -4907,6 +4908,15 @@ function VL.tick(t)
   VL.fire_pump(t)
   local fired = false
   for key, d in pairs(down) do
+    -- 9 dec. : pad GROUP tenu 1 s (sans avoir edite les membres) = SOLO VERROUILLE on / off : reste actif apres le relachement
+    -- (Twister, MIDI Learn, pads sur le looper selectionne seul). Le tap au relachement est deja annule (tenu >= 1 s).
+    local gk = tonumber(key:match("^(%d+),9$"))
+    if gk and gk >= 1 and gk <= NGROUP and not d.long_fired and not d.consumed and d.t and (t - d.t) >= LONG_PRESS_S then
+      d.long_fired = true
+      VL.solo = not VL.solo
+      log("info", "SOLO %s (GROUP tenu 1 s) : reglages sur le looper selectionne seul", VL.solo and "ON" or "OFF")
+      fired = true
+    end
     -- 8 dec. : appui long (1 s) sur FX SLOT D5-D8 / SEND C5-C8 = editeur d'effet. L'activation a deja eu lieu A L'APPUI
     -- (rien n'est annule). Jamais en mode Gate (le maintien sert au gate) ni pendant un combo (ex. PAGE 1 maintenue).
     if (d.fx_mirror or d.aux_pad) and not d.long_fired and d.t and (t - d.t) >= LONG_PRESS_S then
@@ -7208,7 +7218,7 @@ local HOLD = {
     if sticky_on or VL.solo then gfx.set(0.05, 0.05, 0.05, 1)
     else gfx.set(0.9, 0.9, 0.9, 1) end
     gfx.setfont(1, "Arial", math.floor(11 * s))
-    local label = VL.solo and "SOLO (clic droit GROUP = fin)" or "HOLD"
+    local label = VL.solo and "SOLO (GROUP tenu 1 s = fin)" or "HOLD"
     if sticky_on then
       local eg = VL.held_group()
       if eg then label = "HOLD  GROUP " .. eg
