@@ -75,7 +75,7 @@ q("instru_4"); ok("instru 4 = IN4 selectionnee", VL.sel_in() == 4)
 q("instru_next"); ok("next = entree a instrument suivante (IN1)", VL.sel_in() == 1)
 q("instru_prev"); ok("prev depuis IN1 = IN4", VL.sel_in() == 4)
 -- claviers
-EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t0\nM-Audio Oxygen\t3"
+PEXT["Dripsody_Clav/clavs"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t0\nM-Audio Oxygen\t3"
 local nt = #TR
 CLOCK = CLOCK + 5; VL.instr_tick(CLOCK)
 ok("2 pistes Clavier ajoutees en fin de projet", #TR == nt + 2 and TR[nt + 1].ext["P_EXT:dripsody_clav"] == "Arturia KeyStep" and TR[2].idx == 2)
@@ -91,7 +91,7 @@ TR[11].I_RECINPUT = 4096 + 32
 CLOCK = CLOCK + 5; VL.instr_tick(CLOCK); ok("clavier aussi sur un looper : 129930 = 1", GM[129930] == 1)
 q("clavier_loop"); ok("claviers vers les loopers : pistes Clavier desarmees, 129930 = 0", c1.I_RECARM == 0 and GM[129930] == 0)
 q("clavier_inst"); ok("retour aux instruments", c1.I_RECARM == 1)
-EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t3"
+PEXT["Dripsody_Clav/clavs"] = nil; EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t3"
 CLOCK = CLOCK + 5; VL.instr_tick(CLOCK)
 ok("clavier decoche : sa piste est retiree", #TR == nt + 1 and TR[nt + 1].ext["P_EXT:dripsody_clav"] == "M-Audio Oxygen")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

@@ -365,6 +365,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Twister **`3.14-grain`**. Non testé dans REAPER (projet à rouvrir).
   **(3)** à la demande : **Cloud Size remis à 1..1000 ms** (comme avant) ; seul le Grain du pitch reste à 2000. Twister **`3.15-grain`**.
 
+- **9 déc. (18) : choix des claviers sauvés dans le PROJET** (« pas sauvés avec REAPER ») : `clavs`, `clav_act`, `dev_act`, `clav_loop`
+  passent par `VL.ckv_get` / `VL.ckv_set` = **ProjExtState `Dripsody_Clav`** (écrit avec le .RPP ; `-` = vide voulu) + mémoire de REAPER
+  (`nowundo_vl`, relue seulement si le projet n'a rien : anciens projets). Launchpad **`9dec-ckv`**. Bancs `tclav2.lua` 32 OK, `tinstr.lua` 28 OK
+  (les bancs qui écrivent `EXT["nowundo_vl/clavs"]` effacent aussi `PEXT`). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -53,7 +53,7 @@ local function ok(nm, c, d) n = n + 1; if not c then fails = fails + 1 end; prin
 
 local function q(s) EXT["NowUndo_VLcmd/q"] = (EXT["NowUndo_VLcmd/q"] or "") .. s .. "\t" .. string.format("%.3f", CLOCK) .. "\n"; VL.ext_cmd_poll(); CLOCK = CLOCK + 0.1 end
 -- clavier A (KeyStep) -> IN2, IN3, IN5 ; clavier B (Oxygen) -> IN6, IN7 (comme le menu CLAV : cocher IN k)
-EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2,3,5\nM-Audio Oxygen\t6,7"
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2,3,5\nM-Audio Oxygen\t6,7"
 CLOCK = CLOCK + 5; VL.instr_tick(CLOCK)
 local function A() return GM[129911] end
 local function B() return GM[129912] end
@@ -73,13 +73,13 @@ ok("re-tap IN5 : A joue toujours IN5 (pas lie a la selection)", A() == 5, A())
 local L = VL.clav_list()
 ok("liste relue : A = 2,3,5 actif 5", table.concat(L[1].ins, ",") == "2,3,5" and L[1].act == 5)
 -- ancien format (une seule entree / 0)
-EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t4\nM-Audio Oxygen\t0"; VL.in_publish()
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t4\nM-Audio Oxygen\t0"; VL.in_publish()
 ok("ancien format : A = IN4, B = suit la selection (0)", A() == 4 and B() == 0, A() .. " " .. B())
 -- rush clav2 in6 / clav1 sel
 q("clav_2_6"); ok("rush clav2 in6 : B = IN6 seulement", B() == 6 and VL.clav_list()[2].ins[1] == 6)
 q("clav_1_0"); ok("rush clav1 sel : A suit la selection", A() == 0)
 -- menu CLAV : cocher IN4 puis IN6 pour A (KeyStep), puis decocher IN4
-EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2\nM-Audio Oxygen\t6,7"
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2\nM-Audio Oxygen\t6,7"
 local function pick(dev, label)
   gfx.showmenu = function(str)
     local i, inside = 0, false
@@ -98,11 +98,11 @@ pick("KeyStep", "IN6"); ok("menu : IN6 coche -> A = 2,4,6", table.concat(VL.clav
 pick("KeyStep", "IN6"); ok("menu : IN6 decoche -> A revient sur IN2", table.concat(VL.clav_list()[1].ins, ",") == "2,4" and A() == 2, A())
 pick("KeyStep", "Suit l'entree selectionnee (toutes les entrees)"); ok("menu : suit la selection", #VL.clav_list()[1].ins == 0 and A() == 0)
 -- clavier jamais utilise : cocher directement IN3 (bug 9 dec. : champ 'has' absent)
-EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t6,7"
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t6,7"
 local okc, err = pcall(pick, "KeyStep", "IN3")
 ok("menu : clavier neuf, IN3 coche sans erreur", okc and VL.clav_list()[2].ins[1] == 3 and B() == 3, tostring(err))
 -- page 2 (routing) : A pilote IN2, IN3, IN5 ; B pilote IN6, IN7
-EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2,3,5\nM-Audio Oxygen\t6,7"; VL.in_publish()
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2,3,5\nM-Audio Oxygen\t6,7"; VL.in_publish()
 local R = VL.S.routing.in_l
 VL.set_route("in_l", 2, 1, true)
 ok("IN2 -> L1 : A joue IN2", R[2][1] and A() == 2, A())
@@ -117,7 +117,7 @@ ok("IN1 -> L1 (a personne) : rien d'autre ne bouge", R[1][1] and R[5][2] and R[6
 VL.toggle_route("in_l", 5, 2)
 ok("couper IN5 -> L2 : rien d'autre ne bouge", not R[5][2] and R[6][1] and A() == 5)
 -- 9 dec. (2) : controleur choisi DANS REAPER (entree MIDI des pistes IN), sans rien dans le menu CLAV
-EXT["nowundo_vl/clavs"] = ""
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; EXT["nowundo_vl/clavs"] = ""
 for k = 1, 8 do TR[k + 1].I_RECINPUT = 0 end
 TR[3].I_RECINPUT = 4096 + 1 * 32; TR[4].I_RECINPUT = 4096 + 1 * 32; TR[6].I_RECINPUT = 4096 + 1 * 32   -- IN2, IN3, IN5 = KeyStep
 TR[7].I_RECINPUT = 4096 + 2 * 32                                                                     -- IN6 = Oxygen seul
@@ -138,4 +138,14 @@ VL.set_route("in_l", 7, 1, true)
 ok("IN7 (tous les MIDI) -> L1 : rien d'autre ne bouge", R[5][4] and R[6][1] and R[7][1])
 VL.select_input(3)
 ok("IN3 selectionnee : IN3 joue, IN5 se tait, affectations intactes", P(3) == 1 and P(5) == 2 and R[5][4])
+-- 9 dec. : choix sauves dans le PROJET (ProjExtState Dripsody_Clav)
+PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; PEXT["Dripsody_Clav/clavs"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2"; EXT["nowundo_vl/clav_act"] = ""
+VL.clav_target(1, 4)
+ok("clav_target ecrit aussi dans le projet", (PEXT["Dripsody_Clav/clavs"] or ""):find("\t4", 1, true) ~= nil, PEXT["Dripsody_Clav/clavs"])
+EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t7"                       -- memoire de REAPER differente (autre projet / pas fermee)
+ok("le projet prime sur la memoire de REAPER", VL.clav_list()[1].ins[1] == 4, tostring(VL.clav_list()[1] and VL.clav_list()[1].ins[1]))
+VL.select_input(3)
+ok("entree active par controleur sauvee dans le projet", (PEXT["Dripsody_Clav/dev_act"] or ""):find("\t3", 1, true) ~= nil, PEXT["Dripsody_Clav/dev_act"])
+PEXT["Dripsody_Clav/clavs"] = nil
+ok("ancien projet sans valeur : memoire de REAPER relue", VL.clav_list()[1].ins[1] == 7)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " echec(s)"))

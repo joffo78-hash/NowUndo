@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p3"         -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-ckv"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -868,13 +868,31 @@ function VL.in_is_midi(k) return (VL.in_cur().mode[k] or 0) == 1 end
 -- 9 dec. : un clavier pilote une LISTE d'entrees (ligne "nom\t2,3,5" ; "0" = aucune = suit l'entree selectionnee).
 -- Une seule de ses entrees joue a la fois : la derniere selectionnee parmi les siennes (rangee IN du Launchpad) ; les autres
 -- claviers ne bougent pas. Entree active par clavier : nowundo_vl/clav_act = "nom\tk" par ligne.
+-- 9 dec. : choix des claviers (clavs, clav_act, dev_act) sauves DANS LE PROJET (ProjExtState Dripsody_Clav, enregistre avec le .RPP)
+-- en plus de la memoire de REAPER (ecrite seulement a la fermeture). Projet sans valeur (ancien projet) = memoire de REAPER.
+function VL.ckv_get(key)
+  if reaper.GetProjExtState then
+    local n, v = reaper.GetProjExtState(0, "Dripsody_Clav", key)
+    if n and n > 0 and v and v ~= "" then return v == "-" and "" or v end
+  end
+  return reaper.GetExtState("nowundo_vl", key) or ""
+end
+function VL.ckv_set(key, v)
+  v = v or ""
+  if reaper.GetExtState("nowundo_vl", key) ~= v then reaper.SetExtState("nowundo_vl", key, v, true) end
+  if reaper.SetProjExtState then
+    local pv = v == "" and "-" or v                       -- "-" = vide voulu (sinon on relirait la memoire de REAPER)
+    local _, cur = reaper.GetProjExtState(0, "Dripsody_Clav", key)
+    if cur ~= pv then reaper.SetProjExtState(0, "Dripsody_Clav", key, pv) end
+  end
+end
 function VL.clav_list()
   local L, act = {}, {}
-  for line in (reaper.GetExtState("nowundo_vl", "clav_act") or ""):gmatch("[^\n]+") do
+  for line in (VL.ckv_get("clav_act") or ""):gmatch("[^\n]+") do
     local nm, k = line:match("^(.-)\t(%d+)$")
     if nm then act[nm] = tonumber(k) end
   end
-  for line in (reaper.GetExtState("nowundo_vl", "clavs") or ""):gmatch("[^\n]+") do
+  for line in (VL.ckv_get("clavs") or ""):gmatch("[^\n]+") do
     local nm, tg = line:match("^(.-)\t([%-%d,]+)$")
     if nm and nm ~= "" and #L < 15 then
       local c = { name = nm, ins = {}, has = {}, act = act[nm] }   -- ins = liste triee, has[k] = true si IN k est pilotee
@@ -895,8 +913,8 @@ function VL.clav_save(L)
     o[i] = c.name .. "\t" .. (#ins > 0 and table.concat(ins, ",") or "0")
     if c.act then a[#a + 1] = c.name .. "\t" .. math.floor(c.act) end
   end
-  reaper.SetExtState("nowundo_vl", "clavs", table.concat(o, "\n"), true)
-  reaper.SetExtState("nowundo_vl", "clav_act", table.concat(a, "\n"), true)
+  VL.ckv_set("clavs", table.concat(o, "\n"))
+  VL.ckv_set("clav_act", table.concat(a, "\n"))
 end
 -- 9 dec. : entree k selectionnee (rangee IN) : chaque clavier qui pilote k passe sur k (ses autres entrees se taisent)
 function VL.clav_follow(k)
@@ -926,7 +944,7 @@ function VL.dev_of_inputs()
 end
 function VL.dev_act_load()
   local A = {}
-  for line in (reaper.GetExtState("nowundo_vl", "dev_act") or ""):gmatch("[^\n]+") do
+  for line in (VL.ckv_get("dev_act") or ""):gmatch("[^\n]+") do
     local nm, k = line:match("^(.-)\t(%d+)$")
     if nm then A[nm] = tonumber(k) end
   end
@@ -936,7 +954,7 @@ function VL.dev_act_save(A)
   local o = {}
   for nm, k in pairs(A) do o[#o + 1] = nm .. "\t" .. k end
   table.sort(o)
-  reaper.SetExtState("nowundo_vl", "dev_act", table.concat(o, "\n"), true)
+  VL.ckv_set("dev_act", table.concat(o, "\n"))
 end
 -- etat de jeu de chaque entree (0 / 1 / 2, voir plus haut)
 function VL.dev_play(dv)
@@ -969,7 +987,7 @@ function VL.clav_diag(fmt, ...)
   local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_clav_diag.txt", VL._cdn == 1 and "w" or "a")
   if f then f:write(os.date("%H:%M:%S "), string.format(fmt, ...), "\n"); f:close() end
 end
-function VL.clav_loop() return reaper.GetExtState("nowundo_vl", "clav_loop") == "1" end
+function VL.clav_loop() return VL.ckv_get("clav_loop") == "1" end
 function VL.in_publish()
   if VL.mirror_mode or not (reaper.gmem_attach and reaper.gmem_write) then return end
   local I = VL.in_cur()
@@ -1047,7 +1065,7 @@ function VL.clav_target(n, k)
 end
 function VL.set_clav_loop(how)
   local v = (how == "loop" and true) or (how == "inst" and false) or not VL.clav_loop()
-  reaper.SetExtState("nowundo_vl", "clav_loop", v and "1" or "0", true)
+  VL.ckv_set("clav_loop", v and "1" or "0")
   VL.IN.t = -1e9; VL.instr_tick(reaper.time_precise())
 end
 -- index d'un port MIDI d'entree par son nom (nil = absent)
