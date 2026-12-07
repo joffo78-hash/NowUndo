@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-rst"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-patch"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4629,20 +4629,33 @@ function VL.on_pad_pressed(row, col, t)
     if g then pnt = membership_pnt(col, g); if gkey then down[gkey].consumed = true end end
   end
   if pnt then                                         -- cellule de matrice / looper-membre : geste de peinture
-    local prev, is_first = nil, false
-    if paint and paint.page == S.page then
-      paint_apply(key, pnt)
-      paint.n = (paint.n or 1) + 1
-    elseif not paint then
-      prev = pnt.get()
-      is_first = true
-      paint = { page = S.page, value = not prev, visited = { [key] = true }, first = key, n = 1 }
-      pnt.set(paint.value)
-      -- dirty flags for end_paint (routing / groups / fx)
-      if S.page == 2 or S.page == 3 then paint.dirty_routing = true end
+    -- 9 dec. : geste FANTOME = son 1er pad n'est plus tenu (relachement perdu, ou erreur pendant l'appui qui avait cree le
+    -- geste sans l'enregistrer dans down) : il bloquait TOUT patch des pages 2 / 3 (et des groupes) jusqu'au redemarrage.
+    if paint and not down[paint.first] then
+      log("warn", "geste de patch bloque (pad %s) : libere", tostring(paint.first))
+      pcall(end_paint); paint = nil
     end
-    down[key] = { b = b, paint = true, short_done = true, key = key, t = t or now(), prev = prev, pnt = pnt, first = is_first,
-                  snap = pnt.snap and pnt.snap() or nil }
+    local prev, is_first = nil, false
+    down[key] = { b = b, paint = true, short_done = true, key = key, t = t or now(), pnt = pnt }
+    local ok, err = pcall(function()
+      if paint and paint.page == S.page then
+        paint_apply(key, pnt)
+        paint.n = (paint.n or 1) + 1
+      elseif not paint then
+        prev = pnt.get()
+        is_first = true
+        paint = { page = S.page, value = not prev, visited = { [key] = true }, first = key, n = 1 }
+        -- dirty flags for end_paint (routing / groups / fx)
+        if S.page == 2 or S.page == 3 then paint.dirty_routing = true end
+        pnt.set(paint.value)
+      end
+    end)
+    if not ok then log("warn", "patch %s : erreur %s", key, tostring(err)) end
+    local d = down[key]
+    if d then
+      d.prev, d.first = prev, is_first
+      if pnt.snap then local oks, sv = pcall(pnt.snap); if oks then d.snap = sv end end
+    end
   else
     local tt = t or now()
     if b.short and b.short.aux_slot then             -- 27 nov. : pads de sends C5-C8 (toggle / gate, PAGE 1 maintenue = mode)

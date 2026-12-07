@@ -249,6 +249,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Learn). **Appui long (1 s) sur RESTART** = toutes les boucles (`VL.restart_all`) ; MIDI Learn : cible « Restart (tous les loopers) »
   (`act:restart_all`). Build **`9dec-rst`**. Non testé dans REAPER.
 
+- **9 déc. (4) : plus aucun patch en pages 2 / 3** : cause probable = **geste de peinture fantôme** (`paint` jamais remis à nil :
+  relâchement du 1er pad perdu, ou erreur dans `pnt.set` / `snap` APRÈS la création de `paint` mais AVANT `down[key]`). Correctif dans
+  `VL.on_pad_pressed` : geste dont le 1er pad n'est plus dans `down` = libéré (log « geste de patch bloque ») ; `down[key]` posé avant,
+  `set` / `snap` sous pcall (log « patch … : erreur »). Build **`9dec-patch`**. Non testé dans REAPER ; cause exacte non confirmée.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
