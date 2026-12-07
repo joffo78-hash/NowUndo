@@ -354,6 +354,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `route_pad(3, row, col, "l_l", row, col)`, LED `l_l[row][col]`, étiquettes `PAD_LABEL[3]` = « Lrow/ Lcol ». Les connexions
   enregistrées (`l_l[src][dst]`, presets) ne changent pas ; les miroirs suivent (ils chargent le script). Launchpad **`9dec-p3`**.
   Banc `tvl_routing.lua` (8 OK, ligne 3 / colonne 5 = L3 → L5). Non testé dans REAPER.
+  Web et miroir Routing suivent sans changement (rendu + appuis = ceux du Launchpad) : banc **`tools/tweb_p3.lua`** (4 OK : appui web, LED, étiquette).
 
 ## Outils de test (`tools/`)
 
