@@ -58,4 +58,9 @@ ck(#sent == 3, "3 RESTART enchaines : 3 envois au looper 1 seul (" .. table.conc
 sent = {}
 VL.on_pad_pressed(7, 3, CLOCK); for k = 1, 40 do tick() end; VL.on_pad_released(7, 3, CLOCK); tick()
 ck(#sent == 9, "RESTART long : 1 + les 8 (" .. #sent .. ")")
+VL.assign_group(1, 1); VL.assign_group(2, 1); VL.select_looper(2); tick()
+VL.solo = true; tick()
+ck(EXT["nowundo_vl/group_inhibit"] == "1" and #VL.targets() == 1, "SOLO verrouille : inhibe publiee, L2 seul (sans pad tenu)")
+VL.solo = false; tick()
+ck(EXT["nowundo_vl/group_inhibit"] == "0" and #VL.targets() == 2, "SOLO off : groupe de nouveau suivi")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
