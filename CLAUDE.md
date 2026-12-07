@@ -330,6 +330,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   piste IN k est un clavier coché ou « tous les MIDI » → ce MIDI (bus 0) est ignoré (sinon doublon / entrée sélectionnée).
   Launchpad **`9dec-clav`**. Banc **`tools/tclavtap.py`** (9 OK : 3 taps + 2 claviers traduits en Python). Non testé dans REAPER
   (**projet à rouvrir** : 2 JSFX changés).
+  **(2) nouvelle stratégie demandée** (« trop compliqué ») : menu **CLAV** → pour chaque clavier, on **coche les entrées qu'il pilote**
+  (IN1..IN8, plusieurs possibles) ; une seule joue : la **dernière sélectionnée parmi les siennes** sur la rangée IN du Launchpad
+  (`VL.clav_follow` dans `VL.select_input`) ; les autres claviers ne bougent pas ; rien coché = suit l'entrée sélectionnée (comme avant).
+  `nowundo_vl/clavs` = `nom\t2,3,5` (ancien format `nom\tk` / `0` relu), entrée active `nowundo_vl/clav_act` = `nom\tk` ;
+  gmem `129910+n` = entrée active (le tap n'a pas changé). Launchpad **`9dec-clv2`**. Banc **`tools/tclav2.lua`** (15 OK, menu compris). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

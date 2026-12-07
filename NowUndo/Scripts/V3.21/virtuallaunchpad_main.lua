@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-clav"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-clv2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -865,18 +865,44 @@ function VL.in_cur()                          -- relit si on a change de projet
 end
 function VL.in_is_midi(k) return (VL.in_cur().mode[k] or 0) == 1 end
 -- claviers coches : { {name, tgt}, ... } (ordre = numero du clavier = bus)
+-- 9 dec. : un clavier pilote une LISTE d'entrees (ligne "nom\t2,3,5" ; "0" = aucune = suit l'entree selectionnee).
+-- Une seule de ses entrees joue a la fois : la derniere selectionnee parmi les siennes (rangee IN du Launchpad) ; les autres
+-- claviers ne bougent pas. Entree active par clavier : nowundo_vl/clav_act = "nom\tk" par ligne.
 function VL.clav_list()
-  local L = {}
+  local L, act = {}, {}
+  for line in (reaper.GetExtState("nowundo_vl", "clav_act") or ""):gmatch("[^\n]+") do
+    local nm, k = line:match("^(.-)\t(%d+)$")
+    if nm then act[nm] = tonumber(k) end
+  end
   for line in (reaper.GetExtState("nowundo_vl", "clavs") or ""):gmatch("[^\n]+") do
-    local nm, tg = line:match("^(.-)\t(%-?%d+)$")
-    if nm and nm ~= "" and #L < 15 then L[#L + 1] = { name = nm, tgt = tonumber(tg) or 0 } end
+    local nm, tg = line:match("^(.-)\t([%-%d,]+)$")
+    if nm and nm ~= "" and #L < 15 then
+      local c = { name = nm, ins = {}, has = {}, act = act[nm] }   -- ins = liste triee, has[k] = true si IN k est pilotee
+      for x in tg:gmatch("%d+") do local k = tonumber(x); if k >= 1 and k <= NIN and not c.has[k] then c.has[k] = true; c.ins[#c.ins + 1] = k end end
+      table.sort(c.ins)
+      if not (c.act and c.has[c.act]) then c.act = c.ins[1] end
+      c.tgt = c.act or 0                                   -- 0 = suit l'entree selectionnee
+      L[#L + 1] = c
+    end
   end
   return L
 end
 function VL.clav_save(L)
-  local o = {}
-  for i, c in ipairs(L) do o[i] = c.name .. "\t" .. math.floor(c.tgt or 0) end
+  local o, a = {}, {}
+  for i, c in ipairs(L) do
+    local ins = {}
+    for _, k in ipairs(c.ins or {}) do ins[#ins + 1] = math.floor(k) end
+    o[i] = c.name .. "\t" .. (#ins > 0 and table.concat(ins, ",") or "0")
+    if c.act then a[#a + 1] = c.name .. "\t" .. math.floor(c.act) end
+  end
   reaper.SetExtState("nowundo_vl", "clavs", table.concat(o, "\n"), true)
+  reaper.SetExtState("nowundo_vl", "clav_act", table.concat(a, "\n"), true)
+end
+-- 9 dec. : entree k selectionnee (rangee IN) : chaque clavier qui pilote k passe sur k (ses autres entrees se taisent)
+function VL.clav_follow(k)
+  local L, ch = VL.clav_list(), false
+  for _, c in ipairs(L) do if c.has[k] and c.act ~= k then c.act = k; ch = true end end
+  if ch then VL.clav_save(L); VL.in_publish() end
 end
 function VL.clav_loop() return reaper.GetExtState("nowundo_vl", "clav_loop") == "1" end
 function VL.in_publish()
@@ -943,11 +969,13 @@ function VL.set_in_ch(k, c)
   I.ch[k] = math.max(0, math.min(16, math.floor(tonumber(c) or 0)))
   VL.inm_save(); VL.in_publish()
 end
--- cible d'un clavier (n = numero dans la liste) : 0 = entree selectionnee, k = toujours IN k
+-- cible d'un clavier (n = numero dans la liste) : 0 = entree selectionnee, k = seulement IN k (rush clav2 in4 / clav2 sel)
 function VL.clav_target(n, k)
   local L = VL.clav_list()
   if not L[n] then return end
-  L[n].tgt = math.max(0, math.min(NIN, math.floor(tonumber(k) or 0)))
+  k = math.max(0, math.min(NIN, math.floor(tonumber(k) or 0)))
+  L[n].ins = (k > 0) and { k } or {}
+  L[n].act = (k > 0) and k or nil
   VL.clav_save(L); VL.in_publish()
 end
 function VL.set_clav_loop(how)
@@ -1152,11 +1180,14 @@ function VL.clav_menu()
     if ok and nm and nm ~= "" then
       local n
       for i, c in ipairs(L) do if c.name == nm then n = i end end
-      local tg = n and L[n].tgt or 0
-      items[#items + 1] = ">" .. nm .. (n and ("  (clavier " .. n .. (tg > 0 and (" -> IN" .. tg) or " -> selection") .. ")") or "")
+      local c = n and L[n]
+      local ins, has = c and c.ins or {}, c and c.has or {}
+      items[#items + 1] = ">" .. nm .. (n and ("  (clavier " .. n .. (#ins > 0 and (" -> IN" .. table.concat(ins, ",") .. ", joue IN" .. c.act)
+        or " -> entree selectionnee") .. ")") or "")
       add((n and "!" or "") .. "Utiliser ce clavier", { "use", nm })
-      add((n and tg == 0 and "!" or "") .. "Joue l'entree selectionnee", { "tgt", nm, 0 })
-      for k = 1, NIN do add((k == NIN and "<" or "") .. (n and tg == k and "!" or "") .. "Joue toujours IN" .. k, { "tgt", nm, k }) end
+      add((n and #ins == 0 and "!" or "") .. "Suit l'entree selectionnee (toutes les entrees)", { "tgt", nm, 0 })
+      add("#Ou bien : entrees pilotees par ce clavier (une seule joue : la derniere selectionnee)", false)
+      for k = 1, NIN do add((k == NIN and "<" or "") .. (has[k] and "!" or "") .. "IN" .. k, { "tin", nm, k }) end
     end
   end
   add((VL.clav_loop() and "!" or "") .. "Claviers vers les LOOPERS (transposition / sampler) au lieu des instruments", { "loop" })
@@ -1167,10 +1198,20 @@ function VL.clav_menu()
   local n
   for i, c in ipairs(L) do if c.name == a[2] then n = i end end
   if a[1] == "use" then
-    if n then table.remove(L, n) elseif #L < 15 then L[#L + 1] = { name = a[2], tgt = 0 } end
+    if n then table.remove(L, n) elseif #L < 15 then L[#L + 1] = { name = a[2], ins = {} } end
   else
-    if not n and #L < 15 then L[#L + 1] = { name = a[2], tgt = 0 }; n = #L end
-    if n then L[n].tgt = a[3] end
+    if not n and #L < 15 then L[#L + 1] = { name = a[2], ins = {} }; n = #L end
+    if n and a[1] == "tgt" then L[n].ins = {}; L[n].act = nil end
+    if n and a[1] == "tin" then                         -- coche / decoche IN k pour ce clavier
+      local c, k, ins = L[n], a[3], {}
+      for _, x in ipairs(c.ins) do if x ~= k then ins[#ins + 1] = x end end
+      if not c.has[k] then ins[#ins + 1] = k; c.act = k end
+      table.sort(ins)
+      c.ins = ins
+      local still = false
+      for _, x in ipairs(ins) do if x == c.act then still = true end end
+      if not still then c.act = ins[1] end
+    end
   end
   VL.clav_save(L)
   VL.IN.t = -1e9; VL.instr_tick(reaper.time_precise())
@@ -2130,6 +2171,7 @@ function VL.select_input(k)
   S.sel_in_group = S.in_group_of[S.sel_input] or 0
   S.fx_source = S.sel_input
   VL.publish_fx_source()
+  if not VL.mirror_mode then pcall(VL.clav_follow, S.sel_input) end   -- 9 dec. : les claviers qui pilotent cette entree passent dessus
   log("info", "entree %d selectionnee", S.sel_input)
 end
 function VL.in_select_group(g)
