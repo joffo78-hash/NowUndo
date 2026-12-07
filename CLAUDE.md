@@ -336,6 +336,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `nowundo_vl/clavs` = `nom\t2,3,5` (ancien format `nom\tk` / `0` relu), entrée active `nowundo_vl/clav_act` = `nom\tk` ;
   gmem `129910+n` = entrée active (le tap n'a pas changé). Launchpad **`9dec-clv2`**. Banc **`tools/tclav2.lua`** (15 OK, menu compris). Non testé dans REAPER.
   **(3)** erreur ligne 1208 (`has` nil) en cochant une entrée sur un clavier neuf → corrigé, Launchpad **`9dec-clv3`**, banc 16 OK.
+  **(4) ce que voulait vraiment l'utilisateur** : la **page 2 (routing IN → loopers)** : dans la colonne d'un looper, les entrées
+  pilotées par un même clavier sont **exclusives** (affecter INa → Lb coupe INx → Lb des autres entrées de ce clavier) et le clavier
+  **joue l'entrée qu'on vient d'affecter** (pas besoin de la sélectionner). Dans `VL.set_route` (donc aussi glisser / rushes).
+  Les entrées d'un clavier se déclarent toujours dans le menu CLAV. Launchpad **`9dec-clv4`**, banc `tclav2.lua` 22 OK. Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

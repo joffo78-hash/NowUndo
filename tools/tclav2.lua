@@ -101,4 +101,19 @@ pick("KeyStep", "Suit l'entree selectionnee (toutes les entrees)"); ok("menu : s
 EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t6,7"
 local okc, err = pcall(pick, "KeyStep", "IN3")
 ok("menu : clavier neuf, IN3 coche sans erreur", okc and VL.clav_list()[2].ins[1] == 3 and B() == 3, tostring(err))
+-- page 2 (routing) : A pilote IN2, IN3, IN5 ; B pilote IN6, IN7
+EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2,3,5\nM-Audio Oxygen\t6,7"; VL.in_publish()
+local R = VL.S.routing.in_l
+VL.set_route("in_l", 2, 1, true)
+ok("IN2 -> L1 : A joue IN2", R[2][1] and A() == 2, A())
+VL.set_route("in_l", 6, 1, true)
+ok("IN6 -> L1 (autre clavier) : IN2 -> L1 reste, B joue IN6", R[2][1] and R[6][1] and A() == 2 and B() == 6)
+VL.set_route("in_l", 3, 1, true)
+ok("IN3 -> L1 : IN2 -> L1 coupe, A joue IN3, IN6 garde", R[3][1] and not R[2][1] and R[6][1] and A() == 3, A())
+VL.set_route("in_l", 5, 2, true)
+ok("IN5 -> L2 : autre colonne, IN3 -> L1 reste, A joue IN5", R[3][1] and R[5][2] and A() == 5, A())
+VL.set_route("in_l", 1, 1, true)
+ok("IN1 -> L1 (a personne) : rien d'autre ne bouge", R[1][1] and R[3][1] and R[6][1] and A() == 5)
+VL.toggle_route("in_l", 3, 1)
+ok("couper IN3 -> L1 : rien d'autre ne bouge", not R[3][1] and A() == 5)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " echec(s)"))
