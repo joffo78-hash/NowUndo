@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-recdub"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-recdub2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3508,8 +3508,8 @@ end
 -- Geste long sur REC : les loopers vides ont deja commence a enregistrer a l'appui.
 -- On arrete donc ce REC immediatement puis on efface la prise temporaire.
 -- Puis, vide ou non, le mode REC>DUB bascule (9 dec.).
-function VL.rec_pad_long()
-  local targets = VL.targets()
+function VL.rec_pad_long(list)
+  local targets = list or VL.targets()   -- 9 dec. : list = loopers vises par un REC appris dans le MIDI Learn
   local handled_empty, handled_existing = false, false
   for _, i in ipairs(targets) do
     local L = S.loopers[i]
@@ -3780,6 +3780,13 @@ function VL.ext_cmd_poll()
   for line in c:gmatch("[^\n]+") do
     local name, ts = line:match("^(%a[%w_]*)\t([%d%.]+)")
     if name == "rec_dub_toggle" and ts and t - tonumber(ts) < 2 then VL.rec_dub_toggle() end
+    -- 9 dec. : appui long sur un REC appris dans le MIDI Learn = meme geste que l'appui long du pad REC (rec_long_<masque>)
+    local rlm = name and tonumber(name:match("^rec_long_(%d+)$"))
+    if rlm and ts and t - tonumber(ts) < 2 then
+      local list = {}
+      for i = 1, NLOOP do if rlm & (1 << (i - 1)) ~= 0 then list[#list + 1] = i end end
+      if #list > 0 then VL.rec_pad_long(list) end
+    end
     if name == "drop_group" and ts and t - tonumber(ts) < 2 then VL.drop_group() end   -- MIDI Learn / Scenario / web
     -- fxsrc_<n> : source choisie a la main dans le FX Router (1..NIN entrees, NIN+1.. loopers) -> pads d'effets D5-D8
     local fsn = name and tonumber(name:match("^fxsrc_(%d+)$"))

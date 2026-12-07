@@ -241,6 +241,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. : appui long REC (Launchpad)** : la bascule **REC>DUB** marche aussi sur un looper **vide** (avant : la prise provisoire
   était annulée sans basculer le mode). Maintenant : looper vide = prise annulée + clear **et** bascule ; looper plein = bascule.
   `VL.rec_pad_long`, build **`9dec-recdub`**. Non testé dans REAPER.
+  **(2)** même geste depuis le **MIDI Learn** : REC appris tenu 1 s (`RECL`, `recl_tick`) → file `NowUndo_VLcmd/q` ligne
+  `rec_long_<masque des loopers>` → `VL.rec_pad_long(list)`. CC : seulement si le bouton envoie un relâchement (0) ; pas en Gate.
+  Le mode REC>DUB lui-même s'appliquait déjà au REC du MIDI Learn (`VL.rec_dub_tick` lit l'état des loopers). Build **`9dec-recdub2`**.
 
 ## Outils de test (`tools/`)
 

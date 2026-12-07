@@ -1246,7 +1246,35 @@ local function auto_twister(action, looper, args)
   fire_ui({ fighter = pg })
 end
 
+-- 9 dec. : APPUI LONG sur un REC appris (1 s, comme le pad REC du Launchpad) = bascule REC>DUB (+ prise annulee sur looper vide).
+-- Le REC part toujours a l'appui ; si la commande est tenue 1 s, le Launchpad recoit rec_long_<masque des loopers vises>.
+-- CC : seulement si ce bouton a deja envoye un relachement (valeur 0), sinon un bouton sans relachement ferait toujours un appui long.
+local RECL = { t = nil, id = nil, mask = 0, cc0 = {} }
+local function recl_note(tgt, m, velocity, is_on, is_off)
+  if tgt.kind ~= "action" or tgt.action ~= "rec_overdub" or m.gate then return end
+  local rel = is_off or (m.status == 0xB0 and (velocity or 0) == 0)
+  if rel then
+    if m.status == 0xB0 then RECL.cc0[tgt.id] = true end
+    if RECL.id == tgt.id then RECL.t = nil; RECL.id = nil end
+    return
+  end
+  if not is_on or (m.status == 0xB0 and not RECL.cc0[tgt.id]) then return end
+  local list = tgt.looper and (tgt.grp and group_members(tgt.looper) or { tgt.looper }) or targets()
+  local mask = 0
+  for _, i in ipairs(list) do mask = mask | (1 << (i - 1)) end
+  RECL.t = reaper.time_precise(); RECL.id = tgt.id; RECL.mask = mask
+end
+local function recl_tick(now)
+  if RECL.t and now - RECL.t >= 1.0 then
+    if RECL.mask > 0 then
+      local cur = reaper.GetExtState("NowUndo_VLcmd", "q")
+      reaper.SetExtState("NowUndo_VLcmd", "q", cur .. string.format("rec_long_%d\t%.3f\n", RECL.mask, now), false)
+    end
+    RECL.t = nil; RECL.id = nil
+  end
+end
 local function execute_target(tgt, m, velocity, is_on, is_off)
+  recl_note(tgt, m, velocity, is_on, is_off)
   if tgt.kind == "param" then
     if m.status == 0xB0 then
       local n = velocity / 127
@@ -2358,6 +2386,7 @@ local function main()
   RL.poll(reaper.time_precise())
   process_midi()
   process_keys()
+  recl_tick(reaper.time_precise())                     -- 9 dec. : appui long sur un REC appris
   do                                                   -- v2.7 : blocage des touches apprises (si les maps changent)
     local sig = (reaper.GetExtState(EXT, "maps_kbd") or "") .. "#" .. reaper.GetExtState(EXT, "kbd_intercept")
     if sig ~= KB.sig then KB.sig = sig; KB.sync_intercept() end
