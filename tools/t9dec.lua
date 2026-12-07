@@ -36,6 +36,16 @@ ck(#sent == n1 and n1 >= 1, "REVERSE court : reverse seul (L1 L2) " .. table.con
 sent = {}
 VL.on_pad_pressed(7, 4, CLOCK); for k = 1, 40 do tick() end; VL.on_pad_released(7, 4, CLOCK); tick()
 ck(select(2, table.concat(sent, " "):gsub("reverse", "")) == 2 * n1 and select(2, table.concat(sent, " "):gsub("auto_rev", "")) == n1, "REVERSE long : reverse annule + auto rev : " .. table.concat(sent, " "))
+-- 9 dec. (2) : vraie boite de commande gmem (+48) : le JSFX ne voit que la DERNIERE commande ecrite avant son bloc
+local function consume(seq)
+  for i = 1, 3 do local b = 1000 + (i - 1) * 600; local c = GM[b + 48] or 0
+    if c > 0 then seq[i] = (seq[i] or "") .. c .. " "; GM[b + 48] = 0 end end
+end
+local seq = {}
+for i = 1, 3 do GM[1000 + (i - 1) * 600 + 48] = 0 end
+VL.on_pad_pressed(7, 4, CLOCK); consume(seq)
+for k = 1, 40 do tick(); consume(seq) end; VL.on_pad_released(7, 4, CLOCK); tick(); consume(seq)
+ck(seq[1] == "4 4 5 " and seq[2] == "4 4 5 ", "REVERSE long, cote JSFX : reverse, reverse (annule), ping-pong : L1=" .. tostring(seq[1]) .. " L2=" .. tostring(seq[2]))
 for i = 1, 8 do VL.assign_group(i, 0) end; tick()
 local sent = {}
 local ob = VL.backend.send

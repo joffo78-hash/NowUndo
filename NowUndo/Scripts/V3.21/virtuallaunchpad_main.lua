@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-nowin"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-rev2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3488,10 +3488,19 @@ BIND[1]["8,4"].double = fn(function()
 end)
 -- 9 dec. : APPUI LONG sur REVERSE = AUTO REVERSE (ping-pong) seul : le reverse lance a l'appui est annule (le sens de lecture
 -- ne change pas), puis l'Auto Reverse bascule. Memes cibles que l'appui (looper / groupe).
+-- 9 dec. (2) : un looper n'a qu'UNE boite de commande (gmem +48) : les 2 commandes ecrites dans le meme cycle ne laissaient
+-- passer que la 2e (auto rev) -> le reverse de l'appui restait. Hors mode Launch : les deux passent par la file espacee
+-- (VL.fire_pump : une commande par looper toutes les 80 ms, dans l'ordre).
 function VL.rev_pad_long()
   local tg = VL.targets()
-  VL.trigger("reverse", nil, tg)
-  VL.trigger("auto_rev", nil, tg)
+  if S.launch then
+    VL.trigger("reverse", nil, tg)   -- mode Launch : desarme le reverse arme a l'appui
+    VL.trigger("auto_rev", nil, tg)
+    return
+  end
+  VL.queue_op({ action = "reverse", targets = tg })
+  VL.queue_op({ action = "auto_rev", targets = tg })
+  log("info", "REVERSE long : reverse annule puis Auto Reverse -> %s", table.concat(tg, ","))
 end
 function VL.restart_all()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and (L.length or 0) > 0 then send(i, "restart", nil) end end

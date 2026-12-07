@@ -276,6 +276,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   appui = sélection, relâchement court = ferme la fenêtre si elle était ouverte, fenêtre ouverte = suit le looper sélectionné (inchangés).
   `VL.looper_button_long` n'est plus appelé. Launchpad **`9dec-nowin`**. Non testé dans REAPER.
 
+- **9 déc. (9) : REVERSE long → Auto Reverse, vraie cause** : un looper n'a qu'**une boîte de commande** (gmem +48) ; `VL.rev_pad_long`
+  écrivait « reverse » (annulation) puis « auto_rev » dans le même cycle → le JSFX ne voyait que le ping-pong, le reverse de l'appui
+  restait. Hors mode Launch, les deux passent maintenant par la file espacée (`VL.queue_op` / `VL.fire_pump`, 80 ms par looper).
+  **Piège général** : jamais 2 commandes au même looper dans le même cycle (passer par `VL.queue_op`). Banc `t9dec.lua` (boîte gmem
+  simulée : « 4 4 5 » ; l'ancienne version donne « 4 5 »). Launchpad **`9dec-rev2`**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
