@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-patch"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-grp"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3458,7 +3458,7 @@ for a = 1, 4 do
   bind(1, 6, 4 + a, sb)
   PAD_RGB[1]["6," .. (4 + a)] = 0x22D3C5
 end
-bind(1, 7, 1, act("auto"));    bind(1, 7, 3, act("restart"), fn(function() VL.restart_all() end), true);  bind(1, 7, 4, act("reverse"), act("auto_rev"), true)
+bind(1, 7, 1, act("auto"));    bind(1, 7, 3, act("restart"), fn(function() VL.restart_all() end), true);  bind(1, 7, 4, act("reverse"), fn(function() VL.rev_pad_long() end), true)
 bind(1, 7, 5, act("cloud"));   bind(1, 7, 6, act("slicer"));   bind(1, 7, 7, act("redo")); bind(1, 7, 8, act("undo"))
 -- EXCLU : un seul groupe joue ; changement de groupe au synchro point commun (ancien pad CLEAR ALL)
 bind(1, 8, 1, fn(function() if pedal_capture_action("excl_toggle") then return end VL.excl_toggle() end,
@@ -3486,6 +3486,13 @@ bind(1, 8, 4, act("stop_play")); bind(1, 8, 5, act("multiply")); bind(1, 8, 6, a
 BIND[1]["8,4"].double = fn(function()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and L.playing then send(i, "stop_play", false) end end
 end)
+-- 9 dec. : APPUI LONG sur REVERSE = AUTO REVERSE (ping-pong) seul : le reverse lance a l'appui est annule (le sens de lecture
+-- ne change pas), puis l'Auto Reverse bascule. Memes cibles que l'appui (looper / groupe).
+function VL.rev_pad_long()
+  local tg = VL.targets()
+  VL.trigger("reverse", nil, tg)
+  VL.trigger("auto_rev", nil, tg)
+end
 function VL.restart_all()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and (L.length or 0) > 0 then send(i, "restart", nil) end end
 end
@@ -4759,7 +4766,10 @@ function VL.on_pad_released(row, col, t)
       d.pnt.after_short(d.prev, d.snap)          -- appui court sur une cellule seule
     end
     if paint and paint.first == key then end_paint() end
-  elseif not d.short_done and not d.long_fired and not d.consumed then
+  elseif not d.short_done and not d.long_fired and not d.consumed
+         and not (col == 9 and row >= 1 and row <= NGROUP and d.t and ((t or now()) - d.t) >= LONG_PRESS_S) then
+    -- 9 dec. : pad GROUP tenu 1 s ou plus = c'etait un MAINTIEN (inhibe groupe, ex. knob du Twister tourne pendant ce temps) :
+    -- pas d'action de « tap » au relachement (avant : la selection de groupe basculait et le looper selectionne changeait)
     dispatch(d.b.short)
   elseif d.b.release and not d.long_fired and not d.consumed then
     dispatch(d.b.release)

@@ -138,7 +138,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **P: est un pCloud Drive** (lecteur cloud) : tout accès disque y est lent. **Jamais de grosse lecture de fichier dans le fil audio**
   (JSFX : charger par petits morceaux, voir `lib_step` du batteur) ; samples des instruments **en local / en RAM** (sinon pics
   « RT longest-block » de plus d'1 s, clic + gel : vu le 6 déc. avec la batterie).
-- Cette machine : Python 3.15 seulement (**pas de Lua** — `lupa` ne s'installe pas — **ni de node**) : Lua vérifié par `luabal.py` /
+- Cette machine : Python seulement (**Lua via `pip install lupa`** depuis le 9 déc., `tools/luarun.py` ; **pas de node**) : Lua vérifié par `luabal.py` /
   `lualoc.py` et relecture, web testé dans le navigateur intégré (`python -m http.server` + faux `wwr_onreply`).
 
 ## État au 6 déc. 2026 (fait, NON testé dans REAPER sauf mention)
@@ -253,6 +253,13 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   relâchement du 1er pad perdu, ou erreur dans `pnt.set` / `snap` APRÈS la création de `paint` mais AVANT `down[key]`). Correctif dans
   `VL.on_pad_pressed` : geste dont le 1er pad n'est plus dans `down` = libéré (log « geste de patch bloque ») ; `down[key]` posé avant,
   `set` / `snap` sous pcall (log « patch … : erreur »). Build **`9dec-patch`**. Non testé dans REAPER ; cause exacte non confirmée.
+
+- **9 déc. (5) : pad GROUP tenu + Twister** : le pad GROUP est « différé » (tap au relâchement) et n'était marqué « maintien » que si un
+  autre pad du Launchpad était touché → tourner un knob du Twister pendant le maintien puis relâcher = tap → sélection de groupe
+  basculée, looper sélectionné changé. Maintenant : GROUP tenu ≥ 1 s = pas de tap (`VL.on_pad_released`). **REVERSE long** =
+  `VL.rev_pad_long` : reverse de l'appui annulé + Auto Reverse (ping-pong) seul. Build **`9dec-grp`**. Banc **`tools/t9dec.lua`**
+  (10 OK, couvre aussi REC long / `rec_long_<masque>` / RESTART). **Lua au banc** : `pip install lupa` marche maintenant →
+  `cd NowUndo/Scripts/V3.21 && python3 ../../../tools/luarun.py ../../../tools/tXXX.lua virtuallaunchpad_main.lua` (`tinmode` : 8 échecs déjà avant).
 
 ## Outils de test (`tools/`)
 
