@@ -297,6 +297,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **(2)** « ça marche pas, ni sur le vrai ni dans la fenêtre » → teinte **115** (100 trop proche du rose 108), magenta aussi dans la
   fenêtre et le web (`CU.LINK_COL`), en-tête **« LINK L1 L3 »** = loopers que le Twister voit en link (diagnostic). Twister **`3.11-link`**.
   Banc `ttw_link.lua` (7 OK, fenêtre dessinée au banc : `getchar` = 0 + champs `gfx` numériques). Non testé sur le vrai Twister.
+  **(3)** cause côté utilisateur : **une vieille copie du Twister tournait** (en-tête sans la bonne version) → il a lancé la bonne : magenta
+  vu mais « pas assez radical » → encodeurs liés qui **pulsent** (canal 3 du Twister, `CU.LINK_ANIM = 13` ; 0 envoyé avant la luminosité
+  pour arrêter une pulsation) + magenta qui pulse dans la fenêtre. Twister **`3.12-pulse`**. Banc `ttw_link.lua` (9 OK). **À retenir** : un
+  « ça ne marche pas » sur le Twister = d'abord vérifier la version de l'en-tête (l'inhibe groupe du 9 déc. a pu en souffrir aussi).
 
 ## Outils de test (`tools/`)
 

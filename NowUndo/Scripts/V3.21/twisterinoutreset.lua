@@ -1823,7 +1823,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.11-link"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.12-pulse"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2082,6 +2082,7 @@ end
 -- 9 dec. : Speed / Pitch d'un looper en LINK P/S (gmem +9) = encodeur MAGENTA (page 2 : chaque looper ; page 9 : looper selectionne)
 CU.LINK_TWC = 115                                      -- couleur du vrai Twister (meme echelle que TW_PAGE_COLOR ; 100 = trop proche du rose 108 de la page 2)
 CU.LINK_COL = { 1.00, 0.15, 1.00 }                     -- magenta dans la fenetre et sur le web
+CU.LINK_ANIM = 13                                      -- vrai Twister, canal 3 : 9..16 = couleur qui PULSE (lent .. rapide) ; 0 = pas d'animation
 CU.link_last = ""
 local function tw_linked(li) return li and read_fb(li, 9) > 0.5 end
 function CU.link_sig(page)
@@ -2103,8 +2104,14 @@ local function twister_send_colors(page)
   -- v3.4 : luminosite RGB par encodeur (canal 3 du Twister : 17 = eteint ... 47 = plein)
   local function bright(enc, on)
     local v = on and 47 or 17
+    log_sent(0xB0, 2, enc, 0)                          -- 9 dec. : arrete une pulsation d'avant (Link P/S)
+    pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB2, enc, 0))
     log_sent(0xB0, 2, enc, v)
     pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB2, enc, v))
+  end
+  local function pulse(enc)                            -- 9 dec. : Link P/S = la couleur pulse (en plus du magenta)
+    log_sent(0xB0, 2, enc, CU.LINK_ANIM)
+    pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB2, enc, CU.LINK_ANIM))
   end
   if page == 7 or page == 8 or page == 9 or page == 10 or page == 11 then
     local cells = (page ~= 8) and CU.page_cells(page) or {}
@@ -2117,6 +2124,7 @@ local function twister_send_colors(page)
         pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB0 + TW_COLOR_CH, enc, val))
       end
       bright(enc, val ~= nil)                        -- page 8 / encodeur non assigne : couleur eteinte
+      if val and CU.link_twc(page, enc) then pulse(enc) end
     end
     return
   end
@@ -2136,6 +2144,7 @@ local function twister_send_colors(page)
       local val = CU.link_twc(page, enc, sp) or (sp and sp.twc) or pv   -- V3.27 : une case peut avoir sa couleur (Scaler rose, page Slicer)
       log_sent(0xB0, TW_COLOR_CH, enc, val)   -- anti-echo : ne pas le prendre pour un appui de push
       pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB0 + TW_COLOR_CH, enc, val))
+      if CU.link_twc(page, enc, sp) then pulse(enc) end
     end
   end
 end
@@ -3076,7 +3085,10 @@ function main()
         local cy = start_y + row * cell_h + 22 * s
         -- couleur par colonne sur la page 6, sinon couleur de page
         local kcol = (page == 6) and (PAGE6_COL[coln] or col) or ((spec and spec.col) or col)
-        if spec and CU.link_twc(page, row * 4 + coln, spec) then kcol = CU.LINK_COL end   -- 9 dec. : Link P/S = magenta
+        if spec and CU.link_twc(page, row * 4 + coln, spec) then          -- 9 dec. : Link P/S = magenta qui pulse (comme le vrai Twister)
+          local k = 0.55 + 0.45 * (0.5 + 0.5 * math.sin(reaper.time_precise() * 6))
+          kcol = { CU.LINK_COL[1] * k, CU.LINK_COL[2] * k, CU.LINK_COL[3] * k }
+        end
         if not spec then
           -- empty cell
           gfx.set(0.12, 0.12, 0.14, 0.5)
