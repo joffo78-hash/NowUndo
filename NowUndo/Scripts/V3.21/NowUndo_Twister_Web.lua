@@ -286,7 +286,7 @@ DB.K = {
   { "speed", "Speed", 3, 3, 0.25, 4, 1, "log", "x", nil, "pitch" },
   { "pitch", "Pitch", 4, 4, -24, 24, 0, nil, "st", nil, "pitch" },
   { "scale", "Scaler", 70, "x3", 0, 9, 0, nil, "L:Free_Demi-ton_Ton_Penta_Majeure_Min harm_Min mel_Diminuee_Augmentee_Octave", nil, "pitch", 1 },
-  { "grain", "Grain", 6, 6, 20, 200, 80, nil, "ms", nil, "pitch" },
+  { "grain", "Grain", 6, 6, 20, 2000, 80, "log", "ms", nil, "pitch" },
   { "grain_fade", "Grain Fade", 13, 13, 5, 50, 25, nil, "n", nil, "pitch" },
   { "rec_dens", "Rec Density", 29, 29, 0, 100, 100, nil, "n", nil, "pitch" },
   { "dens_len", "Rec Dens Long.", 30, 30, 0, 6, 2, nil, "int", nil, "pitch", 1 },

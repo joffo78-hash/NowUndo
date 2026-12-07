@@ -360,6 +360,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Twister (page Cloud `cells["0,2"]` + table des knobs, version **`3.13-size`**), MIDI Learn, pont web, SL25 (lo / hi = 1 / 2000, log).
   Les réglages déjà faits gardent leur valeur ms ; position du knob log un peu décalée (même ms = course un peu plus courte).
   Non testé dans REAPER (**projet à rouvrir** : JSFX changé).
+  **(2)** « Twister toujours limité à 200 » : c'était le **Grain (ms)** du pitch / time-stretch (slider 4, `wr_id 6`, 20..200) →
+  **20..2000 ms, échelle log** (slider `:log=80`, bouton `ui_log_knob` de la fenêtre, tables Twister / MIDI Learn / web / SL25 en `"log"`).
+  Twister **`3.14-grain`**. Non testé dans REAPER (projet à rouvrir).
 
 ## Outils de test (`tools/`)
 
