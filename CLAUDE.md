@@ -238,6 +238,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **Twister** : `group_peers` vide si l'un des deux est à 1 → knobs, pushs et pages 4/5/9 (`page_targets`) sur le looper sélectionné seul.
   Launchpad **`8dec-inhib`**, Twister **3.7-inhib**. Banc `tinhib.lua` (12). Non testé dans REAPER.
 
+- **9 déc. : appui long REC (Launchpad)** : la bascule **REC>DUB** marche aussi sur un looper **vide** (avant : la prise provisoire
+  était annulée sans basculer le mode). Maintenant : looper vide = prise annulée + clear **et** bascule ; looper plein = bascule.
+  `VL.rec_pad_long`, build **`9dec-recdub`**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

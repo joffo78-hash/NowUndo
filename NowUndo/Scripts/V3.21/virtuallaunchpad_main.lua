@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "8dec-inhib"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-recdub"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3491,8 +3491,8 @@ end)
 -- [REC>DUB] Appui long sur REC.
 -- REC est toujours declenche IMMEDIATEMENT a l'appui (jamais au relachement).
 -- Si le looper etait vide au debut de cet enregistrement, un appui long annule
--- le REC en cours puis CLEAR la prise provisoire. Sur un looper deja enregistre,
--- l'appui long conserve le mode historique REC -> OVERDUB.
+-- le REC en cours puis CLEAR la prise provisoire. Dans tous les cas (vide ou non),
+-- l'appui long bascule le mode REC -> OVERDUB (9 dec.).
 VL.rec_dub_rgb = PAD_RGB[1]["8,8"]
 VL._rd = { prev = {}, first = {}, len = {} }
 function VL.rec_dub_apply()
@@ -3507,7 +3507,7 @@ end
 
 -- Geste long sur REC : les loopers vides ont deja commence a enregistrer a l'appui.
 -- On arrete donc ce REC immediatement puis on efface la prise temporaire.
--- Les loopers qui contenaient deja une boucle gardent le comportement REC>DUB historique.
+-- Puis, vide ou non, le mode REC>DUB bascule (9 dec.).
 function VL.rec_pad_long()
   local targets = VL.targets()
   local handled_empty, handled_existing = false, false
@@ -3529,7 +3529,9 @@ function VL.rec_pad_long()
       handled_existing = true
     end
   end
-  if handled_existing or not handled_empty then VL.rec_dub_toggle() end
+  -- 9 dec. (demande) : la bascule REC>DUB marche aussi sur un looper VIDE (c'est la que le mode sert : sortie du 1er rec).
+  -- Avant, un appui long sur looper vide annulait la prise sans basculer le mode. Maintenant : prise provisoire annulee ET bascule.
+  VL.rec_dub_toggle()
 end
 
 VL.rec_dub = (reaper and reaper.GetExtState and reaper.GetExtState("nowundo_vl", "rec_dub") == "1") or false
@@ -3908,7 +3910,7 @@ function VL.ext_cmd_poll()
     end
   end
 end
-bind(1, 8, 7, act("rerec"));     bind(1, 8, 8, act("rec_overdub"), fn(function() VL.rec_pad_long() end), true) -- REC + sortie REC immediats a l'appui ; long = annule/clear si vide
+bind(1, 8, 7, act("rerec"));     bind(1, 8, 8, act("rec_overdub"), fn(function() VL.rec_pad_long() end), true) -- REC + sortie REC immediats a l'appui ; long = bascule REC>DUB (+ annule/clear la prise si vide)
 
 -- [LAYOUT] page 1 final (notation échiquier, A = bas) — permutation SANS toucher D3-D8 :
 --   A1 CLEAR | A2 RESET | B1 FULL LOOP | B2 DROP | C2 EXCLU | C3 SYNC
