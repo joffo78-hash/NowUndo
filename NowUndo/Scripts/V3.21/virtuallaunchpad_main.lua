@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-solo"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-grp"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4479,7 +4479,6 @@ end
 
 -- vrai tant qu'un pad GROUPE est maintenu (physiquement, ou via HOLD + groupe choisi a la souris)
 local function group_inhibit()
-  if VL.solo then return true end                    -- 9 dec. : SOLO verrouille (clic droit sur un pad GROUP de la fenetre)
   for g = 1, NGROUP do
     if down[g .. ",9"] then return true end
   end
@@ -6893,15 +6892,6 @@ local HOLD = {
     lp_poll_input(t)
     -- V3.27 : clic droit sur un pad de rush (page 4) : case vide = creer un rush ici, case occupee = l'editer (fenetre du Scenario)
     local rpress = (cap & 2) == 2
-    -- 9 dec. : clic droit sur un pad GROUP = SOLO verrouille (comme GROUP maintenu : Twister / MIDI Learn / pads sur le looper
-    -- selectionne seul) jusqu'au prochain clic droit sur un pad GROUP
-    if rpress and not VL._rwas then
-      local r, c = pad_at(gfx.mouse_x, gfx.mouse_y, CELL, OX, OY)
-      if r and c == 9 and r >= 1 and r <= NGROUP then
-        VL.solo = not VL.solo
-        log("info", "SOLO %s : reglages sur le looper selectionne seul", VL.solo and "ON" or "OFF")
-      end
-    end
     if rpress and not VL._rwas and S.page == 4 and VL.p4_moff() then
       local r, c = pad_at(gfx.mouse_x, gfx.mouse_y, CELL, OX, OY)
       if r and r >= 1 and c <= 8 then
@@ -7201,14 +7191,13 @@ local HOLD = {
 
     -- Bouton HOLD
     if sticky_on then gfx.set(0.25, 0.85, 0.35, 1)
-    elseif VL.solo then gfx.set(1, 0.55, 0.1, 1)       -- 9 dec. : SOLO verrouille
     else gfx.set(0.28, 0.28, 0.28, 1) end
     gfx.rect(HOLD.x, HOLD.y, HOLD.w, HOLD.h, 1)
 
-    if sticky_on or VL.solo then gfx.set(0.05, 0.05, 0.05, 1)
+    if sticky_on then gfx.set(0.05, 0.05, 0.05, 1)
     else gfx.set(0.9, 0.9, 0.9, 1) end
     gfx.setfont(1, "Arial", math.floor(11 * s))
-    local label = VL.solo and "SOLO (clic droit GROUP = fin)" or "HOLD"
+    local label = "HOLD"
     if sticky_on then
       local eg = VL.held_group()
       if eg then label = "HOLD  GROUP " .. eg
