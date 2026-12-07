@@ -1823,7 +1823,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.9-diag"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.10-link"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2079,6 +2079,21 @@ local function midi_feedback_page(page)
   end
 end
 
+-- 9 dec. : Speed / Pitch d'un looper en LINK P/S (gmem +9) = encodeur MAGENTA (page 2 : chaque looper ; page 9 : looper selectionne)
+CU.LINK_TWC = 100                                      -- couleur du vrai Twister (meme echelle que TW_PAGE_COLOR)
+CU.link_last = ""
+local function tw_linked(li) return li and read_fb(li, 9) > 0.5 end
+function CU.link_sig(page)
+  if page == 2 then local t = {} for i = 1, 8 do t[i] = tw_linked(i) and "1" or "0" end return "2:" .. table.concat(t) end
+  if page == 9 then return "9:" .. sel_looper() .. (tw_linked(sel_looper()) and "1" or "0") end
+  return ""
+end
+function CU.link_twc(page, enc, sp)
+  if page == 2 and sp and tw_linked(sp.looper) then return CU.LINK_TWC end
+  if page == 9 and (enc == 4 or enc == 5) and tw_linked(sel_looper()) then return CU.LINK_TWC end   -- cases Speed (1,0) / Pitch (1,1)
+  return nil
+end
+
 -- Colore les 16 encodeurs du Twister selon la page active (envoye au changement de page seulement)
 -- Page 6 : une couleur par colonne (enc % 4)
 local function twister_send_colors(page)
@@ -2095,6 +2110,7 @@ local function twister_send_colors(page)
     for enc = 0, 15 do
       local spec = cells[math.floor(enc / 4) .. "," .. (enc % 4)]
       local val = spec and spec.twc
+      if val then val = CU.link_twc(page, enc) or val end
       if val then
         log_sent(0xB0, TW_COLOR_CH, enc, val)
         pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB0 + TW_COLOR_CH, enc, val))
@@ -2116,7 +2132,7 @@ local function twister_send_colors(page)
     local pc = PAGES[page] or {}
     for enc = 0, 15 do
       local sp = pc[math.floor(enc / 4) .. "," .. (enc % 4)]
-      local val = (sp and sp.twc) or pv                 -- V3.27 : une case peut avoir sa couleur (Scaler rose, page Slicer)
+      local val = CU.link_twc(page, enc, sp) or (sp and sp.twc) or pv   -- V3.27 : une case peut avoir sa couleur (Scaler rose, page Slicer)
       log_sent(0xB0, TW_COLOR_CH, enc, val)   -- anti-echo : ne pas le prendre pour un appui de push
       pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB0 + TW_COLOR_CH, enc, val))
     end
@@ -2779,8 +2795,10 @@ function main()
     CU.p11_cells()
     if k ~= CU.FE.fbk then CU.FE.fbk = k; last_fighter_page = -1 end
   end
-  if page ~= last_fighter_page or (page == 7 and CU.recolor) then
+  local lsig = CU.link_sig(page)                       -- 9 dec. : Link P/S allume / eteint = couleurs renvoyees
+  if page ~= last_fighter_page or (page == 7 and CU.recolor) or lsig ~= CU.link_last then
     last_fighter_page = page
+    CU.link_last = lsig
     CU.recolor = false
     for i = 0, 15 do midi_fb_last[i] = -1 end  -- forcer renvoi complet
     midi_feedback_page(page)

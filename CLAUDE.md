@@ -291,6 +291,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (11) : 8Waves** : étiquette **« AUTO REV »** (orange, comme le pad du Launchpad) quand le looper est en Auto Reverse
   (gmem +18) ; remplace « REVERSE » dans ce cas. Non testé dans REAPER.
 
+- **9 déc. (12) : Twister, Link P/S en MAGENTA** : encodeurs Speed / Pitch d'un looper en Link P/S (gmem +9) = couleur `CU.LINK_TWC = 100`
+  (page 2 : par looper ; page 9 : looper sélectionné, cases 1,0 / 1,1) ; couleurs renvoyées dès que le link change (`CU.link_sig`).
+  Twister **`3.10-link`**. Banc `tools/ttw_link.lua` (5 OK, fausse sortie MIDI). Non testé sur le vrai Twister (teinte 100 vs rose 108 de la page 2 : à juger).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
