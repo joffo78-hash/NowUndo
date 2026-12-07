@@ -310,7 +310,7 @@ DB.K = {
   { "sl_detect", "Slicer Detect", 50, 165, 0.001, 0.8, 0.01, "log", "f3", nil, "slicer" },
   { "cl_mix", "Cloud Dry/Wet", 36, 36, 0, 1, 1, nil, "pct", nil, "cloud" },
   { "cl_dens", "Cloud Density", 26, 26, 0, 1, 0.5, nil, "pct", nil, "cloud" },
-  { "cl_size", "Cloud Size", 62, 190, 1, 2000, 80, "log", "ms", nil, "cloud" },
+  { "cl_size", "Cloud Size", 62, 190, 1, 1000, 80, "log", "ms", nil, "cloud" },
   { "cl_pos", "Cloud Pos", 38, 38, 0, 100, 50, nil, "n", nil, "cloud" },
   { "cl_spread", "Cloud Spread", 28, 28, 0, 1, 0.1, nil, "pct", nil, "cloud" },
   { "cl_agit", "Cloud Agitation", 27, 27, 0, 1, 0, nil, "pct", nil, "cloud" },

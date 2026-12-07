@@ -363,6 +363,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **(2)** « Twister toujours limité à 200 » : c'était le **Grain (ms)** du pitch / time-stretch (slider 4, `wr_id 6`, 20..200) →
   **20..2000 ms, échelle log** (slider `:log=80`, bouton `ui_log_knob` de la fenêtre, tables Twister / MIDI Learn / web / SL25 en `"log"`).
   Twister **`3.14-grain`**. Non testé dans REAPER (projet à rouvrir).
+  **(3)** à la demande : **Cloud Size remis à 1..1000 ms** (comme avant) ; seul le Grain du pitch reste à 2000. Twister **`3.15-grain`**.
 
 ## Outils de test (`tools/`)
 

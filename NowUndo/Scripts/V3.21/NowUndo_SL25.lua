@@ -63,7 +63,7 @@ for _, k in ipairs({
   { "sl_grid", "GridSub", 33, 33, 0, 9, 3, nil, 1 },       { "sl_max", "MaxSlc", 48, 168, 0, 32, 16, nil, 1 },
   { "sl_pitch", "PSpread", 34, 34, 0, 100, 0 },            { "sl_mix", "SlcD/W", 61, 193, 0, 1, 1 },
   { "cl_dens", "Density", 26, 26, 0, 1, 0.5 },             { "cl_agit", "Agitat", 27, 27, 0, 1, 0 },
-  { "cl_spread", "Spread", 28, 28, 0, 1, 0.1 },            { "cl_size", "Size", 62, 190, 1, 2000, 80, "log" },
+  { "cl_spread", "Spread", 28, 28, 0, 1, 0.1 },            { "cl_size", "Size", 62, 190, 1, 1000, 80, "log" },
   { "cl_pitch", "PSpread", 35, 35, 0, 100, 0 },            { "cl_mix", "CldD/W", 36, 36, 0, 1, 1 },
   { "cl_pos", "Pos", 38, 38, 0, 100, 50 },                 { "cl_diff", "Diffuse", 64, 192, 0, 1, 0 },
   { "cl_width", "Width", 21, 21, 0, 1, 0 },

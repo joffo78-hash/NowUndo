@@ -279,7 +279,7 @@ CU_KNOBS = {
   { "cl_dens",   "Cloud Density",      "cloud",  26, 26,  0,     1,    0.5 },
   { "cl_agit",   "Cloud Agitation",    "cloud",  27, 27,  0,     1,    0 },
   { "cl_spread", "Cloud Spread",       "cloud",  28, 28,  0,     1,    0.1 },
-  { "cl_size",   "Cloud Size",         "cloud",  62, 190, 1,     2000, 80,   "log" },
+  { "cl_size",   "Cloud Size",         "cloud",  62, 190, 1,     1000, 80,   "log" },
   { "cl_pitch",  "Cloud Pitch Spread", "cloud",  35, 35,  0,     100,  0 },
   { "cl_mix",    "Cloud Dry/Wet",      "cloud",  36, 36,  0,     1,    1 },
   { "sl_mix",    "Slicer Dry/Wet",     "slicer", 61, 193, 0,     1,    1 },

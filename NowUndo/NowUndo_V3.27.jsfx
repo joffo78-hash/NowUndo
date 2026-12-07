@@ -62,7 +62,7 @@ slider57:slicer_link=0<0,1,1{Off,On}>-Slicer Rate Link (Grid : slice = subdivisi
 slider58:det_strict=1<0,1,1{Off,On}>-Detect Strict (que des vraies detections : ni grille de secours, ni remplissage)
 slider59:br_mix=1<0,1,0.01>-BR Dry/Wet (0 = boucle d'origine, 1 = beat repeat)
 slider60:slx_mix=1<0,1,0.01>-Slicer Dry/Wet (0 = boucle d'origine, 1 = slicer)
-slider62:cloud_size=80<1,2000,1:log=80>-Cloud Size (ms)
+slider62:cloud_size=80<1,1000,1:log=80>-Cloud Size (ms)
 slider63:cloud_freeze=0<0,1,1{Off,On}>-Cloud Freeze
 slider64:cloud_diffuse=0<0,1,0.01>-Cloud Diffuse
 slider65:warp_on=0<0,1,1{Off,On}>-Warp (attaques calees sur la grille)
@@ -442,7 +442,7 @@ ar_in = 0; ar_lp = 0; ar_cnt = 0; rp_tail_on = 0; ar_nopen = 0; ar_olvl = 0; ar_
 ar_hold = floor(srate * 0.03); ar_up = 1.0 / (srate * 0.003); ar_dn = 1.0 / (srate * 0.025);
 // ===================== V3.21 : CLOUD v2 =====================
 // Inspire des granulateurs de reference (Mutable Instruments Clouds / Beads, Granulator II, C. Roads "Microsound") :
-//  Size      = taille du grain (1..2000 ms, log ; 9 dec. : max 1000 -> 2000). Sous ~15 ms le grain devient un clic : volontaire, cas extreme.
+//  Size      = taille du grain (1..1000 ms, log). Sous ~15 ms le grain devient un clic : volontaire, cas extreme.
 //  Density   = nombre de grains SIMULTANES (0.5 .. 8), le rythme en decoule (intervalle = taille / densite).
 //  Agitation = (ex Chaos) l'axe expressif : 0 = freeze stable ... 1 = agitation totale. Pilote ensemble : dispersion
 //              de position, regularite -> aleatoire (Poisson), variation de taille, desaccord puis intervalles,
@@ -3639,7 +3639,7 @@ loop(3,
       br_on ? br_refresh();   // 30 nov. : changer la fraction ne bouge plus In / Out ; elle s'applique au prochain reglage de In ou Out
     ) :
     wr_id == 51 ? ( det_hold_ms = max(30, min(1000, wr_v)); wr_pubv = slider51 = det_hold_ms; ) :
-    wr_id == 62 ? ( cloud_size = max(1, min(2000, wr_v)); wr_pubv = slider62 = cloud_size; ) :      // V3.21
+    wr_id == 62 ? ( cloud_size = max(1, min(1000, wr_v)); wr_pubv = slider62 = cloud_size; ) :      // V3.21
     wr_id == 63 ? ( cloud_freeze = wr_v >= 0.5 ? 1 : 0; wr_pubv = slider63 = cloud_freeze; ) :
     wr_id == 64 ? ( cloud_diffuse = max(0, min(1, wr_v)); wr_pubv = slider64 = cloud_diffuse; ) :
     wr_id == 65 ? ( warp_grid = max(0, min(5, floor(wr_v + 0.5))); wr_pubv = slider66 = warp_grid; ) :   // V3.26
@@ -5081,7 +5081,7 @@ ui_text(440, 448, "Position", 0.75, 0.68, 0.72, 1, 0); ui_btn(445, 470, 48, 22, 
 v = ui_knob(37, 530, 482, 16, cloud_pos_pct, 0, 100, "Pos", "%.0f%%", 50.0); ui_chg ? ( cloud_pos_pct = v; slider37 = cloud_pos_pct; );
 v = ui_knob(39, 620, 482, 16, cloud_lfo_rate, 0.1, 4.0, "Rate", "%.1fHz", 1.0); ui_chg ? ( cloud_lfo_rate = v; slider39 = cloud_lfo_rate; );
 v = ui_knob(40, 700, 482, 16, cloud_lfo_depth, 0, 100, "Depth", "%.0f%%", 0.0); ui_chg ? ( cloud_lfo_depth = v; slider40 = cloud_lfo_depth; );
-v = ui_log_knob(80, 572, 566, 16, cloud_size, 1, 2000, "Size", "%.0f ms", 80); ui_chg ? ( cloud_size = v; slider62 = cloud_size; );
+v = ui_log_knob(80, 572, 566, 16, cloud_size, 1, 1000, "Size", "%.0f ms", 80); ui_chg ? ( cloud_size = v; slider62 = cloud_size; );
 v = ui_knob(81, 634, 566, 16, cloud_diffuse * 100, 0, 100, "Diffuse", "%.0f%%", 0); ui_chg ? ( cloud_diffuse = v * 0.01; slider64 = cloud_diffuse; );
 ui_btn(680, 552, 60, 24, "Freeze", cloud_freeze >= 0.5, 0.3, 0.75, 0.95) ? ( cloud_freeze = cloud_freeze >= 0.5 ? 0 : 1; slider63 = cloud_freeze; );
 ui_text(440, 530, "LFO Modulation", 0.75, 0.68, 0.72, 1, 0); ui_btn(445, 552, 64, 22, lfo_shape_name(cloud_lfo_shape), 1, 0.2, 0.6, 0.8) ? ( gfx_x = 445; gfx_y = 576; qsel = gfx_showmenu("Sine|Saw|Inv Saw|Random"); qsel > 0 ? ( cloud_lfo_shape = qsel - 1; slider38 = cloud_lfo_shape; ); );
