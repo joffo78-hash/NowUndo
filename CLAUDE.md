@@ -335,6 +335,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`VL.clav_follow` dans `VL.select_input`) ; les autres claviers ne bougent pas ; rien coché = suit l'entrée sélectionnée (comme avant).
   `nowundo_vl/clavs` = `nom\t2,3,5` (ancien format `nom\tk` / `0` relu), entrée active `nowundo_vl/clav_act` = `nom\tk` ;
   gmem `129910+n` = entrée active (le tap n'a pas changé). Launchpad **`9dec-clv2`**. Banc **`tools/tclav2.lua`** (15 OK, menu compris). Non testé dans REAPER.
+  **(3)** erreur ligne 1208 (`has` nil) en cochant une entrée sur un clavier neuf → corrigé, Launchpad **`9dec-clv3`**, banc 16 OK.
 
 ## Outils de test (`tools/`)
 

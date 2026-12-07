@@ -97,4 +97,8 @@ pick("KeyStep", "IN4"); ok("menu : IN4 coche -> A = 2,4, joue IN4", table.concat
 pick("KeyStep", "IN6"); ok("menu : IN6 coche -> A = 2,4,6", table.concat(VL.clav_list()[1].ins, ",") == "2,4,6" and A() == 6)
 pick("KeyStep", "IN6"); ok("menu : IN6 decoche -> A revient sur IN2", table.concat(VL.clav_list()[1].ins, ",") == "2,4" and A() == 2, A())
 pick("KeyStep", "Suit l'entree selectionnee (toutes les entrees)"); ok("menu : suit la selection", #VL.clav_list()[1].ins == 0 and A() == 0)
+-- clavier jamais utilise : cocher directement IN3 (bug 9 dec. : champ 'has' absent)
+EXT["nowundo_vl/clavs"] = "M-Audio Oxygen\t6,7"
+local okc, err = pcall(pick, "KeyStep", "IN3")
+ok("menu : clavier neuf, IN3 coche sans erreur", okc and VL.clav_list()[2].ins[1] == 3 and B() == 3, tostring(err))
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " echec(s)"))

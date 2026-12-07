@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-clv2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-clv3"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -1198,14 +1198,14 @@ function VL.clav_menu()
   local n
   for i, c in ipairs(L) do if c.name == a[2] then n = i end end
   if a[1] == "use" then
-    if n then table.remove(L, n) elseif #L < 15 then L[#L + 1] = { name = a[2], ins = {} } end
+    if n then table.remove(L, n) elseif #L < 15 then L[#L + 1] = { name = a[2], ins = {}, has = {} } end
   else
-    if not n and #L < 15 then L[#L + 1] = { name = a[2], ins = {} }; n = #L end
+    if not n and #L < 15 then L[#L + 1] = { name = a[2], ins = {}, has = {} }; n = #L end
     if n and a[1] == "tgt" then L[n].ins = {}; L[n].act = nil end
     if n and a[1] == "tin" then                         -- coche / decoche IN k pour ce clavier
       local c, k, ins = L[n], a[3], {}
       for _, x in ipairs(c.ins) do if x ~= k then ins[#ins + 1] = x end end
-      if not c.has[k] then ins[#ins + 1] = k; c.act = k end
+      if not (c.has or {})[k] then ins[#ins + 1] = k; c.act = k end
       table.sort(ins)
       c.ins = ins
       local still = false
