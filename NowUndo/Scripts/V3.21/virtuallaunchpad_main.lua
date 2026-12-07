@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-recdub2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-rst"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3458,7 +3458,7 @@ for a = 1, 4 do
   bind(1, 6, 4 + a, sb)
   PAD_RGB[1]["6," .. (4 + a)] = 0x22D3C5
 end
-bind(1, 7, 1, act("auto"));    bind(1, 7, 3, act("restart"));  bind(1, 7, 4, act("reverse"), act("auto_rev"), true)
+bind(1, 7, 1, act("auto"));    bind(1, 7, 3, act("restart"), fn(function() VL.restart_all() end), true);  bind(1, 7, 4, act("reverse"), act("auto_rev"), true)
 bind(1, 7, 5, act("cloud"));   bind(1, 7, 6, act("slicer"));   bind(1, 7, 7, act("redo")); bind(1, 7, 8, act("undo"))
 -- EXCLU : un seul groupe joue ; changement de groupe au synchro point commun (ancien pad CLEAR ALL)
 bind(1, 8, 1, fn(function() if pedal_capture_action("excl_toggle") then return end VL.excl_toggle() end,
@@ -3480,14 +3480,15 @@ bind(1, 8, 3, act("one_shot"))
 PAD_RGB[1]["7,4"], PAD_RGB[1]["8,3"] = PAD_RGB[1]["8,3"], PAD_RGB[1]["7,4"]
 PAD_LABEL[1]["7,4"], PAD_LABEL[1]["8,3"] = PAD_LABEL[1]["8,3"], PAD_LABEL[1]["7,4"]
 bind(1, 8, 4, act("stop_play")); bind(1, 8, 5, act("multiply")); bind(1, 8, 6, act("replace"))
--- DOUBLE APPUI = la meme action sur les 8 loopers (comme CLEAR / RESET) : STOP/PLAY -> arrete tous ceux qui jouent,
--- RESTART -> redemarre toutes les boucles (le 1er appui a deja agi sur le looper / groupe).
+-- DOUBLE APPUI = la meme action sur les 8 loopers (comme CLEAR / RESET) : STOP/PLAY -> arrete tous ceux qui jouent.
+-- 9 dec. (demande) : RESTART n'a plus de double appui (des Restart enchaines vite relancaient les 8 loopers) ;
+-- APPUI LONG (1 s) sur RESTART = redemarre toutes les boucles (le 1er appui a deja agi sur le looper / groupe).
 BIND[1]["8,4"].double = fn(function()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and L.playing then send(i, "stop_play", false) end end
 end)
-BIND[1]["7,3"].double = fn(function()
+function VL.restart_all()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and (L.length or 0) > 0 then send(i, "restart", nil) end end
-end)
+end
 -- [REC>DUB] Appui long sur REC.
 -- REC est toujours declenche IMMEDIATEMENT a l'appui (jamais au relachement).
 -- Si le looper etait vide au debut de cet enregistrement, un appui long annule

@@ -119,6 +119,7 @@ local acts = {
   A("act:multiply", "Multiply", "Transport", "multiply", nil, true),
   A("act:rerec", "Re-Rec", "Transport", "rerec"),
   A("act:restart", "Restart", "Transport", "restart"),
+  A("act:restart_all", "Restart (tous les loopers)", "Transport", "restart_all"),   -- 9 dec. : remplace le double appui sur Restart
   A("act:clear", "Clear (part)", "Transport", "clear"),
   A("act:clear_full", "Clear Full (3 parts)", "Transport", "clear_full"),
   A("act:clear_all", "Clear All", "Transport", "clear_all"),
@@ -513,7 +514,7 @@ local CMD = {
 -- DOUBLE APPUI (touche clavier ou MIDI, < 0,4 s) : la meme action sur les 8 loopers, comme CLEAR / RESET du Launchpad.
 -- Le 1er appui a deja agi normalement (selection / groupe) ; le 2e lance la version globale.
 local DOUBLE = { clear = "clear_all_full", clear_part = "clear_all_full", clear_full = "clear_all_full",
-                 reset = "reset_all", stop_play = "stop_all", restart = "restart_all" }
+                 reset = "reset_all", stop_play = "stop_all" }   -- 9 dec. : plus de double appui sur Restart (Restart enchaines = ce looper seul)
 local DOUBLE_S, last_on = 0.40, {}
 
 --------------------------------------------------------------------------

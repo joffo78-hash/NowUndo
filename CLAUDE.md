@@ -245,6 +245,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `rec_long_<masque des loopers>` → `VL.rec_pad_long(list)`. CC : seulement si le bouton envoie un relâchement (0) ; pas en Gate.
   Le mode REC>DUB lui-même s'appliquait déjà au REC du MIDI Learn (`VL.rec_dub_tick` lit l'état des loopers). Build **`9dec-recdub2`**.
 
+- **9 déc. (3) : RESTART enchaînés** : le double appui sur RESTART (0,4 s) relançait les 8 loopers → supprimé (Launchpad et MIDI
+  Learn). **Appui long (1 s) sur RESTART** = toutes les boucles (`VL.restart_all`) ; MIDI Learn : cible « Restart (tous les loopers) »
+  (`act:restart_all`). Build **`9dec-rst`**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
