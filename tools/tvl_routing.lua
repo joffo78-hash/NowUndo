@@ -39,11 +39,11 @@ local before = routing()
 EXT["nowundo_vl/active_page"] = "4"; step()
 TITLES = {}; step(); tt = table.concat(TITLES, "|")
 ck(tt:find("PAGE 2", 1, true) and tt:find("PAGE 3", 1, true), "Launchpad en page 4 : le miroir reste sur 2 et 3")
-click(2, 3, 5)   -- page 3 (grille du bas), ligne 3, colonne 5 = L5 -> L3
+click(2, 3, 5)   -- page 3 (grille du bas), ligne 3, colonne 5 = L3 -> L5 (9 dec. : comme la page 2, ligne = source)
 local after = routing()
 local function ll(a, b) local f = load("return " .. routing(), "s", "t", {}); local t = f and f(); return t and t.routing and t.routing.l_l[a][b] end
 local function il(a, b) local f = load("return " .. routing(), "s", "t", {}); local t = f and f(); return t and t.routing and t.routing.in_l[a][b] end
-ck(ll(5, 3) == true or ll(3, 5) == true, "c'est bien le pad L5 / L3 qui s'est allume")
+ck(ll(3, 5) == true and ll(5, 3) ~= true, "ligne 3 / colonne 5 = L3 -> L5 (ligne = source, comme la page 2)")
 ck(after ~= before, "clic dans la grille du bas : l'etat partage change (patch)")
 ck(EXT["nowundo_vl/active_page"] == "4", "la page du Launchpad n'a pas bouge (" .. tostring(EXT["nowundo_vl/active_page"]) .. ")")
 click(2, 3, 5)

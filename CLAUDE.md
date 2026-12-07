@@ -350,6 +350,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   toutes les affectations (L1..L8) des autres entrées du même contrôleur. La sélection seule (rangée IN) ne coupe rien.
   Launchpad **`9dec-clv6`**, banc `tclav2.lua` 28 OK.
 
+- **9 déc. (16) : page 3 orientée comme la page 2** : **ligne = looper source, colonne = looper destination** (avant : l'inverse).
+  `route_pad(3, row, col, "l_l", row, col)`, LED `l_l[row][col]`, étiquettes `PAD_LABEL[3]` = « Lrow/ Lcol ». Les connexions
+  enregistrées (`l_l[src][dst]`, presets) ne changent pas ; les miroirs suivent (ils chargent le script). Launchpad **`9dec-p3`**.
+  Banc `tvl_routing.lua` (8 OK, ligne 3 / colonne 5 = L3 → L5). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
