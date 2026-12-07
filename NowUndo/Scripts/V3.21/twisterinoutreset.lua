@@ -149,6 +149,16 @@ end
 local function tw_inhib()
   return reaper.GetExtState(VL_SEC, "group_inhibit") == "1" or reaper.GetExtState(VL_SEC, "group_inhibit_ml") == "1"
 end
+-- 9 dec. : diagnostic sans message, Dripsody_inhib_diag.txt (dossier de REAPER) : une ligne par DEBUT de geste sur un looper groupe
+local INHD = { n = 0, ver = "?" }
+function INHD.log(fmt, ...)
+  if INHD.n >= 400 then return end
+  INHD.n = INHD.n + 1
+  local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_inhib_diag.txt", "a")
+  if not f then return end
+  f:write(string.format("%.3f TWISTER v%s ", reaper.time_precise(), tostring(INHD.ver)), string.format(fmt, ...), "\n")
+  f:close()
+end
 local function group_peers(i)
   local g = group_of(i)
   if g == 0 then return {} end
@@ -888,6 +898,9 @@ function CU.set_group(k, idx, n)
       if li ~= s and looper_alive(li, now) then g.peers[li] = CU.get_n(k, li) end
     end
     CU.gs = g
+    local np = 0; for _ in pairs(g.peers) do np = np + 1 end
+    INHD.log("geste %s L%d : inhibe LP=%q ML=%q -> %d pair(s) suivent", tostring(k[1]), s,
+      reaper.GetExtState(VL_SEC, "group_inhibit"), reaper.GetExtState(VL_SEC, "group_inhibit_ml"), np)
   end
   g.t = now
   CU.set_n(k, s, n)
@@ -1810,7 +1823,8 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.8-solo"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.9-diag"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
 function init()
@@ -2149,6 +2163,9 @@ local function gesture(key, now_t, make)
   end
   gsnap = make()
   gsnap.key, gsnap.t = key, now_t
+  local np = 0; for _ in pairs(gsnap.peers or {}) do np = np + 1 end
+  INHD.log("geste %s : inhibe LP=%q ML=%q -> %d pair(s) suivent", key,
+    reaper.GetExtState(VL_SEC, "group_inhibit"), reaper.GetExtState(VL_SEC, "group_inhibit_ml"), np)
   return gsnap
 end
 local function scalar_snapshot(src, off, now_t)

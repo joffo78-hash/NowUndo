@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-grp"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-inhd"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4945,8 +4945,24 @@ function VL.tick(t)
   -- 8 dec. : pad GROUP maintenu = « inhibe groupe » publie pour le Twister, le MIDI Learn et le Twister web
   if not VL.mirror_mode then
     local gi = VL.group_inhibit_local() and "1" or "0"
-    if gi ~= VL._gi_pub then VL._gi_pub = gi; reaper.SetExtState("nowundo_vl", "group_inhibit", gi, false) end
+    if gi ~= VL._gi_pub then
+      VL._gi_pub = gi; reaper.SetExtState("nowundo_vl", "group_inhibit", gi, false)
+      local held = {}; for g = 1, NGROUP do if down[g .. ",9"] then held[#held + 1] = "G" .. g end end
+      VL.inh_diag("publie group_inhibit=%s (pads GROUP tenus : %s ; HOLD=%s Ctrl=%s)", gi, #held > 0 and table.concat(held, ",") or "aucun",
+        tostring(vhold), tostring(ctrl_hold))
+    end
   end
+end
+
+-- 9 dec. : diagnostic sans message de l'inhibe groupe : Dripsody_inhib_diag.txt (dossier de REAPER), 400 lignes par lancement
+VL._inhd_n = 0
+function VL.inh_diag(fmt, ...)
+  if VL._inhd_n >= 400 or not (reaper and reaper.GetResourcePath) then return end
+  VL._inhd_n = VL._inhd_n + 1
+  local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_inhib_diag.txt", "a")
+  if not f then return end
+  f:write(string.format("%.3f LAUNCHPAD %s ", reaper.time_precise and reaper.time_precise() or 0, tostring(VL.BUILD)), string.format(fmt, ...), "\n")
+  f:close()
 end
 
 -- vrai si `key` est le SEUL pad enfonce
@@ -6589,6 +6605,7 @@ end
 local function lp_dispatch(row, col, is_down, t)
   if row < 0 or row > 8 or col < 1 or col > 9 or (row == 0 and col == 9) then return end
   local key = row .. "," .. col
+  if col == 9 and row >= 1 and row <= NGROUP then VL.inh_diag("pad GROUP %d %s (Launchpad materiel)", row, is_down and "appuye" or "relache") end
   if is_down then
     if not LP_HELD[key] then
       LP_HELD[key] = true

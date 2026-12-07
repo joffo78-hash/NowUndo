@@ -266,6 +266,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`tw_inhib()` dans la clé / `g.inh`). En-tête du Twister : **« SOLO (groupe inhibe) »** tant que l'inhibe est reçue + **version**
   (`3.8-solo`) pour vérifier la copie qui tourne. Cause côté utilisateur non confirmée (vieux Twister installé ?). Non testé dans REAPER.
 
+- **9 déc. (7) : SOLO verrouillé retiré** (clic droit / GROUP tenu 1 s : refusé par l'utilisateur, « au relâchement le groupe reprend
+  la main ») → seul le **maintien** du pad GROUP inhibe. Inhibe toujours « ne marche pas » sur le vrai matériel (pitch du Twister) alors
+  que les bancs passent → **diagnostic `Dripsody_inhib_diag.txt`** (dossier de REAPER, 400 lignes / lancement) : Launchpad
+  (`VL.inh_diag` : pad GROUP matériel appuyé / relâché, chaque publication de `group_inhibit`) + Twister (`INHD.log` : début de
+  chaque geste sur un looper groupé, inhibe lue, nb de pairs). Launchpad **`9dec-inhd`**, Twister **`3.9-diag`**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
