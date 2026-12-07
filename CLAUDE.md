@@ -261,6 +261,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (10 OK, couvre aussi REC long / `rec_long_<masque>` / RESTART). **Lua au banc** : `pip install lupa` marche maintenant →
   `cd NowUndo/Scripts/V3.21 && python3 ../../../tools/luarun.py ../../../tools/tXXX.lua virtuallaunchpad_main.lua` (`tinmode` : 8 échecs déjà avant).
 
+- **9 déc. (6) : inhibe groupe + Twister (pitch)** : au banc (Twister chargé EN ENTIER, `tools/ttw_inhib.lua`), l'inhibe marchait déjà
+  (pages 2 / 9) SAUF inhibe posée pendant un geste (instantané des pairs gardé 0,6 s : `gesture()` / `CU.set_group`) → corrigé
+  (`tw_inhib()` dans la clé / `g.inh`). En-tête du Twister : **« SOLO (groupe inhibe) »** tant que l'inhibe est reçue + **version**
+  (`3.8-solo`) pour vérifier la copie qui tourne. Cause côté utilisateur non confirmée (vieux Twister installé ?). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

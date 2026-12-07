@@ -145,11 +145,14 @@ local function group_of(i)
   return g
 end
 
+-- 8 dec. : « inhibe groupe » (pad GROUP maintenu sur le Launchpad, ou bouton du MIDI Learn) = le looper seul
+local function tw_inhib()
+  return reaper.GetExtState(VL_SEC, "group_inhibit") == "1" or reaper.GetExtState(VL_SEC, "group_inhibit_ml") == "1"
+end
 local function group_peers(i)
   local g = group_of(i)
   if g == 0 then return {} end
-  -- 8 dec. : « inhibe groupe » (pad GROUP maintenu sur le Launchpad, ou bouton du MIDI Learn) = le looper seul
-  if reaper.GetExtState(VL_SEC, "group_inhibit") == "1" or reaper.GetExtState(VL_SEC, "group_inhibit_ml") == "1" then return {} end
+  if tw_inhib() then return {} end
   local t = {}
   for j = 1, 8 do if j ~= i and group_of(j) == g then t[#t + 1] = j end end
   return t
@@ -878,8 +881,9 @@ end
 function CU.set_group(k, idx, n)
   local now, s = reaper.time_precise(), sel_looper()
   local g = CU.gs
-  if not g or g.idx ~= idx or g.s ~= s or (now - g.t) > 0.6 then
-    g = { idx = idx, s = s, n0 = CU.get_n(k, s), peers = {} }
+  local inh = tw_inhib()
+  if not g or g.idx ~= idx or g.s ~= s or g.inh ~= inh or (now - g.t) > 0.6 then   -- 9 dec. : inhibe change = nouvel instantane
+    g = { idx = idx, s = s, n0 = CU.get_n(k, s), peers = {}, inh = inh }
     for _, li in ipairs(page_targets()) do
       if li ~= s and looper_alive(li, now) then g.peers[li] = CU.get_n(k, li) end
     end
@@ -1806,7 +1810,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.7-inhib"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.8-solo"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 local ui_open = true
 
 function init()
@@ -2138,6 +2142,7 @@ end
 local gsnap = nil
 local GSNAP_TIMEOUT = 0.6
 local function gesture(key, now_t, make)
+  key = key .. (tw_inhib() and "#solo" or "")   -- 9 dec. : inhibe pose / levee PENDANT le geste = nouvel instantane (groupe suivi ou non)
   if gsnap and gsnap.key == key and (now_t - gsnap.t) < GSNAP_TIMEOUT then
     gsnap.t = now_t
     return gsnap
@@ -2796,6 +2801,9 @@ function main()
   gfx.set(col[1], col[2], col[3], 1)
   gfx.x, gfx.y = 6 * s, 4 * s
   gfx.drawstr(string.format("TWISTER  P%d %s", PAGE_SLOT_SWAP[page] or page, PAGE_NAME[page] or ""))   -- numero affiche = bouton Launchpad
+  -- 9 dec. : version (verifier la copie qui tourne) + SOLO tant que l'inhibe groupe est recue
+  if tw_inhib() then gfx.set(1, 0.55, 0.1, 1); gfx.drawstr("   SOLO (groupe inhibe)") end
+  gfx.set(col[1], col[2], col[3], 0.6); gfx.drawstr("   v" .. SCRIPT_VERSION)
   gfx.setfont(1, "Arial", math.floor(8 * s))
   gfx.set(0.65, 0.65, 0.7, 1)
   gfx.x, gfx.y = 6 * s, 16 * s
