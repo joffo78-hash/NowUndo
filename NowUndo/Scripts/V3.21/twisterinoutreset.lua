@@ -1,5 +1,5 @@
 -- @description NowUndo Twister Control - Multi pages virtuelles
--- @version 3.6
+-- @version 3.7
 -- @about
 --   Page 1 Vol/Feedback | 2 Pitch/Speed | 3 In/Out | 4 Slicer | 5 Cloud | 6 Effets (FX Router)
 --   (v3.3 : pages 1 et 3 permutees ; chaque page garde sa couleur : Vol/Feedback rouge, In/Out vert.
@@ -148,6 +148,8 @@ end
 local function group_peers(i)
   local g = group_of(i)
   if g == 0 then return {} end
+  -- 8 dec. : « inhibe groupe » (pad GROUP maintenu sur le Launchpad, ou bouton du MIDI Learn) = le looper seul
+  if reaper.GetExtState(VL_SEC, "group_inhibit") == "1" or reaper.GetExtState(VL_SEC, "group_inhibit_ml") == "1" then return {} end
   local t = {}
   for j = 1, 8 do if j ~= i and group_of(j) == g then t[#t + 1] = j end end
   return t
@@ -1804,7 +1806,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.6-fxed"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.7-inhib"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 local ui_open = true
 
 function init()

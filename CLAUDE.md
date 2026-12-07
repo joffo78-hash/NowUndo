@@ -226,6 +226,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Launchpad build **`8dec-fxed`**, Twister **3.6-fxed**. Code : `VL.fx_editor*`, `VL.FXED`, `LPF.fx_inner` / `fx_find_guid` (Launchpad) ; `CU.FE`, `CU.p11_cells` (Twister). Bancs `tfxedit.lua` (22) et
   `tfxedit_tw.lua` (11). Non testé dans REAPER. Rushes (ex-page FX) : pas d'appui long éditeur (à voir).
 
+- **8 déc. (2) : « INHIBE GROUPE » partagé** : le Launchpad publie `nowundo_vl/group_inhibit` (1 tant qu'un pad GROUP est maintenu, ou
+  HOLD / Ctrl + groupe choisi ; 0 à la sortie du script) → le MIDI Learn et le Twister web le suivaient déjà mais personne ne l'écrivait.
+  Le Launchpad respecte aussi le bouton « Inhibe groupe (maintenir) » du MIDI Learn (`group_inhibit_ml`, dans `VL.group_inhibit`).
+  **Twister** : `group_peers` vide si l'un des deux est à 1 → knobs, pushs et pages 4/5/9 (`page_targets`) sur le looper sélectionné seul.
+  Launchpad **`8dec-inhib`**, Twister **3.7-inhib**. Banc `tinhib.lua` (12). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "8dec-fxed"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "8dec-inhib"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4467,7 +4467,11 @@ local function group_inhibit()
   end
   return (vhold or ctrl_hold) and edit_group ~= nil
 end
-function VL.group_inhibit() return group_inhibit() end
+function VL.group_inhibit_local() return group_inhibit() end   -- pads GROUP / HOLD du Launchpad seulement
+-- 8 dec. : aussi le bouton « Inhibe groupe (maintenir) » du MIDI Learn (ExtState group_inhibit_ml)
+function VL.group_inhibit()
+  return group_inhibit() or (reaper and reaper.GetExtState and reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1")
+end
 
 local function membership_pnt(looper, g)
   return { get = function() return S.group_of[looper] == g end,
@@ -4905,6 +4909,11 @@ function VL.tick(t)
   end
   if fired then VL.sync_out() end
   VL.fx_editor_tick(t)
+  -- 8 dec. : pad GROUP maintenu = « inhibe groupe » publie pour le Twister, le MIDI Learn et le Twister web
+  if not VL.mirror_mode then
+    local gi = VL.group_inhibit_local() and "1" or "0"
+    if gi ~= VL._gi_pub then VL._gi_pub = gi; reaper.SetExtState("nowundo_vl", "group_inhibit", gi, false) end
+  end
 end
 
 -- vrai si `key` est le SEUL pad enfonce
@@ -6659,6 +6668,7 @@ function VL.run_gfx_test()
   reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false)
   reaper.atexit(function()
     reaper.SetExtState("nowundo_vl", "lp_hb", "0", false)
+    reaper.SetExtState("nowundo_vl", "group_inhibit", "0", false)   -- jamais d'inhibition bloquee
     if VL.FXED.guid then                           -- 8 dec. : editeur d'effet en cours : le Twister retrouve sa page
       reaper.SetExtState("nowundo_vl", "fx_edit", "", false)
       if VL.FXED.prev and S.fighter_page == VL.FX_EDIT_PAGE then
