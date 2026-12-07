@@ -3759,6 +3759,7 @@ loop(3,
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 0] = cloud_lfo_smooth;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 3] = pitch_scale;
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 7] = os_on;
+    gmem[114000 + inst_idx * 3 + p] = (p == active_part - 1 && state == 5) ? (auto_rep_active ? 2 : 1) : 0;   // 7 dec. : porte d'Auto-Replace (1 fermee, 2 ouverte = ecrit), lue par 8Waves
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 9] = mx_live;            // 30 nov. : une entree en mode MIDI est routee ici
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 10] = p == active_part - 1 ? mx_n[mx_ci()] : mx_n[p];   // nombre de notes MIDI
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 8] = slc_dens;   // 30 nov. : Slice Density (%)   // 30 nov. : mode One-Shot (aussi en Slicer)

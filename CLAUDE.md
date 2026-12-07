@@ -370,6 +370,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`nowundo_vl`, relue seulement si le projet n'a rien : anciens projets). Launchpad **`9dec-ckv`**. Bancs `tclav2.lua` 32 OK, `tinstr.lua` 28 OK
   (les bancs qui écrivent `EXT["nowundo_vl/clavs"]` effacent aussi `PEXT`). Non testé dans REAPER.
 
+- **7 déc. : 8Waves, Auto-Replace en couleur** : forme d'onde **verte** quand rien n'entre (porte fermée), **orange** quand ça
+  enregistre (porte ouverte). Le looper publie la porte en **gmem `114000 + i*3 + part`** (0 = pas en Auto-Replace, 1 fermée, 2 ouverte).
+  Non testé dans REAPER (projet à rouvrir : JSFX changé ; relancer 8Waves).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

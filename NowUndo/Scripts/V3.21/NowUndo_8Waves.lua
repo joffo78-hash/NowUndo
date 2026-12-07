@@ -397,6 +397,7 @@ local function draw_row(i, x, y, w, h, now_t, s)
 
   local wc = (state == 2) and {.20, .82, .38} or st_col
   if cloud_on and state == 2 then wc = {.35, .70, 1} end
+  if state == 5 then wc = (read(114000, i * 3 + p) > 1.5) and {.96, .56, .16} or {.20, .82, .38} end   -- 7 dec. : Auto-Replace = vert (rien n'entre) / orange (ca enregistre)
   if is_stop then wc = {hc[1] * .55, hc[2] * .55, hc[3] * .55} end
 
   -- forme d'onde : 100 points publies par le looper, interpoles sur toute la largeur (colonnes de 2 px)
