@@ -37,6 +37,7 @@ Renommé « **Dripsody** » le 24 nov. : seuls les textes **affichés** changent
   |---|---|
   | `virtuallaunchpad_main.lua` | Launchpad Mini MK3 + fenêtre + serveur web. Cœur : pages, groupes, routing, FX, sends aux, instruments / claviers, drop, file `NowUndo_VLcmd/q`. |
   | `Virtual_Launchpad_secondary.lua` | Miroir (n'écrit jamais sur les pistes). |
+  | `Virtual_Launchpad_routing.lua` | Miroir **pages 2 + 3 fixes**, empilées (9 déc.). |
   | `twisterinoutreset.lua` | Midi Fighter Twister (pages 1..9, 7a..7d Custom, 9 = Looper). |
   | `nowundo_midi_learn.lua` | MIDI Learn (onglets, une cible par looper) + raccourcis clavier + MIDI des rushes. |
   | `NowUndo_8Waves.lua` | 8 formes d'onde interactives + colonne des entrées + sends + import audio + piano roll + édition MIDI dans REAPER. |
@@ -301,6 +302,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   vu mais « pas assez radical » → encodeurs liés qui **pulsent** (canal 3 du Twister, `CU.LINK_ANIM = 13` ; 0 envoyé avant la luminosité
   pour arrêter une pulsation) + magenta qui pulse dans la fenêtre. Twister **`3.12-pulse`**. Banc `ttw_link.lua` (9 OK). **À retenir** : un
   « ça ne marche pas » sur le Twister = d'abord vérifier la version de l'en-tête (l'inhibe groupe du 9 déc. a pu en souffrir aussi).
+
+- **9 déc. (13) : miroir ROUTING** `Virtual_Launchpad_routing.lua` (copie du miroir 3 pages) : **toujours** pages 2 (Routing in) et 3
+  (Routing L→L), **l'une au-dessus de l'autre**, ne suit jamais la page du Launchpad (la page n'est pas dans l'état partagé : rien ne la
+  change). Interactif (patch, glisser), position / dock à part (ExtState `NowUndo_VL_Routing`), peut tourner avec le miroir 3 pages.
+  Banc `tools/tvl_routing.lua` (8 OK : bon pad touché dans chaque grille, page du Launchpad inchangée). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 
