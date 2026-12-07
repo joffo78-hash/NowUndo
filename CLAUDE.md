@@ -380,6 +380,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **Piège** : jamais de `\n` dans un ExtState / ProjExtState persistant. Launchpad **`7dec-ckv2`**. Banc **`tools/tckv.lua`** (8 OK,
   REAPER simulé qui coupe ; l'ancienne version : 5 échecs), `tclav2.lua` 32 OK, `tinstr.lua` OK. Non testé dans REAPER.
 
+- **7 déc. (3) : rush `drop`** (catégorie **Enregistrement** de l'éditeur) = pad DROP du Launchpad (groupe sélectionné, sinon drop
+  solo du looper sélectionné ; la cible `l3` est ignorée) : `drop` = bascule ON / OFF (`drop_group`), `drop on` / `drop off`
+  (`drop_on` / `drop_off` : le Launchpad ne bascule que si l'état n'y est pas déjà), GATE : relâchement = OFF. `H.drop` (Scenario,
+  toujours 192 locales). Launchpad **`7dec-drop`**. Bancs `tools/tdrop_rush.lua` (6 OK), `tools/tdrop_lp.lua` (6 OK). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

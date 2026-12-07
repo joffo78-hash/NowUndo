@@ -330,6 +330,18 @@ H.drum = function(v)
   if H._omode and md ~= "tog" then md = (md == "on") and "off" or "on" end
   return { { glob = "mod", qname = "drum_" .. md } }
 end
+-- 7 dec. : DROP (comme le pad DROP du Launchpad, page 1 B2 : groupe selectionne, sinon drop solo du looper selectionne) :
+-- « drop » = DROP ON <-> DROP OFF, « drop on » / « drop off » ; GATE : appui = ON, relachement = OFF. Joue par le Launchpad (file NowUndo_VLcmd).
+H.drop = function(v)
+  local md = "tog"
+  if v ~= nil then
+    local w = onoff(tostring(v):lower())
+    if w == nil then return nil, "on ou off attendu" end
+    md = w and "on" or "off"
+  end
+  if H._omode then md = (md == "off") and "on" or "off" end
+  return { { glob = "mod", qname = (md == "tog") and "drop_group" or ("drop_" .. md) } }
+end
 -- 9 dec. : GRILLE DE SORTIE du REC synchronise (MSV3, reglage « Exit Grid ») : xgrid bar | beat | 1/8 | tri | 1/16 ; xgrid seul = suivante.
 -- GATE / toggle off : retour a la grille d'avant. Execute ici (H._xgrid, dans fire_glob) : pas besoin du Launchpad.
 H._xg = { bar = 0, mesure = 0, beat = 1, temps = 1, ["1/8"] = 2, ["8"] = 2, tri = 3, triplet = 3, triolet = 3, ["1/16"] = 4, ["16"] = 4 }
@@ -2445,12 +2457,12 @@ function ED.classic(text)
 end
 -- mots on / off (le bouton OFF leur ajoute "off")
 ED.ONOFF = { rec = 1, replace = 1, autorep = 1, multiply = 1, rev = 1, pp = 1, slicer = 1, cloud = 1, link = 1, auto = 1,
-             oneshot = 1, br = 1, e1 = 1, e2 = 1, e3 = 1, e4 = 1, play = 1, aux1 = 1, aux2 = 1, aux3 = 1, aux4 = 1, aux5 = 1, drum = 1 }
+             oneshot = 1, br = 1, e1 = 1, e2 = 1, e3 = 1, e4 = 1, play = 1, aux1 = 1, aux2 = 1, aux3 = 1, aux4 = 1, aux5 = 1, drum = 1, drop = 1 }
 -- { libelle de categorie, { mot, ... } } ; un mot suivi de "..." ouvre un menu de valeurs
 ED.CATS = {
   { "Derniere action", { "off", "*" } },          -- off : ajoute / retire "off" ; * : armee au point de synchro
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
-  { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto" } },
+  { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto", "drop" } },   -- 7 dec. : drop (Launchpad)
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
   { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "beats...", "a", "d" } },
   { "Entrees",        { "in1", "in2", "in3", "in4", "in5", "in6", "in7", "in8" } },   -- cible = entree : in1 mute, in1 fx 2

@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "7dec-ckv2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "7dec-drop"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3992,6 +3992,12 @@ function VL.ext_cmd_poll()
       if #list > 0 then VL.rec_pad_long(list) end
     end
     if name == "drop_group" and ts and t - tonumber(ts) < 2 then VL.drop_group() end   -- MIDI Learn / Scenario / web
+    -- 7 dec. : rush « drop on » / « drop off » (et relachement en GATE) : seulement si l'etat n'y est pas deja (un 2e appui basculerait)
+    if (name == "drop_on" or name == "drop_off") and ts and t - tonumber(ts) < 2 then
+      local R = VL.DROP and VL.DROP.run
+      local on = R ~= nil and not R.exit
+      if (name == "drop_on") ~= on then VL.drop_group() end
+    end
     -- fxsrc_<n> : source choisie a la main dans le FX Router (1..NIN entrees, NIN+1.. loopers) -> pads d'effets D5-D8
     local fsn = name and tonumber(name:match("^fxsrc_(%d+)$"))
     if fsn and ts and t - tonumber(ts) < 2 and fsn >= 1 and fsn <= NIN + NLOOP then
