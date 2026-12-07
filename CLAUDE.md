@@ -288,6 +288,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`VL.rev_pad_press` / `VL.rev_pad_long` / `VL.rev_led`, commandes enchaînées par `VL.queue_op`). Banc `t9dec.lua` avec faux JSFX
   (boîte +48, état +17 / +18). Launchpad **`9dec-rev3`**. Non testé dans REAPER.
 
+- **9 déc. (11) : 8Waves** : étiquette **« AUTO REV »** (orange, comme le pad du Launchpad) quand le looper est en Auto Reverse
+  (gmem +18) ; remplace « REVERSE » dans ce cas. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -522,7 +522,8 @@ local function draw_row(i, x, y, w, h, now_t, s)
   local sn = STATE_NAME[state] or "STOP"
   if muted then parts[#parts + 1] = {"MUTE", .70, .70, .74}
   elseif is_stop then parts[#parts + 1] = {sn, .62, .64, .68} else parts[#parts + 1] = {sn, st_col[1] + .15, st_col[2] + .15, st_col[3] + .15} end
-  if read(gb, 17) > .5 then parts[#parts + 1] = {"REVERSE", .82, .78, .95} end
+  if read(gb, 18) > .5 then parts[#parts + 1] = {"AUTO REV", 1, .62, .20}        -- 9 dec. : Auto Reverse (ping-pong), orange comme le pad du Launchpad
+  elseif read(gb, 17) > .5 then parts[#parts + 1] = {"REVERSE", .82, .78, .95} end
   if slicer_on then parts[#parts + 1] = {"SLICE", .98, .83, .22} end
   if cloud_on then parts[#parts + 1] = {"CLOUD", .45, .75, 1} end
   if nc.n > 0 then parts[#parts + 1] = {"MIDI " .. nc.n, .45, .72, 1} end
