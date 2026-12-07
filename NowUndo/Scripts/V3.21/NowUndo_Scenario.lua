@@ -330,6 +330,17 @@ H.drum = function(v)
   if H._omode and md ~= "tog" then md = (md == "on") and "off" or "on" end
   return { { glob = "mod", qname = "drum_" .. md } }
 end
+-- 9 dec. : GRILLE DE SORTIE du REC synchronise (MSV3, reglage « Exit Grid ») : xgrid bar | beat | 1/8 | tri | 1/16 ; xgrid seul = suivante.
+-- GATE / toggle off : retour a la grille d'avant. Execute ici (H._xgrid, dans fire_glob) : pas besoin du Launchpad.
+H._xg = { bar = 0, mesure = 0, beat = 1, temps = 1, ["1/8"] = 2, ["8"] = 2, tri = 3, triplet = 3, triolet = 3, ["1/16"] = 4, ["16"] = 4 }
+H._xgn = { [0] = "BAR (mesure)", "BEAT (temps)", "1/8", "TRIOLET", "1/16" }
+H.xgrid = function(v)
+  if H._omode then return { { glob = "mod", qname = "xgrid_back" } } end
+  if v == nil then return { { glob = "mod", qname = "xgrid_next" } } end
+  local g = H._xg[tostring(v):lower()]
+  if not g then return nil, "bar, beat, 1/8, tri ou 1/16 attendu" end
+  return { { glob = "mod", qname = "xgrid_" .. g } }
+end
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return {} end                        -- GATE, relachement : on laisse la fenetre ouverte
@@ -775,7 +786,7 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
-               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill")
+               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "xgrid" and H._xg[tn])
                or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
             if keys[1] == "mlfo" and val then            -- 3 dec. : vitesse ET forme (mlfo 2hz tri)
               while t[idx] and H._modval("mlfo", t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
@@ -1086,9 +1097,41 @@ H._drum = function(q)
   else msg = want and "Batteur : MARCHE (part au prochain temps 1)" or "Batteur : ARRET" end
 end
 
+H._xgrid = function(q)
+  local hit, cur, set = 0, nil, nil
+  for t = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, t)
+    for _, f in ipairs(H._fxall(tr)) do
+      local id = ""
+      if reaper.TrackFX_GetNamedConfigParm then local ok, s = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s or "" end end
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
+      local l = (id .. "|" .. (nm or "")):lower()
+      if l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) then
+        local pg = 5                                    -- slider6 = 6e parametre
+        for p = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
+          local _, pn = reaper.TrackFX_GetParamName(tr, f, p, "")
+          if (pn or ""):find("Exit Grid", 1, true) then pg = p; break end
+        end
+        if cur == nil then
+          cur = math.floor(reaper.TrackFX_GetParam(tr, f, pg) + 0.5)
+          if q == "xgrid_next" then set = (cur + 1) % 5
+          elseif q == "xgrid_back" then set = H._xg_prev or cur
+          else set = tonumber(q:match("^xgrid_(%d)$")) or cur end
+          if q ~= "xgrid_back" then H._xg_prev = cur end
+        end
+        reaper.TrackFX_SetParam(tr, f, pg, set); hit = hit + 1
+      end
+    end
+  end
+  if hit == 0 then msg = "Grille de sortie : Master Sync (MSV3) introuvable dans le projet"; msg_err = true; return end
+  msg_err = false
+  msg = "Sortie du REC synchro : " .. (H._xgn[set] or tostring(set))
+end
+
 local function fire_glob(it)
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
   if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
+  if it.qname and it.qname:match("^xgrid_") then H._xgrid(it.qname); return end -- 9 dec. : grille de sortie du REC (MSV3)
   local name
   if it.glob == "fx" then
     name = string.format(it.i >= 100 and "fxin_%d_%d_%s" or "fx_%d_%d_%s", it.i >= 100 and it.i - 100 or it.i, it.slot, it.want == nil and "tog" or (it.want and "on" or "off"))
@@ -1333,6 +1376,7 @@ local HELP = {
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
+  { "xgrid bar|beat|1/8|tri|1/16", "SORTIE du REC synchro (MSV3, Exit Grid) : la prise se ferme sur la mesure / le temps / la croche / le triolet / la double ; xgrid seul = suivante ; GATE : relachement = grille d'avant" },
   { "mwin", "ouvre la fenetre native de REAPER (Modulation / liaison) sur le parametre vise ; a combiner avec go tmod : go tmod, mwin" },
   { "moff  mclear", "moff = arrete la modulation du parametre vise ; l2/l3 mclear = arrete celles de ces loopers (tout sans cible)" },
   { "double-clic", "sur un pas de la liste : l'editer   (GO / Espace : l'executer)" },
@@ -2403,7 +2447,8 @@ ED.CATS = {
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
   { "Tempo",          { "xtpo", "/tpo" } },
-  { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
+  { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },
+  { "Sortie REC sync", { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16", "xgrid" } },   -- 9 dec. : grille de sortie (MSV3)   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
   vol = { "0db", "-3db", "-6db", "-12db", "-24db", "50%", "reset" }, speed = { "0.5", "0.75", "1", "1.5", "2", "reset" },

@@ -308,6 +308,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   change). Interactif (patch, glisser), position / dock à part (ExtState `NowUndo_VL_Routing`), peut tourner avec le miroir 3 pages.
   Banc `tools/tvl_routing.lua` (8 OK : bon pad touché dans chaque grille, page du Launchpad inchangée). Non testé dans REAPER.
 
+- **9 déc. (14) : rush `xgrid`** (Scenario) = grille de **sortie du REC synchro** (MSV3, slider 6 « Exit Grid », 5 valeurs) :
+  `xgrid bar | beat | 1/8 | tri | 1/16`, `xgrid` seul = suivante ; GATE / toggle off = grille d'avant (`H._xg_prev`). Exécuté dans
+  `fire_glob` (`H._xgrid` : MSV3 trouvé par `fx_ident` / nom, aussi en container, réglage par son nom) ; pas besoin du Launchpad.
+  Éditeur : catégorie « Sortie REC sync ». Scenario reste à 192 locales (tout dans `H`). Banc `tools/txgrid_rush.lua` (9 OK). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
