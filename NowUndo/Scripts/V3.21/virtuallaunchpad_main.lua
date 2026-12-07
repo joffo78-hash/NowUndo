@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-rev2"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-rev3"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3458,7 +3458,7 @@ for a = 1, 4 do
   bind(1, 6, 4 + a, sb)
   PAD_RGB[1]["6," .. (4 + a)] = 0x22D3C5
 end
-bind(1, 7, 1, act("auto"));    bind(1, 7, 3, act("restart"), fn(function() VL.restart_all() end), true);  bind(1, 7, 4, act("reverse"), fn(function() VL.rev_pad_long() end), true)
+bind(1, 7, 1, act("auto"));    bind(1, 7, 3, act("restart"), fn(function() VL.restart_all() end), true);  bind(1, 7, 4, fn(function() VL.rev_pad_press() end, function() return VL.rev_led() end), fn(function() VL.rev_pad_long() end), true)
 bind(1, 7, 5, act("cloud"));   bind(1, 7, 6, act("slicer"));   bind(1, 7, 7, act("redo")); bind(1, 7, 8, act("undo"))
 -- EXCLU : un seul groupe joue ; changement de groupe au synchro point commun (ancien pad CLEAR ALL)
 bind(1, 8, 1, fn(function() if pedal_capture_action("excl_toggle") then return end VL.excl_toggle() end,
@@ -3486,21 +3486,41 @@ bind(1, 8, 4, act("stop_play")); bind(1, 8, 5, act("multiply")); bind(1, 8, 6, a
 BIND[1]["8,4"].double = fn(function()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and L.playing then send(i, "stop_play", false) end end
 end)
--- 9 dec. : APPUI LONG sur REVERSE = AUTO REVERSE (ping-pong) seul : le reverse lance a l'appui est annule (le sens de lecture
--- ne change pas), puis l'Auto Reverse bascule. Memes cibles que l'appui (looper / groupe).
--- 9 dec. (2) : un looper n'a qu'UNE boite de commande (gmem +48) : les 2 commandes ecrites dans le meme cycle ne laissaient
--- passer que la 2e (auto rev) -> le reverse de l'appui restait. Hors mode Launch : les deux passent par la file espacee
--- (VL.fire_pump : une commande par looper toutes les 80 ms, dans l'ordre).
+-- 9 dec. (3) : pad NORMAL / REVERSE / AUTO REV (bascule a 3 etats, comme l'etiquette du pad) :
+--   appui court, boucle en Normal ou Reverse      = reverse on / off (a l'appui, comme avant)
+--   appui court, boucle en AUTO REV (ping-pong)   = retour en NORMAL (ping-pong off + reverse off) ; l'appui long ne fait rien ensuite
+--   appui long (1 s)                              = le reverse de l'appui est annule, puis AUTO REV on
+-- Un looper n'a qu'UNE boite de commande (gmem +48) : 2 commandes au meme looper dans le meme cycle = seule la 2e passe.
+-- Hors mode Launch, les commandes enchainees passent donc par la file espacee (VL.queue_op / VL.fire_pump, 80 ms par looper).
+VL._rev_exit = false
+function VL.rev_pad_press()
+  local tg = VL.targets()
+  local ref = S.loopers[ref_looper(tg)] or {}
+  VL._rev_exit = ref.pingpong and true or false
+  if not VL._rev_exit then VL.trigger("reverse", nil, tg) return end
+  if S.launch then VL.trigger("auto_rev", nil, tg) return end
+  local n = 0
+  for _, i in ipairs(tg) do
+    local L = S.loopers[i]
+    if L and L.pingpong then VL.queue_op({ action = "auto_rev", targets = { i } }); n = n + 1 end
+    if L and L.rev then VL.queue_op({ action = "reverse", targets = { i } }) end
+  end
+  log("info", "REVERSE : sortie d'Auto Reverse -> Normal (%d looper(s))", n)
+end
 function VL.rev_pad_long()
+  if VL._rev_exit then return end     -- cet appui a deja servi a sortir de l'Auto Reverse
   local tg = VL.targets()
   if S.launch then
     VL.trigger("reverse", nil, tg)   -- mode Launch : desarme le reverse arme a l'appui
     VL.trigger("auto_rev", nil, tg)
     return
   end
-  VL.queue_op({ action = "reverse", targets = tg })
-  VL.queue_op({ action = "auto_rev", targets = tg })
-  log("info", "REVERSE long : reverse annule puis Auto Reverse -> %s", table.concat(tg, ","))
+  for _, i in ipairs(tg) do
+    local L = S.loopers[i]
+    VL.queue_op({ action = "reverse", targets = { i } })                        -- annule le reverse de l'appui
+    if not (L and L.pingpong) then VL.queue_op({ action = "auto_rev", targets = { i } }) end
+  end
+  log("info", "REVERSE long : Auto Reverse -> %s", table.concat(tg, ","))
 end
 function VL.restart_all()
   for i = 1, NLOOP do local L = S.loopers[i]; if L and (L.length or 0) > 0 then send(i, "restart", nil) end end
@@ -5460,6 +5480,14 @@ main_state = function(b)
   return mode
 end
 
+
+-- 9 dec. (3) : LED du pad NORMAL / REVERSE / AUTO REV : orange = Auto Reverse, allume = Reverse, eteint = Normal
+function VL.rev_led()
+  local tg = VL.targets()
+  local ref = S.loopers[ref_looper(tg)] or {}
+  local mode = ref.pingpong and "warn" or (ref.rev and "on" or "idle")
+  return armed_mode("reverse", nil) or armed_mode("auto_rev", nil) or mode
+end
 
 function VL.build_frame()
   local f, page = {}, S.page

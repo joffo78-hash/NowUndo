@@ -36,16 +36,30 @@ ck(#sent == n1 and n1 >= 1, "REVERSE court : reverse seul (L1 L2) " .. table.con
 sent = {}
 VL.on_pad_pressed(7, 4, CLOCK); for k = 1, 40 do tick() end; VL.on_pad_released(7, 4, CLOCK); tick()
 ck(select(2, table.concat(sent, " "):gsub("reverse", "")) == 2 * n1 and select(2, table.concat(sent, " "):gsub("auto_rev", "")) == n1, "REVERSE long : reverse annule + auto rev : " .. table.concat(sent, " "))
--- 9 dec. (2) : vraie boite de commande gmem (+48) : le JSFX ne voit que la DERNIERE commande ecrite avant son bloc
-local function consume(seq)
-  for i = 1, 3 do local b = 1000 + (i - 1) * 600; local c = GM[b + 48] or 0
-    if c > 0 then seq[i] = (seq[i] or "") .. c .. " "; GM[b + 48] = 0 end end
+-- 9 dec. (3) : faux JSFX : boite de commande +48 (seule la derniere ecrite passe), 4 = reverse, 5 = ping-pong, etat publie en +17 / +18
+local JS = {}
+for i = 1, 3 do JS[i] = { rev = 0, pp = 0, seq = "" }; GM[1000 + (i - 1) * 600 + 48] = 0; GM[1000 + (i - 1) * 600 + 2] = 2; GM[100 + i - 1] = i end
+local function jsfx()
+  for i = 1, 3 do local b = 1000 + (i - 1) * 600; local c = GM[b + 48] or 0; local J = JS[i]
+    if c > 0 then J.seq = J.seq .. c .. " "; GM[b + 48] = 0
+      if c == 4 then J.rev = 1 - J.rev elseif c == 5 then J.pp = 1 - J.pp end end
+    GM[b + 17] = J.rev; GM[b + 18] = J.pp; GM[b + 46] = 48000 end
 end
-local seq = {}
-for i = 1, 3 do GM[1000 + (i - 1) * 600 + 48] = 0 end
-VL.on_pad_pressed(7, 4, CLOCK); consume(seq)
-for k = 1, 40 do tick(); consume(seq) end; VL.on_pad_released(7, 4, CLOCK); tick(); consume(seq)
-ck(seq[1] == "4 4 5 " and seq[2] == "4 4 5 ", "REVERSE long, cote JSFX : reverse, reverse (annule), ping-pong : L1=" .. tostring(seq[1]) .. " L2=" .. tostring(seq[2]))
+local function step() CLOCK = CLOCK + 0.033; VL.tick(CLOCK); if VL.poll_looper_feedback then VL.poll_looper_feedback() end; jsfx() end
+local function press(dur) VL.on_pad_pressed(7, 4, CLOCK); jsfx(); local t0 = CLOCK; while CLOCK - t0 < dur do step() end
+  VL.on_pad_released(7, 4, CLOCK); for k = 1, 15 do step() end end
+local function st(i) return (JS[i].pp == 1 and "AUTO" or (JS[i].rev == 1 and "REV" or "NORMAL")) end
+for k = 1, 5 do step() end
+press(0.2); ck(st(1) == "REV" and st(2) == "REV", "court : Reverse (" .. st(1) .. ")")
+press(0.2); ck(st(1) == "NORMAL", "court : Normal (" .. st(1) .. ")")
+press(1.3); ck(st(1) == "AUTO" and JS[1].rev == 0 and st(2) == "AUTO", "long : Auto Reverse, reverse annule (" .. st(1) .. " rev=" .. JS[1].rev .. ")")
+ck(VL.rev_led() == "warn", "LED orange en Auto Reverse (" .. tostring(VL.rev_led()) .. ")")
+press(0.2); ck(st(1) == "NORMAL" and st(2) == "NORMAL", "court en Auto Reverse : retour Normal (" .. st(1) .. ")")
+ck(VL.rev_led() == "idle", "LED eteinte en Normal (" .. tostring(VL.rev_led()) .. ")")
+press(0.2); press(1.3); ck(st(1) == "AUTO", "Reverse puis long : Auto Reverse (" .. st(1) .. ", sens d'avant l'appui garde)")
+press(1.3); ck(st(1) == "NORMAL", "long en Auto Reverse : sortie, l'appui long ne relance pas (" .. st(1) .. ")")
+for i = 1, 3 do local b = 1000 + (i - 1) * 600; GM[b + 2] = 0; GM[b + 46] = 0; GM[b + 17] = 0; GM[b + 18] = 0; GM[100 + i - 1] = 0 end
+VL.poll_looper_feedback(); for i = 1, 3 do S.loopers[i].length = 0 end
 for i = 1, 8 do VL.assign_group(i, 0) end; tick()
 local sent = {}
 local ob = VL.backend.send

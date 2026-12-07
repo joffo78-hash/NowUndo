@@ -282,6 +282,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **Piège général** : jamais 2 commandes au même looper dans le même cycle (passer par `VL.queue_op`). Banc `t9dec.lua` (boîte gmem
   simulée : « 4 4 5 » ; l'ancienne version donne « 4 5 »). Launchpad **`9dec-rev2`**. Non testé dans REAPER.
 
+- **9 déc. (10) : pad NORMAL / REVERSE / AUTO REV refait** (« une fois en Auto Reverse, plus moyen d'en sortir ») : appui court =
+  reverse on / off ; **appui court en Auto Reverse = retour Normal** (ping-pong off + reverse off, l'appui long de ce même appui
+  ne fait rien) ; appui long = Auto Reverse (reverse de l'appui annulé). LED : orange = Auto Reverse, allumé = Reverse, éteint = Normal
+  (`VL.rev_pad_press` / `VL.rev_pad_long` / `VL.rev_led`, commandes enchaînées par `VL.queue_op`). Banc `t9dec.lua` avec faux JSFX
+  (boîte +48, état +17 / +18). Launchpad **`9dec-rev3`**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
