@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-clv5"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-clv6"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3323,19 +3323,19 @@ function VL.set_route(kind, a, b, value)
     return false
   end
   notify_routing()
-  -- 9 dec. : page 2, entrees pilotees par un meme clavier = EXCLUSIVES dans la colonne d'un looper : affecter INa -> Lb coupe
-  -- INx -> Lb pour les autres entrees de ce clavier, et le clavier joue INa (plus besoin de selectionner l'instrument)
+  -- 9 dec. : page 2, entrees pilotees par un meme clavier = EXCLUSIVES : affecter INa -> Lb coupe TOUTES les affectations
+  -- (vers tous les loopers) des autres entrees de ce clavier, et le clavier joue INa (plus besoin de selectionner l'instrument)
   if kind == "in_l" and value and not VL.mirror_mode and VL.clav_list and not VL._excl then
     VL._excl = true
     local okc, L = pcall(VL.clav_list)
     for _, c in ipairs(okc and L or {}) do
       if c.has[a] then
-        for _, x in ipairs(c.ins) do if x ~= a and m[x] and m[x][b] then VL.set_route(kind, x, b, false) end end
+        for _, x in ipairs(c.ins) do if x ~= a and m[x] then for bb = 1, NLOOP do if m[x][bb] then VL.set_route(kind, x, bb, false) end end end end
       end
     end
     local okd, dv = pcall(VL.dev_of_inputs)                -- 9 dec. (2) : meme controleur choisi dans REAPER (entree MIDI de la piste)
     if okd and dv[a] then
-      for x = 1, NIN do if x ~= a and dv[x] == dv[a] and m[x] and m[x][b] then VL.set_route(kind, x, b, false) end end
+      for x = 1, NIN do if x ~= a and dv[x] == dv[a] and m[x] then for bb = 1, NLOOP do if m[x][bb] then VL.set_route(kind, x, bb, false) end end end end
     end
     pcall(VL.clav_follow, a)
     if okd then pcall(VL.dev_follow, a, dv) end

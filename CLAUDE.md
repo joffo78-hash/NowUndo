@@ -346,6 +346,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **gmem `129960+k`** = 0 règle d'avant (sélection) / 1 joue / 2 se tait, lu par `aim(0)` du tap (une entrée seule sur son
   contrôleur joue toujours). Diagnostic **`Dripsody_clav_diag.txt`** (chaque affectation : contrôleur vu pour chaque entrée).
   Launchpad **`9dec-clv5`**, bancs `tclav2.lua` 27 OK, `tclavtap.py` 12 OK. Non testé dans REAPER (projet à rouvrir : tap changé).
+  **(6)** testé par l'utilisateur : « ça marche » mais l'exclusivité doit valoir pour **tous les loopers** → affecter INa → Lb coupe
+  toutes les affectations (L1..L8) des autres entrées du même contrôleur. La sélection seule (rangée IN) ne coupe rien.
+  Launchpad **`9dec-clv6`**, banc `tclav2.lua` 28 OK.
 
 ## Outils de test (`tools/`)
 
