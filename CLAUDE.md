@@ -317,6 +317,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (**projet à rouvrir**). Pads `xgrid <valeur>` en **toggle** = **exclusifs** : allumé seulement si le MSV3 est sur cette grille
   (gmem 99, `mac_active` + `H._mirror`) ; 2e appui = grille d'avant. MSV3 cherché aussi sur la piste master ; diagnostic
   `Dripsody_xgrid_diag.txt`. Banc `txgrid_rush.lua` (15 OK). Non testé dans REAPER.
+  **(3)** diag de l'utilisateur : « MSV3 introuvable » (liste coupée à 80 effets, piste 10 pas vue) → MSV3 reconnu aussi par son
+  **réglage « Exit Grid »** (tout effet JS, quel que soit le nom du fichier local), liste du diag jusqu'à 400 effets.
 
 ## Outils de test (`tools/`)
 

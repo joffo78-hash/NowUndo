@@ -1107,13 +1107,17 @@ H._xgrid = function(q)
       if reaper.TrackFX_GetNamedConfigParm then local ok, s = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s or "" end end
       local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
       local l = (id .. "|" .. (nm or "")):lower()
-      if #seen < 80 then seen[#seen + 1] = string.format("  piste %d fx %d : %s | %s", t + 1, f, tostring(nm), id) end
-      if l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) then
-        local pg = 5                                    -- slider6 = 6e parametre
+      if #seen < 400 then seen[#seen + 1] = string.format("  piste %d fx %d : %s | %s", t + 1, f, tostring(nm), id) end
+      local named = l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) or l:find("msv3", 1, true)
+      local pg = nil                                    -- 9 dec. (2) : reconnu aussi par son reglage « Exit Grid » (nom de fichier local inconnu)
+      if named or l:find("js:", 1, true) then
         for p = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
           local _, pn = reaper.TrackFX_GetParamName(tr, f, p, "")
           if (pn or ""):find("Exit Grid", 1, true) then pg = p; break end
         end
+      end
+      if named and not pg then pg = 5 end               -- slider6 = 6e parametre
+      if pg then
         if cur == nil then
           cur = math.floor(reaper.TrackFX_GetParam(tr, f, pg) + 0.5)
           if q == "xgrid_next" then set = (cur + 1) % 5
