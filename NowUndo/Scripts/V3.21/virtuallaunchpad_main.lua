@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-inhd"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-nowin"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3295,13 +3295,13 @@ local function bind_all(row, col, short, long, instant, defer, release)
 end
 
 -- global : top row, groupes, pages
--- appui = selection ; appui long (1 s) = ouvre / ferme la fenetre du looper
+-- appui = selection (plus de fenetre a l appui long, 9 dec.)
 -- APPUI : selectionne tout de suite ce looper et ferme la fenetre d'un AUTRE looper
 -- RELACHEMENT d'un appui court : ferme la fenetre de ce looper si elle est ouverte
--- APPUI LONG (1 s) : ouvre la fenetre du looper selectionne
+-- APPUI LONG : rien (9 dec. : l'ouverture de la fenetre du looper a l'appui long est supprimee, demande de l'utilisateur)
 for i = 1, NLOOP do
   bind_all(0, i, fn(function() VL.looper_button_press(i) end, function() return S.sel_looper == i and "on" or "idle" end),
-                 fn(function() VL.looper_button_long(i) end), true, nil,
+                 nil, true, nil,
                  fn(function() VL.looper_button_release(i) end))
 end
 -- GROUP n : tap = selectionne / quitte le groupe (cf. VL.select_group). MAINTENU + tap sur un looper (rangee du haut)

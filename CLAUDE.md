@@ -272,6 +272,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`VL.inh_diag` : pad GROUP matériel appuyé / relâché, chaque publication de `group_inhibit`) + Twister (`INHD.log` : début de
   chaque geste sur un looper groupé, inhibe lue, nb de pairs). Launchpad **`9dec-inhd`**, Twister **`3.9-diag`**. Non testé dans REAPER.
 
+- **9 déc. (8) : sélecteurs de looper (rangée du haut)** : l'appui long n'ouvre plus la fenêtre du looper (demande de l'utilisateur) ;
+  appui = sélection, relâchement court = ferme la fenêtre si elle était ouverte, fenêtre ouverte = suit le looper sélectionné (inchangés).
+  `VL.looper_button_long` n'est plus appelé. Launchpad **`9dec-nowin`**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
