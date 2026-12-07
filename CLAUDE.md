@@ -319,6 +319,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `Dripsody_xgrid_diag.txt`. Banc `txgrid_rush.lua` (15 OK). Non testé dans REAPER.
   **(3)** diag de l'utilisateur : « MSV3 introuvable » (liste coupée à 80 effets, piste 10 pas vue) → MSV3 reconnu aussi par son
   **réglage « Exit Grid »** (tout effet JS, quel que soit le nom du fichier local), liste du diag jusqu'à 400 effets.
+  **(4)** pads `xgrid <valeur>` en mode **normal** aussi : allumés seulement sur la grille active (Scenario publie `id@case`,
+  Launchpad `state()` les traite comme un toggle). Launchpad **`9dec-xg`**. Banc `txgrid_rush.lua` (17 OK). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

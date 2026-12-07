@@ -3202,7 +3202,10 @@ local function mac_poll()
     end
     for c, id in pairs(layout) do
       local m0 = byid[id]
-      if m0 and H._cmode(c, m0) == "t" then local m = H._as(m0, "t", c); lit(m, m.lid, m.lid) end
+      if m0 and H._cmode(c, m0) == "t" then local m = H._as(m0, "t", c); lit(m, m.lid, m.lid)
+      elseif m0 and H._cmode(c, m0) == "n" and (m0.text or ""):match("^%s*xgrid%s+%S+%s*$") then   -- 9 dec. : pad xgrid normal = allume sur la grille active seulement
+        local m = H._as(m0, "t", c); if mac_active(m, tg) then ids[#ids + 1] = m.lid end
+      end
     end
     for _, m in ipairs(macros) do if m.toggle then lit(m, m.id, tostring(m.id)) end end
     table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)

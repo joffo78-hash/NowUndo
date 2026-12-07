@@ -84,4 +84,12 @@ for _, n in ipairs({ 3, 5, 2, 4 }) do
   fire(n, R2[n], "on"); run(10); ck(MS[5] == n - 1 and lit() == tostring(n), R2[n] .. " : grille " .. tostring(MS[5]) .. ", allumes " .. lit())
 end
 fire(4, "xgrid tri (2e appui = toggle off)", "off"); run(10); ck(MS[5] == 1 and lit() == "2", "toggle off : retour beat, allumes " .. lit())
+-- pads en mode NORMAL poses sur le Launchpad (cases 1..5) : seul celui de la grille active est publie (jeton id@case)
+lines = { "NOWUNDO_MACROS 1" }
+for n, t in ipairs(R2) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
+for n = 1, 5 do lines[#lines + 1] = "L\t" .. n .. "\t" .. n .. "\tn" end
+EXT["NowUndo_Macros/set"] = table.concat(lines, "\n"); EXT["NowUndo_Macros/rev"] = "bench3"
+run(20); print("normal, allumes :", EXT["NowUndo_Macros/on"])
+ck(EXT["NowUndo_Macros/on"] == "2@2", "pads normaux : seul beat (2@2) allume")
+fire(5, "xgrid 1/16 (normal)", "on"); run(10); ck(MS[5] == 4 and EXT["NowUndo_Macros/on"] == "5@5", "normal 1/16 : allumes " .. EXT["NowUndo_Macros/on"])
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
