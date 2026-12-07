@@ -116,4 +116,24 @@ VL.set_route("in_l", 1, 1, true)
 ok("IN1 -> L1 (a personne) : rien d'autre ne bouge", R[1][1] and R[3][1] and R[6][1] and A() == 5)
 VL.toggle_route("in_l", 3, 1)
 ok("couper IN3 -> L1 : rien d'autre ne bouge", not R[3][1] and A() == 5)
+-- 9 dec. (2) : controleur choisi DANS REAPER (entree MIDI des pistes IN), sans rien dans le menu CLAV
+EXT["nowundo_vl/clavs"] = ""
+for k = 1, 8 do TR[k + 1].I_RECINPUT = 0 end
+TR[3].I_RECINPUT = 4096 + 1 * 32; TR[4].I_RECINPUT = 4096 + 1 * 32; TR[6].I_RECINPUT = 4096 + 1 * 32   -- IN2, IN3, IN5 = KeyStep
+TR[7].I_RECINPUT = 4096 + 2 * 32                                                                     -- IN6 = Oxygen seul
+TR[8].I_RECINPUT = 4096 + 63 * 32                                                                    -- IN7 = tous les MIDI
+for k = 1, 8 do for l = 1, 8 do R[k][l] = false end end
+VL.in_publish()
+local function P(k) return GM[129960 + k] end
+ok("depart : IN2 joue (1re du KeyStep), IN3 / IN5 se taisent, IN6 joue, IN1 / IN7 = regle d'avant", P(2) == 1 and P(3) == 2 and P(5) == 2 and P(6) == 1 and P(1) == 0 and P(7) == 0,
+  P(1) .. P(2) .. P(3) .. P(5) .. P(6) .. P(7))
+VL.set_route("in_l", 2, 1, true)
+VL.set_route("in_l", 3, 1, true)
+ok("IN3 -> L1 : IN2 -> L1 coupee (meme controleur), IN3 joue, IN2 se tait", R[3][1] and not R[2][1] and P(3) == 1 and P(2) == 2, P(2) .. P(3))
+VL.set_route("in_l", 6, 1, true)
+ok("IN6 -> L1 (autre controleur) : IN3 -> L1 reste", R[3][1] and R[6][1] and P(3) == 1 and P(6) == 1)
+VL.set_route("in_l", 7, 1, true)
+ok("IN7 (tous les MIDI) -> L1 : rien d'autre ne bouge", R[3][1] and R[6][1] and R[7][1])
+VL.select_input(5)
+ok("IN5 selectionnee : IN5 joue, IN3 se tait", P(5) == 1 and P(3) == 2)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " echec(s)"))

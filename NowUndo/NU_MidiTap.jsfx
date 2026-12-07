@@ -43,7 +43,9 @@ function pub(o, a, b, c) local(n, e) (
 );
 // 30 nov. 23h55 : le MIDI sans numero de clavier (bus 0 : entree MIDI de la piste, ou clavier dont REAPER a perdu le bus dans l'envoi)
 // suit l'ENTREE SELECTIONNEE comme un clavier "selection" (avant : passait toujours = toutes les entrees jouaient)
-function aim(kb) local(t) ( kb == 0 ? ( floor(gmem[6062] + 0.5) == me; ) : ( t = floor(gmem[129910 + kb] + 0.5); t == 0 ? ( t = floor(gmem[6062] + 0.5); ); t == me; ); );
+// 9 dec. (2) : MIDI de la piste (bus 0) : gmem 129960+n = 1 -> joue (entree active de son controleur, choisi dans REAPER),
+// 2 -> se tait (une autre entree du meme controleur est active), 0 -> regle d'avant (entree selectionnee)
+function aim(kb) local(t, f) ( kb == 0 ? ( f = floor(gmem[129960 + me] + 0.5); f == 1 ? 1 : ( f == 2 ? 0 : floor(gmem[6062] + 0.5) == me; ); ) : ( t = floor(gmem[129910 + kb] + 0.5); t == 0 ? ( t = floor(gmem[6062] + 0.5); ); t == me; ); );
 
 // 9 dec. : un message canal en direct (kb = numero du clavier, 0 = MIDI de la piste elle-meme)
 function live(o, m1, m2, m3, kb) local(t, idx, c) (

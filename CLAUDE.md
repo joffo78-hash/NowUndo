@@ -340,6 +340,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   pilotées par un même clavier sont **exclusives** (affecter INa → Lb coupe INx → Lb des autres entrées de ce clavier) et le clavier
   **joue l'entrée qu'on vient d'affecter** (pas besoin de la sélectionner). Dans `VL.set_route` (donc aussi glisser / rushes).
   Les entrées d'un clavier se déclarent toujours dans le menu CLAV. Launchpad **`9dec-clv4`**, banc `tclav2.lua` 22 OK. Non testé dans REAPER.
+  **(5)** « ça ne déconnecte toujours pas » : l'utilisateur choisit le contrôleur **dans REAPER** (entrée MIDI de la piste IN,
+  `I_RECINPUT`), pas dans CLAV → groupes aussi par **port MIDI de la piste** (`VL.dev_of_inputs`, « tous les MIDI » exclu) :
+  exclusivité page 2 + entrée active par contrôleur (`nowundo_vl/dev_act`, `VL.dev_follow` à l'affectation et à la sélection) ;
+  **gmem `129960+k`** = 0 règle d'avant (sélection) / 1 joue / 2 se tait, lu par `aim(0)` du tap (une entrée seule sur son
+  contrôleur joue toujours). Diagnostic **`Dripsody_clav_diag.txt`** (chaque affectation : contrôleur vu pour chaque entrée).
+  Launchpad **`9dec-clv5`**, bancs `tclav2.lua` 27 OK, `tclavtap.py` 12 OK. Non testé dans REAPER (projet à rouvrir : tap changé).
 
 ## Outils de test (`tools/`)
 

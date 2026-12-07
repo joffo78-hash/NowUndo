@@ -77,4 +77,11 @@ shared[129951] = 1.0
 r = block(own=[(1, 144, 69, 90)]); ck(on_in(r) == [], "IN1 dont l'entree MIDI est un clavier coche : MIDI propre ignore %s" % on_in(r))
 shared[129911] = 1.0
 r = block([(1, 144, 70, 90)]); ck(on_in(r) == [1], "clavier 1 passe sur IN1 : joue IN1 %s" % on_in(r))
+# 9 dec. (2) : MIDI de la piste (controleur choisi dans REAPER) : 129960+n = 1 joue, 2 se tait, 0 = entree selectionnee
+shared[129951] = 0.0; shared[6062] = 1.0
+shared[129962] = 1.0; shared[129963] = 2.0
+r = block(own=[(2, 144, 72, 90), (3, 144, 72, 90)]); ck(on_in(r) == [2], "meme controleur sur IN2 / IN3 : seule IN2 (active) joue, sans etre selectionnee %s" % on_in(r))
+shared[129962] = 2.0; shared[129963] = 1.0
+r = block(own=[(2, 144, 74, 90), (3, 144, 74, 90)]); ck(on_in(r) == [3], "IN3 devient active : seule IN3 joue %s" % on_in(r))
+r = block(own=[(2, 128, 72, 0)]); ck(any(x[:2] == (128, 72) for x in r[1]), "IN2 relache sa note tenue (note-off transmis)")
 print("TOUT OK" if fails == 0 else "%d echec(s)" % fails)

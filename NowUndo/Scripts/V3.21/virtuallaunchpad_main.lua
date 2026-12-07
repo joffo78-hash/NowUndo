@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-clv4"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-clv5"       -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -904,6 +904,71 @@ function VL.clav_follow(k)
   for _, c in ipairs(L) do if c.has[k] and c.act ~= k then c.act = k; ch = true end end
   if ch then VL.clav_save(L); VL.in_publish() end
 end
+-- 9 dec. (2) : CONTROLEUR d'une entree = le port MIDI choisi DANS REAPER comme entree de la piste IN k (I_RECINPUT, pas
+-- « tous les MIDI »). Entrees au meme controleur = un groupe : une seule joue (la derniere affectee page 2 / selectionnee),
+-- les autres ignorent ce MIDI ; une entree seule sur son controleur joue toujours (meme non selectionnee).
+-- Entree active par controleur : nowundo_vl/dev_act = "nom\tk" par ligne. gmem 129960+k : 0 = pas de controleur propre (regle
+-- d'avant : suit l'entree selectionnee), 1 = joue son MIDI, 2 = se tait (une autre entree du meme controleur est active).
+function VL.dev_of_inputs()
+  local tracks, dv = VL.resolve_tracks(false), {}
+  for k = 1, NIN do
+    local it = tracks.inputs[k]
+    local ri = it and math.floor(reaper.GetMediaTrackInfo_Value(it, "I_RECINPUT") or -1) or -1
+    if ri >= 4096 then
+      local d = (ri >> 5) & 63
+      if d ~= 63 and d ~= 62 then
+        local ok, nm = reaper.GetMIDIInputName(d, "")
+        dv[k] = (ok and nm ~= "") and nm or ("port " .. d)
+      end
+    end
+  end
+  return dv
+end
+function VL.dev_act_load()
+  local A = {}
+  for line in (reaper.GetExtState("nowundo_vl", "dev_act") or ""):gmatch("[^\n]+") do
+    local nm, k = line:match("^(.-)\t(%d+)$")
+    if nm then A[nm] = tonumber(k) end
+  end
+  return A
+end
+function VL.dev_act_save(A)
+  local o = {}
+  for nm, k in pairs(A) do o[#o + 1] = nm .. "\t" .. k end
+  table.sort(o)
+  reaper.SetExtState("nowundo_vl", "dev_act", table.concat(o, "\n"), true)
+end
+-- etat de jeu de chaque entree (0 / 1 / 2, voir plus haut)
+function VL.dev_play(dv)
+  dv = dv or VL.dev_of_inputs()
+  local A, P, first = VL.dev_act_load(), {}, {}
+  for k = 1, NIN do local nm = dv[k]; if nm and not first[nm] then first[nm] = k end end
+  for k = 1, NIN do
+    local nm = dv[k]
+    if not nm then P[k] = 0
+    else
+      local a = A[nm]
+      if not (a and dv[a] == nm) then a = first[nm] end
+      P[k] = (a == k) and 1 or 2
+    end
+  end
+  return P
+end
+-- entree k affectee (page 2) ou selectionnee : elle devient l'entree active de son controleur
+function VL.dev_follow(k, dv)
+  dv = dv or VL.dev_of_inputs()
+  local nm = dv[k]
+  if not nm then return end
+  local A = VL.dev_act_load()
+  if A[nm] ~= k then A[nm] = k; VL.dev_act_save(A); VL.in_publish() end
+end
+-- diagnostic (dossier de REAPER, 300 lignes au plus par lancement)
+function VL.clav_diag(fmt, ...)
+  VL._cdn = (VL._cdn or 0) + 1
+  if VL._cdn > 300 or rawget(_G, "VL_TEST") then return end
+  local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_clav_diag.txt", VL._cdn == 1 and "w" or "a")
+  if f then f:write(os.date("%H:%M:%S "), string.format(fmt, ...), "\n"); f:close() end
+end
 function VL.clav_loop() return reaper.GetExtState("nowundo_vl", "clav_loop") == "1" end
 function VL.in_publish()
   if VL.mirror_mode or not (reaper.gmem_attach and reaper.gmem_write) then return end
@@ -914,6 +979,8 @@ function VL.in_publish()
   for n = 1, 15 do reaper.gmem_write(129910 + n, L[n] and L[n].tgt or -1) end   -- -1 = pas de clavier n : ne joue rien
   reaper.gmem_write(129930, VL.IN.kbshare and 1 or 0)
   for k = 1, NIN do reaper.gmem_write(129950 + k, (VL.IN.ownoff and VL.IN.ownoff[k]) and 1 or 0) end
+  local okp, P = pcall(VL.dev_play)
+  if okp then for k = 1, NIN do reaper.gmem_write(129960 + k, P[k] or 0) end end
 end
 -- canaux d'arrivee des envois entree k -> loopers : MIDI = 5/6 (bounce), AUDIO = 1/2
 function VL.in_apply_chan(k)
@@ -2171,7 +2238,7 @@ function VL.select_input(k)
   S.sel_in_group = S.in_group_of[S.sel_input] or 0
   S.fx_source = S.sel_input
   VL.publish_fx_source()
-  if not VL.mirror_mode then pcall(VL.clav_follow, S.sel_input) end   -- 9 dec. : les claviers qui pilotent cette entree passent dessus
+  if not VL.mirror_mode then pcall(VL.clav_follow, S.sel_input); pcall(VL.dev_follow, S.sel_input) end   -- 9 dec. : les claviers qui pilotent cette entree passent dessus
   log("info", "entree %d selectionnee", S.sel_input)
 end
 function VL.in_select_group(g)
@@ -3258,14 +3325,26 @@ function VL.set_route(kind, a, b, value)
   notify_routing()
   -- 9 dec. : page 2, entrees pilotees par un meme clavier = EXCLUSIVES dans la colonne d'un looper : affecter INa -> Lb coupe
   -- INx -> Lb pour les autres entrees de ce clavier, et le clavier joue INa (plus besoin de selectionner l'instrument)
-  if kind == "in_l" and value and not VL.mirror_mode and VL.clav_list then
+  if kind == "in_l" and value and not VL.mirror_mode and VL.clav_list and not VL._excl then
+    VL._excl = true
     local okc, L = pcall(VL.clav_list)
     for _, c in ipairs(okc and L or {}) do
       if c.has[a] then
         for _, x in ipairs(c.ins) do if x ~= a and m[x] and m[x][b] then VL.set_route(kind, x, b, false) end end
       end
     end
+    local okd, dv = pcall(VL.dev_of_inputs)                -- 9 dec. (2) : meme controleur choisi dans REAPER (entree MIDI de la piste)
+    if okd and dv[a] then
+      for x = 1, NIN do if x ~= a and dv[x] == dv[a] and m[x] and m[x][b] then VL.set_route(kind, x, b, false) end end
+    end
     pcall(VL.clav_follow, a)
+    if okd then pcall(VL.dev_follow, a, dv) end
+    VL._excl = nil
+    if okd then
+      local g = {}
+      for x = 1, NIN do if dv[x] then g[#g + 1] = "IN" .. x .. "=" .. dv[x] end end
+      VL.clav_diag("IN%d -> L%d affectee ; controleurs des entrees : %s", a, b, #g > 0 and table.concat(g, ", ") or "aucun (entrees MIDI des pistes IN vides ou « tous »)")
+    end
   end
   -- Mute auto : toujours recalculer apres un changement IN->L
   if kind == "in_l" then
