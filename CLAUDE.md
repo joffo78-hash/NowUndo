@@ -356,6 +356,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Banc `tvl_routing.lua` (8 OK, ligne 3 / colonne 5 = L3 → L5). Non testé dans REAPER.
   Web et miroir Routing suivent sans changement (rendu + appuis = ceux du Launchpad) : banc **`tools/tweb_p3.lua`** (4 OK : appui web, LED, étiquette).
 
+- **9 déc. (17) : Cloud Size max 2000 ms** (avant 1000) : JSFX (slider 62 `<1,2000>`, écriture `wr_id 62`, bouton de la fenêtre),
+  Twister (page Cloud `cells["0,2"]` + table des knobs, version **`3.13-size`**), MIDI Learn, pont web, SL25 (lo / hi = 1 / 2000, log).
+  Les réglages déjà faits gardent leur valeur ms ; position du knob log un peu décalée (même ms = course un peu plus courte).
+  Non testé dans REAPER (**projet à rouvrir** : JSFX changé).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -691,13 +691,13 @@ local function make_cloud_page()
     tgt_set_param(37, cur > 0.5 and 0 or 1)
   end
   cell(0, 1, "Density", 26, PID.cloud_density, 0, 1, 0.5, pct)
-  -- Size : 1 .. 1000 ms en echelle log (meme course que le bouton du looper)
+  -- Size : 1 .. 2000 ms en echelle log (9 dec. : max 2000) (meme course que le bouton du looper)
   cells["0,2"] = {
     label = "Size", pid = PID.cloud_size,
     get = function() return tgt_get(190) end,
-    set = function(_, v) tgt_set_param(PID.cloud_size, clamp(v, 1, 1000)) end,
-    to_n = function(v) return clamp(math.log(math.max(v, 1)) / math.log(1000), 0, 1) end,
-    from_n = function(n) return clamp(1000 ^ clamp(n, 0, 1), 1, 1000) end,
+    set = function(_, v) tgt_set_param(PID.cloud_size, clamp(v, 1, 2000)) end,
+    to_n = function(v) return clamp(math.log(math.max(v, 1)) / math.log(2000), 0, 1) end,
+    from_n = function(n) return clamp(2000 ^ clamp(n, 0, 1), 1, 2000) end,
     def = 80,
     push = function() tgt_set_param(PID.cloud_size, 80) end,
     disp = function(v) if v >= 100 then return string.format("%.0fms", v) end return string.format("%.1fms", v) end,
@@ -770,7 +770,7 @@ CU_KNOBS = {
   { "cl_dens",   "Cloud Density",      "cloud",  26, 26,  0,     1,    0.5 },
   { "cl_agit",   "Cloud Agitation",    "cloud",  27, 27,  0,     1,    0 },
   { "cl_spread", "Cloud Spread",       "cloud",  28, 28,  0,     1,    0.1 },
-  { "cl_size",   "Cloud Size",         "cloud",  62, 190, 1,     1000, 80,   "log" },
+  { "cl_size",   "Cloud Size",         "cloud",  62, 190, 1,     2000, 80,   "log" },
   { "cl_pitch",  "Cloud Pitch Spread", "cloud",  35, 35,  0,     100,  0 },
   { "cl_mix",    "Cloud Dry/Wet",      "cloud",  36, 36,  0,     1,    1 },
   { "sl_mix",    "Slicer Dry/Wet",     "slicer", 61, 193, 0,     1,    1 },
@@ -1823,7 +1823,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.12-pulse"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.13-size"    -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
