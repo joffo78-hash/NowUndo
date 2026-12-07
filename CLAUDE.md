@@ -374,6 +374,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   enregistre (porte ouverte). Le looper publie la porte en **gmem `114000 + i*3 + part`** (0 = pas en Auto-Replace, 1 fermée, 2 ouverte).
   Non testé dans REAPER (projet à rouvrir : JSFX changé ; relancer 8Waves).
 
+- **7 déc. (2) : menu CLAV toujours pas gardé** (version `9dec-ckv`, projet enregistré) : cause = valeurs sur **plusieurs lignes**
+  (un clavier par ligne) ; REAPER coupe une valeur au 1er retour à la ligne (`reaper-extstate.ini` et `.RPP`) → seul le 1er clavier
+  revenait. `VL.ckv_set` / `VL.ckv_get` encodent maintenant `%0A` / `%09` / `%25` (`VL.ckv_enc` / `ckv_dec`, anciennes valeurs relues).
+  **Piège** : jamais de `\n` dans un ExtState / ProjExtState persistant. Launchpad **`7dec-ckv2`**. Banc **`tools/tckv.lua`** (8 OK,
+  REAPER simulé qui coupe ; l'ancienne version : 5 échecs), `tclav2.lua` 32 OK, `tinstr.lua` OK. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

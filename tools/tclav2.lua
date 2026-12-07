@@ -66,7 +66,7 @@ VL.select_input(1)
 ok("IN1 (a personne) : rien ne change", A() == 3 and B() == 7, A() .. " " .. B())
 VL.select_input(5)
 ok("IN5 : A sur IN5", A() == 5 and B() == 7, A() .. " " .. B())
-ok("entree active gardee (clav_act)", (EXT["nowundo_vl/clav_act"] or ""):find("KeyStep\t5", 1, true) ~= nil, EXT["nowundo_vl/clav_act"])
+ok("entree active gardee (clav_act)", VL.ckv_dec(EXT["nowundo_vl/clav_act"] or ""):find("KeyStep\t5", 1, true) ~= nil, EXT["nowundo_vl/clav_act"])
 VL.select_input_tog(5)   -- re-tap : plus d'entree selectionnee
 ok("re-tap IN5 : A joue toujours IN5 (pas lie a la selection)", A() == 5, A())
 -- relu depuis l'ExtState (relance du script)
@@ -141,11 +141,11 @@ ok("IN3 selectionnee : IN3 joue, IN5 se tait, affectations intactes", P(3) == 1 
 -- 9 dec. : choix sauves dans le PROJET (ProjExtState Dripsody_Clav)
 PEXT["Dripsody_Clav/clavs"] = nil; PEXT["Dripsody_Clav/clav_act"] = nil; PEXT["Dripsody_Clav/clavs"] = nil; EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t2"; EXT["nowundo_vl/clav_act"] = ""
 VL.clav_target(1, 4)
-ok("clav_target ecrit aussi dans le projet", (PEXT["Dripsody_Clav/clavs"] or ""):find("\t4", 1, true) ~= nil, PEXT["Dripsody_Clav/clavs"])
+ok("clav_target ecrit aussi dans le projet", VL.ckv_dec(PEXT["Dripsody_Clav/clavs"] or ""):find("\t4", 1, true) ~= nil, PEXT["Dripsody_Clav/clavs"])
 EXT["nowundo_vl/clavs"] = "Arturia KeyStep\t7"                       -- memoire de REAPER differente (autre projet / pas fermee)
 ok("le projet prime sur la memoire de REAPER", VL.clav_list()[1].ins[1] == 4, tostring(VL.clav_list()[1] and VL.clav_list()[1].ins[1]))
 VL.select_input(3)
-ok("entree active par controleur sauvee dans le projet", (PEXT["Dripsody_Clav/dev_act"] or ""):find("\t3", 1, true) ~= nil, PEXT["Dripsody_Clav/dev_act"])
+ok("entree active par controleur sauvee dans le projet", VL.ckv_dec(PEXT["Dripsody_Clav/dev_act"] or ""):find("\t3", 1, true) ~= nil, PEXT["Dripsody_Clav/dev_act"])
 PEXT["Dripsody_Clav/clavs"] = nil
 ok("ancien projet sans valeur : memoire de REAPER relue", VL.clav_list()[1].ins[1] == 7)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " echec(s)"))

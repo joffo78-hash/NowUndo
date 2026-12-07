@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-ckv"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "7dec-ckv2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -870,15 +870,20 @@ function VL.in_is_midi(k) return (VL.in_cur().mode[k] or 0) == 1 end
 -- claviers ne bougent pas. Entree active par clavier : nowundo_vl/clav_act = "nom\tk" par ligne.
 -- 9 dec. : choix des claviers (clavs, clav_act, dev_act) sauves DANS LE PROJET (ProjExtState Dripsody_Clav, enregistre avec le .RPP)
 -- en plus de la memoire de REAPER (ecrite seulement a la fermeture). Projet sans valeur (ancien projet) = memoire de REAPER.
+-- 7 dec. : les valeurs ont plusieurs lignes (un clavier par ligne) : REAPER coupe au 1er retour a la ligne (reaper-extstate.ini
+-- et .RPP) -> seul le 1er clavier revenait. Ecrites maintenant sans retour a la ligne ni tabulation (%0A, %09, %25), relues decodees
+-- (les anciennes valeurs, sans %, se relisent telles quelles).
+function VL.ckv_enc(v) return (v:gsub("%%", "%%25"):gsub("\n", "%%0A"):gsub("\t", "%%09")) end
+function VL.ckv_dec(v) return (v:gsub("%%0A", "\n"):gsub("%%09", "\t"):gsub("%%25", "%%")) end
 function VL.ckv_get(key)
   if reaper.GetProjExtState then
     local n, v = reaper.GetProjExtState(0, "Dripsody_Clav", key)
-    if n and n > 0 and v and v ~= "" then return v == "-" and "" or v end
+    if n and n > 0 and v and v ~= "" then return v == "-" and "" or VL.ckv_dec(v) end
   end
-  return reaper.GetExtState("nowundo_vl", key) or ""
+  return VL.ckv_dec(reaper.GetExtState("nowundo_vl", key) or "")
 end
 function VL.ckv_set(key, v)
-  v = v or ""
+  v = VL.ckv_enc(v or "")
   if reaper.GetExtState("nowundo_vl", key) ~= v then reaper.SetExtState("nowundo_vl", key, v, true) end
   if reaper.SetProjExtState then
     local pv = v == "" and "-" or v                       -- "-" = vide voulu (sinon on relirait la memoire de REAPER)
