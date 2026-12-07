@@ -188,6 +188,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   de style en arrière-plan, arrêt au Clear. **À faire** : étape 3 = piloter le batteur depuis Launchpad / Twister / rushes (Marche, Fill,
   personnalité, Bavard, Fills) ; batteur sur l'horloge de REAPER sans maître pour l'écoute ; si l'utilisateur veut garder le FX
   anticipatif : faire compenser l'avance par le batteur (le looper publierait sa position REAPER).
+- **8 déc. (session éditeur d'effet + inhibe groupe)** : travail poussé sur `claude/fx-editor-1796554505` (2 commits : éditeur
+  d'effet `8dec-fxed`, inhibe groupe `8dec-inhib`), **PAS encore fusionné dans `dripsody-dev2`** (push direct refusé par les
+  permissions de la session) → demander l'accord puis fusionner (avance simple). Fichiers envoyés à l'utilisateur, **pas copiés
+  dans `P:`** (machine non reliée). À vérifier dans REAPER : appui long FX SLOT / SEND, page Twister 11, retour de page à la fermeture,
+  Gate intact, pad GROUP maintenu → Twister sur le looper seul. **À faire si demandé** : appui long éditeur sur les pads de rushes
+  qui allument un seul effet ; flèches de banque de la page 11 aussi sur le Twister matériel.
 - Idées en suspens (détail dans l'historique) : « tout est rush », « Quantize global », warp étape 2, miroir 8Waves sur le web,
   Net Session (Ableton Link via reablink), step séquenceur du Slicer, objets animés du Dashboard, onglet web Modulation,
   bouton Launchpad pour la page 10, autres gains CPU (tanh, passe-bas, `exp()`).
