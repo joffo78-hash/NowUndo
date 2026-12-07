@@ -268,9 +268,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (7) : SOLO verrouillé** : l'utilisateur CLIQUE GROUP dans la fenêtre puis tourne le knob APRÈS (l'inhibe ne vivait que
   pendant le maintien). **Clic droit sur un pad GROUP (fenêtre)** = `VL.solo` ON/OFF → `group_inhibit()` vrai → publié au Twister /
-  MIDI Learn ; bouton HOLD orange « SOLO … ». Build **`9dec-solo`**. **(2)** l'utilisateur utilise le **vrai Launchpad** : **GROUP tenu
-  1 s = SOLO verrouillé on/off** (dans `VL.tick`, pas si les membres ont été édités pendant le maintien), reste actif après le relâchement ;
-  pad GROUP du groupe actif **clignote** (`armed`) en SOLO. Build **`9dec-solo2`**. `t9dec.lua` 15 OK. Non testé dans REAPER.
+  MIDI Learn ; bouton HOLD orange « SOLO (clic droit GROUP = fin) ». Build **`9dec-solo`**. `t9dec.lua` 12 OK. Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 
