@@ -1574,20 +1574,20 @@ function raw_splat(a, b, sb) local(lo, hi, span, k, k_end, steps, seg_a, seg_b, 
     ); k += 1;
   );
 );
-function dub_raw_tick(spawn_ok) local(sb, pa) (
+function dub_raw_tick(spawn_ok) local(sb, pa, L) (
   sb = acc_cur ? acc_set1 : acc_set0; acc_mode = (state == 3) ? 1 : 2; wg_rf = (state == 3) ? 1.0 : replace_fade; wg_rf *= dens_g * sl_gate;
-  wg_es = floor(eff_start); wg_el = max(floor(eff_end) - wg_es, 16);
+  // 8 dec. : tete NEUTRE = comme vitesse 1, pitch 0, In 0 / Out 1, a l'endroit : tout le buffer, quel que soit l'etat de la lecture
+  // (vitesse, pitch, reverse, ping-pong, fenetre In / Out, Cloud). Calee sur la tete de lecture au debut de l'overdub / replace, puis
+  // elle court seule (plus de recalage a chaque bouclage de la lecture) ; collee dans la boucle a chaque tour du buffer.
+  L = max(length, 16); wg_es = 0; wg_el = L;
   stereo_width > 0.0001 ? ( pa = (dub_pan * stereo_width + 1.0) * 0.25 * $pi; wg_gL = cos(pa) * 1.414; wg_gR = sin(pa) * 1.414; ) : ( wg_gL = 1.0; wg_gR = 1.0; );
-  !rw_on ? (
-    rw_pos = pos + wr_off;
-    eff_len > 0 ? ( rw_pos >= eff_end ? ( rw_pos -= eff_len; ) : ( rw_pos < eff_start ? rw_pos += eff_len; ); );
-    rw_pos = max(eff_start, min(eff_end - 0.0001, rw_pos)); rw_on = 1;
-  );
-  rw_a = rw_pos; rw_b = rw_a + 1; rw_pos = rw_b; rw_pos >= eff_end ? rw_pos -= eff_len;
+  !rw_on ? ( rw_pos = pos + wr_off; rw_pos -= floor(rw_pos / L) * L; rw_on = 1; );
+  rw_a = rw_pos; rw_b = rw_a + 1; rw_pos = rw_b;
   spawn_ok ? (
     wg_p0 = prev_in0; wg_c0 = in0; wg_p1 = prev_in1; wg_c1 = in1;
     raw_splat(rw_a, rw_b, sb); acc_cur_dirty = 1;
   );
+  rw_pos >= L ? ( rw_pos -= L; dub_commit_begin(1); );
 );
 function write_move(o, n, wrapped, rev, wmode) ( wrapped ? ( pingpong_on ? ( rev ? ( tws(eff_start, o, wmode); tws(eff_start, n, wmode); ) : ( tws(o, eff_end - 0.0001, wmode); tws(n, eff_end - 0.0001, wmode); ); ) : ( rev ? ( tws(n, eff_end - 0.0001, wmode); tws(eff_start, o, wmode); ) : ( tws(o, eff_end - 0.0001, wmode); tws(eff_start, n, wmode); ); ); ) : ( rev ? tws(max(n, eff_start), min(o, eff_end - 0.0001), wmode) : tws(max(o, eff_start), min(n, eff_end - 0.0001), wmode); ); );
 // V3.25 : en SLICER, REPLACE / AUTO-REPLACE remplacent la TRANCHE ENTENDUE : au debut du remplacement, l'ecriture part
@@ -4311,10 +4311,10 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
   (sq_on && !(play_mode == 1 && (state == 4 || state == 5))) ? sq_close();   // 30 nov. : sortie du Replace = la slice en cours est fermee
   sq_tick();
   // V3.27 : dub brut (hors slicer) : meme zone d'accumulation que le dub compense, mais ecriture 1:1 sans compensation (dub_raw_tick).
-  // Actif seulement si quelque chose est transforme (pitch/speed, varispeed, reverse) ; sinon chemin normal.
+  // 8 dec. : en D, toujours actif (hors Slicer) : tete neutre sur tout le buffer (voir dub_raw_tick).
   dub_rawm = (dub_raw > 0.5 && play_mode != 1);
   dub_gran = (acc_ok && (state == 3 || state == 4 || state == 5) &&
-              (dub_rawm ? (gran_now || (link_eff && abs(varispeed - 1.0) > 0.0005) || effective_rev) : gran_now));
+              (dub_rawm ? 1 : gran_now));   // 8 dec. : D = toujours la tete neutre (tout le buffer, vitesse 1, a l'endroit)
   dub_rawm != dub_rawm_prev ? ( dub_flush(); rw_on = 0; ); dub_rawm_prev = dub_rawm;
   !dub_gran ? rw_on = 0;
   dub_gran_prev && !dub_gran ? dub_flush(); dub_gran_prev = dub_gran;
@@ -4488,7 +4488,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
              ? min(lat_samps * abs(pos_step), eff_len * 0.25) * (effective_rev ? 1 : -1) : 0;
     state == 3 ? (
       dub_gran ? (
-        wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = nu_rnd(2.0) - 1.0; rw_on = 0; )
+        wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = nu_rnd(2.0) - 1.0; !dub_rawm ? rw_on = 0; )
                : ( (!effective_rev && !dub_rawm) ? dub_merge_behind(pos) : 0 );
       ) : ( sw_on = 0; dub_pf = min(1, dub_pf + dub_pfk); dub_g = dub_pf; sl_rec ? slw_move(1) : write_move(old_pos, pos, wrapped, effective_rev, 1); dub_g = 1; wrapped ? dub_pan = nu_rnd(2.0) - 1.0; );
       (rp_tail_on && replace_fade > 0 && !dub_gran && !sl_rec) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : rp_tail_on = 0;   // V3.20 : queue de replace
@@ -4496,7 +4496,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
       wet_s0 = s0; wet_s1 = s1;
     ) : state == 4 ? (
       dub_pf = 0;
-      dub_gran ? ( wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = nu_rnd(2.0) - 1.0; rw_on = 0; ) : 0 )
+      dub_gran ? ( wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); dub_pan = nu_rnd(2.0) - 1.0; !dub_rawm ? rw_on = 0; ) : 0 )
                : ( sl_rec ? 0 : write_move(old_pos, pos, wrapped, effective_rev, 2); wrapped ? dub_pan = nu_rnd(2.0) - 1.0; );   // 30 nov. : Slicer = slices entieres (sq_step)
       replace_fade = min(1.0, replace_fade + replace_fade_coeff); rp_tail_on = 1;
       wet_s0 = s0; wet_s1 = s1;
@@ -4514,7 +4514,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
       ) : (
         ar_in >= trans_sens ? ( auto_rep_active = 1; ar_cnt = 0; dub_pan = nu_rnd(2.0) - 1.0; ar_nopen += 1; ar_olvl = ar_in; );   // 30 nov. : diagnostic (bandeau)
       );
-      dub_gran && wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); rw_on = 0; );
+      dub_gran && wrapped ? ( dub_commit_begin(!(rev_on != (pingpong_on && ping_pong_dir < 0))); !dub_rawm ? rw_on = 0; );
       replace_fade = auto_rep_active ? min(1.0, replace_fade + ar_up) : max(0, replace_fade - ar_dn);
       (!dub_gran && replace_fade > 0 && !sl_rec) ? write_move(old_pos, pos, wrapped, effective_rev, 2) : ( sw_on = 0; );
       rp_tail_on = !sl_rec;

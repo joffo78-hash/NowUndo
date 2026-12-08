@@ -385,6 +385,13 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`drop_on` / `drop_off` : le Launchpad ne bascule que si l'état n'y est pas déjà), GATE : relâchement = OFF. `H.drop` (Scenario,
   toujours 192 locales). Launchpad **`7dec-drop`**. Bancs `tools/tdrop_rush.lua` (6 OK), `tools/tdrop_lp.lua` (6 OK). Non testé dans REAPER.
 
+- **8 déc. : overdub / replace en mode D = tête « neutre »** (demande : « remplir le buffer à vitesse 1, pitch 0, In 0 / Out 1, à
+  l'endroit, quel que soit l'état de la lecture ») : en D (hors Slicer), overdub / replace / auto-replace passent **toujours** par
+  l'écriture brute (avant : seulement si vitesse / pitch / reverse changés) ; la tête d'écriture court sur **tout le buffer**
+  (plus la fenêtre In / Out), calée sur la lecture au début, **plus recalée** à chaque bouclage de la lecture ; collée à chaque tour
+  du buffer (`dub_raw_tick`). Mode A inchangé. Banc **`tools/trawfull.py`** (6 OK : vitesse 0,5 / 1 / 2, reverse, dub / replace,
+  fenêtre 25..50 % ; l'ancienne version échoue), `traw.py` inchangé. Non testé dans REAPER (projet à rouvrir).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
