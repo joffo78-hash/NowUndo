@@ -154,6 +154,10 @@ html, body {
 .tw-knob .kl { font-size: 11px; font-weight: 700; height: 14px; overflow: hidden; white-space: nowrap; max-width: 100%; text-overflow: ellipsis; }
 .tw-knob svg { width: 100%; max-width: 92px; aspect-ratio: 1; display: block; }
 .tw-knob .kv { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; height: 14px; white-space: nowrap; }
+/* 9 dec. : pastille "parametre paire" a la couleur du groupe ; looper selectionne (pages 4 / 5 / 6 / 9) */
+.tw-knob .gdot { position: absolute; top: 7px; right: 9px; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; display: none; }
+#tw-lsel { display: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #111; letter-spacing: .5px; }
+#tw-page { border-radius: 12px; transition: background-color .2s; }
 /* Boutons de page : Slicer / Cloud on-off, effets */
 .tw-extra { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 0 0 10px; }
 .tw-xbtn {
@@ -332,6 +336,8 @@ body.dash-wide #nav2 { display: none; }
         <button class="pg" data-page="6">6 Effets</button>
         <button class="pg" data-page="7">7 Custom</button>
         <button class="pg" data-page="8">8 Display</button>
+        <button class="pg" data-page="9">9 Looper</button>
+        <span id="tw-lsel"></span>
         <button class="btn reset-btn" id="tw-reset">RESET</button>
         <span id="tw-diag" style="font-size:10px;color:#777;width:100%"></span>
       </div>
@@ -821,7 +827,7 @@ body.dash-wide #nav2 { display: none; }
 
   // ── Twister : pages en knobs (publiees par le script Twister : nowundo_tw/tw_knobs) ──
   const twKnobsEl = document.getElementById("tw-knobs");
-  let knobData = { page: 0, k: {} };      // k[idx] = { n, label, disp, hex, dim, ro, push }
+  let knobData = { page: 0, k: {} }, knobLastHead = "";      // k[idx] = { n, label, disp, hex, dim, ro, push }
   const knobEls = [];
   const kDrag = {};                       // idx -> { y, n0, moved, last }
   const kHold = {};                       // idx -> horodatage : ignorer l'etat publie juste apres un geste
@@ -843,9 +849,9 @@ body.dash-wide #nav2 { display: none; }
       '<path class="arc" d="" fill="none" stroke="#888" stroke-width="9" stroke-linecap="round"/>' +
       '<circle cx="50" cy="50" r="26" fill="#1c1c22" stroke="#333" stroke-width="1.5"/>' +
       '<line class="ptr" x1="50" y1="50" x2="50" y2="28" stroke="#ddd" stroke-width="3" stroke-linecap="round"/></svg>' +
-      '<div class="kv"></div>';
+      '<div class="kv"></div><div class="gdot"></div>';
     twKnobsEl.appendChild(el);
-    knobEls.push({ el: el, lab: el.querySelector(".kl"), arc: el.querySelector(".arc"), ptr: el.querySelector(".ptr"), val: el.querySelector(".kv") });
+    knobEls.push({ el: el, lab: el.querySelector(".kl"), arc: el.querySelector(".arc"), ptr: el.querySelector(".ptr"), val: el.querySelector(".kv"), gdot: el.querySelector(".gdot") });
     el.addEventListener("pointerdown", function (e) {
       const k = knobData.k[idx];
       if (!k || k.ro || k.dim) return;
@@ -876,7 +882,7 @@ body.dash-wide #nav2 { display: none; }
     const ke = knobEls[idx], k = knobData.k[idx];
     if (!k) {
       ke.el.className = "tw-knob empty"; ke.lab.textContent = ""; ke.val.textContent = "";
-      ke.arc.setAttribute("d", ""); ke.ptr.setAttribute("transform", "rotate(-135 50 50)");
+      ke.arc.setAttribute("d", ""); ke.ptr.setAttribute("transform", "rotate(-135 50 50)"); ke.gdot.style.display = "none";
       return;
     }
     ke.el.className = "tw-knob" + (k.dim ? " dim" : "") + (k.ro ? " ro" : "") + (kDrag[idx] ? " active" : "");
@@ -885,12 +891,26 @@ body.dash-wide #nav2 { display: none; }
     ke.arc.setAttribute("d", k.n > 0.002 ? arcPath(k.n) : "");
     ke.arc.setAttribute("stroke", "#" + k.hex);
     ke.ptr.setAttribute("transform", "rotate(" + (-135 + k.n * 270).toFixed(1) + " 50 50)");
+    if (k.g >= 1 && k.g <= 4) { ke.gdot.style.display = "block"; ke.gdot.style.background = GROUP_HEX[k.g - 1]; }
+    else ke.gdot.style.display = "none";
+  }
+  // 9 dec. : couleurs des groupes (comme le Launchpad : 1 orange, 2 bordeaux, 3 vert, 4 magenta)
+  const GROUP_HEX = ["#FF7A00", "#A0002A", "#30E060", "#E040FF"];
+  // looper selectionne (en-tete de tw_knobs "page,Ln,RRGGBB", pages 4 / 5 / 6 / 9) : fond teinte + pastille "LOOPER n"
+  const twLselEl = document.getElementById("tw-lsel"), twPageEl = document.getElementById("tw-page");
+  function twLooperHead(h) {
+    const m = /^\d+,L(\d+),([0-9A-Fa-f]{6})$/.exec(h || "");
+    if (!m || twPage === TW_IO_PAGE) { twLselEl.style.display = "none"; twPageEl.style.backgroundColor = ""; return; }
+    const r = parseInt(m[2].slice(0, 2), 16), g = parseInt(m[2].slice(2, 4), 16), b = parseInt(m[2].slice(4, 6), 16);
+    twLselEl.style.display = "inline-block"; twLselEl.style.background = "#" + m[2]; twLselEl.textContent = "LOOPER " + m[1];
+    twPageEl.style.backgroundColor = "rgba(" + r + "," + g + "," + b + ",0.30)";
   }
   function renderKnobs() { for (let i = 0; i < 16; i++) drawKnob(i); }
   function parseTwKnobs(str) {
     if (!str) return;
     const parts = str.split("|");
     const pg = parseInt(parts[0], 10) || 0;
+    knobLastHead = parts[0];
     const now = Date.now();
     const fresh = {};
     for (let j = 1; j < parts.length; j++) {
@@ -898,14 +918,16 @@ body.dash-wide #nav2 { display: none; }
       if (b.length < 6) continue;
       const idx = parseInt(b[0], 10);
       const un = function (t) { return (t || "").replace(/¦/g, "|").replace(/⁚/g, ":"); };
+      const gm = /g(\d)/.exec(b[5]);
       fresh[idx] = { n: parseFloat(b[1]) || 0, label: un(b[2]), disp: un(b[3]), hex: b[4] || "888888",
-                     dim: b[5].indexOf("d") >= 0, ro: b[5].indexOf("r") >= 0, push: b[5].indexOf("p") >= 0 };
+                     dim: b[5].indexOf("d") >= 0, ro: b[5].indexOf("r") >= 0, push: b[5].indexOf("p") >= 0, g: gm ? +gm[1] : 0 };
       // pendant / juste apres un geste : on garde la valeur locale (pas de saut)
       if ((kDrag[idx] || (kHold[idx] && now - kHold[idx] < 400)) && knobData.k[idx] && pg === knobData.page) fresh[idx].n = knobData.k[idx].n;
     }
     knobData = { page: pg, k: fresh };
-    if (pg >= 1 && pg <= 8 && pg !== twPage) showTwPage(pg);
+    if (pg >= 1 && pg <= 9 && pg !== twPage) showTwPage(pg);
     else if (twPage !== TW_IO_PAGE) renderKnobs();
+    twLooperHead(pg === twPage ? parts[0] : "");
   }
   // Boutons de page (publies par le script Twister : nowundo_tw/tw_extra)
   //   page 4 : "S|on" (Slicer) ; page 5 : "C|on" (Cloud) ; page 6 : "F|source|present:actif:nom" x 4
@@ -966,10 +988,11 @@ body.dash-wide #nav2 { display: none; }
     renderTwExtra();
     twPlaceholder.style.display = "none";
     if (!isIO) renderKnobs();
+    twLooperHead(knobData.page === twPage ? knobLastHead : "");
     updateTwDiag();
   }
   // Diagnostic : la page web (version ci-dessous) recoit-elle les knobs du script Twister ?
-  const WEB_VER = "web-tw 4.0";
+  const WEB_VER = "web-tw 4.1";
   let twKTick = "", twKTickAt = 0, twErr = "";
   function updateTwDiag() {
     const el = document.getElementById("tw-diag");
@@ -1048,7 +1071,7 @@ body.dash-wide #nav2 { display: none; }
     showView("loopers"); lvRender(true);
   }
   // 8 pages du Twister, accessibles depuis toutes les vues
-  const NAV_TW = ["1 Vol", "2 Pitch", "3 In/Out", "4 Slicer", "5 Cloud", "6 FX", "7 Cust", "8 Disp"];
+  const NAV_TW = ["1 Vol", "2 Pitch", "3 In/Out", "4 Slicer", "5 Cloud", "6 FX", "7 Cust", "8 Disp", "9 Loop"];
   const navTw = document.getElementById("nav-tw");
   NAV_TW.forEach(function (lab, k) {
     const b = document.createElement("button");
@@ -1960,7 +1983,7 @@ body.dash-wide #nav2 { display: none; }
       else if (key === "tw_err") { twErr = val || ""; }
       else if (key === "tw_page") {
         var tp = parseInt(val, 10);
-        if (tp >= 1 && tp <= 8 && tp !== twPage) showTwPage(tp);
+        if (tp >= 1 && tp <= 9 && tp !== twPage) showTwPage(tp);
       }
       else if (key === "tw_tick") {
         twLastTick = Date.now();

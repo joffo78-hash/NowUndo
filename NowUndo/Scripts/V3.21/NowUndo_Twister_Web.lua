@@ -227,8 +227,8 @@ local function process_cmd(cmd)
     local p = tonumber(a)
     if p then
       -- La page web (NowUndo.html a jour) numerote les pages comme les BOUTONS du Launchpad / Twister v3.3+
-      -- (1 Volume, 2 Pitch, 3 In/Out, 4 Slicer, 5 Cloud, 6 Effets, 7 Custom, 8 Display).
-      p = math.max(1, math.min(8, math.floor(p)))
+      -- (1 Volume, 2 Pitch, 3 In/Out, 4 Slicer, 5 Cloud, 6 Effets, 7 Custom, 8 Display, 9 Looper).
+      p = math.max(1, math.min(9, math.floor(p)))   -- 9 dec. : + page 9 Looper
       set_fighter_page(p)
       -- si le Launchpad tourne, on peut aussi pousser via une cmd dédiée plus tard
     end

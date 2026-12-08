@@ -56,6 +56,12 @@ local PAGE6_COL = {
 -- 9 dec. : couleurs des groupes, comme le Launchpad (GROUP_COL) et 8Waves : 1 orange, 2 bordeaux, 3 vert, 4 magenta
 GROUP_RGB = { { 1, 0.48, 0 }, { 0.63, 0, 0.16 }, { 0.19, 0.88, 0.38 }, { 0.88, 0.25, 1 } }
 local LOOPER_HUES = {{.82,.22,.22},{.88,.48,.15},{.85,.78,.18},{.22,.78,.34},{.18,.72,.78},{.22,.42,.92},{.68,.30,.88},{.88,.35,.68}}
+-- couleur (r, g, b 0..1) du looper l (1..8) : slider « Panel Color » publie en gmem 160+i, Auto = sa couleur par defaut
+function LOOPER_RGB(l)
+  local hue = math.floor((reaper.gmem_read(160 + l - 1) or 0) + 0.5)
+  if hue < 1 or hue > 8 then hue = l end
+  return LOOPER_HUES[hue] or LOOPER_HUES[1]
+end
 local PAGE_NAME = {
   [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
   [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper", [10] = "Modulation", [11] = "Edition FX",
@@ -1831,7 +1837,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.17-gpast"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.18-web"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2680,7 +2686,15 @@ function CU.web_tick()
   if page == 6 then cells = fx_cells()
   elseif page >= 7 then cells = CU.page_cells(page)
   elseif page ~= 1 then cells = PAGES[page] or {} end
-  local out = { tostring(PAGE_SLOT_SWAP[page] or page) }
+  local head = tostring(PAGE_SLOT_SWAP[page] or page)
+  -- 9 dec. : pages 4 / 5 / 6 / 9 : looper selectionne + sa couleur (fond et pastille du web) -> en-tete "page,Ln,RRGGBB"
+  local g45 = 0
+  if page == 4 or page == 5 or page == 6 or page == 9 then
+    local ls = sel_looper(); local lc = LOOPER_RGB(ls)
+    head = head .. ",L" .. ls .. "," .. string.format("%02X%02X%02X", math.floor(lc[1] * 255 + 0.5), math.floor(lc[2] * 255 + 0.5), math.floor(lc[3] * 255 + 0.5))
+    if page <= 5 and #page_targets() > 1 then g45 = group_of(ls) end
+  end
+  local out = { head }
   for idx = 0, 15 do
     local r, c = math.floor(idx / 4), idx % 4
     local spec = cells[r .. "," .. c]
@@ -2701,6 +2715,8 @@ function CU.web_tick()
       local flags = ((spec.inactive and spec.inactive()) or not alive) and "d" or ""
       if page == 8 then flags = flags .. "r" end                    -- page Display : lecture seule
       if spec.push or page == 2 or page == 3 then flags = flags .. "p" end
+      local g = (page == 4 or page == 5) and g45 or (li and group_of(li) or 0)   -- 9 dec. : parametre paire -> pastille du groupe (comme la fenetre)
+      if g > 0 then flags = flags .. "g" .. g end
       out[#out + 1] = idx .. ":" .. string.format("%.3f", n) .. ":" .. CU.web_esc(spec.label) .. ":" .. CU.web_esc(disp) .. ":" .. hex .. ":" .. flags
     end
   end
@@ -2853,9 +2869,7 @@ function main()
   local lsel, lcol = nil, nil
   if page == 4 or page == 5 or page == 6 or page == 9 then
     lsel = sel_looper()
-    local hue = math.floor((reaper.gmem_read(160 + lsel - 1) or 0) + 0.5)
-    if hue < 1 or hue > 8 then hue = lsel end
-    lcol = LOOPER_HUES[hue]
+    lcol = LOOPER_RGB(lsel)
     gfx.set(0.06 + lcol[1] * 0.30, 0.06 + lcol[2] * 0.30, 0.07 + lcol[3] * 0.30, 1)
     gfx.rect(0, 0, w, h, 1)
   end
