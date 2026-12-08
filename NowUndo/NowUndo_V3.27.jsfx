@@ -1574,11 +1574,11 @@ function raw_splat(a, b, sb) local(lo, hi, span, k, k_end, steps, seg_a, seg_b, 
     ); k += 1;
   );
 );
-function dub_raw_tick(spawn_ok) local(sb, pa, L) (
+function dub_raw_tick(spawn_ok) local(sb, pa, L, c, om) (
   sb = acc_cur ? acc_set1 : acc_set0; acc_mode = (state == 3) ? 1 : 2; wg_rf = (state == 3) ? 1.0 : replace_fade; wg_rf *= dens_g * sl_gate;
   // 8 dec. : tete NEUTRE = comme vitesse 1, pitch 0, In 0 / Out 1, a l'endroit : tout le buffer, quel que soit l'etat de la lecture
   // (vitesse, pitch, reverse, ping-pong, fenetre In / Out, Cloud). Calee sur la tete de lecture au debut de l'overdub / replace, puis
-  // elle court seule (plus de recalage a chaque bouclage de la lecture) ; collee dans la boucle a chaque tour du buffer.
+  // elle court seule (plus de recalage a chaque bouclage de la lecture) ; chaque case est collee dans la boucle des qu'elle est ecrite.
   L = max(length, 16); wg_es = 0; wg_el = L;
   stereo_width > 0.0001 ? ( pa = (dub_pan * stereo_width + 1.0) * 0.25 * $pi; wg_gL = cos(pa) * 1.414; wg_gR = sin(pa) * 1.414; ) : ( wg_gL = 1.0; wg_gR = 1.0; );
   !rw_on ? ( rw_pos = pos + wr_off; rw_pos -= floor(rw_pos / L) * L; rw_on = 1; );
@@ -1587,6 +1587,11 @@ function dub_raw_tick(spawn_ok) local(sb, pa, L) (
     wg_p0 = prev_in0; wg_c0 = in0; wg_p1 = prev_in1; wg_c1 = in1;
     raw_splat(rw_a, rw_b, sb); acc_cur_dirty = 1;
   );
+  // 8 dec. (2) : collage IMMEDIAT (demande : « ca entre des que c'est enregistre, pas a la fin de la boucle ») : la case que la tete
+  // vient de finir (plus aucun splat ne la touchera) est collee dans la boucle tout de suite -> entendue des que la lecture y passe.
+  c = floor(rw_a); c -= floor(c / L) * L;
+  om = cm_mode; cm_mode = acc_mode; dub_merge_cell(c, sb); cm_mode = om;
+  c == acc_lo ? ( acc_lo = c + 1; acc_lo > acc_hi ? ( acc_cur_dirty = 0; acc_lo = 1000000000; acc_hi = -1; ); );
   rw_pos >= L ? ( rw_pos -= L; dub_commit_begin(1); );
 );
 function write_move(o, n, wrapped, rev, wmode) ( wrapped ? ( pingpong_on ? ( rev ? ( tws(eff_start, o, wmode); tws(eff_start, n, wmode); ) : ( tws(o, eff_end - 0.0001, wmode); tws(n, eff_end - 0.0001, wmode); ); ) : ( rev ? ( tws(n, eff_end - 0.0001, wmode); tws(eff_start, o, wmode); ) : ( tws(o, eff_end - 0.0001, wmode); tws(eff_start, n, wmode); ); ); ) : ( rev ? tws(max(n, eff_start), min(o, eff_end - 0.0001), wmode) : tws(max(o, eff_start), min(n, eff_end - 0.0001), wmode); ); );

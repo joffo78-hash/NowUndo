@@ -391,6 +391,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (plus la fenêtre In / Out), calée sur la lecture au début, **plus recalée** à chaque bouclage de la lecture ; collée à chaque tour
   du buffer (`dub_raw_tick`). Mode A inchangé. Banc **`tools/trawfull.py`** (6 OK : vitesse 0,5 / 1 / 2, reverse, dub / replace,
   fenêtre 25..50 % ; l'ancienne version échoue), `traw.py` inchangé. Non testé dans REAPER (projet à rouvrir).
+  **(2)** « ça doit entrer dès que c'est enregistré, pas à la fin de la boucle » (et être joué avec les transformations en cours) :
+  chaque case finie par la tête d'écriture est **collée tout de suite** dans la boucle (`dub_merge_cell` dans `dub_raw_tick`) →
+  entendue dès que la lecture (transformée) y passe. Banc `trawfull.py` : impulsion dans la boucle 5 ms après (6 OK ; avant : 0.02).
 
 ## Outils de test (`tools/`)
 

@@ -1,6 +1,6 @@
 """8 dec. : mode D = tete d'ecriture NEUTRE (vitesse 1, pitch 0, In 0 / Out 1, a l'endroit) quel que soit l'etat de la lecture.
 Boucle de 1 s, fenetre In/Out reduite (25..50 %), vitesse / reverse au choix ; overdub ou replace d'une impulsion.
-Verifie : la tete d'ecriture avance de 1 sample par sample sur TOUT le buffer (pas de recalage au bouclage de la lecture),
+Verifie : la case ecrite est collee dans la boucle TOUT DE SUITE (pas au bouclage) ; la tete d'ecriture avance de 1 sample par sample sur TOUT le buffer (pas de recalage au bouclage de la lecture),
 l'impulsion atterrit dans le buffer a l'endroit attendu (meme hors de la fenetre), pas de NaN.
 Usage : cd tools && cp ../NowUndo/NowUndo_V3.27.jsfx v327.jsfx && python3 trawfull.py . <speed> <rev 0|1> <dub|rep>"""
 import sys, math, re
@@ -49,6 +49,10 @@ for d in range(int(0.05 * SR), L):
     if not (0.25 * L <= (r2 + d) % L < 0.5 * L): break
 imp['n'] = n2 + d; exp_idx = int(r2 + d) % L
 while N[0] <= imp['n']: step(1)
+step(2)                               # ~5 ms apres l'impulsion, overdub / replace toujours en cours
+base = int(m.v_left_buf); now = max(abs(A.M[base + (exp_idx + k) % L]) for k in range(-4, 5))
+if now < 0.3: fails.append('pas encore dans la boucle 5 ms apres (%.2f) : collee seulement au bouclage ?' % now)
+print('  dans la boucle 5 ms apres l\'impulsion : %.2f' % now)
 step(secs(0.2)); cmd(1 if how == 'dub' else 9); step(secs(0.3))
 base = int(m.v_left_buf); buf = [A.M[base + k] for k in range(L)]
 bad = sum(1 for v in buf if v != v or abs(v) > 1.5)
