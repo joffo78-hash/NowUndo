@@ -238,6 +238,13 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`0x00FFC8`, confondu avec les entrées) ; 3 vert et 4 magenta inchangés. Launchpad `GROUP_COL` (build **`9dec-gcol`**) + 8Waves
   `GROUP_RGB`. Risque : blanc à 45 % (pad inactif) ≈ gris ; alternative proposée : rose. Non testé sur le Launchpad.
 
+- **9 déc. (réinjection, suite)** : à 0 dB la boucle 1 → 2 → 3 → 1 disparaissait encore. Banc **`tools/tring.py`** (3 loopers en anneau,
+  Auto-Replace, mode D) : sans pitch le niveau tient ; avec pitch -0,3 à -1 dB par passage. Cause : lecture granulaire (pitch) =
+  somme des grains / somme des enveloppes, juste seulement si les grains qui se chevauchent sont identiques. Corrigé dans V3.27 :
+  **compensation de niveau lente** (`gr_agc` : puissance moyenne des grains × 0,98 / puissance sortie, lissées 40 ms, gain 0,7..2).
+  Banc : son continu stable (±0,2 dB sur 8 passages), son haché +1,4 dB en 8 passages (le soft clip borne) ; `tgrain.py` : même
+  modulation qu'avant. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

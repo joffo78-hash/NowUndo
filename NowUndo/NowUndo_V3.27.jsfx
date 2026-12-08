@@ -470,6 +470,7 @@ pre_s = 0; pre_e = 1; pre_L = 1000000;   // 27 nov. : In / Out pre-regles sur un
 dub_pf = 0; dub_g = 1; dub_pfk = 1.0 / max(1, srate * 0.005);
 rec_lag_pend = 0; rec_start_lag = 0; rec_stop_lag = 0; lat_samps = 0; wr_off = 0; ui_rec_t = 0; pf_max = 0; pf_tag = 0; pf_k = 0; pf_ev = 0; pf_avg = 0; pf_nsl = 0; pf_nov = 0;
 prev_in0 = 0; prev_in1 = 0; grain_mix = 0; xfade_coeff = 1.0 / (srate * 0.01); init_done = 0;
+ga_pi = 0; ga_po = 0; gr_agc = 1; ga_k = 1 - exp(-1 / (srate * 0.04)); ga_k2 = 1 - exp(-1 / (srate * 0.02));   // 9 dec. : compensation de niveau des grains
 tape_lpf_l = 0; tape_lpf_r = 0; tape_lpf_l_b = 0; tape_lpf_r_b = 0; tape_lpf_l_c = 0; tape_lpf_r_c = 0; tape_lpf_l_d = 0; tape_lpf_r_d = 0;
 slice_pan = 0; dub_pan = 0; last_slider9 = loop_pos_pct; last_sens = trans_sens; last_hold = trans_hold_ms; last_det_t = det_thresh; last_det_h = det_hold_ms;
 last_slicer_mode = slicer_mode; last_grid_sub = grid_sub; last_pitch_spread = slicer_pitch_spread;
@@ -4356,7 +4357,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
           // V3.27 : au-dela de x2,5 pas de recherche (les grains sautent loin, elle coutait cher : craquements a x10 sur 4 loopers)
           (rd_Sn > 0 && rd_Wn >= 64 && rd_prev_ok && abs(pos_step) < 2.5) ? ( rd_ph = ih_n - rd_prev_n; (rd_ph > 0 && rd_ph + rd_Wn < rd_prev_dur) ? rd_dl = rd_pick(pos, rd_prev_start, rd_ph, rd_Sn, rd_Wn, effective_pitch_ratio, effective_rev ? -1 : 1); );
           g_base[0] = pos + rd_dl; g_base[1] = 0; g_base[2] = 1; g_base[3] = grain_dur; g_base[4] = 0; g_base[5] = 0; g_base[6] = pos; g_base[7] = 0; rd_prev_start = g_base[0]; rd_prev_n = ih_n; rd_prev_dur = grain_dur; rd_prev_ok = 1; ); gi = max_grains; ); gi += 1; ); );
-    granular_l = 0; granular_r = 0; total_w = 0; gi = 0; g_dir = effective_rev ? -1 : 1;
+    granular_l = 0; granular_r = 0; total_w = 0; ge_sum = 0; gi = 0; g_dir = effective_rev ? -1 : 1;
     loop(max_grains, g_base = grain_mem + (gi * grain_data_size); g_base[2] == 1 ? (
         g_phase = g_base[1]; g_dur = g_base[3]; g_pan = g_base[4]; g_dens = g_base[5]; g_pitch_off = g_base[7]; g_phase >= g_dur ? (g_base[2] = 0);
         grain_pitch_mult = 1.0; rd_f = g_base[0] + (g_phase * effective_pitch_ratio * grain_pitch_mult * g_dir); rd_f -= eff_start; rd_f -= floor(rd_f / eff_len) * eff_len; rd_f += eff_start; rd_f = max(eff_start, min(eff_end - 1.0001, rd_f));
@@ -4364,13 +4365,24 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
         // V3.27 : Grn Fade agit enfin sur la lecture (avant : 2 % fixes, le reglage ne servait qu'a l'overdub)
         p_norm = g_phase / g_dur; min_fade_samps = srate * 0.0015; f_samps = max(min_fade_samps, g_dur * max(0.02, min(0.5, grain_fade * 0.01))); env = 1.0; curr_samp = g_phase; curr_samp < f_samps ? env = curr_samp / f_samps : ((g_dur - curr_samp) < f_samps ? env = (g_dur - curr_samp) / f_samps);
         env = max(0, min(1, env)); env = 0.5 - 0.5 * cos(env * $pi);
-        g_l = hermite(rd_frac, left_buf[rp0], left_buf[rp1], left_buf[rp2], left_buf[rp3]) * env; g_r = hermite(rd_frac, right_buf[rp0], right_buf[rp1], right_buf[rp2], right_buf[rp3]) * env;
+        g_l = hermite(rd_frac, left_buf[rp0], left_buf[rp1], left_buf[rp2], left_buf[rp3]); g_r = hermite(rd_frac, right_buf[rp0], right_buf[rp1], right_buf[rp2], right_buf[rp3]);
+        ge_sum += env * (g_l * g_l + g_r * g_r); g_l *= env; g_r *= env;
         0 ? ( p_ang = (g_pan + 1.0) * 0.25 * $pi; gl_gain = cos(p_ang) * 1.414; gr_gain = sin(p_ang) * 1.414; g_mono = (g_l + g_r) * 0.5; g_l = g_mono * gl_gain; g_r = g_mono * gr_gain; );
         granular_l += g_l; granular_r += g_r; total_w += env; g_base[1] = g_phase + 1; ); gi += 1; );
     total_w < 0.001 ? total_w = 0.001; loop_env_pos = 1.0; fade_samps > 0 && (pos - eff_start) < fade_samps ? loop_env_pos = min(loop_env_pos, (pos - eff_start) / fade_samps); fade_samps > 0 && (eff_end - pos) < fade_samps && !ml_fwd_free ? loop_env_pos = min(loop_env_pos, (eff_end - pos) / fade_samps);
     slice_g = play_mode == 1 ? slice_env * slice_att * sl_gate * slice_mute_gate : 1.0; base_mix_factor = grain_mix;
-    total_w = max(total_w, 0.35);   // V3.27 : un grain seul qui commence monte en volume (avant : divise par ~0 -> plein volume d'un coup)
-    s0 = s0 * (1.0 - base_mix_factor) + (granular_l / total_w) * loop_env_pos * slice_g * base_mix_factor; s1 = s1 * (1.0 - base_mix_factor) + (granular_r / total_w) * loop_env_pos * slice_g * base_mix_factor;
+    ga_tw = total_w; total_w = max(total_w, 0.35);   // V3.27 : un grain seul qui commence monte en volume (avant : divise par ~0 -> plein volume d'un coup)
+    // 9 dec. : COMPENSATION DE NIVEAU des grains. La somme des grains divisee par la somme des enveloppes ne garde le volume que si les
+    // grains qui se chevauchent sont identiques ; avec le pitch ils ne le sont jamais tout a fait -> -0,3 a -1 dB a chaque passage
+    // (en reinjection entre loopers, la boucle finissait par disparaitre). Puissance visee = moyenne ponderee de la puissance des
+    // grains (ce qu'on entendrait sans melange, x 0,98 : au banc la mesure seule faisait monter la boucle de ~0,1 dB par passage),
+    // comparee a la puissance sortie, toutes deux lissees (~40 ms) : gain lent, borne
+    // 0,7..2 (-3..+6 dB), sans effet sur les attaques. Un grain seul qui commence (fondu d'entree) n'est pas compense.
+    ga_f = min(ga_tw, 0.35) / 0.35;
+    ga_pi += ((ge_sum / max(ga_tw, 0.001)) * ga_f * ga_f - ga_pi) * ga_k;
+    ga_po += ((granular_l * granular_l + granular_r * granular_r) / (total_w * total_w) - ga_po) * ga_k;
+    (ga_pi > 0.0000001 && ga_po > 0.0000001) ? ( ga_t = max(0.7, min(2.0, sqrt(0.98 * ga_pi / ga_po))); gr_agc += (ga_t - gr_agc) * ga_k2; );
+    s0 = s0 * (1.0 - base_mix_factor) + (granular_l / total_w) * gr_agc * loop_env_pos * slice_g * base_mix_factor; s1 = s1 * (1.0 - base_mix_factor) + (granular_r / total_w) * gr_agc * loop_env_pos * slice_g * base_mix_factor;
   );
   // ===================== V3.21 : CLOUD v2 =====================
   cloud_x = cloud_on ? min(1, cloud_x + 1.0 / (srate * 0.015)) : max(0, cloud_x - 1.0 / (srate * 0.015));   // entree / sortie en fondu
