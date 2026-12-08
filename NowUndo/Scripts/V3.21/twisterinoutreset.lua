@@ -809,6 +809,7 @@ CU_BTNS = {
   { "reverse",    "Reverse",            "play",   4 },
   { "pingpong",   "Ping-Pong",          "play",   5 },
   { "one_shot",   "One-Shot",           "play",   18 },
+  { "dub_ad",     "Dub A/D",            "play",   39, 0 },   -- 9 dec. : overdub A (compense) <-> D (brut)
   { "reset",      "Reset params",       "play",   24 },
   { "link",       "Link P/S",           "pitch",  8 },
   { "speed_m",    "Speed -1 oct",       "pitch",  20, -12 },
@@ -1043,6 +1044,7 @@ function CU.cells()
         set = function(_, n) if CU.fx_move then CU.fx_move(clamp(n, 0, 1), true) end end,
         to_n = function(n) return n end, from_n = function(n) return n end,
         push = function() if bid then CU.fire(bid, kid) end end,
+        push_rel = bid and function() CU.fire(bid, kid) end or nil,   -- 9 dec. : push en gate (relachement)
         disp = function() return CU.fx_name and CU.fx_name() or "" end,
       }
       k = nil
@@ -1070,12 +1072,26 @@ function CU.cells()
         set = function(_, n) if k then CU.set_group(k, idx, n) end end,
         to_n = function(n) return n end, from_n = function(n) return n end,
         push = function() CU.fire(bid or "knob_def", kid) end,   -- push non assigne = valeur par defaut du knob
-        disp = function() if k then return CU.disp(k, sel_looper()) end return b and "push" or "" end,
+        push_rel = bid and function() CU.fire(bid, kid) end or nil,   -- 9 dec. : push en gate (relachement)
+        disp = function()
+          if k then return CU.disp(k, sel_looper()) end
+          if bid == "dub_ad" then return read_fb(sel_looper(), 159) > 0.5 and "D" or "A" end   -- 9 dec. : overdub A / D
+          return b and "push" or ""
+        end,
       }
     end
   end
   CU.cache = cells
   return cells
+end
+-- 9 dec. : relachement d'un push du Twister. Page 7 : un push coche « Gate » dans le MIDI Learn (ExtState custom<n>g)
+-- refait sa fonction au relachement (bascules : on revient a l'etat d'avant ; ex. Beat Repeat ou Dub A/D tenus).
+function CU.btn_release(idx, page)
+  if page ~= 7 then return end
+  local g = "," .. (reaper.GetExtState("NowUndo_MIDILearn", CU.ext(CU.sub()) .. "g") or "") .. ","
+  if not g:find("," .. idx .. ",", 1, true) then return end
+  local spec = CU.page_cells(7)[math.floor(idx / 4) .. "," .. (idx % 4)]
+  if spec and spec.push_rel then spec.push_rel() end
 end
 -- Page 8 : affichage (lecture seule). Rangees 1-2 : position de lecture L1..L8 ; rangees 3-4 : VU de sortie L1..L8.
 CU.P8 = {}
@@ -1837,7 +1853,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.18-web"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.19-gate"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2640,7 +2656,7 @@ local function midi_process()
                     end
                   elseif id:find("btn", 1, true) then
                     local on = (st == 0x90 and d2 > 0) or (st == 0xB0 and d2 > 0)
-                    if on then midi_apply_btn(idx) end
+                    if on then midi_apply_btn(idx) else CU.btn_release(idx, fighter_page()) end
                   end
                 end
               end

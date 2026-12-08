@@ -260,6 +260,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   de navigation, bridge `PAGE` jusqu'à 9). Protocole `tw_knobs` : en-tête `page,Ln,RRGGBB` (pages 4/5/6/9), drapeau `g1..g4` par knob.
   Twister **`3.18-web`** (`LOOPER_RGB(l)`). Banc navigateur `tools/ttwlcol.js` (node + Playwright) : OK. Non testé dans REAPER.
 
+- **9 déc. (Custom : Dub A/D + Gate)** : push **« Dub A/D »** (cmd 39, arg 0 = bascule) ajouté à `CU_BTNS` (Twister + MIDI Learn,
+  famille Lecture), le push affiche **A** ou **D** (gmem +159). Case **Gate** des lignes « Custom P7 Push » du MIDI Learn : avant, le
+  clic était ignoré (seules les lignes MIDI l'acceptaient). Stockée dans `NowUndo_MIDILearn/custom<n>g` (numéros des push, aussi dans
+  les modèles) ; le Twister (**`3.19-gate`**) refait la fonction au **relâchement** du push matériel (page 7) → bascule tenue
+  (Beat Repeat, Dub A/D...). Pas de gate pour les knobs, ni au clic dans la fenêtre / web. Bancs `tools/tcugate.lua`, `tools/tlearn_gate.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

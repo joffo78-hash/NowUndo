@@ -308,6 +308,7 @@ CU_BTNS = {
   { "reverse",    "Reverse",            "play",   4 },
   { "pingpong",   "Ping-Pong",          "play",   5 },
   { "one_shot",   "One-Shot",           "play",   18 },
+  { "dub_ad",     "Dub A/D",            "play",   39, 0 },   -- 9 dec. : overdub A (compense) <-> D (brut)
   { "reset",      "Reset params",       "play",   24 },
   { "link",       "Link P/S",           "pitch",  8 },
   { "speed_m",    "Speed -1 oct",       "pitch",  20, -12 },
@@ -358,6 +359,19 @@ function CUL.parse(sub)
   return CUL.a[sub]
 end
 function CUL.key(t) return (t.kind == "cu_knob" and "k" or "b") .. t.idx end
+-- 9 dec. : Push Custom en GATE (appui = la fonction, relachement = la meme fonction encore : on revient a l'etat d'avant).
+-- ExtState custom<n>g = numeros des push en gate, separes par des virgules (lu par le Twister).
+function CUL.gate(t)
+  return ("," .. (reaper.GetExtState(EXT, CUL.ext(t.sub) .. "g") or "") .. ","):find("," .. t.idx .. ",", 1, true) ~= nil
+end
+function CUL.set_gate(t, on)
+  local l = {}
+  for n in (reaper.GetExtState(EXT, CUL.ext(t.sub) .. "g") or ""):gmatch("%d+") do
+    if tonumber(n) ~= t.idx then l[#l + 1] = n end
+  end
+  if on then l[#l + 1] = tostring(t.idx) end
+  reaper.SetExtState(EXT, CUL.ext(t.sub) .. "g", table.concat(l, ","), true)
+end
 function CUL.get(t) return CUL.parse(t.sub)[CUL.key(t)] end
 function CUL.list(t) return t.kind == "cu_knob" and CU_KNOBS or CU_BTNS end
 function CUL.find(t, id) for _, e in ipairs(CUL.list(t)) do if e[1] == id then return e end end end
@@ -1654,7 +1668,8 @@ end
 -- Fichier : nowundo_midi_learn_model.txt, dans le dossier du script. Charge par defaut au demarrage.
 -- Boutons / touches : T sauver | L recharger | E exporter | I importer | M demarrer sur modele on/off
 --------------------------------------------------------------------------
-local TPL_KEYS = { "maps", "maps_aux", "maps_dev", "pickup", "midi_out", "midi_out_name", "custom", "custom2", "custom3", "custom4", "maps_kbd" }
+local TPL_KEYS = { "maps", "maps_aux", "maps_dev", "pickup", "midi_out", "midi_out_name", "custom", "custom2", "custom3", "custom4", "maps_kbd",
+                  "customg", "custom2g", "custom3g", "custom4g" }   -- 9 dec. : Push Custom en Gate
 local model_blob = nil          -- contenu du modele tel que sauve/charge (pour detecter les modifications)
 local model_dirty_t, model_dirty = -10, false
 
@@ -2083,8 +2098,11 @@ local function draw()
 
     local gx = COLS[6].x + S(16)
     local gate_on = m and m.gate
-    gfx.set(gate_on and 0.7 or 0.25, gate_on and 0.5 or 0.25, gate_on and 0.2 or 0.28)
-    gfx.rect(gx, y + S(6), S(16), S(16), 1)
+    if CUL.is(t) then gate_on = t.kind == "cu_btn" and CUL.gate(t) end   -- 9 dec. : Push Custom en gate (knob : pas de gate)
+    if t.kind ~= "cu_knob" then
+      gfx.set(gate_on and 0.7 or 0.25, gate_on and 0.5 or 0.25, gate_on and 0.2 or 0.28)
+      gfx.rect(gx, y + S(6), S(16), S(16), 1)
+    end
     if gate_on then gfx.set(1, 1, 1); gfx.x, gfx.y = gx + S(3), y + S(5); gfx.drawstr("✓") end
 
     if t.kind == "tw_knob" or t.kind == "aux_knob" or t.kind == "param" then
@@ -2109,6 +2127,10 @@ local function draw()
       if CUL.is(t) then                               -- v2.6 : Custom P7 : menu / effacer, pas de learn
         if col == "learn" or col == "midi" then
           if CUL.menu(t) then notify(t.name .. "  ->  " .. (CUL.text(t))) end
+        elseif col == "gate" and t.kind == "cu_btn" then   -- 9 dec. : gate du Push Custom (lu par le Twister)
+          local on = not CUL.gate(t)
+          CUL.set_gate(t, on)
+          notify((on and "Gate ON : " or "Gate OFF : ") .. t.name .. (on and "  (appui = fonction, relachement = fonction encore)" or ""))
         elseif col == "clear" and CUL.get(t) then CUL.set(t, nil); notify("Cleared " .. t.name) end
       elseif col == "learn" then
         if learn_id == t.id then learn_id = nil; notify("Learn cancelled")
