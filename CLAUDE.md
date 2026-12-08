@@ -229,6 +229,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   -18 dB par tour → sous Auto Thresh → l'Auto-Replace ne s'ouvrait plus. Corrigé (build **`9dec-fb0`**) : politique `"allow"` (0 dB),
   et `LPF.set_send_open` n'écrit plus le volume qu'à l'ouverture (ou s'il vaut encore l'ancien -6 dB) : un volume d'envoi réglé à la main
   n'est plus écrasé. Banc `tools/tfbring.lua` (l'ancienne version échoue). Non testé dans REAPER.
+- **9 déc. (All Notes Off)** : `NU_MidiTap.jsfx` : quand une entrée cesse de jouer le MIDI d'un clavier / contrôleur (autre synthé
+  activé en page 2, sélection, rush clav...), son instrument reçoit CC 123 (All Notes Off) + CC 64 = 0 sur les 16 canaux, une fois.
+  Pas envoyé au synthé qui devient actif (couperait ses boucles MIDI). Compteur « all notes off » dans la fenêtre du tap.
+  Banc `tools/tclavtap.py` (l'ancien tap échoue). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

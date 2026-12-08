@@ -33,7 +33,7 @@ was = 12500;       // clavier n : visait cette entree au bloc d'avant (16)
 hl = 13000;        // notes tenues : (bus*16 + canal d'origine)*128 + note -> canal joue + 1
 pn = 0; on = 0;
 KR = 147000; krd = gmem[KR];
-d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_bus = -1; d_last = 0; d_loop = 0; d_rel = 0;
+d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_bus = -1; d_last = 0; d_loop = 0; d_rel = 0; d_ano = 0;
 i = 0; loop(8, rd[i] = gmem[TR + i * RS]; i += 1; );
 memset(hl, 0, 32768); memset(was, 0, 16);
 function add(o, a, b, c) ( on < 2048 ? ( ob[on * 4] = o; ob[on * 4 + 1] = a; ob[on * 4 + 2] = b; ob[on * 4 + 3] = c; on += 1; ); );
@@ -75,14 +75,19 @@ me = floor(inst + 0.5);
 pch = floor(gmem[129940 + me] + 0.5);
 on = 0;
 // un clavier qui ne vise plus cette entree : ses notes tenues sont relachees
+// 9 dec. : et l'instrument recoit un ALL NOTES OFF (CC 123) + pedale de sustain relachee (CC 64 = 0) sur les 16 canaux, une fois
+// par bloc : plus de note ni de sustain colles quand on active un autre synthe (page 2 du Launchpad, selection, rush clav...).
+ano = 0;
 k = 0;
 loop(16,
   s = aim(k);
   (!s && was[k]) ? (
     i = k * 2048; loop(2048, hl[i] ? ( d_rel += 1; add(0, 128 + hl[i] - 1, i & 127, 0); pub(0, 128 + hl[i] - 1, i & 127, 0); hl[i] = 0; ); i += 1; );
+    ano = 1;
   );
   was[k] = s; k += 1;
 );
+ano ? ( d_ano += 1; i = 0; loop(16, add(0, 176 + i, 64, 0); add(0, 176 + i, 123, 0); i += 1; ); );
 // 1. en direct : MIDI de la piste (bus 0), puis claviers (anneau 147000)
 newkb = floor(gmem[147999] + 0.5) == 2;
 own_off = gmem[129950 + me] > 0.5;
@@ -141,12 +146,12 @@ i = 0; loop(on,
 
 @sample
 
-@gfx 420 120
+@gfx 560 120
 // 30 nov. : diagnostic (notes recues / envoyees a l'instrument)
 gfx_clear = 0; gfx_set(0.08, 0.09, 0.1); gfx_rect(0, 0, gfx_w, gfx_h); gfx_set(0.85, 0.95, 0.85); gfx_setfont(1, "Arial", 14);
 gfx_x = 8; gfx_y = 6;  gfx_printf("Entree %d   clavier vise : %d   entree selectionnee : %d", me, floor(gmem[129911] + 0.5), floor(gmem[6062] + 0.5));
 gfx_x = 8; gfx_y = 26; gfx_printf("RECU   note-on %d   note-off %d   (bus %d)", d_on, d_off, d_bus);
-gfx_x = 8; gfx_y = 46; gfx_printf("ENVOYE note-on %d   note-off %d   (boucles %d, relaches %d)", d_son, d_soff, d_loop, d_rel);
+gfx_x = 8; gfx_y = 46; gfx_printf("ENVOYE note-on %d   note-off %d   (boucles %d, relaches %d, all notes off %d)", d_son, d_soff, d_loop, d_rel, d_ano);
 gfx_x = 8; gfx_y = 66; gfx_printf("dernier message : %02X %02X %02X", (d_last >> 16) & 255, (d_last >> 8) & 255, d_last & 255);
 gfx_x = 8; gfx_y = 90; gfx_set(0.6, 0.6, 0.6); gfx_printf("clic = remise a zero");
-mouse_cap & 1 ? ( d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_loop = 0; d_rel = 0; );
+mouse_cap & 1 ? ( d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_loop = 0; d_rel = 0; d_ano = 0; );

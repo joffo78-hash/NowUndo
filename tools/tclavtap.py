@@ -81,7 +81,11 @@ r = block([(1, 144, 70, 90)]); ck(on_in(r) == [1], "clavier 1 passe sur IN1 : jo
 shared[129951] = 0.0; shared[6062] = 1.0
 shared[129962] = 1.0; shared[129963] = 2.0
 r = block(own=[(2, 144, 72, 90), (3, 144, 72, 90)]); ck(on_in(r) == [2], "meme controleur sur IN2 / IN3 : seule IN2 (active) joue, sans etre selectionnee %s" % on_in(r))
+def ano(res): return [k + 1 for k, r in enumerate(res) if sum(1 for x in r if x[0] & 240 == 176 and x[1] == 123) == 16 and sum(1 for x in r if x[0] & 240 == 176 and x[1] == 64 and x[2] == 0) == 16]
+r = block(); ck(ano(r) == [], "pas de changement : aucun All Notes Off %s" % ano(r))
 shared[129962] = 2.0; shared[129963] = 1.0
 r = block(own=[(2, 144, 74, 90), (3, 144, 74, 90)]); ck(on_in(r) == [3], "IN3 devient active : seule IN3 joue %s" % on_in(r))
+ck(ano(r) == [2], "9 dec. : IN2 qui se tait recoit All Notes Off + sustain relache (16 canaux), pas IN3 %s" % ano(r))
+r = block(); ck(ano(r) == [], "une seule fois (pas au bloc suivant) %s" % ano(r))
 r = block(own=[(2, 128, 72, 0)]); ck(any(x[:2] == (128, 72) for x in r[1]), "IN2 relache sa note tenue (note-off transmis)")
 print("TOUT OK" if fails == 0 else "%d echec(s)" % fails)
