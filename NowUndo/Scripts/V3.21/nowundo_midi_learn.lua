@@ -346,11 +346,12 @@ CU_BTNS = {
   { "mod_sync_t", "Modulation : Sync (bascule)", "mod" },
   { "mod_stop",   "Modulation : arreter la choisie", "mod" },
   { "mod_stopall","Modulation : tout arreter",  "mod" },
+  { "mod_back",   "Modulation : retour page d'avant", "mod" },
   { "knob_def",   "Defaut du knob",     "" },
 }
 -- 9 dec. : position (0..15) dans la page Twister 10 des knobs / push de la famille « mod »
 CU_MODPOS = { mod_base = 0, mod_depth = 1, mod_speed = 2, mod_shape = 3, mod_phase = 4, mod_dir = 5, mod_sync = 6, mod_choice = 7,
-              mod_atk = 8, mod_rel = 9, mod_lo = 10, mod_hi = 11, mod_param = 15, mod_sync_t = 6, mod_stop = 7, mod_stopall = 13 }
+              mod_atk = 8, mod_rel = 9, mod_lo = 10, mod_hi = 11, mod_param = 15, mod_sync_t = 6, mod_stop = 7, mod_stopall = 13, mod_back = 12 }
 CU_FAM_NAME = { { "play", "Lecture / Sortie / Transport" }, { "pitch", "Pitch / Speed / Grain" },
                 { "inout", "In / Out / Rec" }, { "slicer", "Slicer" }, { "cloud", "Cloud" }, { "fx", "Effets" }, { "mod", "Modulation" }, { "", "Autre" } }
 

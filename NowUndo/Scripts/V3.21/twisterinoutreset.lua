@@ -847,11 +847,12 @@ CU_BTNS = {
   { "mod_sync_t", "Modulation : Sync (bascule)", "mod" },
   { "mod_stop",   "Modulation : arreter la choisie", "mod" },
   { "mod_stopall","Modulation : tout arreter",  "mod" },
+  { "mod_back",   "Modulation : retour page d'avant", "mod" },
   { "knob_def",   "Defaut du knob",     "" },
 }
 -- 9 dec. : position (0..15) dans la page Twister 10 des knobs / push de la famille « mod »
 CU_MODPOS = { mod_base = 0, mod_depth = 1, mod_speed = 2, mod_shape = 3, mod_phase = 4, mod_dir = 5, mod_sync = 6, mod_choice = 7,
-              mod_atk = 8, mod_rel = 9, mod_lo = 10, mod_hi = 11, mod_param = 15, mod_sync_t = 6, mod_stop = 7, mod_stopall = 13 }
+              mod_atk = 8, mod_rel = 9, mod_lo = 10, mod_hi = 11, mod_param = 15, mod_sync_t = 6, mod_stop = 7, mod_stopall = 13, mod_back = 12 }
 CU_FAM_NAME = { { "play", "Lecture / Sortie / Transport" }, { "pitch", "Pitch / Speed / Grain" },
                 { "inout", "In / Out / Rec" }, { "slicer", "Slicer" }, { "cloud", "Cloud" }, { "fx", "Effets" }, { "mod", "Modulation" }, { "", "Autre" } }
 
@@ -1094,11 +1095,11 @@ function CU.cells()
       -- sinon le push du knob de la page 10 (Sync = bascule, Choix = arreter...)
       local fam = CU.FAM.mod
       local src = k and CU.mod_cell(CU_MODPOS[kid])
-      local cell = { col = { fam[1], fam[2], fam[3] }, twc = fam[4],
-        push = function() if bid then CU.fire(bid, kid) elseif src and src.push then src.push() end end,
+      local cell = { push = function() if bid then CU.fire(bid, kid) elseif src and src.push then src.push() end end,
         push_rel = bid and function() CU.fire(bid, kid) end or nil }
-      if src then setmetatable(cell, { __index = src })
+      if src then setmetatable(cell, { __index = src })   -- couleur, libelle, plage : ceux du knob de la page 10
       else
+        cell.col, cell.twc = { fam[1], fam[2], fam[3] }, fam[4]
         cell.label = (b and b[2] or "Modulation"):gsub("^Modulation : ", "")
         cell.get, cell.set = function() return 0 end, function() end
         cell.to_n, cell.from_n = function(n) return n end, function(n) return n end
@@ -1255,6 +1256,55 @@ function CU.p10_cell(label, twc, kind, spec)                  -- kind : "lfo" | 
     disp = function() local e = on(); return e and spec.disp(e) or "-" end,
   }
 end
+-- 9 dec. : plage parcourue par la modulation, dans l'echelle du parametre (0..1) : base, profondeur, direction
+-- (REAPER : direction -1 = sous la base, 0 = centree, +1 = au-dessus)
+function CU.mod_range(e)
+  local side = e.kind == "side"
+  local b = CU.mod_num(e, "mod.baseline", e.base or 0)
+  local st = CU.mod_num(e, side and "acs.strength" or "lfo.strength", 0)
+  local d = CU.mod_num(e, side and "acs.dir" or "lfo.dir", 0)
+  local lo, hi
+  if d < 0 then lo, hi = b - st, b elseif d > 0 then lo, hi = b, b + st else lo, hi = b - st / 2, b + st / 2 end
+  return clamp(lo, 0, 1), clamp(hi, 0, 1), b
+end
+-- 9 dec. : couleur du parametre module : celle de sa famille (Speed / Pitch = rose, Volume = rouge, Slicer = jaune...) si c'est
+-- un reglage du looper Dripsody ; sinon orange (effet / instrument)
+CU.MOD_FOREIGN = { 1.00, 0.55, 0.10, 92 }
+function CU.mod_color(e, tr, fx)
+  if CU._mcol_id == e.id .. ":" .. tostring(e.p) then return CU._mcol end
+  local c = CU.MOD_FOREIGN
+  local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
+  if tostring(nm or ""):lower():find("nowundo", 1, true) and CU.MOD.ID2P then
+    for id, p in pairs(CU.MOD.ID2P) do
+      if p == e.p then
+        for _, k in ipairs(CU_KNOBS) do if k[4] == id and CU.FAM[k[3]] then c = CU.FAM[k[3]] break end end
+      end
+    end
+  end
+  CU._mcol_id, CU._mcol = e.id .. ":" .. tostring(e.p), c
+  return c
+end
+-- 9 dec. : texte « dans les unites du parametre » d'une valeur 0..1 (ex. « 2400 Hz », « -3.0 st »)
+function CU.mod_fmt(tr, fx, p, v)
+  local ok, s = reaper.TrackFX_FormatParamValueNormalized(tr, fx, p, v, "")
+  if ok and s and s ~= "" then return s end
+end
+-- 9 dec. : amplitude de la modulation dans les unites du parametre (« ±1.5 st », « 1200 Hz ») ; nil si le texte n'est pas un nombre
+function CU.mod_amp(e)
+  local tr, fx = CU.MOD.resolve(e)
+  if not tr then return nil end
+  local lo, hi = CU.mod_range(e)
+  local a, b = CU.mod_fmt(tr, fx, e.p, lo), CU.mod_fmt(tr, fx, e.p, hi)
+  local na, ua = tostring(a or ""):match("^%s*([%-%+]?%d*%.?%d+)%s*(.-)%s*$")
+  local nb, ub = tostring(b or ""):match("^%s*([%-%+]?%d*%.?%d+)%s*(.-)%s*$")
+  if not na or not nb or ua ~= ub then return nil end
+  local span = math.abs(tonumber(nb) - tonumber(na))
+  local d = CU.mod_num(e, e.kind == "side" and "acs.dir" or "lfo.dir", 0)
+  local u = (ua ~= "") and (" " .. ua) or ""
+  local function nf(x) return string.format(x >= 100 and "%.0f" or (x >= 10 and "%.1f" or "%.2f"), x) end
+  if d == 0 then return "±" .. nf(span / 2) .. u end
+  return (d < 0 and "-" or "+") .. nf(span) .. u
+end
 function CU.p10_build()
   local M, P = CU.MOD, {}
   if not M then return P end
@@ -1272,7 +1322,8 @@ function CU.p10_build()
     push = function() local e = CU.mod_cur(); if e then M.stop(e.id) end end,
     disp = function() local e, L, i = CU.mod_cur(); return e and string.format("%d/%d %s", i, #L, (e.name or ""):sub(1, 14)) or "aucune" end }
   P["0,1"] = CU.p10_cell("Profondeur", C_LFO, nil, { get = function(e) return CU.mod_num(e, str_key(e), 0) end,
-    set = function(e, n) M.set(e, str_key(e), n) end, disp = function(e) return string.format("%.0f%%", CU.mod_num(e, str_key(e), 0) * 100) end })
+    set = function(e, n) M.set(e, str_key(e), n) end,
+    disp = function(e) return CU.mod_amp(e) or string.format("%.0f%%", CU.mod_num(e, str_key(e), 0) * 100) end })   -- 9 dec. : en unites du parametre
   P["0,2"] = CU.p10_cell("Vitesse", C_LFO, "lfo", {
     get = function(e) local v = CU.mod_num(e, "lfo.speed", 0.5)
       if sync(e) then for i, d in ipairs(DIVS) do if math.abs(M.beat_speed(d) - v) < 1e-6 then return (i - 1) / #DIVS * 1.0 end end return 0 end
@@ -1331,10 +1382,24 @@ function CU.p10_build()
       if not tr then pc.label = "Parametre"; return "introuvable" end
       local _, pn = reaper.TrackFX_GetParamName(tr, fx, e.p, "")
       pc.label = ((pn and pn ~= "") and pn or ("param " .. e.p)):sub(1, 14)
+      CU.mod_pcol(pc, e, tr, fx)
       local _, fv = reaper.TrackFX_GetFormattedParamValue(tr, fx, e.p, "")
       if fv and fv ~= "" then return fv:sub(1, 12) end
       return string.format("%.0f%%", (M.value(e) or 0) * 100)
     end })
+  -- 9 dec. : couleur du parametre (fenetre + vrai Twister) et plage de modulation dessinee sur l'anneau, meme echelle que lui
+  local pget = pc.get
+  pc.get = function(...)
+    local e = CU.mod_cur()
+    if e then local tr, fx = M.resolve(e); if tr then CU.mod_pcol(pc, e, tr, fx) end end
+    return pget(...)
+  end
+  pc.band = function()
+    local e = CU.mod_cur()
+    if not e then return nil end
+    local lo, hi = CU.mod_range(e)
+    return lo, hi, M.value(e)
+  end
   P["3,3"] = pc
   return P
 end
@@ -1343,6 +1408,11 @@ P10_OK = function()                                     -- au plus une lecture d
   local t = reaper.time_precise()
   if t - (CU._p10t or -1) > 0.3 then CU._p10t = t; CU._p10n = CU.MOD and #CU.MOD.load() or 0 end
   return (CU._p10n or 0) > 0
+end
+function CU.mod_pcol(pc, e, tr, fx)
+  local c = CU.mod_color(e, tr, fx)
+  if pc.twc ~= c[4] then CU.recolor = true end           -- couleur du vrai Twister renvoyee
+  pc.col, pc.twc = { c[1], c[2], c[3] }, c[4]
 end
 -- 9 dec. : knob n (0..15) de la page 10, pour les fonctions « Modulation » de la page Custom
 function CU.mod_cell(n) if not n or not CU.P10 then return nil end return CU.P10[math.floor(n / 4) .. "," .. (n % 4)] end
@@ -1879,7 +1949,7 @@ local function draw_arc(cx, cy, r, a0, a1)
   end
 end
 
-local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim, disp)
+local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim, disp, band)
   local ua = dim and 0.35 or 1
   local led_r = r + 3
   local cr, cg, cb = col[1], col[2], col[3]
@@ -1895,6 +1965,16 @@ local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim, disp)
   end
   gfx.set(cr, cg, cb, 0.3 * ua)
   draw_arc(cx, cy, led_r + 2, 0.75*math.pi, 0.75*math.pi + 1.5*math.pi)
+  if band then                                    -- 9 dec. : plage de modulation (lo..hi) + valeur en direct (point blanc)
+    local a0, a1 = 0.75*math.pi + band[1]*1.5*math.pi, 0.75*math.pi + band[2]*1.5*math.pi
+    gfx.set(cr, cg, cb, ua)
+    for w = 2, 4 do draw_arc(cx, cy, led_r + w, a0, math.max(a1, a0 + 0.02)) end
+    if band[3] then
+      local al = 0.75*math.pi + band[3]*1.5*math.pi
+      gfx.set(1, 1, 1, ua)
+      gfx.circle(cx + math.cos(al)*(led_r + 3), cy + math.sin(al)*(led_r + 3), math.max(2, r*0.1), 1)
+    end
+  end
   gfx.set(0.08, 0.08, 0.1, ua)
   gfx.circle(cx, cy, math.max(3, r-2), 1)
   local ang = 0.75 * math.pi + val * 1.5 * math.pi
@@ -1927,7 +2007,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.20-mod"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.21-mcol"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2923,7 +3003,7 @@ function main()
     if k ~= CU.FE.fbk then CU.FE.fbk = k; last_fighter_page = -1 end
   end
   local lsig = CU.link_sig(page)                       -- 9 dec. : Link P/S allume / eteint = couleurs renvoyees
-  if page ~= last_fighter_page or (page == 7 and CU.recolor) or lsig ~= CU.link_last then
+  if page ~= last_fighter_page or ((page == 7 or page == 10) and CU.recolor) or lsig ~= CU.link_last then
     last_fighter_page = page
     CU.link_last = lsig
     CU.recolor = false
@@ -3297,7 +3377,9 @@ function main()
           local dim = (fx6 and fx6.slots[coln + 1] and fx6.slots[coln + 1].inactive) or off or false
           if alive then
             local dstr = (spec.disp and alive) and spec.disp(raw) or nil
-            draw_knob(cx, cy, kr, val, spec.label, kcol, s, grouped, dim, dstr)
+            local band
+            if spec.band then local lo, hi, lv = spec.band(); if lo then band = { lo, hi, lv } end end   -- 9 dec. : parametre module
+            draw_knob(cx, cy, kr, val, spec.label, kcol, s, grouped, dim, dstr, band)
           else
             gfx.set(0.15, 0.15, 0.18)
             gfx.circle(cx, cy, 16 * s, 1)

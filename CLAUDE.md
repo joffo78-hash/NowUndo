@@ -274,6 +274,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Page 10, **knob 16 = paramètre modulé** : libellé = son nom, texte = sa valeur en direct ; anneau / rotation = sa Base
   (un anneau qui suivrait le LFO ferait sauter l'encodeur). Twister **`3.20-mod`**. Bancs `tools/tmodcu.lua`, `tools/tmodlearn.lua`. Non testé dans REAPER.
 
+- **9 déc. (paramètre modulé : couleur + échelle)** : knob 16 de la page 10 = **couleur du paramètre** (famille du réglage si c'est
+  le looper Dripsody, via `M.ID2P` → `CU_KNOBS` ; sinon orange) ; **plage de modulation** dessinée sur son anneau (fenêtre) à
+  l'échelle du paramètre (base, profondeur, direction : `CU.mod_range`) + point blanc = valeur en direct ; **Profondeur** affichée
+  en unités du paramètre (« ±1500 Hz », `CU.mod_amp`, sinon %). Push « retour page d'avant » ajouté (toute la page 10 est dans
+  l'onglet Modulation du MIDI Learn). Twister **`3.21-mcol`**. Pas fait : plage sur le web et sur le vrai Twister (un seul anneau). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

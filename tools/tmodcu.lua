@@ -5,6 +5,7 @@ local EXT, GM, PEXT = {}, {}, {}
 local CFG = { ["param.3.mod.baseline"] = "0.4", ["param.3.lfo.strength"] = "0.3", ["param.3.lfo.speed"] = "0.5", ["param.3.lfo.temposync"] = "0", ["param.3.lfo.shape"] = "0" }
 local PV = 0.55
 local TR = {}
+FXNAME = "VST: Synth"
 reaper = setmetatable({ GetExtState = function(s, k) return EXT[s .. "/" .. k] or "" end, SetExtState = function(s, k, v) EXT[s .. "/" .. k] = v end,
   GetProjExtState = function(_, s, k) return 1, PEXT[s .. "/" .. k] or "" end, SetProjExtState = function(_, s, k, v) PEXT[s .. "/" .. k] = v end,
   time_precise = function() return 10 end, gmem_read = function(i) return GM[i] or 0 end, gmem_write = function(i, v) GM[i] = v end,
@@ -12,9 +13,10 @@ reaper = setmetatable({ GetExtState = function(s, k) return EXT[s .. "/" .. k] o
   TrackFX_GetFXGUID = function() return "{FG}" end, TrackFX_GetCount = function() return 1 end, ValidatePtr2 = function() return true end,
   TrackFX_GetNamedConfigParm = function(_, _, k) if CFG[k] then return true, CFG[k] end if k == "fx_type" then return true, "VST" end return false, "" end,
   TrackFX_SetNamedConfigParm = function(_, _, k, v) CFG[k] = tostring(v); return true end,
-  TrackFX_GetFXName = function() return true, "VST: Synth" end,
+  TrackFX_GetFXName = function() return true, FXNAME end,
   TrackFX_GetParamName = function() return true, "Cutoff" end,
   TrackFX_GetFormattedParamValue = function() return true, string.format("%.0f Hz", PV * 10000) end,
+  TrackFX_FormatParamValueNormalized = function(_, _, _, v) return true, string.format("%.0f Hz", v * 10000) end,
   TrackFX_GetParamNormalized = function() return PV end, TrackFX_GetParamEx = function() return PV, 0, 1 end,
   GetTrackName = function() return true, "IN1" end },
   { __index = function() return function() return 0 end end })
@@ -40,6 +42,16 @@ local pc = CU.P10["3,3"]
 ck(pc ~= nil, "page 10 : knob 16 present")
 local d = pc.disp(); ck(d == "5500 Hz" and pc.label == "Cutoff", "knob 16 : " .. pc.label .. " = " .. d)
 ck(math.abs(pc.get() - 0.4) < 1e-6, "knob 16 : anneau = base 0.4")
+local c = pc.col; ck(c[1] == 1 and pc.twc == 92, "effet etranger : knob 16 orange")
+local lo, hi, lv = pc.band(); ck(math.abs(lo - 0.25) < 1e-6 and math.abs(hi - 0.55) < 1e-6 and lv == 0.55, string.format("plage %.2f..%.2f, direct %.2f", lo, hi, lv))
+ck(CU.P10["0,1"].disp() == "±1500 Hz", "Profondeur en unites du parametre : " .. CU.P10["0,1"].disp())
+CFG["param.3.lfo.dir"] = "1"; lo, hi = pc.band(); ck(math.abs(lo - 0.4) < 1e-6 and math.abs(hi - 0.7) < 1e-6, "direction + : base..base+prof")
+ck(CU.P10["0,1"].disp() == "+3000 Hz", "Profondeur direction + : " .. CU.P10["0,1"].disp()); CFG["param.3.lfo.dir"] = "0"
+-- reglage Pitch du looper (slider index 1 = id 4 = famille pitch, rose)
+FXNAME = "JS: aNowUndo_V3.6"; PEXT["Dripsody_Mod/list"] = "TGFG_1\t{TG}\t{FG}\t0\t1\tlfo\t\tL1 Pitch"
+for k2, v2 in pairs(CFG) do if k2:match("^param%.3") then CFG[k2:gsub("^param%.3", "param.1")] = v2 end end
+pc.disp(); ck(pc.twc == 108, "looper Pitch : knob 16 rose (twc " .. tostring(pc.twc) .. ")")
+PEXT["Dripsody_Mod/list"] = "TGFG_3\t{TG}\t{FG}\t0\t3\tlfo\t\tIN1 Cutoff"; FXNAME = "VST: Synth"; pc.disp()
 pc.set(nil, 0.7); ck(CFG["param.3.mod.baseline"] == "0.7", "knob 16 tourne : base = " .. tostring(CFG["param.3.mod.baseline"]))
 -- page Custom
 EXT["NowUndo_MIDILearn/custom"] = "k0=mod_depth;b0=mod_sync_t;k1=mod_param;b2=mod_next;k3=speed"
