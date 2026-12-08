@@ -9,7 +9,7 @@
 local MAX_INST = 8
 local DASH_BASE = 6000
 local SLICE_GMEM_BASE, SLICE_GMEM_STRIDE, SLICE_GMEM_MAX = 100000, 259, 256
-local GROUP_RGB = {{1,.25,.25},{.23,.48,1},{.19,.88,.38},{.88,.25,1}}
+local GROUP_RGB = {{1,1,1},{0,1,.78},{.19,.88,.38},{.88,.25,1}}   -- 9 dec. : comme le Launchpad (1 blanc, 2 turquoise, 3 vert, 4 magenta)
 local HUES = {{.82,.22,.22},{.88,.48,.15},{.85,.78,.18},{.22,.78,.34},{.18,.72,.78},{.22,.42,.92},{.68,.30,.88},{.88,.35,.68}}
 local DIM = .42
 local EXT = "NowUndo_8Waves"

@@ -178,7 +178,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
   - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
     Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
-  - **Launchpad** (build **`9dec-ano`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+  - **Launchpad** (build **`9dec-gcol`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
     (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
     refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
@@ -233,6 +233,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   et chez lui un seul instrument recevait + une note continue, cause non trouvée) → annulé. Refait comme demandé : **synthé activé en page 2**
   (`VL.set_route("in_l", a, b, true)`) → gmem `129970+a` += 1 → le tap de IN a envoie CC 64 = 0 + CC 123 sur les 16 canaux à son
   instrument (compteur « all notes off » dans sa fenêtre). Build Launchpad **`9dec-ano`**. Bancs `tools/tano.lua`, `tools/tclavtap.py`. Non testé dans REAPER.
+
+- **9 déc. (couleurs des groupes)** : GROUP 1 rouge → **blanc** (`0xFFFFFF`, confondu avec REC), GROUP 2 bleu → **turquoise**
+  (`0x00FFC8`, confondu avec les entrées) ; 3 vert et 4 magenta inchangés. Launchpad `GROUP_COL` (build **`9dec-gcol`**) + 8Waves
+  `GROUP_RGB`. Risque : blanc à 45 % (pad inactif) ≈ gris ; alternative proposée : rose. Non testé sur le Launchpad.
 
 ## Outils de test (`tools/`)
 
