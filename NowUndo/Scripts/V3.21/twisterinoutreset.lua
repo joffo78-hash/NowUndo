@@ -53,6 +53,8 @@ local PAGE6_COL = {
   [3] = {0.88, 0.38, 0.42},  -- corail / rouge doux
 }
 -- 9 dec. : couleurs des loopers (slider « Panel Color » du looper, gmem 160+i ; Auto = une par looper), comme 8Waves
+-- 9 dec. : couleurs des groupes, comme le Launchpad (GROUP_COL) et 8Waves : 1 orange, 2 bordeaux, 3 vert, 4 magenta
+GROUP_RGB = { { 1, 0.48, 0 }, { 0.63, 0, 0.16 }, { 0.19, 0.88, 0.38 }, { 0.88, 0.25, 1 } }
 local LOOPER_HUES = {{.82,.22,.22},{.88,.48,.15},{.85,.78,.18},{.22,.78,.34},{.18,.72,.78},{.22,.42,.92},{.68,.30,.88},{.88,.35,.68}}
 local PAGE_NAME = {
   [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
@@ -1803,9 +1805,13 @@ local function draw_knob(cx, cy, r, val, label, col, s, grouped, dim, disp)
   gfx.set(cr, cg, cb, ua)
   gfx.line(cx + math.cos(ang)*(r*0.2), cy + math.sin(ang)*(r*0.2),
            cx + math.cos(ang)*(r-2), cy + math.sin(ang)*(r-2))
-  if grouped then
-    gfx.set(1, 1, 1, 0.9)
-    gfx.circle(cx + r * 0.7, cy - r * 0.7, math.max(2, r * 0.16), 1)
+  if grouped then   -- 9 dec. : pastille a la couleur du groupe (grouped = numero du groupe 1..4), cerclee de blanc (bordeaux sur fond sombre)
+    local gc = GROUP_RGB[grouped] or { 1, 1, 1 }
+    local pr = math.max(2, r * 0.18)
+    gfx.set(gc[1], gc[2], gc[3], 1)
+    gfx.circle(cx + r * 0.7, cy - r * 0.7, pr, 1)
+    gfx.set(1, 1, 1, 0.85)
+    gfx.circle(cx + r * 0.7, cy - r * 0.7, pr + 1, 0)
   end
   gfx.setfont(1, "Arial", math.floor(9 * s))
   gfx.set(0.85, 0.85, 0.85, 0.9 * ua)
@@ -1825,7 +1831,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.16-lcol"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.17-gpast"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -3082,7 +3088,7 @@ function main()
         end
 
         if alive then
-          draw_knob(cx, cy, kr, val, label, col, s, group_of(looper_1) > 0, false)
+          draw_knob(cx, cy, kr, val, label, col, s, group_of(looper_1) > 0 and group_of(looper_1) or nil, false)
         else
           gfx.set(0.15, 0.15, 0.18)
           gfx.circle(cx, cy, 16 * s, 1)
@@ -3180,8 +3186,8 @@ function main()
             end
           end
 
-          local grouped = li and group_of(li) > 0
-          if page >= 4 and page <= 5 then grouped = #page_targets() > 1 end
+          local grouped = li and group_of(li) > 0 and group_of(li) or nil   -- 9 dec. : numero du groupe (couleur de la pastille)
+          if page >= 4 and page <= 5 then grouped = (#page_targets() > 1) and group_of(sel_looper()) or nil end
           local dim = (fx6 and fx6.slots[coln + 1] and fx6.slots[coln + 1].inactive) or off or false
           if alive then
             local dstr = (spec.disp and alive) and spec.disp(raw) or nil
