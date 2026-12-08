@@ -792,6 +792,20 @@ CU_KNOBS = {
   { "cl_lfo_d",  "Cloud LFO Depth",    "cloud",  41, 41,  0,     100,  0 },
   -- Effets (FX Router) : fonctions speciales, executees a part (pas de parametre JSFX)
   { "fx_type",   "Effet du slot (type)", "fx" },
+  -- 9 dec. : MODULATION (page Twister 10) : reglent la modulation choisie (memes knobs que la page 10, position dans CU_MODPOS)
+  { "mod_base",  "Modulation : Base",       "mod" },
+  { "mod_depth", "Modulation : Profondeur", "mod" },
+  { "mod_speed", "Modulation : Vitesse",    "mod" },
+  { "mod_shape", "Modulation : Forme",      "mod" },
+  { "mod_phase", "Modulation : Phase",      "mod" },
+  { "mod_dir",   "Modulation : Direction",  "mod" },
+  { "mod_sync",  "Modulation : Sync tempo", "mod" },
+  { "mod_choice","Modulation : Choix",      "mod" },
+  { "mod_atk",   "Modulation : Attaque (side)",    "mod" },
+  { "mod_rel",   "Modulation : Relache (side)",    "mod" },
+  { "mod_lo",    "Modulation : Seuil bas (side)",  "mod" },
+  { "mod_hi",    "Modulation : Seuil haut (side)", "mod" },
+  { "mod_param", "Modulation : Parametre module",  "mod" },
 }
 CU_BTNS = {
   { "rec",        "Rec / Overdub",      "play",   1 },
@@ -828,10 +842,18 @@ CU_BTNS = {
   { "cloud",      "Cloud on/off",       "cloud",  7 },
   { "cl_freeze",  "Cloud Freeze",       "cloud",  nil, nil, 63, "tog", 191 },
   { "cl_posmode", "Cloud Pos Link/Free","cloud",  nil, nil, 37, "tog", 37 },
+  { "mod_page",   "Modulation : page Twister",  "mod" },   -- 9 dec. : page 10 (2e appui = page d'avant)
+  { "mod_next",   "Modulation : suivante",      "mod" },
+  { "mod_sync_t", "Modulation : Sync (bascule)", "mod" },
+  { "mod_stop",   "Modulation : arreter la choisie", "mod" },
+  { "mod_stopall","Modulation : tout arreter",  "mod" },
   { "knob_def",   "Defaut du knob",     "" },
 }
+-- 9 dec. : position (0..15) dans la page Twister 10 des knobs / push de la famille « mod »
+CU_MODPOS = { mod_base = 0, mod_depth = 1, mod_speed = 2, mod_shape = 3, mod_phase = 4, mod_dir = 5, mod_sync = 6, mod_choice = 7,
+              mod_atk = 8, mod_rel = 9, mod_lo = 10, mod_hi = 11, mod_param = 15, mod_sync_t = 6, mod_stop = 7, mod_stopall = 13 }
 CU_FAM_NAME = { { "play", "Lecture / Sortie / Transport" }, { "pitch", "Pitch / Speed / Grain" },
-                { "inout", "In / Out / Rec" }, { "slicer", "Slicer" }, { "cloud", "Cloud" }, { "fx", "Effets" }, { "", "Autre" } }
+                { "inout", "In / Out / Rec" }, { "slicer", "Slicer" }, { "cloud", "Cloud" }, { "fx", "Effets" }, { "mod", "Modulation" }, { "", "Autre" } }
 
 -- ===== v3.4 : moteur des pages 7 (Custom) et 8 (Display) — tout dans la table CU (pas de nouvelles locales) =====
 local CU = { K = {}, B = {}, raw = nil, cache = {}, t = -10, recolor = false }
@@ -839,7 +861,8 @@ for _, k in ipairs(CU_KNOBS) do CU.K[k[1]] = k end
 for _, b in ipairs(CU_BTNS) do CU.B[b[1]] = b end
 -- famille -> { r, g, b (fenetre), valeur couleur du vrai Twister (meme echelle que TW_PAGE_COLOR) }
 CU.FAM = { play = {0.90, 0.25, 0.25, 84}, pitch = {0.95, 0.40, 0.70, 108}, inout = {0.20, 0.75, 0.40, 50},
-           slicer = {0.95, 0.85, 0.20, 63}, cloud = {0.25, 0.55, 0.95, 126}, fx = {1.00, 0.18, 0.63, 100} }
+           slicer = {0.95, 0.85, 0.20, 63}, cloud = {0.25, 0.55, 0.95, 126}, fx = {1.00, 0.18, 0.63, 100},
+           mod = {0.25, 0.80, 0.90, 22} }   -- 9 dec. : Modulation (couleur de la page 10)
 CU.FRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64" }
 function CU.n_of(k, v)
   local lo, hi, c = k[6], k[7], k[9]
@@ -931,6 +954,8 @@ function CU.disp(k, s)
 end
 -- Regle de groupe : les push agissent sur le looper selectionne ET les membres de son groupe (chacun selon son etat)
 function CU.fire(bid, kid)
+  local bb = CU.B[bid]
+  if bb and bb[3] == "mod" then CU.mod_btn(bid) return end   -- 9 dec. : Modulation : une fois (pas par looper)
   local now = reaper.time_precise()
   for _, s in ipairs(page_targets()) do
     if looper_alive(s, now) then CU.fire1(bid, kid, s) end
@@ -1064,6 +1089,24 @@ function CU.cells()
       }
       k = nil; sp = true
     end
+    if (k and k[3] == "mod") or (not k and not sp and b and b[3] == "mod") then
+      -- 9 dec. : MODULATION : le knob est celui de la page 10 (meme reglage, meme affichage) ; push = fonction choisie,
+      -- sinon le push du knob de la page 10 (Sync = bascule, Choix = arreter...)
+      local fam = CU.FAM.mod
+      local src = k and CU.mod_cell(CU_MODPOS[kid])
+      local cell = { col = { fam[1], fam[2], fam[3] }, twc = fam[4],
+        push = function() if bid then CU.fire(bid, kid) elseif src and src.push then src.push() end end,
+        push_rel = bid and function() CU.fire(bid, kid) end or nil }
+      if src then setmetatable(cell, { __index = src })
+      else
+        cell.label = (b and b[2] or "Modulation"):gsub("^Modulation : ", "")
+        cell.get, cell.set = function() return 0 end, function() end
+        cell.to_n, cell.from_n = function(n) return n end, function(n) return n end
+        cell.disp = function() return "push" end
+      end
+      cells[math.floor(idx / 4) .. "," .. (idx % 4)] = cell
+      k = nil; sp = true
+    end
     if (k or b) and not sp then
       local fam = CU.FAM[(k and k[3]) or (b and b[3]) or ""]
       cells[math.floor(idx / 4) .. "," .. (idx % 4)] = {
@@ -1183,7 +1226,8 @@ CU.P9 = CU.p9_build()
 --   Rangee 1 : BASE (baseline) | Profondeur | Vitesse (Hz ou division) | Forme          (LFO)
 --   Rangee 2 : Phase | Direction | Sync tempo (push = bascule) | Choix (quelle modulation regler ; push = l'arreter)
 --   Rangee 3 : Attaque | Relachement | Seuil bas | Seuil haut                                       (side-chain)
---   Rangee 4 : Retour (push = page d'avant) | Tout arreter (push) | - | -
+--   Rangee 4 : Retour (push = page d'avant) | Tout arreter (push) | - | PARAMETRE MODULE (9 dec. : son nom, sa valeur en direct ;
+--              tourner = Base, comme dans REAPER ou bouger un parametre module deplace sa base)
 CU.MOD = nil
 do
   local src = (debug.getinfo(1, "S").source or ""):gsub("^@", "")
@@ -1276,6 +1320,22 @@ function CU.p10_build()
     disp = function() return "page d'avant" end })
   P["3,1"] = CU.p10_cell("Tout stop", C_OTHER, nil, { always = true, get = function() return 0 end, set = function() end,
     push = function() M.clear() end, disp = function() local _, L = CU.mod_cur(); return #L .. " active(s)" end })
+  -- 9 dec. : dernier knob = le PARAMETRE MODULE : libelle = son nom, texte = sa valeur en direct (elle bouge avec la modulation),
+  -- anneau et rotation = sa BASE (un anneau qui suivrait le LFO ferait sauter l'encodeur relatif)
+  local base = P["0,0"]
+  local pc
+  pc = CU.p10_cell("Parametre", C_OTHER, nil, { get = function(e) return CU.mod_num(e, "mod.baseline", e.base or 0) end,
+    set = function(e, n) base.set(nil, n) end,
+    disp = function(e)
+      local tr, fx = M.resolve(e)
+      if not tr then pc.label = "Parametre"; return "introuvable" end
+      local _, pn = reaper.TrackFX_GetParamName(tr, fx, e.p, "")
+      pc.label = ((pn and pn ~= "") and pn or ("param " .. e.p)):sub(1, 14)
+      local _, fv = reaper.TrackFX_GetFormattedParamValue(tr, fx, e.p, "")
+      if fv and fv ~= "" then return fv:sub(1, 12) end
+      return string.format("%.0f%%", (M.value(e) or 0) * 100)
+    end })
+  P["3,3"] = pc
   return P
 end
 CU.P10 = CU.p10_build()
@@ -1283,6 +1343,20 @@ P10_OK = function()                                     -- au plus une lecture d
   local t = reaper.time_precise()
   if t - (CU._p10t or -1) > 0.3 then CU._p10t = t; CU._p10n = CU.MOD and #CU.MOD.load() or 0 end
   return (CU._p10n or 0) > 0
+end
+-- 9 dec. : knob n (0..15) de la page 10, pour les fonctions « Modulation » de la page Custom
+function CU.mod_cell(n) if not n or not CU.P10 then return nil end return CU.P10[math.floor(n / 4) .. "," .. (n % 4)] end
+-- 9 dec. : push « Modulation » (page Custom, MIDI Learn via nowundo_tw/tw_kcmd "M,<id>")
+function CU.mod_btn(bid)
+  if bid == "mod_page" then                            -- comme le rush « go tmod » en toggle : 2e appui = page d'avant
+    reaper.SetExtState("NowUndo_VLcmd", "q", reaper.GetExtState("NowUndo_VLcmd", "q") .. string.format("twpage_10t\t%.3f\n", reaper.time_precise()), false)
+  elseif bid == "mod_next" then                        -- modulation suivante (en boucle)
+    local _, L, i = CU.mod_cur()
+    if #L > 0 then reaper.SetExtState(VL_SEC, "mod_sel", L[(i % #L) + 1].id, false) end
+  else
+    local c = CU.mod_cell(CU_MODPOS[bid])
+    if c and c.push then c.push() end
+  end
 end
 function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 elseif page == 11 then return CU.p11_cells() end return CU.P8 end
 
@@ -1853,7 +1927,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.19-gate"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.20-mod"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2683,6 +2757,8 @@ function CU.web_tick()
     for cmd in raw:gmatch("[^;]+") do
       local xo, xa = cmd:match("^([XF]),(%d+)$")
       if xo then CU.web_extra_cmd(xo, tonumber(xa)) end
+      local mb = cmd:match("^M,([%w_]+)$")              -- 9 dec. : push Modulation venu du MIDI Learn
+      if mb and CU.B[mb] and CU.B[mb][3] == "mod" then CU.mod_btn(mb) end
       local op, pg, idx, v = cmd:match("^(%a),(%d+),(%d+),?([%d%.]*)$")
       pg, idx, v = tonumber(pg), tonumber(idx), tonumber(v)
       if op and pg and idx and idx >= 0 and idx <= 15 then

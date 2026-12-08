@@ -291,6 +291,20 @@ CU_KNOBS = {
   { "cl_lfo_d",  "Cloud LFO Depth",    "cloud",  41, 41,  0,     100,  0 },
   -- Effets (FX Router) : fonctions speciales, executees a part (pas de parametre JSFX)
   { "fx_type",   "Effet du slot (type)", "fx" },
+  -- 9 dec. : MODULATION (page Twister 10) : reglent la modulation choisie (memes knobs que la page 10, position dans CU_MODPOS)
+  { "mod_base",  "Modulation : Base",       "mod" },
+  { "mod_depth", "Modulation : Profondeur", "mod" },
+  { "mod_speed", "Modulation : Vitesse",    "mod" },
+  { "mod_shape", "Modulation : Forme",      "mod" },
+  { "mod_phase", "Modulation : Phase",      "mod" },
+  { "mod_dir",   "Modulation : Direction",  "mod" },
+  { "mod_sync",  "Modulation : Sync tempo", "mod" },
+  { "mod_choice","Modulation : Choix",      "mod" },
+  { "mod_atk",   "Modulation : Attaque (side)",    "mod" },
+  { "mod_rel",   "Modulation : Relache (side)",    "mod" },
+  { "mod_lo",    "Modulation : Seuil bas (side)",  "mod" },
+  { "mod_hi",    "Modulation : Seuil haut (side)", "mod" },
+  { "mod_param", "Modulation : Parametre module",  "mod" },
 }
 CU_BTNS = {
   { "rec",        "Rec / Overdub",      "play",   1 },
@@ -327,10 +341,18 @@ CU_BTNS = {
   { "cloud",      "Cloud on/off",       "cloud",  7 },
   { "cl_freeze",  "Cloud Freeze",       "cloud",  nil, nil, 63, "tog", 191 },
   { "cl_posmode", "Cloud Pos Link/Free","cloud",  nil, nil, 37, "tog", 37 },
+  { "mod_page",   "Modulation : page Twister",  "mod" },   -- 9 dec. : page 10 (2e appui = page d'avant)
+  { "mod_next",   "Modulation : suivante",      "mod" },
+  { "mod_sync_t", "Modulation : Sync (bascule)", "mod" },
+  { "mod_stop",   "Modulation : arreter la choisie", "mod" },
+  { "mod_stopall","Modulation : tout arreter",  "mod" },
   { "knob_def",   "Defaut du knob",     "" },
 }
+-- 9 dec. : position (0..15) dans la page Twister 10 des knobs / push de la famille « mod »
+CU_MODPOS = { mod_base = 0, mod_depth = 1, mod_speed = 2, mod_shape = 3, mod_phase = 4, mod_dir = 5, mod_sync = 6, mod_choice = 7,
+              mod_atk = 8, mod_rel = 9, mod_lo = 10, mod_hi = 11, mod_param = 15, mod_sync_t = 6, mod_stop = 7, mod_stopall = 13 }
 CU_FAM_NAME = { { "play", "Lecture / Sortie / Transport" }, { "pitch", "Pitch / Speed / Grain" },
-                { "inout", "In / Out / Rec" }, { "slicer", "Slicer" }, { "cloud", "Cloud" }, { "fx", "Effets" }, { "", "Autre" } }
+                { "inout", "In / Out / Rec" }, { "slicer", "Slicer" }, { "cloud", "Cloud" }, { "fx", "Effets" }, { "mod", "Modulation" }, { "", "Autre" } }
 
 -- v2.6 : page Twister 7 "Custom" : pas de learn, un MENU par knob / push (assignation lue par le script Twister)
 -- V3.27 : 4 sous-pages 7a..7d (ExtState "custom" = 7a, "custom2".."custom4" = 7b..7d)
@@ -346,7 +368,7 @@ for sub = 1, 4 do
 end
 local CUL = { raw = {}, a = {},
   RGB = { play = {0.95, 0.40, 0.38}, pitch = {0.95, 0.55, 0.82}, inout = {0.32, 0.88, 0.52},
-          slicer = {0.98, 0.83, 0.22}, cloud = {0.35, 0.70, 1.00}, fx = {1.00, 0.18, 0.63} } }
+          slicer = {0.98, 0.83, 0.22}, cloud = {0.35, 0.70, 1.00}, fx = {1.00, 0.18, 0.63}, mod = {0.25, 0.80, 0.90} } }
 function CUL.is(t) return t.kind == "cu_knob" or t.kind == "cu_btn" end
 function CUL.ext(sub) return (sub or 1) == 1 and "custom" or ("custom" .. sub) end
 function CUL.parse(sub)
@@ -439,7 +461,7 @@ end
 -- V3.27 : ONGLETS par categorie. Chaque fonction a une cible « selection » (looper ou groupe selectionne) et une
 -- cible par looper L1..L8 (id = <id>_L<n>) : un looper qui appartient a un groupe fait suivre tout le groupe.
 --------------------------------------------------------------------------
-local TABS = { "Pages", "Transport", "Playback", "Loop", "Slicer", "Cloud", "Output", "Twister", "Autres" }
+local TABS = { "Pages", "Transport", "Playback", "Loop", "Slicer", "Cloud", "Output", "Twister", "Autres", "Modulation" }   -- 9 dec. : touche 10 = ':' (clic sur l'onglet)
 local TAB_SLOTS = { Transport = true, Playback = true, Loop = true, Slicer = true, Cloud = true, Output = true }
 local ACT_TAB = {
   rec_overdub = "Transport", stop_play = "Transport", replace = "Transport", auto_rep = "Transport", multiply = "Transport",
@@ -462,8 +484,19 @@ local PER_ACT = { rec_overdub = 1, stop_play = 1, replace = 1, auto_rep = 1, mul
   reset = 1, beat_repeat = 1, full_loop = 1, quantise_inout = 1, slicer = 1, cloud = 1, mute = 1, dub_raw = 1 }
 local FAM_NAME = { play = "Output", pitch = "Playback", inout = "Loop", slicer = "Slicer", cloud = "Cloud" }
 
+-- 9 dec. : onglet MODULATION = tous les reglages de la page Twister 10 (modulation choisie). Execute par le script Twister
+-- (nowundo_tw/tw_kcmd : "K,10,knob,valeur" pour un knob, "M,<id>" pour un push) : le Twister doit tourner.
+for _, k in ipairs(CU_KNOBS) do
+  if k[3] == "mod" then
+    TARGETS[#TARGETS + 1] = { id = "mod:" .. k[1], name = k[2], cat = "Modulation", kind = "mod", knob = true, idx = CU_MODPOS[k[1]] }
+  end
+end
+for _, b in ipairs(CU_BTNS) do
+  if b[3] == "mod" then TARGETS[#TARGETS + 1] = { id = "mod:" .. b[1], name = b[2] .. "  (push)", cat = "Modulation", kind = "mod", bid = b[1] } end
+end
 for _, t in ipairs(TARGETS) do                      -- onglet de chaque cible existante
-  if t.kind == "tw_knob" or t.kind == "tw_btn" or t.kind == "cu_knob" or t.kind == "cu_btn" then t.tab = "Twister"
+  if t.kind == "mod" then t.tab = "Modulation"
+  elseif t.kind == "tw_knob" or t.kind == "tw_btn" or t.kind == "cu_knob" or t.kind == "cu_btn" then t.tab = "Twister"
   elseif t.kind == "nav" and t.nav and t.nav.what == "fxsel" then t.tab = "Autres"
   elseif t.kind == "nav" or t.kind == "ui" then t.tab = "Pages"
   elseif t.kind == "action" then t.tab = ACT_TAB[t.action] or "Autres"
@@ -1307,6 +1340,14 @@ local function execute_target(tgt, m, velocity, is_on, is_off)
     elseif is_on then
       for _, i in ipairs(list) do if alive(i) then io_write(i, tgt.io, tgt.def or 0) end end
     end
+    return
+  end
+  if tgt.kind == "mod" then                          -- 9 dec. : Modulation (page Twister 10), joue par le script Twister
+    local c
+    if tgt.knob then
+      if m.status == 0xB0 then c = string.format("K,10,%d,%.4f", tgt.idx, velocity / 127) end
+    elseif is_on then c = "M," .. tgt.bid end
+    if c then reaper.SetExtState("nowundo_tw", "tw_kcmd", reaper.GetExtState("nowundo_tw", "tw_kcmd") .. c .. ";", false) end
     return
   end
   -- Twister : applique ET renvoye par le script Twister. Ici on ne fait rien

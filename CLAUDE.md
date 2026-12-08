@@ -266,6 +266,14 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   les modèles) ; le Twister (**`3.19-gate`**) refait la fonction au **relâchement** du push matériel (page 7) → bascule tenue
   (Beat Repeat, Dub A/D...). Pas de gate pour les knobs, ni au clic dans la fenêtre / web. Bancs `tools/tcugate.lua`, `tools/tlearn_gate.lua`. Non testé dans REAPER.
 
+- **9 déc. (Modulation dans le Learn et le Custom)** : famille **« mod »** dans `CU_KNOBS` / `CU_BTNS` (13 knobs = ceux de la page 10 +
+  « Paramètre modulé » ; push : page Twister (`twpage_10t`), suivante, Sync (bascule), arrêter la choisie, tout arrêter) + table
+  **`CU_MODPOS`** (position dans la page 10), identiques dans les 2 fichiers. Twister : une case Custom « mod » = le knob de la page 10
+  (`CU.mod_cell`, `CU.mod_btn`, une seule fois, pas par looper). MIDI Learn : **10e onglet « Modulation »** (touche `:`), cibles
+  `mod:<id>` jouées par le Twister via `nowundo_tw/tw_kcmd` (`K,10,knob,v` / `M,<id>`) → **le Twister doit tourner**.
+  Page 10, **knob 16 = paramètre modulé** : libellé = son nom, texte = sa valeur en direct ; anneau / rotation = sa Base
+  (un anneau qui suivrait le LFO ferait sauter l'encodeur). Twister **`3.20-mod`**. Bancs `tools/tmodcu.lua`, `tools/tmodlearn.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
