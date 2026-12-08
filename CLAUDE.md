@@ -1,6 +1,6 @@
 # Dripsody (ex-NowUndo) — mémoire de projet pour Claude
 
-> **Résumé à jour au 6 déc. 2026.** L'historique complet (toutes les sessions du 16 nov. au 6 déc.,
+> **Résumé à jour au 9 déc. 2026.** L'historique complet (toutes les sessions du 16 nov. au 9 déc.,
 > décisions, causes de bugs, détails de chaque fonction) est dans **`docs/HISTORIQUE.md`** : le lire **seulement** pour la partie
 > touchée (chercher le mot-clé : `grep -n "Slicer" docs/HISTORIQUE.md`), pas en entier (185 Ko).
 > À chaque fin de tâche : ajouter **quelques lignes** dans « Journal récent » ci-dessous ; quand il dépasse ~40 lignes, déplacer les
@@ -13,9 +13,11 @@ Scenario / Rushes, SL25, ponts web) + une télécommande web (`NowUndo.html`).
 
 ## Branches
 
-- **`dripsody-dev2`** = branche de travail courante (6 déc., créée depuis `ccr-f1fd7d65-mh4fv4` qui contient TOUT : batteur, synchro
-  REAPER, modulation...). Le dépôt se clone à part (le dossier REAPER de l'utilisateur n'est pas un dépôt git).
-- `ccr-f1fd7d65-mh4fv4` (5-6 déc.) et `dripsody-dev` (2-5 déc.) : figées, ne plus y écrire.
+- **`dripsody-dev3`** = branche de travail courante (créée le 9 déc. depuis `claude/magical-carson-398z7u`, qui contient TOUT :
+  `dripsody-dev2` + éditeur d'effet, inhibe groupe, claviers, rushes `xgrid` / `drop`, dub D...). Le dépôt se clone à part
+  (le dossier REAPER de l'utilisateur n'est pas un dépôt git).
+- `claude/magical-carson-398z7u` (7-9 déc.), `dripsody-dev2` (6-8 déc.), `ccr-f1fd7d65-mh4fv4` (5-6 déc.), `dripsody-dev` (2-5 déc.) :
+  figées, ne plus y écrire. (`claude/magical-pasteur-gox6po` = 1re version de l'éditeur d'effet, remplacée.)
 - **`dripsody-dev`** = ancienne branche de travail du 2 au 5 déc. (créée depuis `nowundo-sends`, qui contient TOUT : `main`, `nowundo-v3.26`,
   `nowundo-v3.27`, `nowundo-dashboard` en sont des ancêtres). Les anciennes branches sont figées, ne plus y écrire.
 - `main` = paquet ReaPack publié (1er nov., très ancien). **Ne jamais fusionner sur `main` sans l'accord de l'utilisateur** (la fusion
@@ -122,7 +124,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Proposer des alternatives quand son idée n'est pas optimale**, avec une recommandation.
 - Pas de réglage « +1 par clic » sur beaucoup de valeurs (menu ou champ) ; pas de boutons géants ; hiérarchie claire.
 - Pas d'ergonomie « à l'envers » ; toujours un Retour arrière / Undo.
-- **Livraison** : commit + push sur `dripsody-dev2`, PUIS copier soi-même les fichiers modifiés dans son REAPER portable
+- **Livraison** : commit + push sur `dripsody-dev3`, PUIS copier soi-même les fichiers modifiés dans son REAPER portable
   `P:\nowundosoft\pas touche` (voir « Dossier REAPER local »), dire clairement ce qui n'a **pas** été testé dans REAPER
   (presque tout est testé au banc seulement) et ce qu'il doit faire (relancer un script, rouvrir le projet).
 
@@ -142,7 +144,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - Cette machine : Python seulement (**Lua via `pip install lupa`** depuis le 9 déc., `tools/luarun.py` ; **pas de node**) : Lua vérifié par `luabal.py` /
   `lualoc.py` et relecture, web testé dans le navigateur intégré (`python -m http.server` + faux `wwr_onreply`).
 
-## État au 6 déc. 2026 (fait, NON testé dans REAPER sauf mention)
+## État au 9 déc. 2026 (fait, NON testé dans REAPER sauf mention)
 
 - **JSFX V3.27** : dub A/D, warp, slices « à l'oreille », Slicer (presets complets + fichiers + clear all, Slice Density ≠ Rec Density,
   grille stable après overdub, Auto = grille sur note tenue, Quantize Replace façon Echoplex), One-Shot refait, pitch lisse en Free,
@@ -173,6 +175,20 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   anticipatif sur la piste du batteur ; diagnostic `Dripsody_clock_diag.txt` ; chrono des fonctions (`NowUndo_Clock/prof = "1"`).
   Launchpad build **`6dec-pf2`**. *Vérifié dans REAPER : REAPER et boucle calés à ~6 ms.*
 
+- **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
+  - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
+    Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
+  - **Launchpad** (build **`7dec-drop`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+    (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
+    refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
+  - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
+    les autres entrées du même contrôleur (tous les loopers) et le contrôleur la joue (gmem `129960+k`) ; menu CLAV (entrées
+    cochées) sauvé dans le projet (`Dripsody_Clav`, valeurs sans retour à la ligne). *Exclusivité testée par l'utilisateur : OK.*
+  - **Twister** (**`3.15-grain`**) : Link P/S en magenta qui pulse, Grain du pitch 20..2000 ms (log), Cloud Size 1..1000.
+  - **Looper V3.27** : Multiply garde les notes MIDI ; **dub D** = tête neutre (vitesse 1, à l'endroit, tout le buffer, quelle que
+    soit la lecture), collée dans la boucle dès l'écriture ; porte d'Auto-Replace publiée (gmem `114000 + i*3 + part`).
+  - **8Waves** : AUTO REV orange, Auto-Replace vert (rien n'entre) / orange (ça enregistre). Batteur : 20 styles + percussions + fenêtre complète.
+
 ## En attente / à vérifier avec l'utilisateur
 
 - Édition MIDI : IGNTEMPO accepté, action 40466 (zoom), `JS_MIDIEditor_ListAll` ; **question posée** : deux taps sur une entrée / clavier
@@ -195,205 +211,19 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   dans `P:`** (machine non reliée). À vérifier dans REAPER : appui long FX SLOT / SEND, page Twister 11, retour de page à la fermeture,
   Gate intact, pad GROUP maintenu → Twister sur le looper seul. **À faire si demandé** : appui long éditeur sur les pads de rushes
   qui allument un seul effet ; flèches de banque de la page 11 aussi sur le Twister matériel.
+- **7-9 déc., à vérifier dans REAPER** (tout est au banc seulement) : dub D (tête neutre + collage immédiat), menu CLAV gardé après
+  réouverture (`7dec-ckv2`), rush `drop`, rush `xgrid` (après réouverture du projet : MSV3 changé), couleurs Auto-Replace de 8Waves,
+  inhibe groupe sur le vrai Twister (diagnostic `Dripsody_inhib_diag.txt`), patchs pages 2 / 3 (cause non confirmée).
+  **Questions ouvertes** : la sélection sur la rangée IN doit-elle aussi déconnecter les autres entrées du même contrôleur ?
+  Slicer aussi en tête neutre pour le dub D ? Rush `drop` : viser `l3` / `g2` plutôt que la sélection ?
 - Idées en suspens (détail dans l'historique) : « tout est rush », « Quantize global », warp étape 2, miroir 8Waves sur le web,
   Net Session (Ableton Link via reablink), step séquenceur du Slicer, objets animés du Dashboard, onglet web Modulation,
   bouton Launchpad pour la page 10, autres gains CPU (tanh, passe-bas, `exp()`).
 
 ## Journal récent (ajouter ici, quelques lignes par tâche)
 
-- **6 déc. (nouvelle base)** : branche **`dripsody-dev2`** créée depuis `ccr-f1fd7d65-mh4fv4` (tout le travail des 5-6 déc.) ;
-  journal des 5-6 déc. déplacé dans `docs/HISTORIQUE.md` (« Journal du 5 au 6 déc. ») ; résumé ci-dessus (État, En attente).
-- **7 déc. : rush `drum`** (Scenario, `H.drum` / `H._drum`, exécuté dans `fire_glob`, sans le Launchpad) : `drum` = Marche ↔ Arrêt,
-  `drum on` / `off`, `drum fill` ; tous les `NU_Drummer` du projet (trouvés par `fx_ident`, réglages par leur nom « Marche » /
-  « Fill (maintenant) »). Batteur : Marche allumée en cours de mesure → départ au **prochain temps 1** (`st_arm` / `st_wait`) ;
-  Arrêt immédiat. `*` ne s'applique pas à `drum` (le temps 1 suffit). Non testé dans REAPER. Idée écartée pour l'instant : import REX2
-  (slices → Slicer), voir la conversation du 7 déc. si elle revient.
-- **7 déc. (2)** : éditeur de rushes, catégorie **Batteur** (`drum`, `drum on`, `drum off`, `drum fill`). Batteur trouvé **aussi dans
-  les containers** (imbriqués) : `H._fxall` (Scenario) et `fxall` dans `VL.drum_tick` (Launchpad, build **`7dec-dr1`**).
-- **7 déc. (3) : Multiply + MIDI** : les notes de la boucle de base sont recopiées à chaque extension (`mx_mb` = copie prise avec
-  `base_backup`, drapeau `mx_mbp`, collée dans `multiply_extend`) ; notes jouées pendant le Multiply non dupliquées (comme l'audio).
-  Banc `tools/tmultmidi.py` (6 OK ; l'ancienne version échoue).
-- **7 déc. (4) : rushes dès le démarrage** : Scenario lancé par `__startup.lua` **sans fenêtre** (ExtState `NowUndo_Scn/boot_bg` = heure
-  du lancement, valable 10 s → `H._bg = true`) ; relancer le script ouvre la fenêtre. Ajouté au `__startup.lua` local de l'utilisateur
-  (`_RSee5640da…`, sauvegarde dans le scratchpad) et au bloc écrit par `NowUndo_Setup.lua` (Rushes cochés par défaut).
-- **7 déc. : SYNC (Launchpad)** : synchro libre + **tous les loopers vides** (aucune boucle, aucun REC / attente) → **Host** directement
-  (`LPF.all_loopers_empty`, dans `LPF.sync_engage`, donc aussi le rush `sync`). Synchro engagée (Host ou maître) = SYNC allumé, l'appui libère.
-  **Batteur sous Host** : synchro Host engagée = comme un maître (`clk_kind` 1 : écoute des loopers, continue seul au Stop de REAPER,
-  phase calculée depuis `beat_position`) ; démarre avec la lecture de REAPER. Les loopers publient aussi leur table rythmique sous Host.
-  Banc `tdrum.py` 13). Non testé dans REAPER. **QuNeo Sampler** (`Effects/QuNeo_Sampler.jsfx`, local seulement, hors dépôt) : glisser un pad
-  = échange, Alt+clic = vider / remettre, dossier glissé = retrouver les sons introuvables. Piège EEL2 vu : `SWB` = `swb` (casse) !
-- **8 déc. : batteur** : 13 styles écrits à la main en plus (20 + Style appris, **mis en dernier** : slider 35 caché `pfmt`, anciens projets convertis 7 → 20, 8..20 → 7..19). **Percussions** (voix 12..18 : shaker, tambourin, congas, cloche, claves, bongo ; curseur Percussions 0 / 50 = motif / 100 = bavardes, canal à part, notes réglables). **Fenêtre complète** : tous les curseurs de REAPER cachés (`-`), onglets Batteur / Notes MIDI, clic droit = défaut ; style appris par un menu (slider 45 `lsty`, fichier ouvert par son nom `NowUndo_Drummer/<nom>.txt` ; le curseur-fichier 19 ne sert plus : vu dans REAPER, l'écrire depuis le code ne change pas le fichier ouvert). Widgets façon looper (valeur passée / rendue, `sliderchange` dans l'appelant) : les chaînes `i == 2 ? slider2` ne marchaient pas dans REAPER. Mémoire : grilles 740000 / 748000, PRM 756000, GRD 760000. Bancs `tdrum.py` 14) et `tdrumui.py`. Testé dans REAPER : menus, barres, Marche, choix du style appris (Funk 107 fills → Rock 130). Pas écouté.
-
-- **8 déc. : ÉDITEUR D'EFFET** (Launchpad + Twister) : **appui long (1 s) sur FX SLOT D5-D8 ou SEND C5-C8** (page Main, mode **Toggle**)
-  = fenêtre flottante de l'effet (slot : 1er effet DANS le container ; send : 1er effet de la piste aux) + **Twister page 11
-  « Edition FX »** (16 paramètres de l'effet, banques de 16 par `< >` du bandeau, push = valeur à l'ouverture, valeur affichée par REAPER).
-  Activation toujours **à l'appui** (jamais au relâchement, rien d'annulé par l'appui long). Fermer la fenêtre / 2e appui long =
-  Twister rendu à sa page **d'avant l'appui** (sauf si on a changé de page à la main). Pas d'éditeur en **Gate** ni en combo
-  (PAGE 1 maintenue). Pendant l'édition, `VL.fx_nav` ne change plus la page. ExtState `nowundo_vl/fx_edit` = `GUID piste|GUID effet|libellé`.
-  Launchpad build **`8dec-fxed`**, Twister **3.6-fxed**. Code : `VL.fx_editor*`, `VL.FXED`, `LPF.fx_inner` / `fx_find_guid` (Launchpad) ; `CU.FE`, `CU.p11_cells` (Twister). Bancs `tfxedit.lua` (22) et
-  `tfxedit_tw.lua` (11). Non testé dans REAPER. Rushes (ex-page FX) : pas d'appui long éditeur (à voir).
-
-- **8 déc. (2) : « INHIBE GROUPE » partagé** : le Launchpad publie `nowundo_vl/group_inhibit` (1 tant qu'un pad GROUP est maintenu, ou
-  HOLD / Ctrl + groupe choisi ; 0 à la sortie du script) → le MIDI Learn et le Twister web le suivaient déjà mais personne ne l'écrivait.
-  Le Launchpad respecte aussi le bouton « Inhibe groupe (maintenir) » du MIDI Learn (`group_inhibit_ml`, dans `VL.group_inhibit`).
-  **Twister** : `group_peers` vide si l'un des deux est à 1 → knobs, pushs et pages 4/5/9 (`page_targets`) sur le looper sélectionné seul.
-  Launchpad **`8dec-inhib`**, Twister **3.7-inhib**. Banc `tinhib.lua` (12). Non testé dans REAPER.
-
-- **9 déc. : appui long REC (Launchpad)** : la bascule **REC>DUB** marche aussi sur un looper **vide** (avant : la prise provisoire
-  était annulée sans basculer le mode). Maintenant : looper vide = prise annulée + clear **et** bascule ; looper plein = bascule.
-  `VL.rec_pad_long`, build **`9dec-recdub`**. Non testé dans REAPER.
-  **(2)** même geste depuis le **MIDI Learn** : REC appris tenu 1 s (`RECL`, `recl_tick`) → file `NowUndo_VLcmd/q` ligne
-  `rec_long_<masque des loopers>` → `VL.rec_pad_long(list)`. CC : seulement si le bouton envoie un relâchement (0) ; pas en Gate.
-  Le mode REC>DUB lui-même s'appliquait déjà au REC du MIDI Learn (`VL.rec_dub_tick` lit l'état des loopers). Build **`9dec-recdub2`**.
-
-- **9 déc. (3) : RESTART enchaînés** : le double appui sur RESTART (0,4 s) relançait les 8 loopers → supprimé (Launchpad et MIDI
-  Learn). **Appui long (1 s) sur RESTART** = toutes les boucles (`VL.restart_all`) ; MIDI Learn : cible « Restart (tous les loopers) »
-  (`act:restart_all`). Build **`9dec-rst`**. Non testé dans REAPER.
-
-- **9 déc. (4) : plus aucun patch en pages 2 / 3** : cause probable = **geste de peinture fantôme** (`paint` jamais remis à nil :
-  relâchement du 1er pad perdu, ou erreur dans `pnt.set` / `snap` APRÈS la création de `paint` mais AVANT `down[key]`). Correctif dans
-  `VL.on_pad_pressed` : geste dont le 1er pad n'est plus dans `down` = libéré (log « geste de patch bloque ») ; `down[key]` posé avant,
-  `set` / `snap` sous pcall (log « patch … : erreur »). Build **`9dec-patch`**. Non testé dans REAPER ; cause exacte non confirmée.
-
-- **9 déc. (5) : pad GROUP tenu + Twister** : le pad GROUP est « différé » (tap au relâchement) et n'était marqué « maintien » que si un
-  autre pad du Launchpad était touché → tourner un knob du Twister pendant le maintien puis relâcher = tap → sélection de groupe
-  basculée, looper sélectionné changé. Maintenant : GROUP tenu ≥ 1 s = pas de tap (`VL.on_pad_released`). **REVERSE long** =
-  `VL.rev_pad_long` : reverse de l'appui annulé + Auto Reverse (ping-pong) seul. Build **`9dec-grp`**. Banc **`tools/t9dec.lua`**
-  (10 OK, couvre aussi REC long / `rec_long_<masque>` / RESTART). **Lua au banc** : `pip install lupa` marche maintenant →
-  `cd NowUndo/Scripts/V3.21 && python3 ../../../tools/luarun.py ../../../tools/tXXX.lua virtuallaunchpad_main.lua` (`tinmode` : 8 échecs déjà avant).
-
-- **9 déc. (6) : inhibe groupe + Twister (pitch)** : au banc (Twister chargé EN ENTIER, `tools/ttw_inhib.lua`), l'inhibe marchait déjà
-  (pages 2 / 9) SAUF inhibe posée pendant un geste (instantané des pairs gardé 0,6 s : `gesture()` / `CU.set_group`) → corrigé
-  (`tw_inhib()` dans la clé / `g.inh`). En-tête du Twister : **« SOLO (groupe inhibe) »** tant que l'inhibe est reçue + **version**
-  (`3.8-solo`) pour vérifier la copie qui tourne. Cause côté utilisateur non confirmée (vieux Twister installé ?). Non testé dans REAPER.
-
-- **9 déc. (7) : SOLO verrouillé retiré** (clic droit / GROUP tenu 1 s : refusé par l'utilisateur, « au relâchement le groupe reprend
-  la main ») → seul le **maintien** du pad GROUP inhibe. Inhibe toujours « ne marche pas » sur le vrai matériel (pitch du Twister) alors
-  que les bancs passent → **diagnostic `Dripsody_inhib_diag.txt`** (dossier de REAPER, 400 lignes / lancement) : Launchpad
-  (`VL.inh_diag` : pad GROUP matériel appuyé / relâché, chaque publication de `group_inhibit`) + Twister (`INHD.log` : début de
-  chaque geste sur un looper groupé, inhibe lue, nb de pairs). Launchpad **`9dec-inhd`**, Twister **`3.9-diag`**. Non testé dans REAPER.
-
-- **9 déc. (8) : sélecteurs de looper (rangée du haut)** : l'appui long n'ouvre plus la fenêtre du looper (demande de l'utilisateur) ;
-  appui = sélection, relâchement court = ferme la fenêtre si elle était ouverte, fenêtre ouverte = suit le looper sélectionné (inchangés).
-  `VL.looper_button_long` n'est plus appelé. Launchpad **`9dec-nowin`**. Non testé dans REAPER.
-
-- **9 déc. (9) : REVERSE long → Auto Reverse, vraie cause** : un looper n'a qu'**une boîte de commande** (gmem +48) ; `VL.rev_pad_long`
-  écrivait « reverse » (annulation) puis « auto_rev » dans le même cycle → le JSFX ne voyait que le ping-pong, le reverse de l'appui
-  restait. Hors mode Launch, les deux passent maintenant par la file espacée (`VL.queue_op` / `VL.fire_pump`, 80 ms par looper).
-  **Piège général** : jamais 2 commandes au même looper dans le même cycle (passer par `VL.queue_op`). Banc `t9dec.lua` (boîte gmem
-  simulée : « 4 4 5 » ; l'ancienne version donne « 4 5 »). Launchpad **`9dec-rev2`**. Non testé dans REAPER.
-
-- **9 déc. (10) : pad NORMAL / REVERSE / AUTO REV refait** (« une fois en Auto Reverse, plus moyen d'en sortir ») : appui court =
-  reverse on / off ; **appui court en Auto Reverse = retour Normal** (ping-pong off + reverse off, l'appui long de ce même appui
-  ne fait rien) ; appui long = Auto Reverse (reverse de l'appui annulé). LED : orange = Auto Reverse, allumé = Reverse, éteint = Normal
-  (`VL.rev_pad_press` / `VL.rev_pad_long` / `VL.rev_led`, commandes enchaînées par `VL.queue_op`). Banc `t9dec.lua` avec faux JSFX
-  (boîte +48, état +17 / +18). Launchpad **`9dec-rev3`**. Non testé dans REAPER.
-
-- **9 déc. (11) : 8Waves** : étiquette **« AUTO REV »** (orange, comme le pad du Launchpad) quand le looper est en Auto Reverse
-  (gmem +18) ; remplace « REVERSE » dans ce cas. Non testé dans REAPER.
-
-- **9 déc. (12) : Twister, Link P/S en MAGENTA** : encodeurs Speed / Pitch d'un looper en Link P/S (gmem +9) = couleur `CU.LINK_TWC = 100`
-  (page 2 : par looper ; page 9 : looper sélectionné, cases 1,0 / 1,1) ; couleurs renvoyées dès que le link change (`CU.link_sig`).
-  Twister **`3.10-link`**. Banc `tools/ttw_link.lua` (5 OK, fausse sortie MIDI). Non testé sur le vrai Twister (teinte 100 vs rose 108 de la page 2 : à juger).
-  **(2)** « ça marche pas, ni sur le vrai ni dans la fenêtre » → teinte **115** (100 trop proche du rose 108), magenta aussi dans la
-  fenêtre et le web (`CU.LINK_COL`), en-tête **« LINK L1 L3 »** = loopers que le Twister voit en link (diagnostic). Twister **`3.11-link`**.
-  Banc `ttw_link.lua` (7 OK, fenêtre dessinée au banc : `getchar` = 0 + champs `gfx` numériques). Non testé sur le vrai Twister.
-  **(3)** cause côté utilisateur : **une vieille copie du Twister tournait** (en-tête sans la bonne version) → il a lancé la bonne : magenta
-  vu mais « pas assez radical » → encodeurs liés qui **pulsent** (canal 3 du Twister, `CU.LINK_ANIM = 13` ; 0 envoyé avant la luminosité
-  pour arrêter une pulsation) + magenta qui pulse dans la fenêtre. Twister **`3.12-pulse`**. Banc `ttw_link.lua` (9 OK). **À retenir** : un
-  « ça ne marche pas » sur le Twister = d'abord vérifier la version de l'en-tête (l'inhibe groupe du 9 déc. a pu en souffrir aussi).
-
-- **9 déc. (13) : miroir ROUTING** `Virtual_Launchpad_routing.lua` (copie du miroir 3 pages) : **toujours** pages 2 (Routing in) et 3
-  (Routing L→L), **l'une au-dessus de l'autre**, ne suit jamais la page du Launchpad (la page n'est pas dans l'état partagé : rien ne la
-  change). Interactif (patch, glisser), position / dock à part (ExtState `NowUndo_VL_Routing`), peut tourner avec le miroir 3 pages.
-  Banc `tools/tvl_routing.lua` (8 OK : bon pad touché dans chaque grille, page du Launchpad inchangée). Non testé dans REAPER.
-
-- **9 déc. (14) : rush `xgrid`** (Scenario) = grille de **sortie du REC synchro** (MSV3, slider 6 « Exit Grid », 5 valeurs) :
-  `xgrid bar | beat | 1/8 | tri | 1/16`, `xgrid` seul = suivante ; GATE / toggle off = grille d'avant (`H._xg_prev`). Exécuté dans
-  `fire_glob` (`H._xgrid` : MSV3 trouvé par `fx_ident` / nom, aussi en container, réglage par son nom) ; pas besoin du Launchpad.
-  Éditeur : catégorie « Sortie REC sync ». Scenario reste à 192 locales (tout dans `H`). Banc `tools/txgrid_rush.lua` (9 OK). Non testé dans REAPER.
-  **(2)** « ça ne change rien au statut de SYNC » : le **MSV3 lisait `slider6` / `slider7`** alors que ces réglages ont un nom
-  (`sync_grid` / `sync_start`) → changer le paramètre depuis REAPER (rush) restait sans effet ; le code lit maintenant les noms
-  (**projet à rouvrir**). Pads `xgrid <valeur>` en **toggle** = **exclusifs** : allumé seulement si le MSV3 est sur cette grille
-  (gmem 99, `mac_active` + `H._mirror`) ; 2e appui = grille d'avant. MSV3 cherché aussi sur la piste master ; diagnostic
-  `Dripsody_xgrid_diag.txt`. Banc `txgrid_rush.lua` (15 OK). Non testé dans REAPER.
-  **(3)** diag de l'utilisateur : « MSV3 introuvable » (liste coupée à 80 effets, piste 10 pas vue) → MSV3 reconnu aussi par son
-  **réglage « Exit Grid »** (tout effet JS, quel que soit le nom du fichier local), liste du diag jusqu'à 400 effets.
-  **(4)** pads `xgrid <valeur>` en mode **normal** aussi : allumés seulement sur la grille active (Scenario publie `id@case`,
-  Launchpad `state()` les traite comme un toggle). Launchpad **`9dec-xg`**. Banc `txgrid_rush.lua` (17 OK). Non testé dans REAPER.
-
-- **9 déc. (15) : clavier à entrée fixe** (« doit jouer son entrée même si elle n'est pas sélectionnée, jamais les autres ») : cause probable
-  = REAPER perd le **bus MIDI** dans les envois de la piste Clavier (jamais vérifié) → le tap voyait bus 0 = « entrée sélectionnée ».
-  Maintenant `NU_Clavier` ne passe plus par les envois : il publie son MIDI dans l'**anneau gmem 147000** (compteur + 512 × 5 :
-  heure, offset, status, d1 + d2*256, n° du clavier ; `147999` = 2 = nouveau Clavier actif) ; chaque `NU_MidiTap` le lit (fonction
-  `live`) et ignore alors le MIDI reçu sur un bus 1..15. **gmem `129950+k`** = 1 (Launchpad, `VL.IN.ownoff`) : l'entrée MIDI propre de la
-  piste IN k est un clavier coché ou « tous les MIDI » → ce MIDI (bus 0) est ignoré (sinon doublon / entrée sélectionnée).
-  Launchpad **`9dec-clav`**. Banc **`tools/tclavtap.py`** (9 OK : 3 taps + 2 claviers traduits en Python). Non testé dans REAPER
-  (**projet à rouvrir** : 2 JSFX changés).
-  **(2) nouvelle stratégie demandée** (« trop compliqué ») : menu **CLAV** → pour chaque clavier, on **coche les entrées qu'il pilote**
-  (IN1..IN8, plusieurs possibles) ; une seule joue : la **dernière sélectionnée parmi les siennes** sur la rangée IN du Launchpad
-  (`VL.clav_follow` dans `VL.select_input`) ; les autres claviers ne bougent pas ; rien coché = suit l'entrée sélectionnée (comme avant).
-  `nowundo_vl/clavs` = `nom\t2,3,5` (ancien format `nom\tk` / `0` relu), entrée active `nowundo_vl/clav_act` = `nom\tk` ;
-  gmem `129910+n` = entrée active (le tap n'a pas changé). Launchpad **`9dec-clv2`**. Banc **`tools/tclav2.lua`** (15 OK, menu compris). Non testé dans REAPER.
-  **(3)** erreur ligne 1208 (`has` nil) en cochant une entrée sur un clavier neuf → corrigé, Launchpad **`9dec-clv3`**, banc 16 OK.
-  **(4) ce que voulait vraiment l'utilisateur** : la **page 2 (routing IN → loopers)** : dans la colonne d'un looper, les entrées
-  pilotées par un même clavier sont **exclusives** (affecter INa → Lb coupe INx → Lb des autres entrées de ce clavier) et le clavier
-  **joue l'entrée qu'on vient d'affecter** (pas besoin de la sélectionner). Dans `VL.set_route` (donc aussi glisser / rushes).
-  Les entrées d'un clavier se déclarent toujours dans le menu CLAV. Launchpad **`9dec-clv4`**, banc `tclav2.lua` 22 OK. Non testé dans REAPER.
-  **(5)** « ça ne déconnecte toujours pas » : l'utilisateur choisit le contrôleur **dans REAPER** (entrée MIDI de la piste IN,
-  `I_RECINPUT`), pas dans CLAV → groupes aussi par **port MIDI de la piste** (`VL.dev_of_inputs`, « tous les MIDI » exclu) :
-  exclusivité page 2 + entrée active par contrôleur (`nowundo_vl/dev_act`, `VL.dev_follow` à l'affectation et à la sélection) ;
-  **gmem `129960+k`** = 0 règle d'avant (sélection) / 1 joue / 2 se tait, lu par `aim(0)` du tap (une entrée seule sur son
-  contrôleur joue toujours). Diagnostic **`Dripsody_clav_diag.txt`** (chaque affectation : contrôleur vu pour chaque entrée).
-  Launchpad **`9dec-clv5`**, bancs `tclav2.lua` 27 OK, `tclavtap.py` 12 OK. Non testé dans REAPER (projet à rouvrir : tap changé).
-  **(6)** testé par l'utilisateur : « ça marche » mais l'exclusivité doit valoir pour **tous les loopers** → affecter INa → Lb coupe
-  toutes les affectations (L1..L8) des autres entrées du même contrôleur. La sélection seule (rangée IN) ne coupe rien.
-  Launchpad **`9dec-clv6`**, banc `tclav2.lua` 28 OK.
-
-- **9 déc. (16) : page 3 orientée comme la page 2** : **ligne = looper source, colonne = looper destination** (avant : l'inverse).
-  `route_pad(3, row, col, "l_l", row, col)`, LED `l_l[row][col]`, étiquettes `PAD_LABEL[3]` = « Lrow/ Lcol ». Les connexions
-  enregistrées (`l_l[src][dst]`, presets) ne changent pas ; les miroirs suivent (ils chargent le script). Launchpad **`9dec-p3`**.
-  Banc `tvl_routing.lua` (8 OK, ligne 3 / colonne 5 = L3 → L5). Non testé dans REAPER.
-  Web et miroir Routing suivent sans changement (rendu + appuis = ceux du Launchpad) : banc **`tools/tweb_p3.lua`** (4 OK : appui web, LED, étiquette).
-
-- **9 déc. (17) : Cloud Size max 2000 ms** (avant 1000) : JSFX (slider 62 `<1,2000>`, écriture `wr_id 62`, bouton de la fenêtre),
-  Twister (page Cloud `cells["0,2"]` + table des knobs, version **`3.13-size`**), MIDI Learn, pont web, SL25 (lo / hi = 1 / 2000, log).
-  Les réglages déjà faits gardent leur valeur ms ; position du knob log un peu décalée (même ms = course un peu plus courte).
-  Non testé dans REAPER (**projet à rouvrir** : JSFX changé).
-  **(2)** « Twister toujours limité à 200 » : c'était le **Grain (ms)** du pitch / time-stretch (slider 4, `wr_id 6`, 20..200) →
-  **20..2000 ms, échelle log** (slider `:log=80`, bouton `ui_log_knob` de la fenêtre, tables Twister / MIDI Learn / web / SL25 en `"log"`).
-  Twister **`3.14-grain`**. Non testé dans REAPER (projet à rouvrir).
-  **(3)** à la demande : **Cloud Size remis à 1..1000 ms** (comme avant) ; seul le Grain du pitch reste à 2000. Twister **`3.15-grain`**.
-
-- **9 déc. (18) : choix des claviers sauvés dans le PROJET** (« pas sauvés avec REAPER ») : `clavs`, `clav_act`, `dev_act`, `clav_loop`
-  passent par `VL.ckv_get` / `VL.ckv_set` = **ProjExtState `Dripsody_Clav`** (écrit avec le .RPP ; `-` = vide voulu) + mémoire de REAPER
-  (`nowundo_vl`, relue seulement si le projet n'a rien : anciens projets). Launchpad **`9dec-ckv`**. Bancs `tclav2.lua` 32 OK, `tinstr.lua` 28 OK
-  (les bancs qui écrivent `EXT["nowundo_vl/clavs"]` effacent aussi `PEXT`). Non testé dans REAPER.
-
-- **7 déc. : 8Waves, Auto-Replace en couleur** : forme d'onde **verte** quand rien n'entre (porte fermée), **orange** quand ça
-  enregistre (porte ouverte). Le looper publie la porte en **gmem `114000 + i*3 + part`** (0 = pas en Auto-Replace, 1 fermée, 2 ouverte).
-  Non testé dans REAPER (projet à rouvrir : JSFX changé ; relancer 8Waves).
-
-- **7 déc. (2) : menu CLAV toujours pas gardé** (version `9dec-ckv`, projet enregistré) : cause = valeurs sur **plusieurs lignes**
-  (un clavier par ligne) ; REAPER coupe une valeur au 1er retour à la ligne (`reaper-extstate.ini` et `.RPP`) → seul le 1er clavier
-  revenait. `VL.ckv_set` / `VL.ckv_get` encodent maintenant `%0A` / `%09` / `%25` (`VL.ckv_enc` / `ckv_dec`, anciennes valeurs relues).
-  **Piège** : jamais de `\n` dans un ExtState / ProjExtState persistant. Launchpad **`7dec-ckv2`**. Banc **`tools/tckv.lua`** (8 OK,
-  REAPER simulé qui coupe ; l'ancienne version : 5 échecs), `tclav2.lua` 32 OK, `tinstr.lua` OK. Non testé dans REAPER.
-
-- **7 déc. (3) : rush `drop`** (catégorie **Enregistrement** de l'éditeur) = pad DROP du Launchpad (groupe sélectionné, sinon drop
-  solo du looper sélectionné ; la cible `l3` est ignorée) : `drop` = bascule ON / OFF (`drop_group`), `drop on` / `drop off`
-  (`drop_on` / `drop_off` : le Launchpad ne bascule que si l'état n'y est pas déjà), GATE : relâchement = OFF. `H.drop` (Scenario,
-  toujours 192 locales). Launchpad **`7dec-drop`**. Bancs `tools/tdrop_rush.lua` (6 OK), `tools/tdrop_lp.lua` (6 OK). Non testé dans REAPER.
-
-- **8 déc. : overdub / replace en mode D = tête « neutre »** (demande : « remplir le buffer à vitesse 1, pitch 0, In 0 / Out 1, à
-  l'endroit, quel que soit l'état de la lecture ») : en D (hors Slicer), overdub / replace / auto-replace passent **toujours** par
-  l'écriture brute (avant : seulement si vitesse / pitch / reverse changés) ; la tête d'écriture court sur **tout le buffer**
-  (plus la fenêtre In / Out), calée sur la lecture au début, **plus recalée** à chaque bouclage de la lecture ; collée à chaque tour
-  du buffer (`dub_raw_tick`). Mode A inchangé. Banc **`tools/trawfull.py`** (6 OK : vitesse 0,5 / 1 / 2, reverse, dub / replace,
-  fenêtre 25..50 % ; l'ancienne version échoue), `traw.py` inchangé. Non testé dans REAPER (projet à rouvrir).
-  **(2)** « ça doit entrer dès que c'est enregistré, pas à la fin de la boucle » (et être joué avec les transformations en cours) :
-  chaque case finie par la tête d'écriture est **collée tout de suite** dans la boucle (`dub_merge_cell` dans `dub_raw_tick`) →
-  entendue dès que la lecture (transformée) y passe. Banc `trawfull.py` : impulsion dans la boucle 5 ms après (6 OK ; avant : 0.02).
+- **9 déc. (nouvelle base)** : branche **`dripsody-dev3`** créée depuis `claude/magical-carson-398z7u` ; journal du 6 au 9 déc.
+  déplacé dans `docs/HISTORIQUE.md` (« Journal du 6 au 9 déc. ») ; résumé ci-dessus (État, En attente).
 
 ## Outils de test (`tools/`)
 
