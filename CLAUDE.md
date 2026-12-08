@@ -184,7 +184,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
     les autres entrées du même contrôleur (tous les loopers) et le contrôleur la joue (gmem `129960+k`) ; menu CLAV (entrées
     cochées) sauvé dans le projet (`Dripsody_Clav`, valeurs sans retour à la ligne). *Exclusivité testée par l'utilisateur : OK.*
-  - **Twister** (**`3.15-grain`**) : Link P/S en magenta qui pulse, Grain du pitch 20..2000 ms (log), Cloud Size 1..1000.
+  - **Twister** (**`3.16-lcol`**) : Link P/S en magenta qui pulse, Grain du pitch 20..2000 ms (log), Cloud Size 1..1000.
   - **Looper V3.27** : Multiply garde les notes MIDI ; **dub D** = tête neutre (vitesse 1, à l'endroit, tout le buffer, quelle que
     soit la lecture), collée dans la boucle dès l'écriture ; porte d'Auto-Replace publiée (gmem `114000 + i*3 + part`).
   - **8Waves** : AUTO REV orange, Auto-Replace vert (rien n'entre) / orange (ça enregistre). Batteur : 20 styles + percussions + fenêtre complète.
@@ -245,6 +245,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **compensation de niveau lente** (`gr_agc` : puissance moyenne des grains × 0,98 / puissance sortie, lissées 40 ms, gain 0,7..2).
   Banc : son continu stable (±0,2 dB sur 8 passages), son haché +1,4 dB en 8 passages (le soft clip borne) ; `tgrain.py` : même
   modulation qu'avant. Non testé dans REAPER.
+
+- **9 déc. (Twister : couleur du looper)** : fenêtre du Twister, pages **4 Slicer, 5 Cloud, 6 Effets, 9 Looper** : fond teinté de la
+  couleur du looper sélectionné (slider « Panel Color », gmem `160+i`, Auto = une par looper, mêmes teintes que 8Waves) + pastille
+  « LOOPER n » à sa couleur dans la tête. Twister **`3.16-lcol`**. Pas fait : onglet Twister du web, encodeurs du vrai Twister.
+  Vérifié : compilation + `lualoc` / `luastr` ; pas de rendu au banc, non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

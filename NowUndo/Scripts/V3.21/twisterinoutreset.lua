@@ -52,6 +52,8 @@ local PAGE6_COL = {
   [2] = {0.32, 0.78, 0.55},  -- vert menthe
   [3] = {0.88, 0.38, 0.42},  -- corail / rouge doux
 }
+-- 9 dec. : couleurs des loopers (slider « Panel Color » du looper, gmem 160+i ; Auto = une par looper), comme 8Waves
+local LOOPER_HUES = {{.82,.22,.22},{.88,.48,.15},{.85,.78,.18},{.22,.78,.34},{.18,.72,.78},{.22,.42,.92},{.68,.30,.88},{.88,.35,.68}}
 local PAGE_NAME = {
   [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
   [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper", [10] = "Modulation", [11] = "Edition FX",
@@ -1823,7 +1825,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.15-grain"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.16-lcol"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2841,12 +2843,29 @@ function main()
 
   gfx.set(0.08, 0.08, 0.10)
   gfx.rect(0, 0, w, h, 1)
+  -- 9 dec. : pages Slicer (4), Cloud (5), Effets (6) et Looper (9) : fond a la couleur du looper selectionne + son numero en tete
+  local lsel, lcol = nil, nil
+  if page == 4 or page == 5 or page == 6 or page == 9 then
+    lsel = sel_looper()
+    local hue = math.floor((reaper.gmem_read(160 + lsel - 1) or 0) + 0.5)
+    if hue < 1 or hue > 8 then hue = lsel end
+    lcol = LOOPER_HUES[hue]
+    gfx.set(0.06 + lcol[1] * 0.30, 0.06 + lcol[2] * 0.30, 0.07 + lcol[3] * 0.30, 1)
+    gfx.rect(0, 0, w, h, 1)
+  end
 
   -- Header (clic = choix MIDI OUT + renvoi valeurs)
   gfx.setfont(1, "Arial", math.floor(11 * s), "b")
   gfx.set(col[1], col[2], col[3], 1)
   gfx.x, gfx.y = 6 * s, 4 * s
   gfx.drawstr(string.format("TWISTER  P%d %s", PAGE_SLOT_SWAP[page] or page, PAGE_NAME[page] or ""))   -- numero affiche = bouton Launchpad
+  if lsel then   -- 9 dec. : numero du looper selectionne, pastille a sa couleur
+    local txt = " LOOPER " .. lsel .. " "
+    local bx, bw, bh = gfx.x + 6 * s, gfx.measurestr(txt), 12 * s
+    gfx.set(lcol[1], lcol[2], lcol[3], 1); gfx.rect(bx, 3 * s, bw, bh, 1)
+    gfx.set(0, 0, 0, 1); gfx.x, gfx.y = bx, 4 * s; gfx.drawstr(txt)
+    gfx.set(col[1], col[2], col[3], 1)
+  end
   -- 9 dec. : version (verifier la copie qui tourne) + SOLO tant que l'inhibe groupe est recue
   if tw_inhib() then gfx.set(1, 0.55, 0.1, 1); gfx.drawstr("   SOLO (groupe inhibe)") end
   gfx.set(col[1], col[2], col[3], 0.6); gfx.drawstr("   v" .. SCRIPT_VERSION)
