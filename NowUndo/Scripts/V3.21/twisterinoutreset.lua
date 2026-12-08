@@ -1286,6 +1286,7 @@ function CU.mod_color(e, tr, fx)
 end
 -- 9 dec. : texte « dans les unites du parametre » d'une valeur 0..1 (ex. « 2400 Hz », « -3.0 st »)
 function CU.mod_fmt(tr, fx, p, v)
+  if not reaper.TrackFX_FormatParamValueNormalized then return nil end
   local ok, s = reaper.TrackFX_FormatParamValueNormalized(tr, fx, p, v, "")
   if ok and s and s ~= "" then return s end
 end

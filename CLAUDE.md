@@ -178,7 +178,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
   - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
     Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
-  - **Launchpad** (build **`9dec-gcol2`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+  - **Launchpad** (build **`9dec-mirmod`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
     (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
     refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
@@ -283,6 +283,16 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (MIDI Learn : onglet Modulation visible)** : l'utilisateur ne trouvait pas Base / Profondeur / Vitesse / Forme… (au banc ils
   sont bien dans l'onglet 10). Onglets resserrés si la fenêtre est étroite (le 10e restait peut-être hors écran) + version dans le titre
   (`Dripsody MIDI Learn (9dec-mod)`) pour vérifier que la nouvelle copie est lancée. Non testé dans REAPER.
+
+- **9 déc. (In / Out perdus comme cible de mlfo → « Container : Bypass »)** : diag de l'utilisateur : In (id 90) bien retenu à 17:09,
+  puis cible = « Container : Bypass » du looper 8. Cause : les **miroirs** du Launchpad (`Virtual_Launchpad_routing.lua`, nouveau,
+  et `_secondary`) appellent `VL.tick` → ils faisaient tourner **leur propre** suivi de modulation (`poll_touched` / `restore_touched`
+  remettaient LEUR « dernier touché » dans REAPER, `sh_tick` doublait les pas du S&H, `mod_tick` doublait les clears) et
+  `VL.scan_fx_present` (exécuté aussi au chargement du miroir, `VL_TEST`) basculait le Bypass des containers selon le modèle.
+  Corrigé : `VL.tick` ne fait la modulation que hors miroir ; `scan_fx_present` n'écrit plus en miroir / test (build **`9dec-mirmod`**) ;
+  module **`9dec-byp`** : un paramètre **Bypass** n'est plus pris comme « dernier touché » (et REAPER est remis sur le réglage de
+  l'utilisateur) ; choisissable par son nom (`NowUndo_ModTarget`). Banc `tools/tmod_byp.lua`. À 17:55, le vrai Twister envoyait
+  BR Dry/Wet (id 60) : sans doute page 9 (rangée 3 : In, Out, **BR Mix**). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

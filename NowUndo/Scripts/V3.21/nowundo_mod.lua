@@ -9,7 +9,7 @@
 --   param.N.acs.{active,chan,stereo,attack,release,dblo,dbhi,strength,dir}, param.N.mod.{active,baseline}.
 --   NON VERIFIE dans REAPER : unite de lfo.speed en tempo sync (voir M.beat_speed), numerotation de acs.chan.
 local M = {}
-M.VERSION = "5dec-35"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
+M.VERSION = "9dec-byp"                                           -- verifie par NowUndo_ModTest.lua (detecte une ancienne copie du module)
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
@@ -217,6 +217,17 @@ local function is_internal(tr, fx)
   for _, w in ipairs(M.INTERNAL) do if h:find(w, 1, true) then return true end end
   return false
 end
+-- 9 dec. : le BYPASS d'un effet (activer / couper un slot FX, un container) n'est pas un reglage a moduler : REAPER le note
+-- « dernier touche » des que Dripsody bascule un effet, et mlfo visait « Container : Bypass » au lieu de In / Out.
+-- Il ne devient plus la cible par « dernier touche » (il reste choisissable par son nom : NowUndo_ModTarget.lua).
+local function is_bypass(tr, fx, p)
+  local r = rp()
+  if not r.TrackFX_GetParamFromIdent then return false end
+  local ok, bp = pcall(r.TrackFX_GetParamFromIdent, tr, fx, ":bypass")
+  if not (ok and type(bp) == "number" and bp >= 0 and bp == p) then return false end
+  local ok2, _, nm = pcall(r.TrackFX_GetParamName, tr, fx, p, "")   -- et son nom est bien « Bypass »
+  return ok2 and tostring(nm or ""):lower():find("bypass", 1, true) ~= nil
+end
 local function live_touched()
   local r = rp()
   if not r.GetLastTouchedFX then return nil, "REAPER trop ancien (GetLastTouchedFX)" end
@@ -341,7 +352,7 @@ function M.poll_touched()
   local key = r.GetTrackGUID(tr) .. "|" .. tostring(r.TrackFX_GetFXGUID(tr, fx)) .. "|" .. tostring(p)
   if key == M._lk then return end
   M._lk = key
-  if not is_internal(tr, fx) then
+  if not is_internal(tr, fx) and not is_bypass(tr, fx, p) then
     M._user = { tg = r.GetTrackGUID(tr), fg = r.TrackFX_GetFXGUID(tr, fx), addr = fx, p = p, t = r.time_precise() }
   end
 end
@@ -351,7 +362,7 @@ function M.restore_touched()
   local u = M._user
   if not u then return end
   local tr, fx, p = live_touched()
-  if not tr or not is_internal(tr, fx) then return end
+  if not tr or not (is_internal(tr, fx) or is_bypass(tr, fx, p)) then return end
   local utr = track_by_guid(u.tg)
   local ufx = utr and M.find_fx(utr, u.fg, u.addr)
   if not ufx then return end
@@ -430,7 +441,7 @@ function M.last_touched()
   end
   local tr, fx, p = live_touched()
   if not tr then return nil, fx end
-  if is_internal(tr, fx) then return nil, "le dernier parametre touche est un reglage interne de Dripsody : touche d'abord le parametre voulu" end
+  if is_internal(tr, fx) or is_bypass(tr, fx, p) then return nil, "le dernier parametre touche est un reglage interne de Dripsody (ou un bypass) : touche d'abord le parametre voulu" end
   return tr, fx, p
 end
 

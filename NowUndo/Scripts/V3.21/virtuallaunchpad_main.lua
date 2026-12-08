@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-gcol2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-mirmod"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2052,7 +2052,9 @@ function VL.scan_fx_present()
           -- Cela couvre le cas ou le remplacement d'un FX interne reactive le container
           -- sans changer son identite TrackFX externe.
           local wanted = S.fx[kind][id][slot] and true or false
-          if reaper.TrackFX_GetEnabled(tr, fx) ~= wanted then
+          -- 9 dec. : un MIROIR (routing / secondaire) n'ecrit jamais : il basculait le Bypass des containers a son demarrage
+          -- (etat du modele) -> REAPER le notait « dernier parametre touche » et mlfo visait « Container : Bypass »
+          if not VL.mirror_mode and not rawget(_G, "VL_TEST") and reaper.TrackFX_GetEnabled(tr, fx) ~= wanted then
             reaper.TrackFX_SetEnabled(tr, fx, wanted)
           end
         end
@@ -5113,17 +5115,20 @@ end
 
 function VL.tick(t)
   t = t or now()
-  if VL.MOD then pcall(VL.MOD.poll_touched) end             -- 3 dec. : retient le dernier parametre touche AVANT nos reglages internes
+  local MOD = (not VL.mirror_mode) and VL.MOD or nil   -- 9 dec. : modulation SEULEMENT dans le Launchpad principal (un miroir
+  -- avait sa propre memoire du « dernier touche » et la remettait dans REAPER : In / Out remplace par « Container : Bypass » ;
+  -- il doublait aussi les pas du S&H et les clears)
+  if MOD then pcall(MOD.poll_touched) end             -- 3 dec. : retient le dernier parametre touche AVANT nos reglages internes
   if VL._lp_owner then reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false) end   -- verrou d'instance
   if VL.poll_looper_feedback then VL.poll_looper_feedback() end
   VL.rec_dub_tick(); VL.ext_cmd_poll()   -- [REC>DUB]
   VL.aux_tick(t)                          -- sends vers les pistes aux (26 nov.)
   VL.slf_tick(t)                          -- presets du Slicer en fichiers (30 nov.)
   VL.instr_tick(t)                        -- pistes d'instruments : taps poses / numerotes (30 nov.)
-  if VL.MOD then pcall(VL.MOD.restore_touched) end   -- 3 dec. : nos reglages internes ne volent plus le « dernier parametre touche »
+  if MOD then pcall(MOD.restore_touched) end   -- 3 dec. : nos reglages internes ne volent plus le « dernier parametre touche »
   VL.drop_tick(t)                         -- drop de groupe (V3.24)
-  if VL.MOD and VL.MOD.sh_tick then pcall(VL.MOD.sh_tick) end   -- sample & hold (3 dec.)
-  VL.mod_tick(t)                          -- modulations : clear d'un looper (3 dec.)
+  if MOD and MOD.sh_tick then pcall(MOD.sh_tick) end   -- sample & hold (3 dec.)
+  if MOD then VL.mod_tick(t) end                          -- modulations : clear d'un looper (3 dec.)
   VL.excl_poll(t)
   if VL.macros_poll then VL.macros_poll(t) end
   VL.fire_pump(t)
