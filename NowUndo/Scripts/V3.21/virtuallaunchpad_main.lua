@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-gcol"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-gcol2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -130,8 +130,8 @@ end end
 local COL = { looper = 0xFFFF66, group = 0x336600, page = 0xCC9999, feedback = 0xFF8C00, default = 0x808080, member = 0x66FF33 }
 -- Une couleur par groupe : utilisee par le bouton GROUP n ET par les loopers qui lui appartiennent
 -- (l'orange est reserve au feedback, le jaune aux loopers non groupes)
--- 9 dec. : GROUP 1 blanc (avant rouge, confondu avec REC) | 2 turquoise (avant bleu, confondu avec les entrees) | 3 vert | 4 magenta
-local GROUP_COL = { 0xFFFFFF, 0x00FFC8, 0x30E060, 0xE040FF }
+-- 9 dec. : GROUP 1 orange | 2 bordeaux (choix de l'utilisateur ; avant rouge / bleu, confondus avec REC et les entrees) | 3 vert | 4 magenta
+local GROUP_COL = { 0xFF7A00, 0xA0002A, 0x30E060, 0xE040FF }
 
 --------------------------------------------------------------------------
 -- Utils + debug

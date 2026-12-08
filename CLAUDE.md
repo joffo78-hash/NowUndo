@@ -178,7 +178,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
   - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
     Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
-  - **Launchpad** (build **`9dec-gcol`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+  - **Launchpad** (build **`9dec-gcol2`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
     (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
     refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
@@ -236,7 +236,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (couleurs des groupes)** : GROUP 1 rouge → **blanc** (`0xFFFFFF`, confondu avec REC), GROUP 2 bleu → **turquoise**
   (`0x00FFC8`, confondu avec les entrées) ; 3 vert et 4 magenta inchangés. Launchpad `GROUP_COL` (build **`9dec-gcol`**) + 8Waves
-  `GROUP_RGB`. Risque : blanc à 45 % (pad inactif) ≈ gris ; alternative proposée : rose. Non testé sur le Launchpad.
+  `GROUP_RGB`. Puis, au choix de l'utilisateur : **1 orange (`0xFF7A00`), 2 bordeaux (`0xA0002A`)** (build **`9dec-gcol2`**).
+  Orange = aussi la couleur des routes en feedback (L → L en boucle) ; bordeaux sombre sur LED. Non testé sur le Launchpad.
 
 - **9 déc. (réinjection, suite)** : à 0 dB la boucle 1 → 2 → 3 → 1 disparaissait encore. Banc **`tools/tring.py`** (3 loopers en anneau,
   Auto-Replace, mode D) : sans pitch le niveau tient ; avec pitch -0,3 à -1 dB par passage. Cause : lecture granulaire (pitch) =
