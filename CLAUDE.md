@@ -178,7 +178,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
   - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
     Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
-  - **Launchpad** (build **`7dec-drop`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+  - **Launchpad** (build **`9dec-fb0`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
     (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
     refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
@@ -224,6 +224,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (nouvelle base)** : branche **`dripsody-dev3`** créée depuis `claude/magical-carson-398z7u` ; journal du 6 au 9 déc.
   déplacé dans `docs/HISTORIQUE.md` (« Journal du 6 au 9 déc. ») ; résumé ci-dessus (État, En attente).
+- **9 déc. (réinjection entre loopers)** : boucle 1 → 2 → 3 → 1 en Auto-Replace (mode D) : le son baissait à chaque génération et le
+  pitch cessait d'évoluer. Cause : le Launchpad baissait de **-6 dB chaque envoi d'une boucle L → L** (`feedback_policy = "attenuate"`) →
+  -18 dB par tour → sous Auto Thresh → l'Auto-Replace ne s'ouvrait plus. Corrigé (build **`9dec-fb0`**) : politique `"allow"` (0 dB),
+  et `LPF.set_send_open` n'écrit plus le volume qu'à l'ouverture (ou s'il vaut encore l'ancien -6 dB) : un volume d'envoi réglé à la main
+  n'est plus écrasé. Banc `tools/tfbring.lua` (l'ancienne version échoue). Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

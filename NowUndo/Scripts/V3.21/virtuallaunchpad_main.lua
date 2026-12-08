@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "7dec-drop"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-fb0"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -208,7 +208,10 @@ local function new_state()
       group   = { active = 1, slots = {} },
     },
     cfg = {
-      feedback_policy = "attenuate", feedback_gain_db = -6,   -- "allow" | "attenuate" | "block"
+      -- 9 dec. : "allow" (avant "attenuate" -6 dB) : en reinjection entre loopers (1 -> 2 -> 3 -> 1, Replace / Auto-Replace), chaque
+      -- envoi de la boucle perdait 6 dB -> le son baissait a chaque generation, passait sous Auto Thresh et l'Auto-Replace s'arretait
+      -- (le pitch ne bougeait plus). La sortie du looper est deja limitee (soft clip) : pas d'emballement possible au-dela de 0 dB.
+      feedback_policy = "allow", feedback_gain_db = -6,   -- "allow" | "attenuate" | "block"
       auto_mute_unrouted_inputs = true,                       -- IN sans aucun send actif vers un looper => piste silencieuse
       -- Index 1-based REAPER (ta structure) : dossier IN=1, IN1..8=2..9, dossier L=10, L1..8=11..18
       in_track_first = 2,
@@ -626,17 +629,26 @@ function LPF.ensure_send(src, dst)
   return nil
 end
 
+LPF.OLD_FB_VOL = 10 ^ (-6 / 20)   -- 9 dec. : volume que posait l'ancienne attenuation automatique des boucles de feedback
 function LPF.set_send_open(src, dst, open, gain_db)
   if not (src and dst) then return false end
-  local idx = open and LPF.ensure_send(src, dst) or LPF.find_send(src, dst)
+  local existed = LPF.find_send(src, dst)
+  local idx = open and LPF.ensure_send(src, dst) or existed
   if not idx then return false end
   LPF.send_nomidi(src, idx)
+  local was_muted = existed and (reaper.GetTrackSendInfo_Value(src, 0, idx, "B_MUTE") or 0) ~= 0
   -- mute si ferme ; unmute + volume si ouvert
   reaper.SetTrackSendInfo_Value(src, 0, idx, "B_MUTE", open and 0 or 1)
   if open then
-    local db = gain_db or 0
-    local vol = (db <= -150) and 0 or (10 ^ (db / 20))
-    reaper.SetTrackSendInfo_Value(src, 0, idx, "D_VOL", vol)
+    -- 9 dec. : le volume n'est ecrit qu'a l'ouverture (envoi cree ou demute), ou s'il vaut encore l'ancienne attenuation
+    -- automatique (-6 dB, projets d'avant) : un volume d'envoi regle a la main dans REAPER n'est plus ecrase a chaque
+    -- changement de routing (l'utilisateur est prioritaire).
+    local cur = reaper.GetTrackSendInfo_Value(src, 0, idx, "D_VOL") or 1
+    if not existed or was_muted or math.abs(cur - LPF.OLD_FB_VOL) < 0.0001 then
+      local db = gain_db or 0
+      local vol = (db <= -150) and 0 or (10 ^ (db / 20))
+      if math.abs(cur - vol) > 0.000001 then reaper.SetTrackSendInfo_Value(src, 0, idx, "D_VOL", vol) end
+    end
   end
   return true
 end
