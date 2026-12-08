@@ -1920,7 +1920,7 @@ local function draw()
   gfx.setfont(1, "Arial", font_title, "b")
   gfx.set(0.95, 0.45, 0.40)
   gfx.x, gfx.y = S(10), S(6)
-  gfx.drawstr("Dripsody MIDI Learn")
+  gfx.drawstr("Dripsody MIDI Learn  (9dec-mod)")   -- 9 dec. : version visible (onglet Modulation)
 
   local nmap = 0
   for _ in pairs(maps) do nmap = nmap + 1 end
@@ -2029,20 +2029,24 @@ local function draw()
     local ty, th = S(86), S(26)
     local tx = S(10)
     gfx.setfont(1, "Arial", font_small, "b")
+    local pad, gap = S(22), S(4)                     -- 9 dec. : fenetre etroite : onglets resserres (le dernier, Modulation, reste visible)
+    local tot = 0
+    for _, name in ipairs(TABS) do tot = tot + math.floor(gfx.measurestr(name)) + pad + gap end
+    if tot > w - S(20) then pad, gap = S(8), S(2) end
     for k, name in ipairs(TABS) do
-      local tw = math.floor(gfx.measurestr(name)) + S(22)
+      local tw = math.floor(gfx.measurestr(name)) + pad
       local on = (UIS.tab == k) and filter == ""
       local hov = mx >= tx and mx < tx + tw and my >= ty and my < ty + th
       if on then gfx.set(0.28, 0.48, 0.85) elseif hov then gfx.set(0.30, 0.30, 0.36) else gfx.set(0.20, 0.20, 0.24) end
       gfx.rect(tx, ty, tw, th, 1)
       gfx.set(1, 1, 1)
-      gfx.x, gfx.y = tx + S(11), ty + math.floor((th - gfx.texth) / 2)
+      gfx.x, gfx.y = tx + math.floor(pad / 2), ty + math.floor((th - gfx.texth) / 2)
       gfx.drawstr(name)
       if clicked and hov then
         UIS.tab = k; filter = ""; scroll = 0
         reaper.SetExtState(EXT, "ui_tab", tostring(k), true)
       end
-      tx = tx + tw + S(4)
+      tx = tx + tw + gap
     end
     local cy, ch = S(116), S(24)
     if filter ~= "" then

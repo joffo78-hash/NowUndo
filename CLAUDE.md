@@ -280,6 +280,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   en unités du paramètre (« ±1500 Hz », `CU.mod_amp`, sinon %). Push « retour page d'avant » ajouté (toute la page 10 est dans
   l'onglet Modulation du MIDI Learn). Twister **`3.21-mcol`**. Pas fait : plage sur le web et sur le vrai Twister (un seul anneau). Non testé dans REAPER.
 
+- **9 déc. (MIDI Learn : onglet Modulation visible)** : l'utilisateur ne trouvait pas Base / Profondeur / Vitesse / Forme… (au banc ils
+  sont bien dans l'onglet 10). Onglets resserrés si la fenêtre est étroite (le 10e restait peut-être hors écran) + version dans le titre
+  (`Dripsody MIDI Learn (9dec-mod)`) pour vérifier que la nouvelle copie est lancée. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
