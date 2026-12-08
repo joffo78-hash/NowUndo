@@ -1052,11 +1052,15 @@ function CU.cells()
   CU.t = now
   CU.rush_load()                                      -- rushes renommes / supprimes : CU.raw remis a nil
   local sub = CU.sub()
-  local raw = sub .. "|" .. (reaper.GetExtState("NowUndo_MIDILearn", CU.ext(sub)) or "")
+  local araw = reaper.GetExtState("NowUndo_MIDILearn", CU.ext(sub)) or ""
+  local sraw = reaper.GetExtState("NowUndo_MIDILearn", CU.ext(sub) .. "s") or ""   -- 9 dec. : 2e parametre (push tenu)
+  local raw = sub .. "|" .. araw .. "|" .. sraw
   if raw == CU.raw then return CU.cache end
   CU.raw, CU.recolor = raw, true
-  local asg = {}
-  for key, id in raw:gmatch("([kb]%d+)=([%w_]+)") do asg[key] = id end
+  CU.held = {}
+  local asg, sec = {}, {}
+  for key, id in araw:gmatch("([kb]%d+)=([%w_]+)") do asg[key] = id end
+  for i, id in sraw:gmatch("s(%d+)=([%w_]+)") do sec[tonumber(i)] = id end
   local cells = {}
   for idx = 0, 15 do
     local kid, bid = asg["k" .. idx], asg["b" .. idx]
@@ -1125,12 +1129,60 @@ function CU.cells()
       }
     end
   end
+  for idx = 0, 15 do                                  -- 9 dec. : knob double (push tenu = 2e parametre)
+    local key = math.floor(idx / 4) .. "," .. (idx % 4)
+    local p, sc = cells[key], sec[idx] and CU.sec_cell(sec[idx], idx)
+    if p and sc then cells[key] = CU.dual_cell(p, sc, idx) end
+  end
   CU.cache = cells
   return cells
+end
+-- 9 dec. : KNOB DOUBLE (vrai Twister, page 7) : tourner = parametre principal ; push TENU + tourner = 2e parametre
+-- (choisi dans le MIDI Learn, rangee « Knob N push tenu »). Le 2e garde sa valeur au relachement. Push tape sans tourner =
+-- fonction du push (au relachement). Pendant l'appui, l'anneau et la couleur sont ceux du 2e parametre.
+CU.held = {}
+function CU.sec_cell(kid, idx)
+  local k = CU.K[kid]
+  if not k or kid == "fx_type" then return nil end
+  if k[3] == "mod" then return CU.mod_cell(CU_MODPOS[kid]) end
+  local fam = CU.FAM[k[3]]
+  return {
+    label = k[2], col = fam and { fam[1], fam[2], fam[3] } or nil, twc = fam and fam[4] or nil,
+    get = function() return CU.get_n(k, sel_looper()) end,
+    set = function(_, n) CU.set_group(k, 200 + idx, n) end,   -- autre instantane de groupe que le principal
+    to_n = function(n) return n end, from_n = function(n) return n end,
+    disp = function() return CU.disp(k, sel_looper()) end,
+  }
+end
+function CU.dual_cell(p, sc, idx)
+  local px = { prim = p, sec = sc }
+  px.set = function(a, n)
+    local h = CU.held[idx]
+    if h then h.turned = true; return sc.set(a, n) end
+    return p.set(a, n)
+  end
+  px.push_rel = nil                                   -- pas de Gate sur un knob double (le push tenu sert au 2e parametre)
+  px.label2 = sc.label
+  return setmetatable(px, { __index = function(_, f) return (CU.held[idx] and sc or p)[f] end })
+end
+-- appui d'un push du vrai Twister : knob double de la page 7 -> on attend (tourner = 2e parametre, sinon push au relachement)
+function CU.hold_press(idx, page)
+  if page ~= 7 then return false end
+  local spec = CU.cells()[math.floor(idx / 4) .. "," .. (idx % 4)]
+  if not (spec and rawget(spec, "sec")) then return false end
+  CU.held[idx] = { turned = false }
+  CU.recolor = true                                   -- anneau + couleur du 2e parametre
+  return true
 end
 -- 9 dec. : relachement d'un push du Twister. Page 7 : un push coche « Gate » dans le MIDI Learn (ExtState custom<n>g)
 -- refait sa fonction au relachement (bascules : on revient a l'etat d'avant ; ex. Beat Repeat ou Dub A/D tenus).
 function CU.btn_release(idx, page)
+  local h = CU.held[idx]
+  if h then                                           -- knob double : fin du push tenu
+    CU.held[idx] = nil
+    CU.recolor = true
+    return (not h.turned) and "tap" or nil            -- tape sans tourner : l'appelant fait la fonction du push
+  end
   if page ~= 7 then return end
   local g = "," .. (reaper.GetExtState("NowUndo_MIDILearn", CU.ext(CU.sub()) .. "g") or "") .. ","
   if not g:find("," .. idx .. ",", 1, true) then return end
@@ -2008,7 +2060,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.21-mcol"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.22-dual"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2811,7 +2863,9 @@ local function midi_process()
                     end
                   elseif id:find("btn", 1, true) then
                     local on = (st == 0x90 and d2 > 0) or (st == 0xB0 and d2 > 0)
-                    if on then midi_apply_btn(idx) else CU.btn_release(idx, fighter_page()) end
+                    if on then
+                      if not CU.hold_press(idx, fighter_page()) then midi_apply_btn(idx) end
+                    elseif CU.btn_release(idx, fighter_page()) == "tap" then midi_apply_btn(idx, 7) end
                   end
                 end
               end

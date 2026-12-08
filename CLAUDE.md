@@ -294,6 +294,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   l'utilisateur) ; choisissable par son nom (`NowUndo_ModTarget`). Banc `tools/tmod_byp.lua`. À 17:55, le vrai Twister envoyait
   BR Dry/Wet (id 60) : sans doute page 9 (rangée 3 : In, Out, **BR Mix**). Non testé dans REAPER.
 
+- **9 déc. (knob double, push tenu)** : case Custom (page 7) du **vrai Twister** : tourner = paramètre principal, **push tenu + tourner =
+  2e paramètre** (garde sa valeur au relâchement, anneau / couleur du 2e pendant l'appui), push tapé sans tourner = fonction du push
+  (au relâchement) ; pas de Gate sur un knob double. Choisi dans le MIDI Learn, rangées **« Knob N push tenu »** (onglet Twister,
+  `NowUndo_MIDILearn/custom<n>s` = `s<idx>=id;…`, aussi dans les modèles ; « (aucun) » = knob normal). Twister **`3.22-dual`**
+  (`CU.sec_cell`, `CU.dual_cell`, `CU.hold_press`, `CU.held`). Pas sur la fenêtre / le web. Bancs `tools/tdual.lua`, `tools/tlearn_dual.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

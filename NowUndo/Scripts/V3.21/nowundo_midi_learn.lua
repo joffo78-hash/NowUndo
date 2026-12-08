@@ -365,12 +365,15 @@ for sub = 1, 4 do
                               cat = "Custom P7" .. L, kind = "cu_knob", idx = idx, sub = sub }
     TARGETS[#TARGETS + 1] = { id = pre .. "btn:" .. idx, name = string.format("P7%s Custom - Push %d (r%d c%d)", L, idx + 1, row, col),
                               cat = "Custom P7" .. L, kind = "cu_btn", idx = idx, sub = sub }
+    -- 9 dec. : 2e parametre du knob, regle en TOURNANT AVEC LE PUSH TENU (vrai Twister) ; vide = pas de push tenu
+    TARGETS[#TARGETS + 1] = { id = pre .. "knob2:" .. idx, name = string.format("P7%s Custom - Knob %d push tenu (r%d c%d)", L, idx + 1, row, col),
+                              cat = "Custom P7" .. L, kind = "cu_knob2", idx = idx, sub = sub }
   end
 end
 local CUL = { raw = {}, a = {},
   RGB = { play = {0.95, 0.40, 0.38}, pitch = {0.95, 0.55, 0.82}, inout = {0.32, 0.88, 0.52},
           slicer = {0.98, 0.83, 0.22}, cloud = {0.35, 0.70, 1.00}, fx = {1.00, 0.18, 0.63}, mod = {0.25, 0.80, 0.90} } }
-function CUL.is(t) return t.kind == "cu_knob" or t.kind == "cu_btn" end
+function CUL.is(t) return t.kind == "cu_knob" or t.kind == "cu_btn" or t.kind == "cu_knob2" end
 function CUL.ext(sub) return (sub or 1) == 1 and "custom" or ("custom" .. sub) end
 function CUL.parse(sub)
   sub = sub or 1
@@ -395,10 +398,21 @@ function CUL.set_gate(t, on)
   if on then l[#l + 1] = tostring(t.idx) end
   reaper.SetExtState(EXT, CUL.ext(t.sub) .. "g", table.concat(l, ","), true)
 end
-function CUL.get(t) return CUL.parse(t.sub)[CUL.key(t)] end
-function CUL.list(t) return t.kind == "cu_knob" and CU_KNOBS or CU_BTNS end
+-- 9 dec. : 2e parametre (push tenu) : ExtState custom<n>s = "s3=grain;s5=pitch" (lu par le Twister)
+function CUL.sget(t) return (reaper.GetExtState(EXT, CUL.ext(t.sub) .. "s") or ""):match("s" .. t.idx .. "=([%w_]+)") end
+function CUL.sset(t, id)
+  local a = {}
+  for i, v in (reaper.GetExtState(EXT, CUL.ext(t.sub) .. "s") or ""):gmatch("s(%d+)=([%w_]+)") do a[tonumber(i)] = v end
+  a[t.idx] = (id ~= "" and id) or nil
+  local parts = {}
+  for i = 0, 15 do if a[i] then parts[#parts + 1] = "s" .. i .. "=" .. a[i] end end
+  reaper.SetExtState(EXT, CUL.ext(t.sub) .. "s", table.concat(parts, ";"), true)
+end
+function CUL.get(t) if t.kind == "cu_knob2" then return CUL.sget(t) end return CUL.parse(t.sub)[CUL.key(t)] end
+function CUL.list(t) return (t.kind == "cu_knob" or t.kind == "cu_knob2") and CU_KNOBS or CU_BTNS end
 function CUL.find(t, id) for _, e in ipairs(CUL.list(t)) do if e[1] == id then return e end end end
 function CUL.set(t, id)
+  if t.kind == "cu_knob2" then return CUL.sset(t, id) end
   local a = CUL.parse(t.sub)
   a[CUL.key(t)] = id
   local parts = {}
@@ -423,15 +437,18 @@ function CUL.text(t)
     return "Rush (supprime ?)", { 0.6, 0.4, 0.4 }
   end
   local e = CUL.find(t, CUL.get(t) or "")
-  if not e then return (t.kind == "cu_btn") and "— (defaut du knob)" or "— (aucune)", { 0.45, 0.45, 0.5 } end
+  if not e then return (t.kind == "cu_btn") and "— (defaut du knob)" or ((t.kind == "cu_knob2") and "— (pas de push tenu)" or "— (aucune)"), { 0.45, 0.45, 0.5 } end
   return e[2], CUL.RGB[e[3]] or { 0.8, 0.8, 0.85 }
 end
 function CUL.menu(t)
   local cur = CUL.get(t)
-  local items, ids = { (cur and "" or "!") .. ((t.kind == "cu_btn") and "(aucune = defaut du knob)" or "(aucune)") }, { "" }
+  local items, ids = { (cur and "" or "!") .. ((t.kind == "cu_btn") and "(aucune = defaut du knob)"
+    or ((t.kind == "cu_knob2") and "(aucun : pas de push tenu)" or "(aucune)")) }, { "" }
   for _, f in ipairs(CU_FAM_NAME) do
     local sub = {}
-    for _, e in ipairs(CUL.list(t)) do if e[3] == f[1] then sub[#sub + 1] = e end end
+    for _, e in ipairs(CUL.list(t)) do
+      if e[3] == f[1] and not (t.kind == "cu_knob2" and e[1] == "fx_type") then sub[#sub + 1] = e end   -- 2e parametre : pas l'effet du slot
+    end
     for j, e in ipairs(sub) do
       local lab = ((j == #sub) and "<" or "") .. ((cur == e[1]) and "!" or "") .. e[2]
       if j == 1 then lab = ">" .. f[2] .. "|" .. lab end
@@ -497,7 +514,7 @@ for _, b in ipairs(CU_BTNS) do
 end
 for _, t in ipairs(TARGETS) do                      -- onglet de chaque cible existante
   if t.kind == "mod" then t.tab = "Modulation"
-  elseif t.kind == "tw_knob" or t.kind == "tw_btn" or t.kind == "cu_knob" or t.kind == "cu_btn" then t.tab = "Twister"
+  elseif t.kind == "tw_knob" or t.kind == "tw_btn" or t.kind == "cu_knob" or t.kind == "cu_btn" or t.kind == "cu_knob2" then t.tab = "Twister"
   elseif t.kind == "nav" and t.nav and t.nav.what == "fxsel" then t.tab = "Autres"
   elseif t.kind == "nav" or t.kind == "ui" then t.tab = "Pages"
   elseif t.kind == "action" then t.tab = ACT_TAB[t.action] or "Autres"
@@ -1711,7 +1728,7 @@ end
 -- Boutons / touches : T sauver | L recharger | E exporter | I importer | M demarrer sur modele on/off
 --------------------------------------------------------------------------
 local TPL_KEYS = { "maps", "maps_aux", "maps_dev", "pickup", "midi_out", "midi_out_name", "custom", "custom2", "custom3", "custom4", "maps_kbd",
-                  "customg", "custom2g", "custom3g", "custom4g" }   -- 9 dec. : Push Custom en Gate
+                  "customg", "custom2g", "custom3g", "custom4g", "customs", "custom2s", "custom3s", "custom4s" }   -- + 2e parametre   -- 9 dec. : Push Custom en Gate
 local model_blob = nil          -- contenu du modele tel que sauve/charge (pour detecter les modifications)
 local model_dirty_t, model_dirty = -10, false
 
@@ -2145,7 +2162,7 @@ local function draw()
     local gx = COLS[6].x + S(16)
     local gate_on = m and m.gate
     if CUL.is(t) then gate_on = t.kind == "cu_btn" and CUL.gate(t) end   -- 9 dec. : Push Custom en gate (knob : pas de gate)
-    if t.kind ~= "cu_knob" then
+    if t.kind ~= "cu_knob" and t.kind ~= "cu_knob2" then
       gfx.set(gate_on and 0.7 or 0.25, gate_on and 0.5 or 0.25, gate_on and 0.2 or 0.28)
       gfx.rect(gx, y + S(6), S(16), S(16), 1)
     end
