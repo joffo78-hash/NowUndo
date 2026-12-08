@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-fb0"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-ano"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3380,6 +3380,11 @@ function VL.set_route(kind, a, b, value)
       for x = 1, NIN do if dv[x] then g[#g + 1] = "IN" .. x .. "=" .. dv[x] end end
       VL.clav_diag("IN%d -> L%d affectee ; controleurs des entrees : %s", a, b, #g > 0 and table.concat(g, ", ") or "aucun (entrees MIDI des pistes IN vides ou « tous »)")
     end
+  end
+  -- 9 dec. : synthe ACTIVE en page 2 (IN a -> L b allume) : son instrument recoit un All Notes Off (tap NU_MidiTap, gmem 129970+a)
+  if kind == "in_l" and value and not VL.mirror_mode and reaper.gmem_write then
+    reaper.gmem_attach(GMEM_NAME)
+    reaper.gmem_write(129970 + a, (reaper.gmem_read(129970 + a) or 0) + 1)
   end
   -- Mute auto : toujours recalculer apres un changement IN->L
   if kind == "in_l" then

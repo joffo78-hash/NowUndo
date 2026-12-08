@@ -33,7 +33,7 @@ was = 12500;       // clavier n : visait cette entree au bloc d'avant (16)
 hl = 13000;        // notes tenues : (bus*16 + canal d'origine)*128 + note -> canal joue + 1
 pn = 0; on = 0;
 KR = 147000; krd = gmem[KR];
-d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_bus = -1; d_last = 0; d_loop = 0; d_rel = 0; d_ano = 0;
+d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_bus = -1; d_last = 0; d_loop = 0; d_rel = 0; d_ano = 0; ano_seen = -1;
 i = 0; loop(8, rd[i] = gmem[TR + i * RS]; i += 1; );
 memset(hl, 0, 32768); memset(was, 0, 16);
 function add(o, a, b, c) ( on < 2048 ? ( ob[on * 4] = o; ob[on * 4 + 1] = a; ob[on * 4 + 2] = b; ob[on * 4 + 3] = c; on += 1; ); );
@@ -74,20 +74,20 @@ bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[129900] = bt;
 me = floor(inst + 0.5);
 pch = floor(gmem[129940 + me] + 0.5);
 on = 0;
+// 9 dec. : ALL NOTES OFF demande par le Launchpad (synthe active en page 2) : gmem 129970+n = compteur ; a chaque changement,
+// l'instrument recoit CC 64 = 0 (sustain relache) + CC 123 (All Notes Off) sur les 16 canaux.
+ano_c = gmem[129970 + me];
+me > 0 && ano_seen >= 0 && ano_c != ano_seen ? ( d_ano += 1; i = 0; loop(16, add(0, 176 + i, 64, 0); add(0, 176 + i, 123, 0); i += 1; ); );
+ano_seen = ano_c;
 // un clavier qui ne vise plus cette entree : ses notes tenues sont relachees
-// 9 dec. : et l'instrument recoit un ALL NOTES OFF (CC 123) + pedale de sustain relachee (CC 64 = 0) sur les 16 canaux, une fois
-// par bloc : plus de note ni de sustain colles quand on active un autre synthe (page 2 du Launchpad, selection, rush clav...).
-ano = 0;
 k = 0;
 loop(16,
   s = aim(k);
   (!s && was[k]) ? (
     i = k * 2048; loop(2048, hl[i] ? ( d_rel += 1; add(0, 128 + hl[i] - 1, i & 127, 0); pub(0, 128 + hl[i] - 1, i & 127, 0); hl[i] = 0; ); i += 1; );
-    ano = 1;
   );
   was[k] = s; k += 1;
 );
-ano ? ( d_ano += 1; i = 0; loop(16, add(0, 176 + i, 64, 0); add(0, 176 + i, 123, 0); i += 1; ); );
 // 1. en direct : MIDI de la piste (bus 0), puis claviers (anneau 147000)
 newkb = floor(gmem[147999] + 0.5) == 2;
 own_off = gmem[129950 + me] > 0.5;

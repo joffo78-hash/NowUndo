@@ -78,7 +78,7 @@ Global : `0..24` Master Sync par part (`so = part*10` : `[so]` 1 maître looper 
 `6010+i`/`6020+i` sources, `6030+i` FX looper, `6040+n` FX entrée, `6050+n` in mute, `6060/6061` sélection (clavier), `6062` entrée
 sélectionnée, `6063` mode IN, `6070+L` mode Width du Twister, `6098/6099` aux, `6100..` sends loopers, `6164..` sends entrées, `6228..` aux→looper ·
 **`200000 + i*300`** table rythmique du looper pour le batteur (+0 compteur, +1 nb de pas, +2 part*10, +3 joue, +10.. graves, +140.. aigus) · `116000..123999` copie Slicer (cmd 41) · `125000..125539` presse-papiers Slicer, `125990-992` fichiers · `129900+n` mode MIDI de l'entrée,
-`129910+n` cible clavier, `129930`, `129940+n` canal · `130000` anneau du tap · `150000 + L*3000` piano roll · `180000` édition MIDI.
+`129910+n` cible clavier, `129930`, `129940+n` canal, `129960+n` contrôleur actif, `129970+n` All Notes Off (compteur) · `130000` anneau du tap · `150000 + L*3000` piano roll · `180000` édition MIDI.
 
 **Commandes (+48)** : 1 rec/dub · 2 clear · 3 stop/play · 4 reverse · 5 ping-pong · 6 slicer · 7 cloud · 8 link · 9 replace (→ auto-replace si
 Auto) · 10 auto-replace · 11 clear full · 12 part · 13 multiply · 14 undo · 15 redo · 16 restart · 17 re-rec · 18 one-shot (une passe) ·
@@ -178,7 +178,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
   - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
     Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
-  - **Launchpad** (build **`9dec-fb0`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+  - **Launchpad** (build **`9dec-ano`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
     (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
     refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
@@ -229,10 +229,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   -18 dB par tour → sous Auto Thresh → l'Auto-Replace ne s'ouvrait plus. Corrigé (build **`9dec-fb0`**) : politique `"allow"` (0 dB),
   et `LPF.set_send_open` n'écrit plus le volume qu'à l'ouverture (ou s'il vaut encore l'ancien -6 dB) : un volume d'envoi réglé à la main
   n'est plus écrasé. Banc `tools/tfbring.lua` (l'ancienne version échoue). Non testé dans REAPER.
-- **9 déc. (All Notes Off)** : `NU_MidiTap.jsfx` : quand une entrée cesse de jouer le MIDI d'un clavier / contrôleur (autre synthé
-  activé en page 2, sélection, rush clav...), son instrument reçoit CC 123 (All Notes Off) + CC 64 = 0 sur les 16 canaux, une fois.
-  Pas envoyé au synthé qui devient actif (couperait ses boucles MIDI). Compteur « all notes off » dans la fenêtre du tap.
-  Banc `tools/tclavtap.py` (l'ancien tap échoue). Non testé dans REAPER.
+- **9 déc. (All Notes Off)** : 1er essai (CC 123 automatique quand une entrée se tait) : **refusé** par l'utilisateur (pas la demande,
+  et chez lui un seul instrument recevait + une note continue, cause non trouvée) → annulé. Refait comme demandé : **synthé activé en page 2**
+  (`VL.set_route("in_l", a, b, true)`) → gmem `129970+a` += 1 → le tap de IN a envoie CC 64 = 0 + CC 123 sur les 16 canaux à son
+  instrument (compteur « all notes off » dans sa fenêtre). Build Launchpad **`9dec-ano`**. Bancs `tools/tano.lua`, `tools/tclavtap.py`. Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 
