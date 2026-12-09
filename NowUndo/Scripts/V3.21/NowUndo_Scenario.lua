@@ -1015,7 +1015,13 @@ local function sync_ready(i, op, q, t, dt)
         local pt = rd(950)
         op.rt = (not op.w7 and math.abs(rd(951) - (F.b + 48)) < 0.5 and pt > 0 and pt <= t) and pt or t
       end
-      local hit = t >= op.rt + qv * period / sr - 0.03
+      -- 9 dec. : « rec, rec off *2 » sortait au bout de 3 cycles : avec 30 ms d'avance seulement, la latence (boucle de script + bloc audio +
+      -- calage du REC) suffisait a depasser le point, et le JSFX arrondit au cycle SUPERIEUR. On envoie plus tot (jusqu'a 120 ms, au plus la
+      -- moitie d'une unite de grille) : le JSFX garde l'etat 8 (attente) et ferme la boucle exactement sur le point.
+      local lead = 0.03
+      local _, un = sync_info(i)
+      if un and un > 0 then lead = math.max(0.03, math.min(0.12, 0.5 * un / sr)) end
+      local hit = t >= op.rt + qv * period / sr - lead
       if hit then q.released = op.grp end
       return hit
     end

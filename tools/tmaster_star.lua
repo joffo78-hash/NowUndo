@@ -60,7 +60,7 @@ local function find(l, nth) local k = 0; for _, e in ipairs(LOG) do if e[1] == l
 -- 1 : rec, rec off *2 sur L2 vide : sortie 2 cycles (4 s) apres le depart du REC (un peu avant)
 at_phase(0.30); LOG = {}; fire(1); run(700)
 local a, b2 = find(2, 1), find(2, 2)
-chk(a and b2 and (b2 - a) > 3.9 and (b2 - a) < 4.0, string.format("rec, rec off *2 : sortie %.3f s apres le depart (attendu ~3.97)", (a and b2) and (b2 - a) or -1))
+chk(a and b2 and (b2 - a) > 3.85 and (b2 - a) < 4.0, string.format("rec, rec off *2 : sortie %.3f s apres le depart (attendu ~3.97)", (a and b2) and (b2 - a) or -1))
 -- 2 : rev* sur L3 vide : part au prochain cycle du maitre
 at_phase(0.30); LOG = {}; local t0 = CLOCK; fire(2); run(300)
 local r = find(3, 1)
@@ -69,7 +69,7 @@ chk(r and math.abs((r - t0) / 2 - 0.70) < 0.03, string.format("l3 rev* vide : pa
 WAIT7 = true; at_phase(0.30); LOG = {}; fire(3); run(700)
 local a4, b4 = find(4, 1), find(4, 2)
 local st = recT[3]
-chk(type(st) == "number" and b4 and (b4 - st) > 1.9 and (b4 - st) < 2.0, string.format("REC en attente puis rec off * : sortie %.3f s apres le vrai depart (attendu ~1.97)", (type(st) == "number" and b4) and (b4 - st) or -1))
+chk(type(st) == "number" and b4 and (b4 - st) > 1.85 and (b4 - st) < 2.0, string.format("REC en attente puis rec off * : sortie %.3f s apres le vrai depart (attendu ~1.97)", (type(st) == "number" and b4) and (b4 - st) or -1))
 -- 4 : pas de maitre : immediat
 GM[0] = 0; WAIT7 = false; GM[1000 + 4 * 600 + 2] = 1; LOG = {}; local t5 = CLOCK; fire(4); run(50)
 local r5 = find(5, 1)
@@ -78,5 +78,5 @@ chk(r5 and r5 - t5 < 0.1, "sans maitre : immediat")
 GM[0] = 1; at_phase(0.30); LOG = {}; fire(5); run(700)
 local s1, s2, s3 = find(6, 1), find(6, 2), find(6, 3)
 local c3; for _, e in ipairs(LOG) do if e[1] == 6 then c3 = e[2] end end
-chk(s2 and s3 and c3 == 4 and s3 - s2 < 0.1 and (s2 - s1) > 3.9, string.format("rec, rec off *2, rev : rev %.3f s apres la sortie", (s2 and s3) and (s3 - s2) or -1))
+chk(s2 and s3 and c3 == 4 and s3 - s2 < 0.1 and (s2 - s1) > 3.85, string.format("rec, rec off *2, rev : rev %.3f s apres la sortie", (s2 and s3) and (s3 - s2) or -1))
 print(ok and "TOUT OK" or "ECHECS")
