@@ -51,4 +51,11 @@ SCN_ED.on, SCN_ED.new, SCN_ED.run, SCN_ED.text = true, true, true, "inhib on"
 SCN_ED.close(false); run(10)
 ck(inh() == "0", "ANNULER : rien lance")
 SCN_H._run_script("zzz inconnu"); ck(inh() == "0", "script invalide : rien lance, pas de plantage")
+-- MIDI Learn / clavier : commande "script" de la file NowUndo_Scn/cmd = ouvre la fenetre de saisie
+SCN_ED.on, SCN_ED.run = false, false
+EXT["NowUndo_Scn/cmd"] = string.format("script\t%.3f\n", CLOCK); run(10)
+ck(SCN_ED.on and SCN_ED.run and SCN_ED.new, "commande 'script' : fenetre de script ouverte")
+SCN_ED.text = "inhib on"; EXT["NowUndo_Scn/cmd"] = string.format("script\t%.3f\n", CLOCK); run(10)
+ck(SCN_ED.text == "inhib on", "2e appui : n'efface pas le texte en cours")
+SCN_ED.close(false)
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

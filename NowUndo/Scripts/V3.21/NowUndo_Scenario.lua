@@ -1994,6 +1994,8 @@ local function cap_cmd_poll()
         if capturing then cap_finalize()                -- capture en cours (scenario ou macro) : on valide la ligne / la macro
         elseif tab == "mac" then cap_start() end        -- onglet MACROS, capture arretee : VALIDER (pad LP) arme la capture macro
                                                         -- (en onglet SCENARIO la capture s'active par appui long sur Launch : VALIDER n'ouvre rien)
+      elseif what == "script" then          -- 9 dec. : MIDI Learn / clavier : ouvre la fenetre « > SCRIPT » (rouvre la fenetre du Scenario si fermee)
+        H._script_cmd()
       elseif what == "prev" then            -- pads du Launchpad : en capture = on choisit ou inserer ; sinon = BACK
         if capturing then cur = math.max(1, cur - 1); want_visible = true else back() end
       elseif what == "next" then            -- en capture = pas suivant (sans executer) ; sinon = GO
@@ -2897,6 +2899,10 @@ local function mac_new()                    -- ADD : ouvre l'editeur (assistant 
   ED.on, ED.id, ED.new, ED.text, ED.off, ED.star = true, nil, true, "", false, false
   ED.cur, ED.sug, ED.si, ED.view, ED.cell = 0, {}, 1, 0, nil
   ED.refocus()
+end
+function H._script_cmd()                 -- commande « script » (MIDI Learn / clavier) : ouvre la saisie, rouvre la fenetre si elle etait fermee
+  if not (ED.on and ED.run) then H._script_open() end
+  if H._bg then H._open() end
 end
 function H._script_open()                -- 9 dec. : bouton SCRIPT : ouvre l'assistant sur un texte a lancer tout de suite
   ED.on, ED.id, ED.new, ED.run, ED.text, ED.off, ED.star = true, nil, true, true, "", false, false

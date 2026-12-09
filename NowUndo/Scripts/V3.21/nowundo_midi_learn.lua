@@ -152,6 +152,7 @@ local acts = {
   A("act:scn_prev", "Scenario : Pas precedent", "Scenario", "scn_prev"),
   A("act:scn_next", "Scenario : Pas suivant", "Scenario", "scn_next"),
   A("act:scn_capture", "Scenario : Capture on/off", "Scenario", "scn_capture"),
+  A("act:scn_script", "Scenario : Script instantane (ouvre la fenetre de saisie)", "Scenario", "scn_script"),   -- 9 dec. : bouton > SCRIPT du Scenario
   A("act:rec_dub", "Rec -> Overdub (mode, sortie du 1er rec)", "Transport", "rec_dub_toggle"),
   A("act:mute", "Mute (looper, sans couper la piste)", "Transport", "mute"),
   A("act:drop_group", "Drop ON / OFF (1er = capture, 2e = fin au tour en cours, tout est garde ; groupe ou looper seul)", "Transport", "drop_group"),
@@ -1043,7 +1044,7 @@ local function io_write(i, which, n)
   end
 end
 
-local SCN_CMD = { scn_validate = "validate", scn_prev = "prev", scn_next = "next", scn_capture = "toggle" }
+local SCN_CMD = { scn_validate = "validate", scn_prev = "prev", scn_next = "next", scn_capture = "toggle", scn_script = "script" }
 local function fire_action(action, args, looper, follow)
   if action == "top_in" or action == "auxsel" then   -- 27 nov. : IN / LOOPER et sends de la selection -> Launchpad
     local c = action == "top_in" and "topin_tog" or ("auxsel_" .. tostring(args or 1) .. "_tog")
