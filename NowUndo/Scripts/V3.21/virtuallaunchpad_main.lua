@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1menu"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1scn"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4854,41 +4854,69 @@ end
 function VL.p1o_remove(key) VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
 function VL.p1o_clear_all() VL.p1o.by = {}; VL.p1o_save() end
 -- pose / retire les binds : le pad d'usine est garde dans VL.p1o.fact et remis quand le pad perso disparait
+VL.P1PAGE = "Launchpad 1"                            -- page du Scenario qui pilote la page 1 du Launchpad (cases lignes 2-8 : glisser un rush = pad)
+function VL.p1o_lay()                                -- cle "ligne,col" -> case de la disposition des rushes (page « Launchpad 1 » du Scenario)
+  local lay = {}
+  local pg = VL.macros and VL.macros.pages or {}
+  for k = 1, #pg do
+    if (pg[k] or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower() == VL.P1PAGE:lower() then
+      for r = 2, 8 do for c = 1, 8 do
+        local cell = (k - 1) * 64 + (r - 1) * 8 + c
+        local id = VL.macros.layout[cell]
+        if id and VL.macros.by_id[id] then lay[r .. "," .. c] = cell end
+      end end
+      break
+    end
+  end
+  return lay
+end
+function VL.p1o_install(key, cell, d)                -- pose le pad de rush : meme fonctionnement que la page 4 (mode, allumage, long / double)
+  local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
+  local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
+  local db = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.double) end end)
+  BIND[1][key] = setmetatable({}, { __index = function(_, f)
+    if f == "short" then return sh elseif f == "release" then return d.release elseif f == "instant" then return true end
+    if f == "long" or f == "double" then
+      local o = VL.popt_get(cell)
+      if o and o[f] ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
+    end
+    return nil
+  end })
+end
+-- pose / retire les binds : le pad d'usine est garde dans VL.p1o.fact et remis quand le pad perso disparait
 function VL.p1o_apply()
   VL.p1o_parse()
+  VL.p1o.lay = VL.p1o_lay()
   for key, fb in pairs(VL.p1o.fact) do
-    if not VL.p1o.by[key] then BIND[1][key] = fb or nil; VL.p1o.fact[key] = nil; VL.p1o.defs[key] = nil end
+    if not VL.p1o.by[key] and not VL.p1o.lay[key] then BIND[1][key] = fb or nil; VL.p1o.fact[key] = nil; VL.p1o.defs[key] = nil end
   end
   if not VL.p1o.orig then                            -- photo des pads d'usine (avant tout remplacement) : sert aux pads « d'usine deplaces »
     VL.p1o.orig = { bind = {}, rgb = {} }
     for r = 2, 8 do for c = 1, 8 do local k = r .. "," .. c; VL.p1o.orig.bind[k] = BIND[1][k]; VL.p1o.orig.rgb[k] = PAD_RGB[1][k] end end
   end
-  for key, e in pairs(VL.p1o.by) do
-    local cell = p1cell(key)
+  for key, cell in pairs(VL.p1o.lay) do              -- la page « Launchpad 1 » du Scenario gagne sur les reglages du clic droit
     if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
-    if e.k == "x" then BIND[1][key] = nil; VL.p1o.defs[key] = nil; goto continue end   -- case videe : rien, LED eteinte
-    if e.k == "f" then                               -- pad d'usine pose ailleurs : meme bind (Auto, Replace, sends aux, Reverse...), meme couleur, meme nom
-      local o = e.v
-      local orow, ocol = o:match("^(%d+),(%d+)$"); orow, ocol = tonumber(orow), tonumber(ocol)
-      VL.p1o.defs[key] = { hex = function() return VL.p1o.orig.rgb[o] or COL.default end,
-        label = function() VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, orow, ocol); VL._p1raw = false; return ok and l or nil end }
-      BIND[1][key] = VL.p1o.orig.bind[o]
-      goto continue
-    end
     local d = VL.macro_cell_def(cell)
     VL.p1o.defs[key] = d
-    local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
-    local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
-    local db = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.double) end end)
-    BIND[1][key] = setmetatable({}, { __index = function(_, f)
-      if f == "short" then return sh elseif f == "release" then return d.release elseif f == "instant" then return true end
-      if f == "long" or f == "double" then
-        local o = VL.popt_get(cell)
-        if o and o[f] ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
+    VL.p1o_install(key, cell, d)
+  end
+  for key, e in pairs(VL.p1o.by) do
+    if not VL.p1o.lay[key] then
+      local cell = p1cell(key)
+      if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
+      if e.k == "x" then BIND[1][key] = nil; VL.p1o.defs[key] = nil
+      elseif e.k == "f" then                         -- pad d'usine pose ailleurs : meme bind (Auto, Replace, sends aux, Reverse...), meme couleur, meme nom
+        local o = e.v
+        local orow, ocol = o:match("^(%d+),(%d+)$"); orow, ocol = tonumber(orow), tonumber(ocol)
+        VL.p1o.defs[key] = { hex = function() return VL.p1o.orig.rgb[o] or COL.default end,
+          label = function() VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, orow, ocol); VL._p1raw = false; return ok and l or nil end }
+        BIND[1][key] = VL.p1o.orig.bind[o]
+      else
+        local d = VL.macro_cell_def(cell)
+        VL.p1o.defs[key] = d
+        VL.p1o_install(key, cell, d)
       end
-      return nil
-    end })
-    ::continue::
+    end
   end
 end
 function VL.p1o_tick() if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end end
@@ -4931,6 +4959,26 @@ end
 function VL.p1o_menu(row, col)
   local key = row .. "," .. col
   VL.p1o_parse()
+  local lc = VL.p1o.lay and VL.p1o.lay[key]
+  if lc then                                         -- pad pilote par la page « Launchpad 1 » du Scenario : reglages de la case
+    local md = VL.cell_mode(lc)
+    local po = VL.popt_get(lc) or { led = "", long = "", double = "" }
+    local lm = { { text = "Aucune regle", check = po.led == "", fn = function() VL.popt_set(lc, "led", "") end } }
+    for _, r in ipairs(VL.LEDR) do lm[#lm + 1] = { text = r[2], check = po.led == r[1], fn = function() VL.popt_set(lc, "led", r[1]) end } end
+    local items = {
+      { text = "Normal", check = md == "n", fn = function() VL.set_cell_mode(lc, "n") end },
+      { text = "Toggle", check = md == "t", fn = function() VL.set_cell_mode(lc, "t") end },
+      { text = "Gate", check = md == "g", fn = function() VL.set_cell_mode(lc, "g") end },
+      { text = "Allumage (LED)", sub = lm } }
+    for _, f in ipairs({ "long", "double" }) do
+      items[#items + 1] = { text = ((f == "long") and "Appui long (1 s)" or "Double appui") .. (po[f] ~= "" and (" : " .. po[f]) or "") .. "...", fn = function()
+        local ok, v = reaper.GetUserInputs((f == "long") and "Appui long (1 s)" or "Double appui", 1, "Rush (vide = rien) :,extrawidth=320", po[f] or "")
+        if ok then VL.popt_set(lc, f, (v:gsub("^%s+", ""):gsub("%s+$", ""))) end
+      end }
+    end
+    VL.menu_run(items)
+    return
+  end
   local e = VL.p1o.by[key]
   local cell = p1cell(key)
   local items = {}

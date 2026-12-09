@@ -2393,6 +2393,9 @@ do                                                  -- chargement au demarrage
     mac_apply(list, lay, pages, lm)
   end
   if reaper.GetExtState(MAC_EXT, "fx_page") ~= "1" then H._fxpage(); reaper.SetExtState(MAC_EXT, "fx_page", "1", true) end
+  if reaper.GetExtState(MAC_EXT, "p1_page") ~= "1" and #H._pages < H._PMAX then   -- 9 dec. : page « Launchpad 1 » = pilote la page 1 du Launchpad (cases des lignes 2 a 8)
+    H._pages[#H._pages + 1] = "Launchpad 1"; reaper.SetExtState(MAC_EXT, "p1_page", "1", true)
+  end
   H._lmode_mig()
   if H._rom_put then H._rom_put = nil; mac_save() end
   mac_save()                                        -- publie tout de suite pour le Launchpad

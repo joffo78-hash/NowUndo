@@ -138,4 +138,18 @@ do
   ck(depth == 0, "menu equilibre (profondeur " .. depth .. ")")
   ck(joined:find("Vider", 1, true) and joined:find("Echanger", 1, true) and joined:find("rush ecrit", 1, true), "entrees de niveau 1 visibles : " .. joined)
 end
+-- 15) page « Launchpad 1 » du Scenario : un rush pose dans la case (ligne 3, col 4) = pad de la page 1, mode de la case (toggle) respecte
+VL.p1o_clear_all(); VL.tick(CLOCK)
+EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1\nL\t84\t5\tt"; EXT[MX .. "rev"] = "7"
+for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+local before = VL.bind1("3,4")
+ck(VL.pad_label(1, 3, 4) == "MON RUSH", "page Launchpad 1 : pad pose par le Scenario (" .. tostring(VL.pad_label(1, 3, 4)) .. ")")
+ck(VL.cell_mode(84) == "t", "mode de la case (toggle) vient du Scenario")
+EXT["NowUndo_Scn/mcr"] = ""
+VL.on_pad_pressed(3, 4, CLOCK); VL.tick(CLOCK); VL.on_pad_released(3, 4, CLOCK); VL.tick(CLOCK)
+ck(mcr():find("^5\t") ~= nil, "appui = rush 5 lance : " .. mcr():gsub("\n", "|"))
+-- rush retire de la case : le pad d'usine revient
+EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1"; EXT[MX .. "rev"] = "8"
+for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+ck(VL.pad_label(1, 3, 4) ~= "MON RUSH", "rush retire de la page Scenario : pad d'usine revenu (" .. tostring(VL.pad_label(1, 3, 4)) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
