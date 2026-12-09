@@ -445,6 +445,7 @@ H._inhib = function(q)
   local want = (q == "inhib_on") or (q == "inhib_tog" and not cur)
   reaper.SetExtState("nowundo_vl", "group_inhibit_ml", want and "1" or "0", false)
   msg = "Inhibe groupe : " .. (want and "ON (le looper seul)" or "OFF (le groupe suit)"); msg_err = false
+  H._locmsg = "INHIBE GROUPE : " .. (want and "ON" or "OFF")        -- 9 dec. : ajoute au bandeau du rush (sinon le message du rush l'ecrase)
 end
 H.overdub = function(v)                             -- 9 dec. : sortie du 1er REC directement en overdub (par le Launchpad)
   if v then return nil, "pas de valeur attendue" end
@@ -3172,6 +3173,8 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
         .. (#dead > 0 and ("  (looper absent : " .. table.concat(dead, ",") .. ")") or "")
         .. (nsync > 0 and ("  -  " .. nsync .. " action(s) * en attente du point de synchro") or "")
         .. (nglob > 0 and ("  -  " .. nglob .. " commande(s) envoyee(s) au Launchpad") or "")
+        .. (H._locmsg and ("  -  " .. H._locmsg) or "")
+  H._locmsg = nil
   msg_err = #dead > 0
 end
 -- 29 nov. : actions d'un rush continu pour la valeur x ; en mise a jour (knob tourne) seulement les actions qui ont une plage
