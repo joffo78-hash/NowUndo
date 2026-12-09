@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-twcol"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-twcol2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3578,23 +3578,10 @@ PAD_LABEL[1]["2,5"] = "TW CLOUD"
 PAD_LABEL[1]["2,6"] = "TW EFFETS"
 PAD_LABEL[1]["2,7"] = "TW CUSTOM"
 PAD_LABEL[1]["2,8"] = "TW AFFICHAGE"
--- 9 dec. (soir) : couleur de chaque pad TW : volume rouge, pitch rose, in/out vert, slicer jaune, cloud bleu, effets = les 4 couleurs des colonnes
--- d'effet du Twister (orange, violet, menthe, corail) qui defilent, custom = arc-en-ciel qui defile ; affichage blanc. Eteint = sombre, allume = clair.
-VL.TW_COL = { 0xFF3030, 0xFF66B8, 0x30E050, 0xFFE020, 0x3070FF }
-VL.TW_FXC = { 0xEB9447, 0xB86BE0, 0x52C78C, 0xE06166 }
-function VL.tw_row_hex(col)
-  if col <= 5 then return VL.TW_COL[col] end
-  if col == 6 then return VL.TW_FXC[(math.floor(now() / 0.7) % 4) + 1] end
-  if col == 7 then
-    local h = (now() / 4) % 1
-    local k = h * 6; local i = math.floor(k); local f = k - i
-    local r, g, b
-    if i == 0 then r, g, b = 1, f, 0 elseif i == 1 then r, g, b = 1 - f, 1, 0 elseif i == 2 then r, g, b = 0, 1, f
-    elseif i == 3 then r, g, b = 0, 1 - f, 1 elseif i == 4 then r, g, b = f, 0, 1 else r, g, b = 1, 0, 1 - f end
-    return (math.floor(r * 255) << 16) | (math.floor(g * 255) << 8) | math.floor(b * 255)
-  end
-  return 0xDDDDDD
-end
+-- 9 dec. (soir) : couleur FIXE de chaque pad TW, toutes differentes : volume rouge, pitch rose, in/out vert, slicer jaune, cloud bleu,
+-- effets orange, custom violet, affichage blanc. Eteint = sombre, allume = clair (seule la page Twister affichee s'allume).
+VL.TW_COL = { 0xFF3030, 0xFF66B8, 0x30E050, 0xFFE020, 0x3070FF, 0xFF8A20, 0xB060FF, 0xDDDDDD }
+function VL.tw_row_hex(col) return VL.TW_COL[col] end
 for n = 1, 8 do PAD_RGB[1]["2," .. n] = 0xDDDDDD end   -- 9 dec. (soir) : les 8 pads TW de la meme couleur : eteint = sombre, SEULE la page Twister affichee s'allume
 
 -- (pads 2,7 / 2,8 : ex Previous / Next looper -> pages Twister 7 et 8 ; Prev / Next restent dans le MIDI Learn et le pedalier)
