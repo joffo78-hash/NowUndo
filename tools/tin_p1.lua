@@ -35,4 +35,8 @@ for _, kind in ipairs({ "t", "m" }) do
   VL.on_pad_pressed(2, 1, CLOCK); VL.tick(CLOCK); VL.on_pad_released(2, 1, CLOCK + 0.05); VL.tick(CLOCK)
   ck(VL.sel_in() == 3, "page 1 kind " .. kind .. " : pad in3 selectionne l'entree 3 (" .. VL.sel_in() .. ")")
 end
+VL.ctrl_held = function() return true end
+VL.p1o_set("2,1", "t", "in3", "n", "in3", "55AA55"); CLOCK = CLOCK + 1; VL.tick(CLOCK)
+VL.on_pad_pressed(2, 1, CLOCK); VL.tick(CLOCK); VL.on_pad_released(2, 1, CLOCK + 0.05); VL.tick(CLOCK)
+ck(VL.p1o.by["2,1"] == nil, "Ctrl + clic sur un pad in : il est retire")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
