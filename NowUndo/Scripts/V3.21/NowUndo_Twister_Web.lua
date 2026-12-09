@@ -384,10 +384,16 @@ function DB.rushes()                                  -- tes rushes (liste de Sc
     local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
     if id then
       local lab = ((nm ~= "" and nm) or tx):gsub("[,|;~]", " "):sub(1, 28)
-      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") ~= nil }
+      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") ~= nil, DB.rfmt(tx) }
     end
   end
   return DB.RS.list
+end
+-- 9 dec. : affichage d'un rush continu = VRAIE valeur de sa 1re plage (« R:-80_0_db » : -80 dB .. 0 dB), pas 0..100 %
+function DB.rfmt(tx)
+  local a, ua, b, ub = tx:match("(%-?%d+%.?%d*)(%a*%%?)%s*%.%.%s*(%-?%d+%.?%d*)(%a*%%?)")
+  if not a then return "pct" end
+  return "R:" .. a .. "_" .. b .. "_" .. (((ub ~= "" and ub) or ua):lower():gsub("[^%a%%]", ""))
 end
 function DB.udec(x) return (x:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
 function DB.mtx(text, gst, md)                        -- une ligne de rush a executer par Scenario
@@ -721,7 +727,7 @@ function DB.cat()
   for _, g in ipairs(DB.GC) do p[#p + 1] = table.concat({ "B", g[1], g[2], 0, g[3], "g", "" }, ",") end
   for _, r in ipairs(DB.rushes()) do
     p[#p + 1] = table.concat({ "B", "rush_" .. r[1], r[2], 0, "rush", "g", "ntg" }, ",")
-    if r[3] then p[#p + 1] = table.concat({ "K", "rush_" .. r[1], r[2], 0, 1, 0, "lin", "pct", "rush", "", "g" }, ",") end
+    if r[3] then p[#p + 1] = table.concat({ "K", "rush_" .. r[1], r[2], 0, 1, 0, "lin", r[4] or "pct", "rush", "", "g" }, ",") end
   end
   return table.concat(p, "|")
 end

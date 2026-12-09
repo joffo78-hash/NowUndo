@@ -351,6 +351,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   une plage que si le chiffre touchait les `..` ; motif aligné sur le Scenario (`%d%a*%%?%s*%.%.%s*%-?%.?%d`). Twister **`3.27-rcont`**,
   MIDI Learn `9dec-rcont`. Banc `tdash_bridge.lua` (rush 9). Non testé dans REAPER.
 
+- **9 déc. (knob de rush continu en %)** : le knob affiche la **vraie valeur de la 1re plage** (`-20 dB`, `+12`, `0.75`) : pont `DB.rfmt`
+  → format `R:a_b_unité` dans le catalogue ; web `dbRfmt` (et `dbTxtFmt` pour la commande libre). La valeur envoyée reste 0..1. Web **v4.9**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

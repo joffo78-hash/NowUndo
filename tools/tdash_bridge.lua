@@ -142,8 +142,8 @@ local cat = EXT["nowundo_tw/db_cat"]
 check("cat : CLEAR TOUS global", cat:match("B,g_clearall,CLEAR TOUS,0,global,g,") ~= nil, true)
 check("cat : page Twister nommee", cat:match("B,g_tw3,TWISTER : VOLUME / FEEDBACK,0,pages,g,") ~= nil, true)
 check("cat : rush 7 (virgule du nom otee)", cat:match("B,rush_7,Mon  rush,0,rush,g,ntg") ~= nil, true)
-check("cat : rush 9 (unite avant ..) continu = knob", cat:match("K,rush_9,aux1 %-80db%.%.0DB,") ~= nil, true)
-check("cat : rush 8 continu = knob", cat:match("K,rush_8,l2 pitch %-12%.%.12,0,1,0,lin,pct,rush,,g") ~= nil, true)
+check("cat : rush 9 (unite avant ..) continu = knob", cat:match("K,rush_9,aux1 %-80db%.%.0DB,0,1,0,lin,R:%-80_0_db,") ~= nil, true)
+check("cat : rush 8 continu = knob", cat:match("K,rush_8,l2 pitch %-12%.%.12,0,1,0,lin,R:%-12_12_,rush,,g") ~= nil, true)
 EXT["NowUndo_Scn/mtx"] = ""; EXT["NowUndo_Scn/mcr"] = ""
 EXT["nowundo_tw/db_cmd"] = "@abc;#200:B,s,g_xtpo,1,n;#201:B,s,g_xtpo,0,n"
 step()

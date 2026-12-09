@@ -23,7 +23,8 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.waitForTimeout(150);
   const labs = await pg.locator('.db-obj .db-l').allTextContents();
   check('libelles (pas de L1 sur les globaux)', labs.join('|') === 'TEMPO x2|Mon  rush|l2 pitch -12..12|LAUNCHPAD : ROUTING LOOPERS|l2 rec, l3 rev|REC / DUB L2', labs.join('|'));
-  check('rush continu = 25%', (await pg.locator('.db-knob .db-v').textContent()) === '25%');
+  const kv = await pg.locator('.db-knob .db-v').textContent();
+  check('rush continu -12..12 a 25 % = -6', kv === '-6', kv);
   check('page Launchpad affichee = allumee', await pg.locator('.db-btn').nth(2).locator('.db-in.on').count() === 1);
   check('TEMPO x2 eteint', await pg.locator('.db-btn').nth(0).locator('.db-in.on').count() === 0);
   const sent = () => pg.evaluate(() => SENT.filter(x => x.includes('db_cmd')).join('\n'));
@@ -65,6 +66,8 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   const kc = await pg.locator('.db-knob').boundingBox(), cx = kc.x + kc.width / 2, cy = kc.y + kc.height / 2;
   await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx, cy - 90, { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(150);
   const sk = await sent();
+  const kv2 = await pg.locator('.db-knob .db-v').textContent();
+  check('commande libre : valeur de la plage (pas %)', /^[+-]?\d+(\.\d+)?$/.test(kv2), kv2);
   check('knob commande libre -> V,s,t:pitch%20-12..12', /V,s,t:pitch%20-12\.\.12,0\.\d+/.test(sk), sk.split('\n').pop());
   await pg.click('#db-mode'); await pg.waitForTimeout(80);
   await ed(1);

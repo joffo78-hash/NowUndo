@@ -306,7 +306,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.8 · 9/12 commande libre knob</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.9 · 9/12 valeur des rushes continus</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1296,7 +1296,7 @@ body.dash-wide #nav2 { display: none; }
   function dbTxt(id) { try { return decodeURIComponent(String(id).slice(2)); } catch (e) { return ""; } }
   function dbTxtId(t) { return "t:" + encodeURIComponent(String(t || "").replace(/[\t\r\n]/g, " ").trim()).replace(/~/g, "%7E"); }
   const DB_TXK = { id: "", lab: "", lo: 0, hi: 1, def: 0, cur: "lin", fmt: "pct", fam: "rush", step: false, g: true };   // knob « commande libre »
-  function dbK(o) { return dbIsTxt(o.f) ? DB_TXK : dbCat.K[o.f]; }
+  function dbK(o) { return dbIsTxt(o.f) ? Object.assign({}, DB_TXK, { fmt: dbTxtFmt(dbTxt(o.f)) }) : dbCat.K[o.f]; }
   function dbIsG(o) { if (dbIsTxt(o.f)) return true; const c = o.t === "btn" ? dbCat.B[o.f] : dbCat.K[o.f]; return !!(c && c.g) || /^(g_|rush_)/.test(o.f); }
   const DB_KFAM = { out_vol: "play", feedback: "play", mix: "play", stereo: "play", degrad: "play", auto_thr: "play",
     speed: "pitch", pitch: "pitch", grain: "pitch", grain_fade: "pitch", rec_dens: "pitch",
@@ -1509,6 +1509,19 @@ body.dash-wide #nav2 { display: none; }
     return Math.max(0, Math.min(1, (v - k.lo) / (k.hi - k.lo)));
   }
   function dbReal(k, n) { return k.cur === "log" ? k.lo * Math.pow(k.hi / k.lo, n) : k.lo + n * (k.hi - k.lo); }
+  // « R:a_b_unite » : position 0..1 du knob -> valeur reelle de la plage a..b (dB, demi-tons, %...)
+  function dbRfmt(f, n) {
+    const p = f.slice(2).split("_"), a = parseFloat(p[0]), b = parseFloat(p[1]), u = (p[2] || "").toLowerCase();
+    if (isNaN(a) || isNaN(b)) return Math.round(n * 100) + "%";
+    const v = a + (b - a) * n, span = Math.abs(b - a);
+    const t = (span >= 20 || u === "%") ? String(Math.round(v)) : (span >= 2 ? v.toFixed(1) : v.toFixed(2));
+    return (v > 0 && a < 0 ? "+" : "") + t + (u === "db" ? " dB" : u === "%" ? "%" : u ? " " + u : "");
+  }
+  // commande libre : format tire du texte lui-meme
+  function dbTxtFmt(t) {
+    const m = /(-?\d+\.?\d*)([a-zA-Z]*%?)\s*\.\.\s*(-?\d+\.?\d*)([a-zA-Z]*%?)/.exec(t || "");
+    return m ? "R:" + m[1] + "_" + m[3] + "_" + ((m[4] || m[2]) || "").toLowerCase() : "pct";
+  }
   function dbFmt(k, v) {
     if (k.fmt === "pct") return Math.round(v * 100) + "%";
     if (k.fmt === "x") return "x" + v.toFixed(2);
@@ -1516,6 +1529,7 @@ body.dash-wide #nav2 { display: none; }
     if (k.fmt === "ms") return Math.round(v) + " ms";
     if (k.fmt === "f2") return v.toFixed(2);
     if (k.fmt === "f3") return v.toFixed(3);
+    if (k.fmt && k.fmt.slice(0, 2) === "R:") return dbRfmt(k.fmt, v);      // 9 dec. : rush continu = valeur de sa plage
     if (k.fmt && k.fmt.slice(0, 2) === "L:") { const L = k.fmt.slice(2).split("_"); return L[Math.max(0, Math.min(L.length - 1, Math.round(v)))] || String(Math.round(v)); }
     return String(Math.round(v));
   }
