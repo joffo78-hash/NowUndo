@@ -2058,3 +2058,7 @@ owundosoft\pas touche\groove-v1.0.0-midionly`, `info.csv` = style / beat ou fill
 
 - **9 déc. (pitch / vitesse en Link)** : pastilles `x1.50` / `+7 st` de 8Waves en **magenta qui ondule** quand le looper est en
   Link P/S (gmem +9), même couleur et même rythme que le Twister ; rose fixe sinon. Non testé dans REAPER.
+
+
+### 9 déc. (soir, 4) — pads perso, étape 2
+Page 1 du Launchpad personnalisable : couche `VL.p1o_*` (parse / apply / tick / menu) dans `virtuallaunchpad_main.lua`, ExtState `NowUndo_Macros/p1o`, pseudo-macros pour les rushes écrits, `BIND[1]` remplacé par un proxy dynamique (appui long / double via popt). Banc `tools/tpage1.lua`.

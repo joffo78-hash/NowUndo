@@ -1,0 +1,95 @@
+-- 9 dec. (soir) : PAGE 1 PERSONNALISABLE : pads perso (rush existant / rush ecrit), mode, allumage, long / double, retrait, restauration.
+-- Usage : cd NowUndo/Scripts/V3.21 && python3 ../../../tools/luarun.py ../../../tools/t9dec.lua virtuallaunchpad_main.lua (lupa)
+VL_TEST = true
+EXT = {}; GM = {}; CLOCK = 100
+reaper = setmetatable({
+  time_precise = function() return CLOCK end,
+  GetExtState = function(a, k) return EXT[a .. "/" .. k] or "" end, SetExtState = function(a, k, v) EXT[a .. "/" .. k] = v end,
+  HasExtState = function(a, k) return EXT[a .. "/" .. k] ~= nil end, DeleteExtState = function(a, k) EXT[a .. "/" .. k] = nil end,
+  gmem_read = function(a) return GM[a] or 0 end, gmem_write = function(a, v) GM[a] = v end, gmem_attach = function() end,
+  GetResourcePath = function() return "/nonexistent" end, GetOS = function() return "Win64" end,
+  get_action_context = function() return false, "/nonexistent/x.lua" end,
+  CountTracks = function() return 0 end, defer = function() end, atexit = function() end,
+  ShowConsoleMsg = function() end, file_exists = function() return false end, EnumerateFiles = function() return nil end,
+}, { __index = function() return function() return 0 end end })
+gfx = setmetatable({ w = 800, h = 600 }, { __index = function() return function() return 0 end end })
+local VL = dofile(arg_path)
+local S = VL.S
+local fails = 0
+local function ck(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c then fails = fails + 1 end end
+local function tick() CLOCK = CLOCK + 0.033; VL.tick(CLOCK) end
+local MX = "NowUndo_Macros/"
+local function mtx() return EXT["NowUndo_Scn/mtx"] or "" end
+local function mcr() return EXT["NowUndo_Scn/mcr"] or "" end
+EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes"; EXT[MX .. "rev"] = "1"
+VL.set_page(1); VL.select_looper(1)
+for k = 1, 8 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+local sent = {}
+local ob = VL.backend.send
+VL.backend.send = function(i, a, v) sent[#sent + 1] = i .. ":" .. a; return ob(i, a, v) end
+-- 0) pad d'usine (8,3) = ONE-SHOT
+local fact = BIND_TEST
+local lab0 = VL.pad_label(1, 8, 3)
+ck(lab0 ~= nil and lab0 ~= "", "pad d'usine en (8,3) : « " .. tostring(lab0) .. " »")
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent >= 1 and sent[1]:find("one_shot", 1, true), "pad d'usine : one_shot (" .. tostring(sent[1]) .. ")")
+-- 1) rush ECRIT sur (8,3)
+VL.p1o_set("8,3", "t", "l2 rec", "n", "MON REC", "FF8040"); VL.tick(CLOCK)
+ck(VL.pad_label(1, 8, 3) == "MON REC", "pad perso : libelle = nom (" .. tostring(VL.pad_label(1, 8, 3)) .. ")")
+sent = {}; EXT["NowUndo_Scn/mtx"] = ""
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent == 0, "pad perso : plus de one_shot d'usine")
+ck(mtx():find("l2 rec", 1, true) ~= nil and mtx():find("\tn\n", 1, true) ~= nil, "pad perso : rush ecrit envoye (mode n) " .. mtx():gsub("\t", "|"))
+-- 2) persistance : relecture
+VL.p1o.raw = nil; VL.p1o.by = {}; VL.tick(CLOCK)
+ck(VL.p1o.by["8,3"] and VL.p1o.by["8,3"].v == "l2 rec" and VL.p1o.by["8,3"].color == "FF8040", "relu depuis l'ExtState persistant")
+-- 3) allumage par regle + couleur
+CLOCK = CLOCK + 1; VL.popt_set(2000 + 7 * 8 + 3, "led", "rec"); S.loopers[1].rec = false
+local d = VL.p1o_def(8, 3)
+ck(d and d.state() == "idle", "led=rec, pas de REC : eteint (" .. tostring(d and d.state()) .. ")")
+S.loopers[1].rec = true
+ck(d.state() == "on", "led=rec, REC : allume")
+ck(d.hex() == 0xFF8040, "couleur du pad perso (" .. string.format("%X", d.hex() or 0) .. ")")
+-- 4) mode gate : appui = on, relachement = off
+VL.p1o_set("8,3", "t", "l2 rec", "g"); VL.tick(CLOCK); EXT["NowUndo_Scn/mtx"] = ""
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(mtx():find("\ton\tg\n", 1, true) and mtx():find("\toff\tg\n", 1, true), "gate : on puis off (" .. mtx():gsub("\t", "|"):gsub("\n", " ") .. ")")
+-- 5) toggle local
+VL.p1o_set("8,3", "t", "l2 rec", "t"); VL.popt_set(2000 + 7 * 8 + 3, "led", ""); VL.tick(CLOCK)
+CLOCK = CLOCK + 1; d = VL.p1o_def(8, 3); ck(d.state() == "idle", "toggle : eteint au depart")
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+CLOCK = CLOCK + 1; ck(d.state() == "on", "toggle : allume apres un appui")
+-- 6) rush EXISTANT sur (7,5) (usine = cloud)
+VL.p1o_set("7,5", "m", 5, "n"); VL.tick(CLOCK)
+ck(VL.pad_label(1, 7, 5) == "MON RUSH", "pad perso : libelle d'un rush existant (" .. tostring(VL.pad_label(1, 7, 5)) .. ")")
+EXT["NowUndo_Scn/mcr"] = ""; sent = {}
+VL.on_pad_pressed(7, 5, CLOCK); VL.tick(CLOCK); VL.on_pad_released(7, 5, CLOCK); VL.tick(CLOCK)
+ck(mcr():match("^5\t") ~= nil and #sent == 0, "rush existant : envoye au Scenario (id 5), pas de cloud d'usine (" .. mcr():gsub("\t", "|"):gsub("\n", "") .. ")")
+-- 7) long / double
+VL.popt_set(2000 + 6 * 8 + 5, "long", "rev"); EXT["NowUndo_Scn/mtx"] = ""
+VL.on_pad_pressed(7, 5, CLOCK); for k = 1, 40 do CLOCK = CLOCK + 0.033; VL.tick(CLOCK) end; VL.on_pad_released(7, 5, CLOCK); VL.tick(CLOCK)
+ck(mtx():find("rev", 1, true) ~= nil, "appui long sur un pad perso de la page 1")
+-- 8) retrait : le pad d'usine revient
+VL.p1o_remove("8,3"); VL.tick(CLOCK)
+ck(VL.pad_label(1, 8, 3) == lab0, "retire : libelle d'usine revenu (" .. tostring(VL.pad_label(1, 8, 3)) .. ")")
+sent = {}; VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent >= 1 and sent[1]:find("one_shot", 1, true), "retire : one_shot d'usine de nouveau")
+-- 9) restaurer toute la page
+VL.p1o_clear_all(); VL.tick(CLOCK)
+ck(next(VL.p1o.by) == nil and VL.pad_label(1, 7, 5) ~= "MON RUSH", "tout restaure")
+sent = {}; VL.on_pad_pressed(7, 5, CLOCK); VL.tick(CLOCK); VL.on_pad_released(7, 5, CLOCK); VL.tick(CLOCK)
+ck(#sent >= 1 and sent[1]:find("cloud", 1, true), "cloud d'usine revenu (" .. tostring(sent[1]) .. ")")
+-- 10) la ligne 1 (statuts) et les pads hors lignes 2-8 ne sont pas remplacables
+EXT[MX .. "p1o"] = "1,1\tt\tx\tn\tNON\t\n9,9\tt\ty\tn\tNON\t"; VL.p1o.raw = nil; VL.tick(CLOCK)
+ck(next(VL.p1o.by) == nil, "ligne 1 / hors grille ignorees")
+-- 11) menu du clic droit : se construit sans erreur, sous-menus fermes, choix = action
+local shown
+gfx.showmenu = function(m) shown = m; return 0 end
+VL.p1o_set("6,6", "t", "rec", "n", "X"); VL.tick(CLOCK)
+local okm = pcall(VL.p1o_menu, 6, 6)
+ck(okm and shown and shown:find(">Remplacer par un de tes rushes", 1, true) and shown:find("<", 1, true) and shown:find(">Allumage (LED)", 1, true), "menu clic droit construit : " .. tostring(shown):sub(1, 110))
+local first = true
+gfx.showmenu = function(m) if first then first = false; return 1 end return 0 end     -- 1er choix = 1er rush de la liste
+VL.p1o_menu(6, 6); VL.tick(CLOCK)
+ck(VL.p1o.by["6,6"] and VL.p1o.by["6,6"].k == "m", "menu : choisir un rush existant remplace le pad")
+print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

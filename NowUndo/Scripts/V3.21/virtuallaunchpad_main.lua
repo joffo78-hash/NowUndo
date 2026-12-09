@@ -4436,6 +4436,10 @@ function VL.pad_label(page, row, col)
     local kind, id = VL.src_targets()
     return "SEND " .. a .. " " .. (kind == "input" and "IN" or "L") .. id .. " " .. VL.aux_pad_mode(a):upper()
   end
+  if page == 1 and row and row >= 2 and VL.p1o_def(row, col) then                  -- 9 dec. (soir) : pad perso de la page 1
+    local pd = VL.p1o_def(row, col)
+    return type(pd.label) == "function" and pd.label() or pd.label
+  end
   if page == 1 and row == 8 and col == 6 then return "REPLACE " .. (VL.rep_mode() == "gate" and "GATE" or "BASCULE") end
   if page == 1 and row == 7 and col == 1 then return S.top_in and "IN / LOOPER : ENTREES" or "IN / LOOPER : LOOPERS" end
   if row == 8 and col == 9 then return "RUSHES " .. cur_layer().name end   -- 9 dec. : nom, plus de numero
@@ -4457,6 +4461,7 @@ VL.LBL_SHORT = { ["Launchpad PAGE 1 Main"] = "MAIN", ["Launchpad PAGE 2 Routing 
 
 -- 27 nov. : "t" (toggle) / "g" (gate) pour un pad de rush de la page 4, sinon nil
 function VL.cell_band(page, row, col)
+  if page == 1 and row and row >= 2 and col and col <= 8 then local pd = VL.p1o_def(row, col); return pd and pd.band and pd.band() or nil end
   if page ~= 4 or not row or row < 1 or col > 8 then return nil end
   local spec = cur_layer().cells[row .. "," .. col]
   return spec and spec.band and spec.band() or nil
@@ -4630,6 +4635,11 @@ function VL.macro_move(from, to)
 end
 
 function VL.macro_at(cell)
+  if cell > 2000 then                                 -- 9 dec. (soir) : pad perso de la page 1 (voir VL.p1o_*)
+    local e = VL.p1o_entry(cell)
+    if not e then return nil end
+    return e.k == "m" and VL.macros.by_id[tonumber(e.v)] or (e.k == "t" and e.pm) or nil
+  end
   local id = VL.macros.layout[cell]
   return id and VL.macros.by_id[id] or nil
 end
@@ -4637,6 +4647,7 @@ end
 function VL.cell_mode(cell)
   local m = VL.macro_at(cell)
   if not m then return nil end
+  if cell > 2000 then local e = VL.p1o_entry(cell); return e and e.mode or "n" end
   return (VL.macros.lmode or {})[cell] or "n"          -- 27 nov. : plus de mode global du rush (le Scenario a recopie l'ancien sur les pads)
 end
 function VL.set_cell_mode(cell, md)                  -- md = "n" / "t" / "g", ou nil = mode du rush
@@ -4647,6 +4658,15 @@ end
 function VL.macro_fire(cell, gst, tg)
   local m = VL.macro_at(cell)
   if not m then return end
+  if cell > 2000 and m.pseudo then                    -- pad perso « rush ecrit » : meme file que les commandes ecrites du Dashboard (mode n / t / g)
+    local e, md = m.pseudo, m.pseudo.mode or "n"
+    VL.macros.flash[cell] = now() + 0.25
+    if md == "t" then e.flip = not e.flip end
+    local q = reaper.GetExtState("NowUndo_Scn", "mtx")
+    reaper.SetExtState("NowUndo_Scn", "mtx", q .. (e.v:gsub("[\t\r\n]", " ")) .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\t" .. (gst or "") .. "\t" .. md .. "\n", false)
+    log("info", "pad perso '%s' -> %s %s", e.name, e.v, gst or "")
+    return
+  end
   tg = tg or VL.targets()
   VL.macros.flash[cell] = now() + 0.25
   local hb = tonumber(reaper.GetExtState("NowUndo_Scn", "alive")) or 0
@@ -4659,7 +4679,10 @@ end
 function VL.macro_press(cell)
   local m = VL.macro_at(cell)
   if not m then return end
-  if VL.ctrl_held and VL.ctrl_held() then VL.macro_unplace(cell); return end   -- Ctrl + clic : retire du Launchpad
+  if VL.ctrl_held and VL.ctrl_held() then                                      -- Ctrl + clic : retire du Launchpad (page 1 : retour au pad d'usine)
+    if cell > 2000 then VL.p1o_remove(VL.p1o_key(cell)) else VL.macro_unplace(cell) end
+    return
+  end
   if VL.cell_mode(cell) == "g" then
     VL.macros.gate_tg = VL.macros.gate_tg or {}
     VL.macros.gate_tg[cell] = VL.targets()            -- le relachement visera les memes loopers
@@ -4745,7 +4768,7 @@ function VL.macro_cell_def(cell)
       local lr = VL.popt_led(cell)
       if lr ~= nil then return lr and "on" or "idle" end        -- 9 dec. (soir) : regle d'allumage du pad (etat reel du looper)
       local md = VL.cell_mode(cell)
-      if md == "t" then return (VL.macros.on[mm.id .. "@" .. cell] or VL.macros.on[tostring(mm.id)]) and "on" or "idle" end
+      if md == "t" then return (VL.macros.on[mm.id .. "@" .. cell] or VL.macros.on[tostring(mm.id)] or (mm.pseudo and mm.pseudo.flip)) and "on" or "idle" end
       if md == "g" then return (VL.macros.gate_tg and VL.macros.gate_tg[cell]) and "on" or "idle" end   -- gate : allume tant qu'on tient
       if (mm.text or ""):match("^%s*xgrid%s+%S+%s*$") then          -- 9 dec. : xgrid <valeur> = allume seulement sur la grille active
         return (VL.macros.on[mm.id .. "@" .. cell] or VL.macros.on[tostring(mm.id)]) and "on" or "idle"
@@ -4777,6 +4800,155 @@ for k = 1, 26 do                                     -- 9 dec. (soir) : long / d
       return st[f]
     end })
   end
+end
+-- ===========================================================================================================
+-- 9 dec. (soir) : PAGE 1 PERSONNALISABLE (pads perso). Un pad de la page 1 (lignes 2 a 8) peut etre REMPLACE par un de tes rushes
+-- (« m » : numero) ou par un rush ECRIT (« t » : texte libre, comme les commandes ecrites du Dashboard). Le pad d'usine reste dessous :
+-- le retirer le remet, « restaurer » remet toute la page. Stockage : ExtState persistant NowUndo_Macros/p1o, lignes
+--   « ligne,col <TAB> m|t <TAB> numero ou texte <TAB> mode n/t/g <TAB> nom <TAB> couleur hex ».
+-- Case 2000 + (ligne-1)*8 + col : meme numerotation que les pads de rushes pour le mode, l'allumage (VL.popt_*), long / double.
+-- ===========================================================================================================
+VL.p1o = { raw = nil, by = {}, defs = {}, fact = {} }
+local function p1cell(key) local r, c = key:match("^(%d+),(%d+)$"); return 2000 + (tonumber(r) - 1) * 8 + tonumber(c) end
+function VL.p1o_key(cell) local n = cell - 2001; return (n // 8 + 1) .. "," .. (n % 8 + 1) end
+function VL.p1o_parse()
+  local raw = reaper.GetExtState(MACRO_EXT, "p1o")
+  if raw == VL.p1o.raw then return false end
+  VL.p1o.raw = raw
+  local old = VL.p1o.by
+  VL.p1o.by = {}
+  for line in raw:gmatch("[^\n]+") do
+    local f = {}
+    for w in (line .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = w end
+    local r, c = (f[1] or ""):match("^(%d+),(%d+)$")
+    if r and tonumber(r) >= 2 and tonumber(r) <= 8 and tonumber(c) >= 1 and tonumber(c) <= 8 and (f[2] == "m" or f[2] == "t") and (f[3] or "") ~= "" then
+      local e = { k = f[2], v = f[3], mode = (f[4] == "t" or f[4] == "g") and f[4] or "n", name = f[5] or "", color = f[6] or "" }
+      local prev = old[f[1]]
+      if prev and prev.v == e.v then e.flip = prev.flip end
+      e.pm = (e.k == "t") and { id = -p1cell(f[1]), name = e.name, text = e.v, color = tonumber(e.color, 16) or 0x40C0FF, pseudo = e } or nil
+      VL.p1o.by[f[1]] = e
+    end
+  end
+  return true
+end
+function VL.p1o_entry(cell) VL.p1o_parse(); return VL.p1o.by[VL.p1o_key(cell)] end
+function VL.p1o_save()
+  local keys = {}
+  for k in pairs(VL.p1o.by) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local lines = {}
+  for _, k in ipairs(keys) do
+    local e = VL.p1o.by[k]
+    lines[#lines + 1] = table.concat({ k, e.k, (tostring(e.v):gsub("[\t\r\n]", " ")), e.mode or "n", (tostring(e.name or ""):gsub("[\t\r\n]", " ")), e.color or "" }, "\t")
+  end
+  local txt = table.concat(lines, "\n")
+  reaper.SetExtState(MACRO_EXT, "p1o", txt, true)
+  VL.p1o.raw = nil                                   -- relu (pm / defs reconstruits) au prochain tick
+end
+function VL.p1o_set(key, kind, value, mode, name, color)
+  VL.p1o_parse()
+  local old = VL.p1o.by[key]
+  VL.p1o.by[key] = { k = kind, v = tostring(value), mode = mode or (old and old.mode) or "n", name = name or (old and old.name) or "", color = color or (old and old.color) or "" }
+  VL.p1o_save()
+end
+function VL.p1o_remove(key) VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
+function VL.p1o_clear_all() VL.p1o.by = {}; VL.p1o_save() end
+-- pose / retire les binds : le pad d'usine est garde dans VL.p1o.fact et remis quand le pad perso disparait
+function VL.p1o_apply()
+  VL.p1o_parse()
+  for key, fb in pairs(VL.p1o.fact) do
+    if not VL.p1o.by[key] then BIND[1][key] = fb or nil; VL.p1o.fact[key] = nil; VL.p1o.defs[key] = nil end
+  end
+  for key in pairs(VL.p1o.by) do
+    local cell = p1cell(key)
+    if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
+    local d = VL.macro_cell_def(cell)
+    VL.p1o.defs[key] = d
+    local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
+    local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
+    local db = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.double) end end)
+    BIND[1][key] = setmetatable({}, { __index = function(_, f)
+      if f == "short" then return sh elseif f == "release" then return d.release elseif f == "instant" then return true end
+      if f == "long" or f == "double" then
+        local o = VL.popt_get(cell)
+        if o and o[f] ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
+      end
+      return nil
+    end })
+  end
+end
+function VL.p1o_tick() if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end end
+function VL.p1o_def(row, col) return VL.p1o.defs[row .. "," .. col] end
+function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
+function VL.menu_run(items)                          -- items : { text =, fn = } | { text =, sub = { ... } } | { sep = true } ; renvoie rien, lance fn
+  local parts, acts = {}, {}
+  local function add(list)
+    for _, it in ipairs(list) do
+      if it.sep then parts[#parts + 1] = ""
+      elseif it.sub then
+        parts[#parts + 1] = ">" .. it.text
+        add(it.sub)
+        parts[#parts] = "<" .. parts[#parts]
+      else
+        parts[#parts + 1] = (it.check and "!" or "") .. it.text
+        acts[#acts + 1] = it.fn
+      end
+    end
+  end
+  add(items)
+  local ch = gfx.showmenu(table.concat(parts, "|"))
+  if ch >= 1 and acts[ch] then acts[ch]() end
+end
+function VL.p1o_menu(row, col)
+  local key = row .. "," .. col
+  VL.p1o_parse()
+  local e = VL.p1o.by[key]
+  local cell = p1cell(key)
+  local items = {}
+  local ids = {}
+  for id in pairs(VL.macros.by_id or {}) do ids[#ids + 1] = id end
+  table.sort(ids)
+  local rl = {}
+  for k = 1, math.min(#ids, 40) do
+    local id = ids[k]
+    rl[#rl + 1] = { text = (LPF.macro_label(VL.macros.by_id[id]):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_set(key, "m", id) end }
+  end
+  if #rl == 0 then rl[1] = { text = "(aucun rush : lance NowUndo_Scenario)", fn = function() end } end
+  items[#items + 1] = { text = "Remplacer par un de tes rushes", sub = rl }
+  items[#items + 1] = { text = e and e.k == "t" and "Modifier le rush ecrit / nom / couleur..." or "Remplacer par un rush ecrit...", fn = function()
+    local ok, v = reaper.GetUserInputs("Pad perso (page 1)", 3, "Nom,Rush (ex. l2 rec, l3 rev),Couleur hex (ex. FF8040),extrawidth=260",
+      ((e and e.k == "t") and e.name or "") .. "," .. ((e and e.k == "t") and e.v or "") .. "," .. ((e and e.color) or ""))
+    if not ok then return end
+    local nm, tx, co = v:match("^([^,]*),(.*),([^,]*)$")
+    if not nm then return end
+    tx = (tx or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if tx == "" then return end
+    VL.p1o_set(key, "t", tx, nil, (nm:gsub("^%s+", ""):gsub("%s+$", "")), (co:gsub("^%s+", ""):gsub("%s+$", "")))
+  end }
+  if e then
+    local md = e.mode
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { text = "Normal", check = md == "n", fn = function() VL.p1o_set(key, e.k, e.v, "n") end }
+    items[#items + 1] = { text = "Toggle", check = md == "t", fn = function() VL.p1o_set(key, e.k, e.v, "t") end }
+    items[#items + 1] = { text = "Gate", check = md == "g", fn = function() VL.p1o_set(key, e.k, e.v, "g") end }
+    local po = VL.popt_get(cell) or { led = "", long = "", double = "" }
+    local lm = { { text = "Aucune regle", check = po.led == "", fn = function() VL.popt_set(cell, "led", "") end } }
+    for _, r in ipairs(VL.LEDR) do lm[#lm + 1] = { text = r[2], check = po.led == r[1], fn = function() VL.popt_set(cell, "led", r[1]) end } end
+    items[#items + 1] = { text = "Allumage (LED)", sub = lm }
+    for _, f in ipairs({ "long", "double" }) do
+      items[#items + 1] = { text = ((f == "long") and "Appui long (1 s)" or "Double appui") .. (po[f] ~= "" and (" : " .. po[f]) or "") .. "...", fn = function()
+        local ok, v = reaper.GetUserInputs((f == "long") and "Appui long (1 s)" or "Double appui", 1, "Rush (vide = rien) :,extrawidth=320", po[f] or "")
+        if ok then VL.popt_set(cell, f, (v:gsub("^%s+", ""):gsub("%s+$", ""))) end
+      end }
+    end
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { text = "Retirer : revenir au pad d'usine", fn = function() VL.p1o_remove(key) end }
+  end
+  local any = next(VL.p1o.by) ~= nil
+  if any then items[#items + 1] = { text = "Restaurer TOUTE la page 1 d'usine", fn = function()
+    if reaper.MB("Retirer tous les pads perso de la page 1 ?", "Dripsody", 4) == 6 then VL.p1o_clear_all() end
+  end } end
+  VL.menu_run(items)
 end
 function VL.p4_moff()                       -- 1re case de la sous-page courante - 1 (nil si la couche n'est pas une page de rushes)
   local k = tonumber((S.p4_layer or ""):match("^rp(%d+)$"))
@@ -5288,6 +5460,7 @@ function VL.tick(t)
   if VL._lp_owner then reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false) end   -- verrou d'instance
   if VL.poll_looper_feedback then VL.poll_looper_feedback() end
   VL.rec_dub_tick(); VL.ext_cmd_poll()   -- [REC>DUB]
+  VL.p1o_tick()                           -- 9 dec. (soir) : pads perso de la page 1
   VL.aux_tick(t)                          -- sends vers les pistes aux (26 nov.)
   VL.slf_tick(t)                          -- presets du Slicer en fichiers (30 nov.)
   VL.instr_tick(t)                        -- pistes d'instruments : taps poses / numerotes (30 nov.)
@@ -5920,7 +6093,11 @@ function VL.build_frame()
   if page == 1 then
     for key, b in pairs(BIND[1]) do
       local row, col = key:match("^(%d+),(%d+)$"); row, col = tonumber(row), tonumber(col)
-      if row >= 1 and col <= 8 and row ~= 1 then put(row, col, rgb[key] or COL.default, main_state(b)) end
+      if row >= 1 and col <= 8 and row ~= 1 then
+        local pd = VL.p1o_def(row, col)                  -- 9 dec. (soir) : pad perso = couleur du rush
+        local hx = pd and (type(pd.hex) == "function" and pd.hex() or pd.hex) or nil
+        put(row, col, hx or rgb[key] or COL.default, main_state(b))
+      end
     end
     -- Ligne 1 (sous selection) : statut live des 8 loopers
     for i = 1, NLOOP do
@@ -7325,6 +7502,14 @@ local HOLD = {
     local edge_up   = (not pressed) and was_pressed
     was_pressed = pressed
     lp_poll_input(t)
+    -- 9 dec. (soir) : clic droit sur un pad de la page 1 (lignes 2 a 8) : pad perso (rush existant / rush ecrit / modes / allumage / long / double)
+    if (cap & 2) == 2 and not VL._rwas and S.page == 1 then
+      local r, c = pad_at(gfx.mouse_x, gfx.mouse_y, CELL, OX, OY)
+      if r and r >= 2 and c and c <= 8 then
+        gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
+        VL.p1o_menu(r, c)
+      end
+    end
     -- V3.27 : clic droit sur un pad de rush (page 4) : case vide = creer un rush ici, case occupee = l'editer (fenetre du Scenario)
     local rpress = (cap & 2) == 2
     if rpress and not VL._rwas and S.page == 4 and VL.p4_moff() then
