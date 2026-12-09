@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1drop2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1drop3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4902,6 +4902,7 @@ function VL.p1o_pageidx()                           -- numero de la page « Laun
   for k = 1, #pg do
     if (pg[k] or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower() == VL.P1PAGE:lower() then return k end
   end
+  return nil
 end
 function VL.p1o_lay()                                -- cle "ligne,col" -> case de la disposition des rushes (page « Launchpad 1 » du Scenario)
   local lay = {}

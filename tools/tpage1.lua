@@ -209,4 +209,12 @@ do
   CLOCK = CLOCK + 0.1; VL.tick(CLOCK)
   ck(got and got:match("\nL\t(%d+)\t5") and tonumber(got:match("\nL\t(%d+)\t5")) > 64, "depot page 1 : rush range dans la page Launchpad 1 (" .. tostring(got and got:match("\nL\t[^\n]*")) .. ")")
 end
+-- 20) depot sans page « Launchpad 1 » : pas d'erreur, diagnostic ecrit
+do
+  EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes"; EXT[MX .. "rev"] = "40"
+  for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+  EXT["NowUndo_Macros/drop"] = "5\t100\t100\t" .. string.format("%.3f", CLOCK)
+  local okd, err = pcall(VL.drop_poll, function() return 3, 4 end, 1, 0, 0)
+  ck(okd, "depot sans page Launchpad 1 : pas d'erreur " .. tostring(err))
+end
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
