@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1vide"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-twrow"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3578,7 +3578,7 @@ PAD_LABEL[1]["2,5"] = "TW CLOUD"
 PAD_LABEL[1]["2,6"] = "TW EFFETS"
 PAD_LABEL[1]["2,7"] = "TW CUSTOM"
 PAD_LABEL[1]["2,8"] = "TW AFFICHAGE"
-PAD_RGB[1]["2,6"] = PAD_RGB[1]["2,5"] or 0x666666
+for n = 1, 8 do PAD_RGB[1]["2," .. n] = 0xDDDDDD end   -- 9 dec. (soir) : les 8 pads TW de la meme couleur : eteint = sombre, SEULE la page Twister affichee s'allume
 
 -- (pads 2,7 / 2,8 : ex Previous / Next looper -> pages Twister 7 et 8 ; Prev / Next restent dans le MIDI Learn et le pedalier)
 for n = 1, NPRESET do
