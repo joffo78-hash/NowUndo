@@ -607,6 +607,9 @@ function M.side_pick(src, tracks, owner_of, base)
   local key, val = M.touch_probe()
   if not key then return nil, "aucun parametre touche" end
   if base and base.key == key and math.abs((val or 0) - (base.val or 0)) < 1e-6 then
+    local tr0, fx0, p0 = M.last_touched()                       -- 9 dec. : rien de nouveau touche mais le reglage VISE est deja module : on l'arrete (appui, appui)
+    local id0 = tr0 and id_for(rp().GetTrackGUID(tr0), rp().TrackFX_GetFXGUID(tr0, fx0), p0)
+    if id0 and M.get_entry(id0) then M.stop(id0); return "stop", id0 end
     return nil, "aucun nouveau reglage touche : touche ou bouge le reglage voulu PENDANT mside"
   end
   local tr, fx, p = M.last_touched()

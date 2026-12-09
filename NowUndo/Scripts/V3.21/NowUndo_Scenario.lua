@@ -3210,7 +3210,7 @@ local function mac_active(m, targets)
   if #t == 0 then return false end
   if t[1] == "mlfo" or t[1] == "mside" then          -- 5 dec. : pad allume = le parametre vise (touche) est module par Dripsody (publie par le Launchpad)
     local st = reaper.GetExtState("nowundo_vl", "mod_state")
-    if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" end   -- mside seul : allume = mode arme
+    if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" or st == "side" end   -- mside seul : allume = mode arme OU le reglage vise est deja en side-chain (appui, appui = arret)
     if t[1] == "mside" then return st == "side" end
     return st == "lfo" or st == "sh"
   end

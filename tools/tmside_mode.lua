@@ -58,4 +58,10 @@ ck(r == "stop" and #M.load() == 0 and #L3.sends == 0, "reglage deja module, boug
 local k2, v2 = M.touch_probe()
 r, er = M.side_pick("l3", tk, own, { key = k2, val = v2 })
 ck(r == nil, "meme reglage non bouge : rien")
+-- reglage deja module + rien de nouveau touche : appui, appui = arret direct
+local e3 = M.side_last("l3", tk, own)
+ck(e3 and #M.load() == 1, "side-chain repose")
+local k3, v3 = M.touch_probe()
+r = M.side_pick("l3", tk, own, { key = k3, val = v3 })
+ck(r == "stop" and #M.load() == 0, "modulation du reglage vise + rien touche : arretee")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
