@@ -92,7 +92,7 @@ end
 --------------------------------------------------------------------------
 local function onoff(v)
   if v == "on" or v == "true" or v == "yes" or v == "1" then return true end
-  if v == "off" or v == "false" or v == "no" or v == "0" then return false end
+  if v == "off" or v == "false" or v == "no" or v == "0" or v == "cut" then return false end   -- 9 dec. : cut = off (aux1/4 cut)
   return nil
 end
 
@@ -640,6 +640,23 @@ H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = 
   text = text:gsub("%f[%a][fF][xX]%s*%(%s*([1-4])%s*%)", "e%1")
   text = text:gsub("%f[%a][fF][xX]%s*([1-4])%f[%D]", "e%1")
   text = text:gsub("%f[%a]([aA][uU][xX])%s+([1-8])%f[%D]", "%1%2")   -- 9 dec. : « aux 2 » = aux2
+  -- 9 dec. : LISTES / PLAGES d'aux et d'effets : aux1/4 (ou aux1-4) = aux1 a aux4 ; aux1.2 ou aux1.3.4 = ceux-la seulement ;
+  -- meme chose pour e1/4, e1.3 et fx 1/4 (= e1..e4). Developpe en « aux1/aux2/... » (la syntaxe a / existante : meme valeur pour tous).
+  local function expand(pfx, lst, max)
+    if not lst:match("^%d+[%./%-]?[%d%./%-]*$") or lst:match("^%d+$") then return nil end
+    local out, seen = {}, {}
+    for grp in (lst .. "."):gmatch("([^%.]+)%.") do
+      local a1, b1 = grp:match("^(%d+)[/%-](%d+)$")
+      if not a1 then a1 = grp:match("^(%d+)$"); b1 = a1 end
+      if not a1 then return nil end
+      a1, b1 = tonumber(a1), tonumber(b1)
+      if a1 < 1 or b1 > max or a1 > b1 then return nil end
+      for n = a1, b1 do if not seen[n] then seen[n] = true; out[#out + 1] = pfx .. n end end
+    end
+    return table.concat(out, "/")
+  end
+  text = text:gsub("%f[%a]([aA][uU][xX])(%d[%d%./%-]*)", function(p, l) return expand("aux", l, 8) end)
+  text = text:gsub("%f[%a]([eE])(%d[%d%./%-]*)", function(p, l) return expand("e", l, 4) end)
   return text
 end
 local function parse_target(s)
@@ -1442,6 +1459,7 @@ local HELP = {
   { ".", "separateur decimal (0.25) : la virgule separe les actions" },
   { "//", "commentaire jusqu'a la fin de la ligne" },
   { "R(n)  G(n)", "rappelle le preset de ROUTING (R) / de GROUPE (G) n°1-8 de la page principale du Launchpad  (r(2), g(3))" },
+  { "aux1/4  aux1.2", "PLUSIEURS aux / effets d'un coup : aux1/4 (ou aux1-4) = aux1 a aux4 ; aux1.2 ou aux1.3.4 = ceux-la seulement. Meme valeur pour tous (aux1/4 off, aux1.2 -6db, aux1/4 cut = off). Pareil pour e1/4, e1.3 et fx 1/4" },
   { "in1 fx 2", "effet 2 de l'entree 1 (in1-in8, ou i1) ; l1 fx 2 = l1 e2 = effet 2 du looper 1. Sur une entree : fx et mute" },
   { "silent  silent on  silent off", "mute DIFFERENT du looper : il sort de sa piste parent et de ses sends aux (ses sends vers d'autres loopers restent : on peut l'envoyer muet dans un autre looper ou n'utiliser que sa modulation) ; silent off = remet seulement ce qu'il a coupe" },
   { "in1 mute", "sort l'entree 1 du parent (comme l'appui long en page 2 : plus d'ecoute directe, les loopers la recoivent toujours) ; in1 mute off = la remet" },
