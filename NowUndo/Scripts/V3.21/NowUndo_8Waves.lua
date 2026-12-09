@@ -112,6 +112,16 @@ function VIS.aux_names(now_t)
   end
   return A.n
 end
+-- 9 dec. : COURBE DE FADER des envois (comme une console) : position 0..1 = racine cubique du niveau (1/2 course = -18 dB) ;
+-- valeur affichee en dB (avant : % du niveau, illisible)
+function VIS.fpos(amp) return math.max(0, math.min(1, amp)) ^ (1 / 3) end
+function VIS.famp(p) p = math.max(0, math.min(1, p)); return p * p * p end
+function VIS.dbtxt(amp)
+  if amp <= 0.00001 then return "-inf" end
+  local d = 20 * math.log(amp, 10)
+  if math.abs(d) < 0.5 then return "0 dB" end
+  return string.format("%d dB", math.floor(d + 0.5))
+end
 function VIS.aux_badges(i, ds, bx, by0, bw, bht)
   local names = VIS.aux_names(reaper.time_precise())
   local R = VIS.R[i]; R.ab = {}
@@ -128,10 +138,10 @@ function VIS.aux_badges(i, ds, bx, by0, bw, bht)
     local rx = read(6228 + (ds - 1) * 8 + (a - 1), 0) > .5
     local lvl = math.abs(v)
     local by = by0 + (a - 1) * (bh + gap)
-    local pct = (v == 0) and "-" or string.format("%d%%", math.floor(lvl * 100 + .5))
+    local pct = (v == 0) and "-" or VIS.dbtxt(lvl)
     local nm = (rx and "<" or "") .. a .. " " .. (names[a] or ("Send " .. a))   -- 30 nov. : nom de l'effet de l'aux
     while #nm > 1 and gfx.measurestr(nm .. " " .. pct) > bw - 8 do nm = nm:sub(1, -2) end
-    if v > 0 then rect(bx, by, bw, bh, .10, .42, .48, .92, 1); rect(bx, by + bh - 3, bw * math.min(1, lvl), 3, .35, .95, 1, 1, 1)
+    if v > 0 then rect(bx, by, bw, bh, .10, .42, .48, .92, 1); rect(bx, by + bh - 3, bw * VIS.fpos(lvl), 3, .35, .95, 1, 1, 1)
     else rect(bx, by, bw, bh, .12, .12, .14, .80, 1) end
     if rx then rect(bx, by, bw, bh, .98, .70, .25, 1, 0) end
     local th = select(2, gfx.measurestr("A"))
@@ -293,7 +303,7 @@ function VIS.inputs(x, y, w, h, now_t)
         local v = read(6164 + (k - 1) * 8 + (a - 1), 0)
         local bx = sx0 + (a - 1) * (swd + 2)
         if bx + swd > cx + cw - 2 then break end
-        if v > 0 then rect(bx, ry, swd, sq, .10, .42, .48, .92, 1); rect(bx, ry + sq - 2, swd * math.min(1, math.abs(v)), 2, .35, .95, 1, 1, 1)
+        if v > 0 then rect(bx, ry, swd, sq, .10, .42, .48, .92, 1); rect(bx, ry + sq - 2, swd * VIS.fpos(math.abs(v)), 2, .35, .95, 1, 1, 1)
         else rect(bx, ry, swd, sq, .12, .12, .14, .80, 1); rect(bx, ry, swd, sq, .30, .36, .38, 1, 0) end
         local lbs = aux[a] or ("S" .. a)
         local f2 = math.max(7, sq - 6); setfont(f2, false)
@@ -688,9 +698,9 @@ function UI.tick(ch)
   elseif down and D and D.inp then                                    -- entree : glisser un send = niveau
     if math.abs(mx - D.x0) > 4 then D.moved = true end
     if D.moved and D.inp.kind == "inaux" then
-      local lvl = math.max(0, math.min(1, D.v0 + (mx - D.x0) / 200))
+      local lvl = VIS.famp(VIS.fpos(D.v0) + (mx - D.x0) / 200)        -- 9 dec. : courbe de fader
       local now = reaper.time_precise()
-      if math.abs(lvl - D.last) >= .01 and now - (D.st or 0) > .03 or (lvl == 0 and D.last > 0) or (lvl == 1 and D.last < 1) then
+      if math.abs(VIS.fpos(lvl) - VIS.fpos(D.last)) >= .005 and now - (D.st or 0) > .03 or (lvl == 0 and D.last > 0) or (lvl == 1 and D.last < 1) then
         D.last, D.st = lvl, now
         UI.lp(string.format("aux_in_%d_%d_%d", D.inp.k, D.inp.a, math.floor(lvl * 1000 + .5)))
       end
@@ -698,10 +708,10 @@ function UI.tick(ch)
   elseif down and D then                                              -- glisser
     local R = VIS.R[D.i]
     if R and math.abs(mx - D.x0) > 4 then D.moved = true end
-    if R and D.moved and D.kind == "aux" then                        -- send aux : glisser a gauche / a droite = niveau (0..100 %)
-      local lvl = math.max(0, math.min(1, D.v0 + (mx - D.x0) / 200))
+    if R and D.moved and D.kind == "aux" then                        -- send aux : glisser a gauche / a droite = niveau (courbe de fader)
+      local lvl = VIS.famp(VIS.fpos(D.v0) + (mx - D.x0) / 200)
       local now = reaper.time_precise()
-      if math.abs(lvl - D.last) >= .01 and now - (D.st or 0) > .03 or (lvl == 0 and D.last > 0) or (lvl == 1 and D.last < 1) then
+      if math.abs(VIS.fpos(lvl) - VIS.fpos(D.last)) >= .005 and now - (D.st or 0) > .03 or (lvl == 0 and D.last > 0) or (lvl == 1 and D.last < 1) then
         D.last, D.st = lvl, now
         UI.lp(string.format("aux_l_%d_%d_%d", D.ds, D.a, math.floor(lvl * 1000 + .5)))
       end

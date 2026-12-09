@@ -27,6 +27,16 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   check('rush continu -12..12 a 25 % = -6', kv === '-6', kv);
   check('page Launchpad affichee = allumee', await pg.locator('.db-btn').nth(2).locator('.db-in.on').count() === 1);
   check('TEMPO x2 eteint', await pg.locator('.db-btn').nth(0).locator('.db-in.on').count() === 0);
+  const cdb = CAT.replace(/K,rush_8,[^|]*/, 'K,rush_8,DB,0,1,0,lin,R:-80_0_db,rush,,g');
+  const outs = [];
+  for (const n of [0, 0.25, 0.5, 0.75, 1]) {
+    const vv = '1,0;' + [1, 2, 3, 4, 5, 6, 7, 8].map(row).join(';') + ';G,rush_8:' + n;
+    await pg.evaluate(([c, v]) => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_vals\t' + v + '\n'), [cdb, vv]);
+    await pg.waitForTimeout(60);
+    outs.push(await pg.locator('.db-knob').first().locator('.db-v').textContent());
+  }
+  check('dB : courbe de fader (-80 | -33 | -17 | -7 | 0)', outs.join('|') === '-80 dB|-33 dB|-17 dB|-7 dB|0 dB', outs.join('|'));
+  await pg.evaluate(([c, v]) => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_vals\t' + v + '\n'), [CAT, vals]); await pg.waitForTimeout(60);
   const sent = () => pg.evaluate(() => SENT.filter(x => x.includes('db_cmd')).join('\n'));
   const click = async i => { const bb = await pg.locator('.db-btn').nth(i).boundingBox(); await pg.mouse.move(bb.x + 20, bb.y + 20); await pg.mouse.down(); await pg.waitForTimeout(60); await pg.mouse.up(); await pg.waitForTimeout(150); };
   await click(0); await click(1); await click(3);

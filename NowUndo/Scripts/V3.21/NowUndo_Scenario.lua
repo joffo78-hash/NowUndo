@@ -2136,6 +2136,12 @@ H._ctext = function(text, x)
   x = math.max(0, math.min(1, tonumber(x) or 0))
   return (text:gsub(H._crx, function(a, ua, b, ub)
     local v = tonumber(a) + (tonumber(b) - tonumber(a)) * x
+    if ((ub ~= "" and ub) or ua):lower() == "db" then        -- 9 dec. : plage en dB = COURBE DE FADER (comme 8Waves) :
+      local function fp(d) return d <= -150 and 0 or (10 ^ (d / 20)) ^ (1 / 3) end   -- position = racine cubique du niveau
+      local pa, pb = fp(tonumber(a)), fp(tonumber(b))
+      local p = pa + (pb - pa) * x
+      v = p <= 0.0000001 and -150 or 60 * math.log(p, 10)
+    end
     local sv = string.format("%.4f", v):gsub("0+$", ""):gsub("%.$", "")
     if sv == "-0" then sv = "0" end
     return sv .. ((ub ~= "" and ub) or ua)

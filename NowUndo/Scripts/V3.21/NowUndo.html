@@ -306,7 +306,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.9 · 9/12 valeur des rushes continus</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.10 · 9/12 courbe de fader dB</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1513,7 +1513,13 @@ body.dash-wide #nav2 { display: none; }
   function dbRfmt(f, n) {
     const p = f.slice(2).split("_"), a = parseFloat(p[0]), b = parseFloat(p[1]), u = (p[2] || "").toLowerCase();
     if (isNaN(a) || isNaN(b)) return Math.round(n * 100) + "%";
-    const v = a + (b - a) * n, span = Math.abs(b - a);
+    let v = a + (b - a) * n; const span = Math.abs(b - a);
+    if (u === "db") {                                                     // 9 dec. : dB = courbe de fader (comme le Scenario et 8Waves)
+      const fp = function (d) { return d <= -150 ? 0 : Math.cbrt(Math.pow(10, d / 20)); };
+      const p = fp(a) + (fp(b) - fp(a)) * n;
+      v = p <= 1e-7 ? -150 : 60 * Math.log10(p);
+      return (v <= -149 ? "-inf" : (v > 0.5 ? "+" : "") + Math.round(v)) + " dB";
+    }
     const t = (span >= 20 || u === "%") ? String(Math.round(v)) : (span >= 2 ? v.toFixed(1) : v.toFixed(2));
     return (v > 0 && a < 0 ? "+" : "") + t + (u === "db" ? " dB" : u === "%" ? "%" : u ? " " + u : "");
   }

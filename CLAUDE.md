@@ -354,6 +354,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (knob de rush continu en %)** : le knob affiche la **vraie valeur de la 1re plage** (`-20 dB`, `+12`, `0.75`) : pont `DB.rfmt`
   → format `R:a_b_unité` dans le catalogue ; web `dbRfmt` (et `dbTxtFmt` pour la commande libre). La valeur envoyée reste 0..1. Web **v4.9**. Non testé dans REAPER.
 
+- **9 déc. (échelle des envois : courbe de fader + dB)** : une seule courbe partout = **position = racine cubique du niveau**
+  (mi-course d'une plage 0 dB..silence = -18 dB) : rushes continus en dB (`H._ctext` : `aux1 -80db..0db` à mi-course = -17 dB), knob du
+  Dashboard (`dbRfmt`, affiche « -17 dB »), envois de **8Waves** (pastilles en **dB** au lieu de %, barre et glisser sur la même courbe :
+  `VIS.fpos` / `VIS.famp` / `VIS.dbtxt`). Web **v4.10**. Bancs `tdash_mtx.lua`, `tdash_glob.js`, `t8waves_aux.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
