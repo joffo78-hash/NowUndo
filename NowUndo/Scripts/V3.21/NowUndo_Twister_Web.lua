@@ -711,6 +711,58 @@ function DB.poll_midi()
     end
   end
 end
+-- 9 dec. : RETOUR vers le controleur : etat reel des objets appris (lu dans NowUndo_MIDILearn/db_maps), publie pour le MIDI Learn
+-- dans NowUndo_MIDILearn/db_fb = "cle=0..127|..." (knob = valeur, bouton = 127 allume / 0 eteint ; rien = pas d'etat connu)
+function DB.blit(i, f)
+  local b = DB.BI[f]
+  local on = b and DB.bon(i, b)
+  if on ~= nil then return on end
+  local st = math.floor((reaper.gmem_read(DB.gb(i) + 2) or 0) + 0.5)
+  if f == "rec" then return st == 1 or st == 3 or st == 8 end
+  if f == "stop_play" then return st >= 2 and st <= 6 end
+  if f == "replace" then return st == 4 or st == 5 end
+  if f == "multiply" then return st == 6 end
+  return nil
+end
+function DB.fbval(key)
+  local s, f, md = key:match("^([^~]*)~([^~]+)~(.+)$")
+  if not s then return nil end
+  local i = tonumber(s) or DB.sel()
+  i = math.max(1, math.min(8, math.floor(i)))
+  if md == "k" then
+    local x
+    if f:match("^t:") then
+      local m = DB.TXV[f]; x = m and m[DB.vkey(DB.udec(f:sub(3)))]
+    elseif f:match("^rush_%d+$") then
+      local rk = tonumber(f:sub(6))
+      local tg = false
+      for _, r in ipairs(DB.rushes()) do if r[1] == rk then tg = r[5] end end
+      local m = DB.RXV[rk]; x = m and m[tg and 0 or DB.sel()]
+    else
+      local k = DB.KI[f]
+      if k then
+        local v, lo, hi = DB.kval(i, k), k[5], k[6]
+        if k[8] == "log" then x = math.log(math.max(v, lo) / lo) / math.log(hi / lo) else x = (v - lo) / (hi - lo) end
+      end
+    end
+    return x and math.floor(math.max(0, math.min(1, x)) * 127 + 0.5)
+  end
+  local g, on = DB.GCI[f], nil
+  if g then on = DB.glit(g)
+  elseif not f:match("^t:") and not f:match("^rush_") then on = DB.blit(i, f) end
+  if on == nil then return nil end
+  return on and 127 or 0
+end
+function DB.fb_tick()
+  local raw = reaper.GetExtState("NowUndo_MIDILearn", "db_maps")
+  local out = {}
+  for key in raw:gmatch("|([^|=]+)=") do
+    local v = DB.fbval(key)
+    if v then out[#out + 1] = key .. "=" .. v end
+  end
+  local s = table.concat(out, "|")
+  if s ~= DB.fbs then DB.fbs = s; reaper.SetExtState("NowUndo_MIDILearn", "db_fb", s, false) end
+end
 function DB.poll_cmd()
   local raw = reaper.GetExtState(SECTION, "db_cmd")
   if raw == "" then return end
@@ -825,6 +877,7 @@ function DB.tick(t)
     local hb = tonumber(reaper.GetExtState("NowUndo_MIDILearn", "hb")) or -99
     local mm = ((reaper.time_precise() - hb) < 2.5 and "1" or "0") .. "|" .. reaper.GetExtState("NowUndo_MIDILearn", "db_maps")
     if mm ~= DB.mm then DB.mm = mm; reaper.SetExtState(SECTION, "db_mmap", mm, false) end
+    DB.fb_tick()
   end
   local gv = { "G" }                                   -- 9 dec. : globaux : rushes continus (valeur) + pages affichees (1)
   for _, r in ipairs(DB.rushes()) do

@@ -395,6 +395,14 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   en v4.12 le knob affiche bien -80 dB. Bandeau du mode MIDI plus précis : rien reçu = pont web ancien / arrêté ; `0|` = MIDI Learn
   arrêté ; demande sans réponse en 8 s = MIDI Learn trop ancien. Web **v4.14**. Non testé dans REAPER.
 
+- **9 déc. (retour MIDI des objets du Dashboard)** : case **Return** cochée sur une ligne de l'onglet Dashboard du MIDI Learn = vrai
+  retour vers le contrôleur (sortie MIDI du MIDI Learn) : bouton = note / CC à 127 allumé, 0 éteint (REC, PLAY, Reverse, pages…, état
+  réel `DB.blit` / `DB.bon` / `DB.glit`) ; knob = valeur 0..127 (réglage du looper visé, commande libre / rush continu du looper
+  sélectionné). Pont `DB.fb_tick` → `NowUndo_MIDILearn/db_fb` (`clé=0..127|…`, seulement les objets appris) → MIDI Learn `DL.poll`
+  (envoi quand ça change ; pas d'écho de la valeur qu'on vient de tourner). Pas d'état connu (commande libre / rush en bouton) = rien.
+  Learns classiques : Return reste l'écho de l'appui (proposé, pas fait). MIDI Learn **`9dec-retour`**, web **v4.15**. Bancs
+  `tdblearn.lua`, `tdash_bridge.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

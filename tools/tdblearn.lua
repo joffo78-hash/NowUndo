@@ -1,5 +1,5 @@
 -- 9 dec. : MIDI Learn depuis le Dashboard (faux REAPER). arg_path = NowUndo/Scripts/V3.21/nowundo_midi_learn.lua
-GM = {}; local EXT = {}; CLOCK = 100; local LOOP; local Q = {}; local SEQ = 0
+GM = {}; OUT = {}; local EXT = {}; CLOCK = 100; local LOOP; local Q = {}; local SEQ = 0
 local function push(b1, d1, d2, dev) SEQ = SEQ + 1; table.insert(Q, 1, { SEQ, string.char(b1, d1, d2), dev or 1 }) end
 reaper = setmetatable({
   GetExtState = function(s, k) return EXT[s .. "/" .. k] or "" end, SetExtState = function(s, k, v) EXT[s .. "/" .. k] = v end,
@@ -10,7 +10,7 @@ reaper = setmetatable({
   defer = function(f) LOOP = f end, atexit = function() end,
   MIDI_GetRecentInputEvent = function(i) local e = Q[i + 1]; if not e then return 0 end; return e[1], e[2], 0, e[3] end,
   GetMIDIInputName = function(d) return true, "Ctrl" end,
-  GetNumMIDIInputs = function() return 4 end, JS_VKeys_GetState = function() return nil end, JS_VKeys_Intercept = function() return 0 end, GetNumMIDIOutputs = function() return 0 end,
+  GetNumMIDIInputs = function() return 4 end, SendMIDIMessageToHardware = function(o, m) OUT[#OUT + 1] = o .. ":" .. string.format("%02X %d %d", m:byte(1), m:byte(2), m:byte(3)) end, JS_VKeys_GetState = function() return nil end, JS_VKeys_Intercept = function() return 0 end, GetNumMIDIOutputs = function() return 0 end,
 }, { __index = function() return function() return 0 end end })
 gfx = setmetatable({ w = 900, h = 700, mouse_x = 0, mouse_y = 0, mouse_cap = 0, texth = 12, mouse_wheel = 0, mouse_hwheel = 0, x = 0, y = 0, r = 0, g = 0, b = 0, a = 1, ext_retina = 1 }, { __index = function() return function() return 0 end end })
 gfx.getchar = function() return 0 end
@@ -53,7 +53,22 @@ EXT["NowUndo_MIDILearn/db_learn"] = ""; run(4)
 check("annule : rien de garde", EXT["NowUndo_MIDILearn/dash_targets"]:find("undo", 1, true), nil)
 -- 4) relance du script : les objets appris sont relus
 local maps0 = EXT["NowUndo_MIDILearn/maps"]
-dofile(arg_path); run(3)
+EXT["NowUndo_MIDILearn/hb"] = ""; LOOP = nil; dofile(arg_path); run(3)
 check("apres relance : assignations publiees", EXT["NowUndo_MIDILearn/db_maps"], "|s~out_vol~k=CC ch1 #21|3~rec~g=Note ch1 n60")
 check("maps intactes", EXT["NowUndo_MIDILearn/maps"], maps0)
+-- 5) RETOUR (case Return) : etat calcule par le pont (db_fb) -> sortie MIDI 2
+EXT["NowUndo_MIDILearn/midi_out"] = "2"
+EXT["NowUndo_MIDILearn/maps"] = "db:3~rec~g|144|0|60|-1|1|0\ndb:s~out_vol~k|176|0|21|-1|1|0"
+EXT["NowUndo_MIDILearn/hb"] = ""; LOOP = nil; dofile(arg_path); run(3)
+EXT["NowUndo_MIDILearn/db_fb"] = "s~out_vol~k=64|3~rec~g=127"; run(4)
+table.sort(OUT)
+check("retour envoye (CC 21 = 64, note 60 allumee)", table.concat(OUT, " / "), "2:90 60 127 / 2:B0 21 64")
+OUT = {}; run(4)
+check("rien de renvoye si rien ne change", #OUT, 0)
+EXT["NowUndo_MIDILearn/db_fb"] = "s~out_vol~k=64|3~rec~g=0"; run(4)
+check("REC eteint -> note 60 a 0", table.concat(OUT, " / "), "2:90 60 0")
+OUT = {}; CLOCK = CLOCK + 1
+push(0xB0, 21, 100); run(2)
+EXT["NowUndo_MIDILearn/db_fb"] = "s~out_vol~k=100|3~rec~g=0"; run(4)
+check("knob tourne au controleur : pas d'echo de sa propre valeur", #OUT, 0)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

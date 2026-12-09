@@ -199,6 +199,12 @@ EXT["nowundo_tw/db_midi"] = "B,3,rec,1,n\n"; step()
 check("bouton joue par MIDI", GM[b3 + 48], 1)
 EXT["NowUndo_MIDILearn/hb"] = tostring(CLOCK); EXT["NowUndo_MIDILearn/db_maps"] = "|3~rec~n=Note ch1 n60"; step()
 check("etat pour la page", EXT["nowundo_tw/db_mmap"], "1||3~rec~n=Note ch1 n60")
+GM[b3 + 2] = 1                                         -- L3 en REC
+EXT["NowUndo_MIDILearn/db_maps"] = "|3~rec~n=Note ch1 n60|3~stop_play~n=Note ch1 n61|s~t:pitch%200..12~k=CC ch1 #22|s~g_lp3~n=Note ch1 n62"
+step()
+check("retour calcule par le pont", EXT["NowUndo_MIDILearn/db_fb"], "3~rec~n=127|3~stop_play~n=0|s~t:pitch%200..12~k=32|s~g_lp3~n=127")
+GM[b3 + 2] = 2; step()
+check("retour : REC fini, PLAY allume", EXT["NowUndo_MIDILearn/db_fb"]:match("^[^|]*|[^|]*"), "3~rec~n=0|3~stop_play~n=127")
 CLOCK = CLOCK + 5; step()
 check("MIDI Learn arrete", EXT["nowundo_tw/db_mmap"]:sub(1, 1), "0")
 EXT["NowUndo_Scn/mtx_err"] = "blabla\t[blabla] mot inconnu : blabla\t123.456"; step()

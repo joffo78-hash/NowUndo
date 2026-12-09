@@ -572,7 +572,7 @@ for _, t in ipairs(TARGETS) do BY_ID[t.id] = t end
 -- Demande : NowUndo_MIDILearn/db_learn = "cle\tcible\tfonction\tk|b\tmode\tnom\ttemps" (ecrit par le pont web, "" = annuler).
 -- Jeu : joue par le pont web (NowUndo_Twister_Web.lua) via nowundo_tw/db_midi : "N,cible,fonction,0..1" / "B,cible,fonction,1|0,mode".
 -- Etat pour la page : NowUndo_MIDILearn/db_maps = "<cle en attente>|cle=MIDI|cle=MIDI..."
-local DL = { wait = nil, wts = nil, pub = nil, t = -1 }
+local DL = { wait = nil, wts = nil, pub = nil, t = -1, fbs = nil, sent = {}, got = {} }
 function DL.add(key, s, f, kind, mode, name)
   local id = "db:" .. key
   local t = BY_ID[id]
@@ -1392,6 +1392,7 @@ local function execute_target(tgt, m, velocity, is_on, is_off)
       c = "B," .. tgt.s .. "," .. tgt.f .. "," .. (is_on and "1" or "0") .. "," .. ((tgt.mode ~= "" and tgt.mode) or "n")
     end
     if c then reaper.SetExtState("nowundo_tw", "db_midi", reaper.GetExtState("nowundo_tw", "db_midi") .. c .. "\n", false) end
+    if tgt.knob and m.status == 0xB0 then DL.got[tgt.id] = math.floor(velocity) end   -- retour : ne pas renvoyer ce que le controleur vient d'envoyer
     return
   end
   if tgt.kind == "param" then
@@ -1672,7 +1673,18 @@ function DL.poll(now)
     end
   end
   local pub = (DL.wait and DL.wait:sub(4) or "") .. "|" .. table.concat(p, "|")
-  if pub ~= DL.pub then DL.pub = pub; reaper.SetExtState(EXT, "db_maps", pub, false) end
+  if pub ~= DL.pub then DL.pub = pub; reaper.SetExtState(EXT, "db_maps", pub, false); DL.sent = {} end
+  -- 9 dec. : RETOUR vers le controleur (case Return) : etat reel calcule par le pont web (db_fb), envoye quand il change
+  for key, v in reaper.GetExtState(EXT, "db_fb"):gmatch("([^|=]+)=(%d+)") do
+    local id, val = "db:" .. key, tonumber(v)
+    local m = maps[id]
+    if not (m and m.ret) then DL.sent[id] = nil                 -- Return decoche : renvoye des qu'on le recoche
+    elseif DL.sent[id] ~= val then
+      DL.sent[id] = val
+      if DL.got[id] ~= val then send_return(m, val) end
+      DL.got[id] = nil
+    end
+  end
 end
 
 local function handle_event(msg, dev, kev)
@@ -2027,7 +2039,7 @@ local function draw()
   gfx.setfont(1, "Arial", font_title, "b")
   gfx.set(0.95, 0.45, 0.40)
   gfx.x, gfx.y = S(10), S(6)
-  gfx.drawstr("Dripsody MIDI Learn  (9dec-dblearn)")   -- 9 dec. : version visible (onglet Modulation)
+  gfx.drawstr("Dripsody MIDI Learn  (9dec-retour)")   -- 9 dec. : version visible (onglet Modulation)
 
   local nmap = 0
   for _ in pairs(maps) do nmap = nmap + 1 end
