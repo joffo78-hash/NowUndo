@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1mv2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sel"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4204,6 +4204,11 @@ function VL.ext_cmd_poll()
       local asa, asm = name:match("^auxsel_(%d+)_(%a+)$")                 -- 27 nov. : send aux a de la selection (pad C5-C8)
       if asa then VL.aux_sel_cmd(tonumber(asa), asm)
       elseif name:match("^aux") then VL.aux_cmd(name) end                   -- 26 nov. : sends aux (rushes)
+      local sk, sn = name:match("^sel_(%a+)_(%d+)$")                       -- 9 dec. : rush « sel » / « in1 » seul = selection looper / entree
+      if sk and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
+        sn = tonumber(sn)
+        if sk == "l" and sn >= 1 and sn <= NLOOP then VL.select_looper(sn) elseif sk == "in" and sn >= 1 and sn <= NIN then VL.select_input(sn) end
+      end
       local xm = name:match("^excl_(%a+)$")                               -- 9 dec. : rush "exclu" (EXCLU / SUPER EXCLU du pad C2)
       if xm and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
         local want = (xm == "on" or xm == "super") and true or (xm == "off" and false or nil)

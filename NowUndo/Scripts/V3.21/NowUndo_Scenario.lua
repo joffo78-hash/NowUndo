@@ -409,6 +409,9 @@ H.silent = function(v)
   return { { glob = "mod", qfmt = "iso_%d_" .. md } }
 end
 H.iso = H.silent
+-- 9 dec. : « sel » = SELECTIONNE le looper (l3) / l'entree (in1) / le groupe : comme un appui sur la rangee du haut du Launchpad.
+-- Une cible ecrite seule (« in1 », « l3 ») fait pareil. Execute par le Launchpad (sel_l_N / sel_in_N).
+H.sel = function() return { { glob = "mod", qfmt = "sel_l_%d", qin = "sel_in_%d" } } end
 -- 9 dec. : « exclu » = mode EXCLU du Launchpad (pad C2) : exclu bascule, exclu on / off, « exclu super » = SUPER EXCLU. GATE : tant que tenu.
 H.exclu = function(v)
   local md = "tog"
@@ -874,6 +877,7 @@ local function compile(text, forced, toggle, gate_off)
         targets, terr = parse_target(first)
         if targets then last_targets = targets end
       end
+      if targets and #t < 2 and is_target and (first:match("^in%d+$") or first:match("^l%d+$") or first:match("^g%d+$")) then t[2] = "sel" end   -- 9 dec. : cible seule = selection
       if not targets then errs[#errs + 1] = "[" .. act .. "] " .. terr
       elseif #t < 2 then errs[#errs + 1] = "[" .. act .. "] action manquante" .. (is_target and (" (cible seule : ecris \"" .. first .. " rec\" sans virgule)") or "")
       else
@@ -920,7 +924,7 @@ local function compile(text, forced, toggle, gate_off)
                   break
                 end
                 if op.glob == "mod" then                      -- 3 dec. : modulation du dernier parametre touche, par le Launchpad
-                  local qn = op.qname or (i < 100 and (op.qfmt and string.format(op.qfmt, i) or ("mod_clr_l" .. i)))
+                  local qn = op.qname or (i < 100 and (op.qfmt and string.format(op.qfmt, i) or ("mod_clr_l" .. i))) or (i >= 100 and op.qin and string.format(op.qin, i - 100)) or nil
                   local dup = false
                   for _, x in ipairs(items) do if x.glob == "mod" and x.qname == qn and x.act == act then dup = true end end
                   if qn and not dup then items[#items + 1] = { i = i, glob = "mod", qname = qn, act = act, key = k } end
@@ -3296,6 +3300,14 @@ local function mac_active(m, targets)
   local t = {}
   for w in act:gmatch("%S+") do t[#t + 1] = (w:gsub("%*[%d%./]*$", "")) end
   if #t == 0 then return false end
+  if is_tgt(t[1]) and (#t == 1 or (#t == 2 and t[2] == "sel")) then   -- 9 dec. : pad « in1 » / « l3 » : allume = deja selectionne
+    local tt = parse_target(t[1]); if not tt or #tt == 0 then return false end
+    for _, i in ipairs(tt) do
+      if i >= 100 then if math.floor(rd(6062) + .5) ~= i - 100 then return false end
+      elseif math.floor(tonumber(reaper.GetExtState("nowundo_vl", "sel_looper")) or 1) ~= i then return false end
+    end
+    return true
+  end
   if t[1] == "mlfo" or t[1] == "mside" then          -- 5 dec. : pad allume = le parametre vise (touche) est module par Dripsody (publie par le Launchpad)
     local st = reaper.GetExtState("nowundo_vl", "mod_state")
     if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" or st == "side" end   -- mside seul : allume = mode arme OU le reglage vise est deja en side-chain (appui, appui = arret)
