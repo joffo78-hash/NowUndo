@@ -3058,13 +3058,34 @@ H._mtx_poll = function(t)
   local q = reaper.GetExtState(CAPEXT, "mtx")
   if q == "" then return end
   reaper.SetExtState(CAPEXT, "mtx", "", false)
+  local last = {}                                     -- knob (mode x) : seule la derniere valeur de chaque texte compte
   for line in q:gmatch("[^\n]+") do
-    local tx, ts, gst, md = line:match("^([^\t]+)\t([%d%.]+)\t?(%a*)\t?(%a*)")
+    local tx, _, gst, md = line:match("^([^\t]+)\t([%d%.]+)\t?([^\t]*)\t?(%a*)")
+    if tx and md == "x" then last[tx] = line end
+  end
+  for line in q:gmatch("[^\n]+") do
+    local tx, ts, gst, md = line:match("^([^\t]+)\t([%d%.]+)\t?([^\t]*)\t?(%a*)")
+    if md == "x" and last[tx] ~= line then tx = nil end
     if tx and t - tonumber(ts) < 2 then
       local m = H._mtx_rush(tx)
       if m.err then
         msg = "Dashboard : « " .. tx .. " » : " .. m.err; msg_err = true
         reaper.SetExtState(CAPEXT, "mtx_err", tx .. "\t" .. m.err, false)
+      elseif md == "x" then                                   -- 9 dec. : knob du Dashboard sur une commande avec plage
+        if m.cont then
+          H._cx = H._cx or {}
+          local old = H._cx[m.id]
+          H._cx[m.id] = math.max(0, math.min(1, tonumber(gst) or 0))
+          for i = 1, NLOOP do                                       -- remplace les mises a jour pas encore envoyees
+            local qq, k = Q[i], 1
+            while k <= #qq do if qq[k].mid == m.id and qq[k].cont then table.remove(qq, k) else k = k + 1 end end
+          end
+          H._cx_upd = old ~= nil
+          run_macro(m, sel_targets())
+          H._cx_upd = false
+        else
+          msg = "Dashboard : « " .. tx .. " » : pas de plage de..a (ex. pitch -12..12) pour un knob"; msg_err = true
+        end
       else
         if md == "t" or md == "g" then m = H._as(m, md, 0) end
         run_macro(m, sel_targets(), gst, tonumber(ts))

@@ -341,6 +341,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (rush aux en dB)** : `aux1 -80..0` refusé (nombre négatif sans `db` = niveau linéaire) ; message clair : écrire
   `aux1 -80..0db` (l'unité de la 2e borne vaut pour les deux). Non testé dans REAPER.
 
+- **9 déc. (Dashboard : commande libre sur knob + liste rafraîchie)** : **knob / slider « Commande libre »** = texte avec plage `a..b`
+  (`pitch -12..12`, `aux1 -40..0db`) ; web `V,s,t:<texte>,x` → pont `DB.mtx(texte, x, "x")` (valeur gardée dans `DB.TXV`, republiée en `G`)
+  → Scenario `H._mtx_poll` mode `x` (dernière valeur seulement, rush fantôme `m.cont`, mises à jour = seules les actions à plage).
+  Liste Fonction des réglages **reconstruite** quand le catalogue change (rush créé pendant que les réglages sont ouverts). Web **v4.8**.
+  Rafraîchissement d'un rush créé : Scenario `mac_save` → pont (≤ 2 s) → page (0,6 s). Bancs `tdash_mtx.lua`, `tdash_bridge.lua`, `tdash_glob.js`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

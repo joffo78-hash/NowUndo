@@ -306,7 +306,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.7 · 9/12 dashboard rushes</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.8 · 9/12 commande libre knob</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -414,7 +414,7 @@ body.dash-wide #nav2 { display: none; }
 <div id="db-props"><div class="box">
   <div id="dbp-title" style="font-weight:800;font-size:14px"></div>
   <label>Fonction<select id="dbp-f"></select></label>
-  <label id="dbp-trow">Commande (écrite comme un rush, ex. : l2 rec, l3 rev)<input id="dbp-t" maxlength="80"></label>
+  <label id="dbp-trow"><span id="dbp-tlab">Commande</span><input id="dbp-t" maxlength="80"></label>
   <label id="dbp-srow">Cible<select id="dbp-s"></select></label>
   <label id="dbp-mrow">Mode<select id="dbp-m"><option value="">Normal (un appui)</option><option value="t">Bascule (1er appui / 2e appui)</option><option value="g">Gate (actif tant qu'on appuie)</option></select></label>
   <label>Nom (vide = nom de la fonction)<input id="dbp-lab" maxlength="24"></label>
@@ -1295,6 +1295,8 @@ body.dash-wide #nav2 { display: none; }
   function dbIsTxt(id) { return String(id || "").slice(0, 2) === "t:"; }
   function dbTxt(id) { try { return decodeURIComponent(String(id).slice(2)); } catch (e) { return ""; } }
   function dbTxtId(t) { return "t:" + encodeURIComponent(String(t || "").replace(/[\t\r\n]/g, " ").trim()).replace(/~/g, "%7E"); }
+  const DB_TXK = { id: "", lab: "", lo: 0, hi: 1, def: 0, cur: "lin", fmt: "pct", fam: "rush", step: false, g: true };   // knob « commande libre »
+  function dbK(o) { return dbIsTxt(o.f) ? DB_TXK : dbCat.K[o.f]; }
   function dbIsG(o) { if (dbIsTxt(o.f)) return true; const c = o.t === "btn" ? dbCat.B[o.f] : dbCat.K[o.f]; return !!(c && c.g) || /^(g_|rush_)/.test(o.f); }
   const DB_KFAM = { out_vol: "play", feedback: "play", mix: "play", stereo: "play", degrad: "play", auto_thr: "play",
     speed: "pitch", pitch: "pitch", grain: "pitch", grain_fade: "pitch", rec_dens: "pitch",
@@ -1497,6 +1499,10 @@ body.dash-wide #nav2 { display: none; }
       }
     });
     dbCat = c; dbRender();
+    // 9 dec. : rush cree / renomme pendant que les reglages d'un objet sont ouverts : la liste Fonction se met a jour
+    // (sauf si on est en train d'ecrire dans un champ)
+    const ae = document.activeElement;
+    if (dbPick && dbProps.classList.contains("show") && !(ae && ae.tagName === "INPUT")) dbOpenProps(dbPick);
   }
   function dbNorm(k, v) {
     if (k.cur === "log") return Math.max(0, Math.min(1, Math.log(Math.max(v, k.lo) / k.lo) / Math.log(k.hi / k.lo)));
@@ -1635,7 +1641,7 @@ body.dash-wide #nav2 { display: none; }
         e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
         return;
       }
-      const k = dbCat.K[o.f]; if (!k) { if (e.val) e.val.textContent = "?"; return; }
+      const k = dbK(o); if (!k) { if (e.val) e.val.textContent = "?"; return; }
       if (!o.drag && now - o.hold > 400) {
         const v = gl ? dbVals.G[o.f] : L.v[o.f]; o.n = (v === undefined) ? dbNorm(k, k.def) : dbNorm(k, v);
       }
@@ -1655,7 +1661,7 @@ body.dash-wide #nav2 { display: none; }
     }
   }
   function dbSetN(o, n) {
-    const k = dbCat.K[o.f]; if (!k) return;
+    const k = dbK(o); if (!k) return;
     o.n = Math.max(0, Math.min(1, n)); o.hold = Date.now();
     const e = dbEls[o.uid]; if (e) dbDrawVal(o, e, k);
     let v = dbReal(k, o.n);
@@ -1683,7 +1689,7 @@ body.dash-wide #nav2 { display: none; }
       if (o.t === "btn") { o.down = true; dbSend(null, "B," + o.s + "," + o.f + ",1," + (o.m || "n")); dbUpdate(); return; }
       const now = Date.now();
       if (now - (dbTap[o.uid] || 0) < 320) {        // double appui = valeur d'origine
-        dbTap[o.uid] = 0; const k = dbCat.K[o.f]; if (k) dbSetN(o, dbNorm(k, k.def));
+        dbTap[o.uid] = 0; const k = dbK(o); if (k) dbSetN(o, dbNorm(k, k.def));
         g = null; return;
       }
       dbTap[o.uid] = now;
@@ -1907,9 +1913,10 @@ body.dash-wide #nav2 { display: none; }
       items.forEach(function (c) { const op = document.createElement("option"); op.value = c.id; op.textContent = c.lab; g.appendChild(op); });
       dbpF.appendChild(g);
     });
-    if (o.t === "btn") {                                                  // 9 dec. : commande libre (texte de rush)
+    {                                                                     // 9 dec. : commande libre (texte de rush ; knob = avec une plage a..b)
       const g = document.createElement("optgroup"); g.label = "Commande libre";
-      const op = document.createElement("option"); op.value = "__txt"; op.textContent = "Commande écrite (comme un rush)"; g.appendChild(op);
+      const op = document.createElement("option"); op.value = "__txt";
+      op.textContent = o.t === "btn" ? "Commande écrite (comme un rush)" : "Commande écrite avec une plage (ex. pitch -12..12)"; g.appendChild(op);
       dbpF.appendChild(g);
     }
     dbpF.value = dbIsTxt(o.f) ? "__txt" : o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || "";
@@ -1921,12 +1928,14 @@ body.dash-wide #nav2 { display: none; }
   function dbPropsMode(o) {
     const b = dbCat.B[o.f], txt = dbIsTxt(o.f);
     // modes permis : bouton d'un looper avec etat = Normal / Gate ; tes rushes et la commande libre = Normal / Bascule / Gate
-    const modes = txt ? "ntg" : (o.t === "btn" && b ? (b.g ? b.modes : (b.gate ? "ng" : "")) : "");
+    const modes = (txt && o.t === "btn") ? "ntg" : (o.t === "btn" && b ? (b.g ? b.modes : (b.gate ? "ng" : "")) : "");
     dbpMrow.style.display = modes.length > 1 ? "" : "none";
     Array.prototype.forEach.call(dbpM.options, function (op) { op.hidden = modes.indexOf(op.value || "n") < 0; });
     if (modes.indexOf(o.m || "n") < 0) o.m = "";
     dbpM.value = o.m || "";
     document.getElementById("dbp-trow").style.display = txt ? "" : "none";
+    document.getElementById("dbp-tlab").textContent = o.t === "btn" ? "Commande (écrite comme un rush, ex. : l2 rec, l3 rev)"
+      : "Commande avec une plage de..à (ex. : pitch -12..12 ; l2 vol 0..1.5, fb 0.2..1 ; aux1 -40..0db)";
     document.getElementById("dbp-srow").style.display = dbIsG(o) ? "none" : "";
   }
   function dbPropChange() {

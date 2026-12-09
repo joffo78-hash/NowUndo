@@ -161,4 +161,8 @@ step()
 local G = EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""
 check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,g_inputs:1,g_lp3:1,g_tw9:1")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
+EXT["NowUndo_Scn/mtx"] = ""
+EXT["nowundo_tw/db_cmd"] = "@abc;#300:V,s,t:pitch%200..12,0.5"; step()
+check("knob commande libre -> mtx mode x", (EXT["NowUndo_Scn/mtx"]:gsub("\t[%d%.]+\t", "|", 1)), "pitch 0..12|0.5000\tx\n")
+step(); check("valeur republiee (G)", EXT["nowundo_tw/db_vals"]:find("t:pitch%200..12:0.500", 1, true) ~= nil, true)
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

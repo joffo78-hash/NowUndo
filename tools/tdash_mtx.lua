@@ -37,6 +37,10 @@ local function jsfx()
     local b = 1000 + i * 600
     local c = gr(b + 48)
     if c > 0 then LOG[#LOG + 1] = "L" .. (i + 1) .. ":cmd" .. c; GM[b + 48] = 0 end
+    for _, o in ipairs({ 180, 195, 197 }) do
+      local p = gr(b + o)
+      if p > 0 then LOG[#LOG + 1] = "L" .. (i + 1) .. ":par" .. p .. "=" .. gr(b + o + 1); GM[b + o] = 0 end
+    end
   end
 end
 dofile(arg_path)
@@ -63,4 +67,14 @@ EXT["NowUndo_Scn/mtx"] = string.format("blabla\t%.3f\t\tn\n", CLOCK); run(5)
 ck((EXT["NowUndo_Scn/mtx_err"] or "") ~= "", "texte faux -> erreur (" .. (EXT["NowUndo_Scn/mtx_err"] or "") .. ")")
 EXT["NowUndo_Scn/mtx"] = string.format("clearall\t%.3f\t\tn\n", CLOCK - 5); EXT["NowUndo_VLcmd/q"] = ""; LOG = {}; run(5)
 ck(#LOG == 0, "ligne trop vieille ignoree")
+-- 9 dec. : knob « commande libre » (mode x) : seule la derniere valeur compte, la plage est parcourue
+local function kx(tx, x) EXT["NowUndo_Scn/mtx"] = (EXT["NowUndo_Scn/mtx"] or "") .. string.format("%s\t%.3f\t%.4f\tx\n", tx, CLOCK, x) end
+LOG = {}; kx("pitch 0..12", 0.2); kx("pitch 0..12", 0.5); run(10)
+ck(table.concat(LOG, " "):find("par69=6") ~= nil and not table.concat(LOG, " "):find("par69=2.4"), "knob pitch 0..12 a 50 % -> 6 (" .. table.concat(LOG, " ") .. ")")
+LOG = {}; kx("pitch 0..12", 1); run(10)
+ck(table.concat(LOG, " "):find("par69=12") ~= nil, "knob a 100 % -> 12 (" .. table.concat(LOG, " ") .. ")")
+LOG = {}; kx("aux1 -40..0db", 1); EXT["NowUndo_VLcmd/q"] = ""; run(10)
+ck((EXT["NowUndo_VLcmd/q"] or ""):find("aux_") ~= nil, "knob aux1 -40..0db -> " .. (EXT["NowUndo_VLcmd/q"] or ""):gsub("\t[%d%.]+\n", " "))
+LOG = {}; kx("rev", 0.5); run(10)
+ck(#LOG == 0, "knob sur un texte sans plage : rien joue")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

@@ -370,6 +370,7 @@ end
 DB.GCI = {}
 for _, g in ipairs(DB.GC) do DB.GCI[g[1]] = g end
 DB.RS = { rev = nil, list = {} }
+DB.TXV = {}                                           -- valeur des knobs « commande libre » (republiee pour les autres appareils)
 function DB.rushes()                                  -- tes rushes (liste de Scenario) : { id, nom, continu }
   local rev = reaper.GetExtState("NowUndo_Macros", "rev") .. "#" .. #(reaper.GetExtState("NowUndo_Macros", "set") or "")
   if rev == DB.RS.rev then return DB.RS.list end
@@ -583,6 +584,11 @@ function DB.run(c)
     if x then reaper.SetExtState("NowUndo_Scn", "cx_" .. rk, string.format("%.4f", clamp(x, 0, 1)), false) end
     return
   end
+  if op == "V" and id:match("^t:.") then              -- 9 dec. : knob « commande libre » (texte avec plage a..b) : x 0..1
+    local x = tonumber(v)
+    if x then x = clamp(x, 0, 1); DB.TXV[id] = x; DB.mtx(DB.udec(id:sub(3)), string.format("%.4f", x), "x") end
+    return
+  end
   if op == "B" and (DB.GCI[id] or id:match("^rush_%d+$") or id:match("^t:")) then   -- 9 dec. : bouton global
     DB.gbtn(id, v == "1", (md ~= "" and md) or "n")
     return
@@ -748,6 +754,7 @@ function DB.tick(t)
     if r[3] then gv[#gv + 1] = "rush_" .. r[1] .. ":" .. string.format("%.3f", tonumber(reaper.GetExtState("NowUndo_Scn", "cx_" .. r[1])) or 0) end
   end
   for _, g in ipairs(DB.GC) do if DB.glit(g) then gv[#gv + 1] = g[1] .. ":1" end end
+  for id, x in pairs(DB.TXV) do gv[#gv + 1] = id .. ":" .. string.format("%.3f", x) end
   p[#p + 1] = table.concat(gv, ",")
   reaper.SetExtState(SECTION, "db_vals", table.concat(p, ";"), false)
   -- 30 nov. onglet Slicer : presse-papiers (looper source, preset, jeton) + preset / pas de chaque looper
