@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sel8"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1free"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5070,6 +5070,28 @@ function VL.p1o_lay()                                -- cle "ligne,col" -> case 
   end
   return lay
 end
+-- 9 dec. : UNE SEULE FACON de manipuler les pads de la page 1 : un pad pilote par la page « Launchpad 1 » du Scenario est d'abord
+-- converti en pad perso (meme rush, meme mode, memes reglages allumage / long / double) et retire de cette page ; ensuite echange / remplacement /
+-- suppression marchent pareil pour TOUS les pads (rush, rush ecrit, d'usine, vide).
+function VL.p1o_unlay(key)
+  VL.p1o_parse()
+  VL.p1o.lay = VL.p1o_lay()
+  local lc = VL.p1o.lay[key]
+  if not lc then return false end
+  local m = VL.macro_at(lc)
+  if not m then return false end
+  local md = VL.cell_mode(lc) or "n"
+  local po = VL.popt_get(lc) or { led = "", long = "", double = "" }
+  local led, lg, db = po.led or "", po.long or "", po.double or ""
+  local pc = p1cell(key)
+  VL.macro_unplace(lc)
+  for _, f in ipairs({ { "led", "" }, { "long", "" }, { "double", "" } }) do VL.popt_set(lc, f[1], f[2]) end
+  VL.p1o_set(key, "m", m.id, md, "", "")
+  VL.popt_set(pc, "led", led); VL.popt_set(pc, "long", lg); VL.popt_set(pc, "double", db)
+  VL.p1o.lay = VL.p1o_lay()
+  VL.p1o_apply()
+  return true
+end
 function VL.p1o_gateable(b)                          -- pad d'usine simple (une action) : pas les pads a gestes propres (Auto, Replace, sends, FX)
   local sh = b and b.short
   return type(sh) == "table" and not (sh.auto_pad or sh.rep_pad or sh.aux_slot or sh.fx_mirror_slot)
@@ -5155,6 +5177,7 @@ function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
 function VL.p1o_eff(key) VL.p1o_parse(); return VL.p1o.by[key] or { k = "f", v = key, mode = "n", name = "", color = "" } end
 function VL.p1o_swap(k1, k2)                        -- echange le contenu de 2 cases (pad, mode, allumage, appui long / double)
   if k1 == k2 then return end
+  VL.p1o_unlay(k1); VL.p1o_unlay(k2)
   local a, b = VL.p1o_eff(k1), VL.p1o_eff(k2)
   local c1, c2 = p1cell(k1), p1cell(k2)
   local o1, o2 = VL.popt_get(c1) or { led = "", long = "", double = "" }, VL.popt_get(c2) or { led = "", long = "", double = "" }
@@ -5188,26 +5211,7 @@ end
 function VL.p1o_menu(row, col)
   local key = row .. "," .. col
   VL.p1o_parse()
-  local lc = VL.p1o.lay and VL.p1o.lay[key]
-  if lc then                                         -- pad pilote par la page « Launchpad 1 » du Scenario : reglages de la case
-    local md = VL.cell_mode(lc)
-    local po = VL.popt_get(lc) or { led = "", long = "", double = "" }
-    local lm = { { text = "Aucune regle", check = po.led == "", fn = function() VL.popt_set(lc, "led", "") end } }
-    for _, r in ipairs(VL.LEDR) do lm[#lm + 1] = { text = r[2], check = po.led == r[1], fn = function() VL.popt_set(lc, "led", r[1]) end } end
-    local items = {
-      { text = "Normal", check = md == "n", fn = function() VL.set_cell_mode(lc, "n") end },
-      { text = "Toggle", check = md == "t", fn = function() VL.set_cell_mode(lc, "t") end },
-      { text = "Gate", check = md == "g", fn = function() VL.set_cell_mode(lc, "g") end },
-      { text = "Allumage (LED)", sub = lm } }
-    for _, f in ipairs({ "long", "double" }) do
-      items[#items + 1] = { text = ((f == "long") and "Appui long (1 s)" or "Double appui") .. (po[f] ~= "" and (" : " .. po[f]) or "") .. "...", fn = function()
-        local ok, v = reaper.GetUserInputs((f == "long") and "Appui long (1 s)" or "Double appui", 1, "Rush (vide = rien) :,extrawidth=320", po[f] or "")
-        if ok then VL.popt_set(lc, f, (v:gsub("^%s+", ""):gsub("%s+$", ""))) end
-      end }
-    end
-    VL.menu_run(items)
-    return
-  end
+  VL.p1o_unlay(key)                                  -- meme menu pour tous les pads (un pad de la page « Launchpad 1 » du Scenario devient un pad perso)
   local e = VL.p1o.by[key]
   local cell = p1cell(key)
   local items = {}
@@ -8002,9 +8006,9 @@ local HOLD = {
           VL.macro_move(moff + (r - 1) * 8 + c, moff + (r2 - 1) * 8 + c2)
         end
       end
-      if S.page == 1 and r >= 2 and c <= 8 and not (VL.p1o.lay and VL.p1o.lay[r .. "," .. c]) then   -- 9 dec. : page 1, relache sur un autre pad (lignes 2-8) = on ECHANGE les 2 pads
+      if S.page == 1 and r >= 2 and c <= 8 then   -- 9 dec. : page 1, relache sur un autre pad (lignes 2-8) = on ECHANGE les 2 pads
         local r2, c2 = pad_at(gfx.mouse_x, gfx.mouse_y, CELL, OX, OY)
-        if r2 and r2 >= 2 and c2 and c2 <= 8 and (r2 ~= r or c2 ~= c) and not (VL.p1o.lay and VL.p1o.lay[r2 .. "," .. c2]) then
+        if r2 and r2 >= 2 and c2 and c2 <= 8 and (r2 ~= r or c2 ~= c) then
           local dd = down[r .. "," .. c]
           if dd then dd.consumed = true end
           VL.p1o_swap(r .. "," .. c, r2 .. "," .. c2)

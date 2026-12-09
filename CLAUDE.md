@@ -259,6 +259,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 18)** : pad de rush **`inN` seul = exactement un pad de la rangée du haut en mode ENTREES** (`VL.in_rush` / `in_rush_press` / `in_top_led`, build `9dec-sel7`) : appui = `VL.in_top_press` (sélection, re-tap, GROUP tenu, HOLD, appui long = in mute), allumage identique (couleur du groupe, bleu = mute, clignote = sélectionné dans un groupe). **La rangée du haut physique ne bascule PAS** ; rangée d’`inN` et rangée de `lN` visibles en même temps, **un seul pad allumé parmi les deux** (`VL.sel_kind` = dernier choix : l’autre rangée reste atténuée). Pas de chord sur ces pads. Banc `tsel_lp.lua`. Au banc seulement.
 
+- **9 déc. (soir, 19)** : **page 1 : tous les pads se manipulent pareil** (`VL.p1o_unlay`, build `9dec-p1free`) : un pad piloté par la page « Launchpad 1 » du Scenario est converti en pad perso (même rush, mode, allumage / long / double) dès qu’on l’échange (glisser à la souris), ou ouvre son menu clic droit ; ensuite échange / remplacement / vider / retirer marchent pour tous (rush, rush écrit, usine, vide). Le rush quitte alors la page « Launchpad 1 » du Scenario. Banc `tp1free.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
