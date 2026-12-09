@@ -359,6 +359,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Dashboard (`dbRfmt`, affiche « -17 dB »), envois de **8Waves** (pastilles en **dB** au lieu de %, barre et glisser sur la même courbe :
   `VIS.fpos` / `VIS.famp` / `VIS.dbtxt`). Web **v4.10**. Bancs `tdash_mtx.lua`, `tdash_glob.js`, `t8waves_aux.lua`. Non testé dans REAPER.
 
+- **9 déc. (rush `overdub`)** : REC>DUB pour **une seule prise** d'un looper : vide → REC (sa fermeture enchaîne l'overdub) ; pendant le
+  1er REC → ferme la boucle et passe en overdub ; boucle qui joue → overdub ; en overdub → sortie. Scenario `H.overdub` (file `recdub_l<i>`,
+  `op.qfmt`), Launchpad `VL.rec_dub_once` + `VL._rd.once` dans `VL.rec_dub_tick` (oublié si la prise est annulée / clear). Build **`9dec-odub`**.
+  Bancs `tools/toverdub.lua`, `t9dec.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

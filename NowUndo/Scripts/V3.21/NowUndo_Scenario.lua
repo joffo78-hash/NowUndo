@@ -380,6 +380,11 @@ H._mp = function()                                      -- charge dripsody_modul
   end
   H._mpmod.open()
 end
+H.overdub = function(v)                             -- 9 dec. : sortie du 1er REC directement en overdub (par le Launchpad)
+  if v then return nil, "pas de valeur attendue" end
+  if H._omode then return {} end
+  return { { glob = "mod", qfmt = "recdub_l%d" } }
+end
 H.mclear = function(v)
   if v then return nil, "pas de valeur attendue" end
   return { { glob = "mod", clr = true } }
@@ -830,7 +835,7 @@ local function compile(text, forced, toggle, gate_off)
                   break
                 end
                 if op.glob == "mod" then                      -- 3 dec. : modulation du dernier parametre touche, par le Launchpad
-                  local qn = op.qname or (i < 100 and ("mod_clr_l" .. i))
+                  local qn = op.qname or (i < 100 and (op.qfmt and string.format(op.qfmt, i) or ("mod_clr_l" .. i)))
                   local dup = false
                   for _, x in ipairs(items) do if x.glob == "mod" and x.qname == qn and x.act == act then dup = true end end
                   if qn and not dup then items[#items + 1] = { i = i, glob = "mod", qname = qn, act = act, key = k } end
@@ -1451,6 +1456,7 @@ local HELP = {
   { "undo  redo", "annuler / refaire" },
   { "restart", "relance la lecture au debut" },
   { "rerec", "efface la part et relance un REC" },
+  { "overdub", "sortie du 1er REC directement en overdub (pendant le REC : ferme la boucle et enchaine l'overdub ; looper vide : lance le REC ; boucle qui joue : overdub)" },
   { "fullloop", "remet la boucle entiere (In/Out)" },
   { "br", "beat repeat : In a la tete de lecture, Out a la fraction quantize suivante (Free = prochaine transitoire). br off desactive" },
   { "brf", "fraction du beat repeat : 1/2  1/3  1/4  1/6  1/8  1/12  1/16  1/32  1/64  |  free  (ex : l1 brf 1/16, l1 br). Agit aussi sur le bouton Quant" },
@@ -2477,7 +2483,7 @@ ED.ONOFF = { rec = 1, replace = 1, autorep = 1, multiply = 1, rev = 1, pp = 1, s
 ED.CATS = {
   { "Derniere action", { "off", "*" } },          -- off : ajoute / retire "off" ; * : armee au point de synchro
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
-  { "Enregistrement", { "rec", "replace", "autorep", "multiply", "rerec", "auto", "drop" } },   -- 7 dec. : drop (Launchpad)
+  { "Enregistrement", { "rec", "overdub", "replace", "autorep", "multiply", "rerec", "auto", "drop" } },   -- 7 dec. : drop (Launchpad)
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
   { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "beats...", "a", "d" } },
   { "Entrees",        { "in1", "in2", "in3", "in4", "in5", "in6", "in7", "in8" } },   -- cible = entree : in1 mute, in1 fx 2

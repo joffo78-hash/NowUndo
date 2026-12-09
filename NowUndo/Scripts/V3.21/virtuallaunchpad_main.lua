@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-inst"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-odub"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3762,6 +3762,20 @@ VL.rec_dub = (reaper and reaper.GetExtState and reaper.GetExtState("nowundo_vl",
 VL.rec_dub_apply()
 -- surveille chaque looper : fin du PREMIER rec (1 ou 8 -> 2 sur boucle vide au depart) => rec_overdub envoye une fois de plus.
 -- Envoi direct au backend (pas d'evenement de capture scenario : la ligne enregistree reste "rec off").
+-- 9 dec. : RUSH « overdub » (file recdub_l<i>) = REC>DUB pour CE looper et CETTE prise seulement :
+-- looper vide -> REC (sa sortie passera en overdub) ; pendant le 1er REC -> fin du REC et overdub directement ;
+-- boucle qui joue -> overdub ; en overdub -> sortie (comme REC). Les groupes sont deja deplies par le Scenario.
+function VL.rec_dub_once(i)
+  local L = S.loopers[i]
+  if not L then return end
+  local R = VL._rd
+  R.once = R.once or {}
+  local st = L.state or 0
+  local rec = st == 1 or st == 7 or st == 8
+  if (L.length or 0) <= 0 or (rec and R.first[i]) then R.once[i] = true end
+  send(i, "rec_overdub", nil)
+  log("info", "rush overdub L%d (%s)", i, R.once[i] and "sortie du 1er rec en overdub" or "overdub")
+end
 function VL.rec_dub_tick()
   if VL.mirror_mode then return end
   local R = VL._rd
@@ -3775,9 +3789,11 @@ function VL.rec_dub_tick()
         R.first[i] = (R.len[i] or 0) <= 0
       end
       if (prev == 1 or prev == 8) and st == 2 then
-        if VL.rec_dub and R.first[i] then VL.backend.send(i, "rec_overdub", true) end
+        if (VL.rec_dub or (R.once and R.once[i])) and R.first[i] then VL.backend.send(i, "rec_overdub", true) end
         R.first[i] = false
+        if R.once then R.once[i] = nil end
       end
+      if st == 0 and prev ~= 0 and R.once then R.once[i] = nil end   -- 9 dec. : prise annulee / clear : le rush overdub ne vaut plus
       R.prev[i] = st
     end
   end
@@ -4012,6 +4028,8 @@ function VL.ext_cmd_poll()
       if #list > 0 then VL.rec_pad_long(list) end
     end
     if name == "drop_group" and ts and t - tonumber(ts) < 2 then VL.drop_group() end   -- MIDI Learn / Scenario / web
+    local rdl = name and tonumber(name:match("^recdub_l(%d+)$"))                       -- 9 dec. : rush « overdub »
+    if rdl and ts and t - tonumber(ts) < 2 then VL.rec_dub_once(rdl) end
     -- 7 dec. : rush « drop on » / « drop off » (et relachement en GATE) : seulement si l'etat n'y est pas deja (un 2e appui basculerait)
     if (name == "drop_on" or name == "drop_off") and ts and t - tonumber(ts) < 2 then
       local R = VL.DROP and VL.DROP.run
