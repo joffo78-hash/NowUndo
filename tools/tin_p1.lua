@@ -35,6 +35,11 @@ for _, kind in ipairs({ "t", "m" }) do
   VL.on_pad_pressed(2, 1, CLOCK); VL.tick(CLOCK); VL.on_pad_released(2, 1, CLOCK + 0.05); VL.tick(CLOCK)
   ck(VL.sel_in() == 3, "page 1 kind " .. kind .. " : pad in3 selectionne l'entree 3 (" .. VL.sel_in() .. ")")
 end
+VL.p1o_set("2,1", "t", "in3", "n", "in3", "55AA55"); CLOCK = CLOCK + 1; VL.tick(CLOCK)
+VL.sel_kind = nil; VL.select_looper(1); VL.on_pad_pressed(2, 1, CLOCK); VL.tick(CLOCK); VL.on_pad_released(2, 1, CLOCK + 0.05); VL.tick(CLOCK)
+local frp = VL.build_frame()
+ck(frp["2,1"][2] == "on", "page 1 : pad in3 ALLUME apres l'appui (" .. tostring(frp["2,1"][2]) .. ")")
+VL.select_looper(2); frp = VL.build_frame(); ck(frp["2,1"][2] == "idle", "page 1 : pad in3 attenue quand un looper est choisi (" .. tostring(frp["2,1"][2]) .. ")")
 VL.ctrl_held = function() return true end
 VL.p1o_set("2,1", "t", "in3", "n", "in3", "55AA55"); CLOCK = CLOCK + 1; VL.tick(CLOCK)
 VL.on_pad_pressed(2, 1, CLOCK); VL.tick(CLOCK); VL.on_pad_released(2, 1, CLOCK + 0.05); VL.tick(CLOCK)

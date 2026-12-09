@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1free3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1free4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5101,7 +5101,7 @@ function VL.p1o_install(key, cell, d)                -- pose le pad de rush : me
   local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
   local lg = fn(function() VL.popt_long_run(cell) end)
   local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
-  local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.ctrl_held and VL.ctrl_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end)   -- Ctrl + clic = retirer, comme tous les pads de rush
+  local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.ctrl_held and VL.ctrl_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end, function() return d.state() end)   -- Ctrl + clic = retirer, comme tous les pads de rush
   BIND[1][key] = setmetatable({}, { __index = function(_, f)
     if f == "short" then return (VL.in_rush(cell) and ipress) or sh elseif f == "release" then return d.release elseif f == "instant" then return true end
     if f == "long" or f == "double" then
