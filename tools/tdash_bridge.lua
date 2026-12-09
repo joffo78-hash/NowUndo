@@ -219,6 +219,8 @@ local function gv(id) return EXT["nowundo_tw/db_vals"]:match(";G[^;]*," .. id:gs
 local p12 = ((10 ^ (-12 / 20)) ^ (1 / 3) - (10 ^ (-80 / 20)) ^ (1 / 3)) / (1 - (10 ^ (-80 / 20)) ^ (1 / 3))
 check("aux2 ouvert -12 dB : position", gv("t:aux2%20-80db..0db"), string.format("%.3f", p12))
 check("l6 aux2 0..1 : niveau lineaire", gv("t:l6%20aux2%200..1"), string.format("%.3f", 10 ^ (-12 / 20)))
+DB.lay = DB.lay .. ";knob,0,12,6,8,t:aux%202%20-80db..0db,s,,"; step()
+check("« aux 2 » (espace) lu aussi", gv("t:aux%202%20-80db..0db"), string.format("%.3f", p12))
 GM[6100 + 5 * 8 + 1] = -(10 ^ (-12 / 20)); step()        -- aux cut : ferme
 check("aux cut : knob en bas", gv("t:aux2%20-80db..0db"), "0.000")
 EXT["nowundo_vl/sel_looper"] = "3"

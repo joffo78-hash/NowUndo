@@ -378,6 +378,26 @@ function DB.tgt(tx)
   return tx:match("^%s*l%d") ~= nil or tx:match("^%s*g%d") ~= nil or tx:match("^%s*in%s*%d") ~= nil or tx:match("^%s*all%f[%A]") ~= nil
 end
 function DB.vkey(tx) return DB.tgt(tx) and 0 or DB.sel() end
+-- 9 dec. : diagnostic des knobs d'envoi aux (fichier Dripsody_dash_diag.txt du dossier de REAPER, reecrit quand il change, 1 fois / 2 s max)
+function DB.rdiag_tick()
+  local t = reaper.time_precise()
+  if t - (DB.rdt or 0) < 2 then return end
+  DB.rdt = t
+  local L = { "Dashboard : knobs commande libre / rushes continus  (pont 9dec-auxdiag)", "selection L" .. DB.sel() ..
+    "  nb d'aux " .. (reaper.gmem_read(6099) or 0) .. "  1re piste aux " .. (reaper.gmem_read(6098) or 0) }
+  local function one(lab, tx)
+    DB.rdiag = "-"
+    local x = DB.realx(tx)
+    L[#L + 1] = string.format("%s « %s » -> %s | %s", lab, tx or "?", x and string.format("%.3f", x) or "valeur gardee", DB.rdiag)
+  end
+  for _, o in ipairs(DB.txk or {}) do one("commande", DB.udec(o:sub(3))) end
+  for _, r in ipairs(DB.rushes()) do if r[3] then one("rush " .. r[1], r[6]) end end
+  local s = table.concat(L, "\n")
+  if s:gsub("%d+%.%d+", "") == (DB.rds or ""):gsub("%d+%.%d+", "") and t - (DB.rdw or 0) < 10 then return end
+  DB.rds, DB.rdw = s, t
+  local f = io.open(reaper.GetResourcePath() .. "/Dripsody_dash_diag.txt", "w")
+  if f then f:write(os.date("%H:%M:%S"), "\n", s, "\n"); f:close() end
+end
 -- 9 dec. : knob d'un ENVOI AUX (« aux2 -80db..0db », « l3 aux 1 0..1 », « in2 aux3 -40..0db ») : position lue sur le VRAI niveau
 -- publie par le Launchpad (gmem 6100 + (i-1)*8 + (a-1) loopers, 6164 + (k-1)*8 + (a-1) entrees ; > 0 ouvert, < 0 ferme, 0 = pas d'envoi)
 -- -> le knob suit aussi un « aux cut », le Launchpad, 8Waves... ; nil = texte d'une autre forme (valeur gardee par le pont)
@@ -387,13 +407,14 @@ function DB.realx(tx)
   local base, i = 6100, DB.sel()
   if who == "l" and n ~= "" then i = tonumber(n)
   elseif who == "in" and n ~= "" then base, i = 6164, tonumber(n)
-  elseif who == "" or (who == "aux" and n ~= "") then rest = tx
-  else return nil end                                        -- g2 / all / autre mot : pas de lecture
+  elseif who == "" or who == "aux" then rest = tx          -- « aux2 ... » ou « aux 2 ... »
+  else DB.rdiag = "cible non lue (" .. who .. n .. ")"; return nil end   -- g2 / all / autre mot : pas de lecture
   local a, lo, ulo, hi, uhi = rest:match("^aux%s*([1-8])%s+(%-?%d+%.?%d*)(%a*)%s*%.%.%s*(%-?%d+%.?%d*)(%a*)$")
-  if not a or not i or i < 1 or i > 8 then return nil end
+  if not a or not i or i < 1 or i > 8 then DB.rdiag = "pas de la forme « [l3|in2] aux N a..b »"; return nil end
   a, lo, hi = tonumber(a), tonumber(lo), tonumber(hi)
-  if a > (reaper.gmem_read(6099) or 0) then return nil end
+  if a > (reaper.gmem_read(6099) or 0) then DB.rdiag = "aux" .. a .. " inconnue (nb d'aux publie par le Launchpad = " .. (reaper.gmem_read(6099) or 0) .. ")"; return nil end
   local v = reaper.gmem_read(base + (i - 1) * 8 + (a - 1)) or 0
+  DB.rdiag = string.format("%s%d aux%d gmem[%d] = %.4f", base == 6100 and "L" or "IN", i, a, base + (i - 1) * 8 + (a - 1), v)
   v = v > 0 and v or 0                                       -- ferme (ou pas d'envoi) = silence
   local x
   if (uhi ~= "" and uhi or ulo) == "db" then                -- courbe de fader (racine cubique du niveau), comme le Scenario
@@ -931,6 +952,7 @@ function DB.tick(t)
       if ty ~= "btn" and not seen[f] then seen[f] = true; DB.txk[#DB.txk + 1] = f end
     end
   end
+  DB.rdiag_tick(gv)
   for _, o in ipairs(DB.txk or {}) do                    -- 9 dec. : knobs « envoi aux » de la disposition : vrai niveau (meme jamais tournes)
     local x = DB.realx(DB.udec(o:sub(3)))
     if x then

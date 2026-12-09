@@ -408,6 +408,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   fermé = en bas), même jamais tourné ; aussi pour le retour MIDI. Pont `DB.realx`, liste des knobs `t:` de la disposition `DB.txk`.
   Autres formes (pitch, `g2`, `all`…) : valeur gardée comme avant. Banc `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (« ça remarche pas plus », knobs d'envoi aux)** : `DB.realx` ne lisait pas `aux 2 …` (avec espace) → corrigé. Cause réelle
+  chez l'utilisateur non confirmée : diagnostic **`Dripsody_dash_diag.txt`** (dossier de REAPER, pont `9dec-auxdiag`) = chaque knob
+  commande libre / rush continu, la forme lue, la case gmem et sa valeur, nb d'aux publié (6099). Banc `tdash_bridge.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
