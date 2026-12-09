@@ -657,6 +657,7 @@ H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = 
   end
   text = text:gsub("%f[%a]([aA][uU][xX])(%d[%d%./%-]*)", function(p, l) return expand("aux", l, 8) end)
   text = text:gsub("%f[%a]([eE])(%d[%d%./%-]*)", function(p, l) return expand("e", l, 4) end)
+  text = text:gsub("%f[%a][fF][xX]%f[%A]", "e1/e2/e3/e4")      -- 9 dec. : « fx » seul = les 4 effets (all fx off, l1 fx off)
   return text
 end
 local function parse_target(s)
