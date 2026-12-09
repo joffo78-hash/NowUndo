@@ -3303,8 +3303,8 @@ local function mac_active(m, targets)
   if is_tgt(t[1]) and (#t == 1 or (#t == 2 and t[2] == "sel")) then   -- 9 dec. : pad « in1 » / « l3 » : allume = deja selectionne
     local tt = parse_target(t[1]); if not tt or #tt == 0 then return false end
     for _, i in ipairs(tt) do
-      if i >= 100 then if math.floor(rd(6062) + .5) ~= i - 100 then return false end
-      elseif math.floor(tonumber(reaper.GetExtState("nowundo_vl", "sel_looper")) or 1) ~= i then return false end
+      if i >= 100 then if rd(6063) < 0.5 or math.floor(rd(6062) + .5) ~= i - 100 then return false end      -- exclusif : entree allumee seulement en mode ENTREES
+      elseif rd(6063) > 0.5 or math.floor(tonumber(reaper.GetExtState("nowundo_vl", "sel_looper")) or 1) ~= i then return false end
     end
     return true
   end

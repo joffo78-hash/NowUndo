@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sel"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sel2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4207,7 +4207,11 @@ function VL.ext_cmd_poll()
       local sk, sn = name:match("^sel_(%a+)_(%d+)$")                       -- 9 dec. : rush « sel » / « in1 » seul = selection looper / entree
       if sk and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
         sn = tonumber(sn)
-        if sk == "l" and sn >= 1 and sn <= NLOOP then VL.select_looper(sn) elseif sk == "in" and sn >= 1 and sn <= NIN then VL.select_input(sn) end
+        if sk == "l" and sn >= 1 and sn <= NLOOP then
+          if S.top_in then VL.set_top_in(false) end; VL.select_looper(sn)          -- exclusif : choisir un looper quitte le mode ENTREES
+        elseif sk == "in" and sn >= 1 and sn <= NIN then
+          if not S.top_in then VL.set_top_in(true) end; VL.select_input(sn)         -- ... et inversement
+        end
       end
       local xm = name:match("^excl_(%a+)$")                               -- 9 dec. : rush "exclu" (EXCLU / SUPER EXCLU du pad C2)
       if xm and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
@@ -4822,6 +4826,16 @@ function VL.popt_set(cell, field, v)
   reaper.SetExtState(MACRO_EXT, "opt", txt, true)
   VL.popt.raw = txt
 end
+function VL.popt_eff(cell, f)                         -- 9 dec. : champ long / double ; un pad « inN » seul garde sa 2e fonction d'origine : appui long = mute de l'entree
+  local o = VL.popt_get(cell)
+  if o and o[f] ~= "" then return o[f] end
+  if f == "long" then
+    local m = VL.macro_at(cell)
+    local n = m and ((m.text or ""):match("^%s*in(%d+)%s*$") or (m.text or ""):match("^%s*in(%d+)%s+sel%s*$"))
+    if n then return "in" .. n .. " mute" end
+  end
+  return ""
+end
 function VL.popt_run(text)                           -- rush libre : meme file que les objets « commande libre » du Dashboard
   if not text or text == "" then return end
   local q = reaper.GetExtState("NowUndo_Scn", "mtx")
@@ -4871,12 +4885,11 @@ for k = 1, 26 do                                     -- 9 dec. (soir) : long / d
     local row, col = key:match("^(%d+),(%d+)$")
     local cell = (k - 1) * 64 + (tonumber(row) - 1) * 8 + tonumber(col)
     local st = spec.bind
-    local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
-    local db = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.double) end end)
+    local lg = fn(function() VL.popt_run(VL.popt_eff(cell, "long")) end)
+    local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
     spec.bind = setmetatable({}, { __index = function(_, f)
       if f == "long" or f == "double" then
-        local o = VL.popt_get(cell)
-        if o and o[f] ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
+        if VL.popt_eff(cell, f) ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
         return nil
       end
       return st[f]
@@ -5020,13 +5033,12 @@ function VL.p1o_gateable(b)                          -- pad d'usine simple (une 
 end
 function VL.p1o_install(key, cell, d)                -- pose le pad de rush : meme fonctionnement que la page 4 (mode, allumage, long / double)
   local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
-  local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
-  local db = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.double) end end)
+  local lg = fn(function() VL.popt_run(VL.popt_eff(cell, "long")) end)
+  local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
   BIND[1][key] = setmetatable({}, { __index = function(_, f)
     if f == "short" then return sh elseif f == "release" then return d.release elseif f == "instant" then return true end
     if f == "long" or f == "double" then
-      local o = VL.popt_get(cell)
-      if o and o[f] ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
+      if VL.popt_eff(cell, f) ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
     end
     return nil
   end })

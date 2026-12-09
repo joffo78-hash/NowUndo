@@ -255,6 +255,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 16)** : rush **`sel`** = sélectionne looper / entrée comme la rangée du haut du Launchpad ; **une cible seule (`in1`, `l3`, `g2`) fait pareil** (avant : « action manquante ») ; pad allumé = déjà sélectionné (gmem 6062 / ExtState `sel_looper`). Commandes `sel_l_N` / `sel_in_N` (Launchpad, build `9dec-sel`). Groupe `g2` : sélectionne ses loopers un à un (le dernier reste). Banc `tsel_rush.lua`, `tsel_lp.lua`. Au banc seulement.
 
+- **9 déc. (soir, 17)** : pad `inN` seul : **appui long = `inN mute` par défaut** (`VL.popt_eff`, sauf si un appui long est défini) ; **exclusif looper / entrée** : `sel_in_N` passe la rangée du haut en mode ENTREES, `sel_l_N` en mode LOOPERS ; pad `inN` allumé seulement en mode ENTREES, pad `lN` seulement en mode LOOPERS (build `9dec-sel2`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

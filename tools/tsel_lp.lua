@@ -28,4 +28,11 @@ EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes"; EXT[M
 local function cmd(n) EXT["NowUndo_VLcmd/q"] = string.format("%s\t%.3f\n", n, reaper.time_precise()); VL.ext_cmd_poll() end
 cmd("sel_in_4"); ck(VL.sel_in() == 4, "sel_in_4 : entree 4")
 cmd("sel_l_6"); ck(S.sel_looper == 6, "sel_l_6 : looper 6 (" .. tostring(S.sel_looper) .. ")")
+ck(S.top_in == false, "looper choisi : mode ENTREES quitte")
+cmd("sel_in_2"); ck(S.top_in == true and VL.sel_in() == 2, "entree choisie : mode ENTREES")
+local om = VL.macro_at; VL.macro_at = function() return { text = "in3" } end
+ck(VL.popt_eff(9999, "long") == "in3 mute", "pad in3 : appui long = in3 mute (" .. VL.popt_eff(9999, "long") .. ")")
+VL.macro_at = function() return { text = "l3" } end
+ck(VL.popt_eff(9999, "long") == "", "pad l3 : pas de long par defaut")
+VL.macro_at = om
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
