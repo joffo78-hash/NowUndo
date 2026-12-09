@@ -241,6 +241,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 5)** : **rush `inhib`** (Scenario) = inhibe groupe comme le pad GROUP tenu : `inhib` bascule, `inhib on` / `off` ; GATE = tant que tenu, TOGGLE = on / off ; état partagé `nowundo_vl/group_inhibit_ml` (déjà lu par Launchpad, MIDI Learn, Twister ; **ajouté au pont web**). Banc `tools/tinhib_rush.lua` (9). **Page 1** : glisser-déposer d'un rush sur la page 1 (`VL.drop_poll`, page « Launchpad 1 » créée par le Launchpad si absente, diag `Dripsody_drop_diag.txt`, build `9dec-p1drop4`), PAGE 1 tenue + pad = bascule Toggle / Gate, Gate sur pads d'usine simples. Au banc seulement.
 
+- **9 déc. (soir, 6)** : **rush `mside` seul = mode non ciblé** : looper sélectionné → `mside` (arme, source = ce looper) → toucher / bouger le réglage (REAPER ou Dripsody) → relâcher / ré-appuyer pour valider ; même geste sur un réglage déjà modulé = retire la modulation. Code : `M.touch_probe` / `M.side_pick` (nowundo_mod), `mod_sidemode_*` (Launchpad, build `9dec-mside`), ExtState `nowundo_vl/mside_armed`. Bancs `tmside_mode.lua`, `tmside_rush.lua`, `tmside_lp.lua`. Au banc seulement. **À faire** : 2e mute (looper sorti de sa piste parent + sends aux, L→L gardés).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

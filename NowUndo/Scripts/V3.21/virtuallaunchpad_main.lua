@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-twcol3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-mside"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5623,6 +5623,25 @@ function VL.mod_cmd(name)
     o.shape = sh
     o.toggle = (name == "mod_lfo_tog")
     e, err = M.lfo_last(o, VL.mod_owner)
+  elseif name:match("^mod_sidemode_") then
+    local md = name:match("^mod_sidemode_(%a+)$")
+    local sm = VL._sm
+    if md == "tog" then md = sm and "off" or "on" end
+    if md == "on" then
+      if not sm then
+        local key, val = M.touch_probe()
+        VL._sm = { src = "l" .. tostring(S.sel_looper), base = { key = key, val = val } }
+        reaper.SetExtState("nowundo_vl", "mside_armed", VL._sm.src, false)
+        log("info", "mside : le looper %d est la source. Touche ou bouge le reglage a moduler, puis sors de mside.", S.sel_looper)
+      end
+    elseif md == "off" and sm then
+      VL._sm = nil
+      reaper.SetExtState("nowundo_vl", "mside_armed", "", false)
+      local r, er = M.side_pick(sm.src, VL.resolve_tracks(false), VL.mod_owner, sm.base)
+      if r == "stop" then log("info", "mside : modulation retiree")
+      elseif r then e = r
+      else err = er end
+    end
   elseif name:match("^mod_side_") then
     e, err = M.side_last(name:match("^mod_side_(%w+)$"), VL.resolve_tracks(false), VL.mod_owner)
   elseif name == "mod_off" then

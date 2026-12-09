@@ -595,6 +595,26 @@ function M.side_last(src, tracks, owner_of)
   end
   return e
 end
+-- 9 dec. (soir) : MODE mside. touch_probe = (cle, valeur) du dernier parametre touche ; side_pick = fin du mode (base = sonde prise a l'armement) :
+-- un reglage NOUVEAU (autre cle, ou meme cle dont la valeur a bouge) est module par l'audio de src ; s'il l'etait deja : la modulation est retiree.
+function M.touch_probe()
+  local ok, tr, fx, p = pcall(M.last_touched)
+  if not ok or not tr then return nil end
+  local r = rp()
+  return r.GetTrackGUID(tr) .. "|" .. tostring(r.TrackFX_GetFXGUID(tr, fx)) .. "|" .. tostring(p), r.TrackFX_GetParamNormalized(tr, fx, p)
+end
+function M.side_pick(src, tracks, owner_of, base)
+  local key, val = M.touch_probe()
+  if not key then return nil, "aucun parametre touche" end
+  if base and base.key == key and math.abs((val or 0) - (base.val or 0)) < 1e-6 then
+    return nil, "aucun nouveau reglage touche : touche ou bouge le reglage voulu PENDANT mside"
+  end
+  local tr, fx, p = M.last_touched()
+  local r = rp()
+  local id = id_for(r.GetTrackGUID(tr), r.TrackFX_GetFXGUID(tr, fx), p)
+  if M.get_entry(id) then M.stop(id); return "stop", id end
+  return M.side_last(src, tracks, owner_of)
+end
 function M.src_label(src) local a, n = tostring(src):lower():match("^(%a+)(%d+)$"); return a == "in" and ("IN" .. n) or ("L" .. (n or "?")) end
 
 -- arrete UNE modulation : l'effet est retire, le parametre revient a sa base, l'envoi side-chain cree par nous est supprime

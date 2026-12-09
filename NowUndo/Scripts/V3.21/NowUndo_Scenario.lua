@@ -294,7 +294,10 @@ H.mlfo = function(v)
   if H._omode then q = "mod_off" elseif tmode then q = "mod_lfo_tog" end
   return { { glob = "mod", qname = q } }
 end
+-- 9 dec. (soir) : « mside » SEUL = MODE side-chain : looper selectionne = source ; on arme (appui), on touche / bouge le reglage voulu (REAPER ou
+-- Dripsody, sur le looper de son choix), on sort (2e appui / relachement GATE) : la modulation est posee ; si ce reglage etait deja module : elle est retiree.
 H.mside = function(v)
+  if v == nil then return { { glob = "mod", qname = H._omode and "mod_sidemode_off" or "mod_sidemode_tog" } } end
   v = v and tostring(v):lower()
   if not v or not (v:match("^l[1-8]$") or v:match("^in[1-8]$")) then return nil, "source attendue : l1..l8 ou in1..in8 (ex. mside l3)" end
   return { { glob = "mod", qname = H._omode and "mod_off" or ("mod_side_" .. v) } }
@@ -1434,6 +1437,7 @@ local HELP = {
   { "mlfo  mlfo 1/4 tri", "LFO REAPER sur le dernier parametre touche / bouge (vitesse : 2hz, 1/4, 1/8... ; forme : sine tri saw square random)" },
   { "mlfo 1/4 sh", "SAMPLE & HOLD : valeur au hasard tenue jusqu'au pas suivant (sauts, pas de rampe) ; alias snh, hold" },
   { "mside l3  mside in2", "side-chain : le parametre suit le niveau du looper 3 / de l'entree 2" },
+  { "mside (seul)", "MODE side-chain : le looper SELECTIONNE est la source. 1er appui = arme ; touche ou bouge le reglage voulu (REAPER ou Dripsody, sur le looper de ton choix) ; 2e appui (GATE : relachement) = la modulation est posee. Si le reglage etait deja module : elle est retiree" },
   { "mp", "ouvre le panneau Dripsody des modulations (liste, switch stop / relance, vitesse + amplitude | seuil + release, suppression)" },
   { "xtpo", "tempo de REAPER x2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi la moitie" },
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
@@ -3192,6 +3196,7 @@ local function mac_active(m, targets)
   if #t == 0 then return false end
   if t[1] == "mlfo" or t[1] == "mside" then          -- 5 dec. : pad allume = le parametre vise (touche) est module par Dripsody (publie par le Launchpad)
     local st = reaper.GetExtState("nowundo_vl", "mod_state")
+    if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" end   -- mside seul : allume = mode arme
     if t[1] == "mside" then return st == "side" end
     return st == "lfo" or st == "sh"
   end
