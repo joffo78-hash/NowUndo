@@ -2501,7 +2501,7 @@ local function mac_edit()
   local m = mac_find(mcur)
   if not m then msg = "Selectionne un rush."; msg_err = true; return end
   if H._ro({ m }) then return end
-  ED.on, ED.id, ED.new, ED.text, ED.off, ED.star = true, m.id, false, m.text or "", false, false
+  ED.run = false; ED.on, ED.id, ED.new, ED.text, ED.off, ED.star = true, m.id, false, m.text or "", false, false
   ED.cur, ED.sug, ED.si, ED.view = #ED.text, {}, 1, 0
   ED.refocus()
 end
@@ -2678,6 +2678,11 @@ function ED.pick(word, as_off)
   ED.add(tok)
 end
 function ED.close(save)
+  if ED.run then                                         -- 9 dec. : « SCRIPT » = lancer un texte de rush tout de suite, sans l'ajouter a la liste
+    ED.on, ED.new, ED.run = false, false, false
+    if save and trim(ED.text) ~= "" then H._run_script(ED.text) end
+    return
+  end
   if ED.new then
     ED.on, ED.new = false, false
     if save then ED.create(ED.text) end
@@ -2723,7 +2728,7 @@ function ED.draw(W, Hh, eclick)
   local m = mac_find(ED.id)
   gfx.setfont(3, "Arial", 13, 'b'); gfx.set(0.9, 0.8, 0.2, 1)
   gfx.x, gfx.y = px + 12, py + 10
-  gfx.drawstr(ED.new and "NOUVEAU RUSH" or ("EDITION DU RUSH" .. ((m and m.name ~= "") and ("  -  " .. m.name) or "")))
+  gfx.drawstr(ED.run and "SCRIPT : ecris ton rush et lance-le (rien n'est ajoute a la liste)" or ED.new and "NOUVEAU RUSH" or ("EDITION DU RUSH" .. ((m and m.name ~= "") and ("  -  " .. m.name) or "")))
   -- zone de texte
   local tx, ty, tw, th = px + 12, py + 34, pw - 24, 30
   gfx.set(0.04, 0.04, 0.06, 1); gfx.rect(tx, ty, tw, th)
@@ -2753,7 +2758,7 @@ function ED.draw(W, Hh, eclick)
   -- commandes
   local by, bh = ty + th + 26, 26
   gfx.setfont(2, "Arial", 12, 'b')
-  if btn(tx, by, 130, bh, "VALIDER (Entree)", 0.15, 0.45, 0.20) then ED.close(true) end
+  if btn(tx, by, 130, bh, ED.run and "LANCER (Entree)" or "VALIDER (Entree)", 0.15, 0.45, 0.20) then ED.close(true) end
   if btn(tx + 136, by, 130, bh, "ANNULER (Echap)", 0.45, 0.15, 0.15) then ED.close(false) end
   if btn(tx + 272, by, 150, bh, "RETIRER LA DERNIERE", 0.25, 0.25, 0.32) then ED.text = ED.text:match("^(.*),") or "" end
   if btn(tx + 428, by, 80, bh, "EFFACER", 0.25, 0.25, 0.32) then ED.text = "" end
@@ -2828,7 +2833,13 @@ H._tags_edit = function()                           -- clic droit > Tags... : ta
 end
 local function mac_new()                    -- ADD : ouvre l'editeur (assistant + palette) sur une macro vide
   if #macros >= MAC_MAX then msg = MAC_MAX .. " rushes maximum."; msg_err = true; return end
+  ED.run = false
   ED.on, ED.id, ED.new, ED.text, ED.off, ED.star = true, nil, true, "", false, false
+  ED.cur, ED.sug, ED.si, ED.view, ED.cell = 0, {}, 1, 0, nil
+  ED.refocus()
+end
+function H._script_open()                -- 9 dec. : bouton SCRIPT : ouvre l'assistant sur un texte a lancer tout de suite
+  ED.on, ED.id, ED.new, ED.run, ED.text, ED.off, ED.star = true, nil, true, true, "", false, false
   ED.cur, ED.sug, ED.si, ED.view, ED.cell = 0, {}, 1, 0, nil
   ED.refocus()
 end
@@ -3110,6 +3121,13 @@ H._mtx_rush = function(text)
   end
   return m
 end
+H._run_script = function(text)             -- 9 dec. : lance un texte de rush ecrit a la main (meme moteur, cible = selection), sans l'ajouter a la liste
+  local m = H._mtx_rush(text)
+  if m.err then msg = "Script invalide : " .. m.err; msg_err = true; return end
+  run_macro(m, sel_targets(), nil, reaper.time_precise())
+  msg = "Script lance : " .. m.text; msg_err = false
+end
+if SCN_TEST then SCN_H, SCN_ED = H, ED end   -- bancs seulement
 H._mtx_poll = function(t)
   local q = reaper.GetExtState(CAPEXT, "mtx")
   if q == "" then return end
@@ -3933,12 +3951,13 @@ local function mac_draw(W, Hh, down)
       if btn(tx, hy, 22, 22, "×", 0.35, 0.18, 0.18) then H._flt = {}; H._lp = 1; mscroll = 0 end
       tx = tx + 26
     end
-    local bw3 = math.min(120, math.floor((W - 24 - (tx - 12) - 8) / 3))
-    local x3 = W - 12 - 3 * bw3 - 8
+    local bw3 = math.min(120, math.floor((W - 24 - (tx - 12) - 12) / 4))
+    local x3 = W - 12 - 4 * bw3 - 12
     if btn(x3, hy, bw3, 22, capturing and "■ VALIDER" or "● CAPTURE RUSH", 0.55, 0.15, 0.15) then mac_capture_toggle() end
     if not capturing then
       if btn(x3 + bw3 + 4, hy, bw3, 22, "+ NOUVEAU", 0.15, 0.40, 0.25) then mac_new() end
       if btn(x3 + 2 * (bw3 + 4), hy, bw3, 22, "EDIT", 0.20, 0.25, 0.35) then mac_edit() end
+      if btn(x3 + 3 * (bw3 + 4), hy, bw3, 22, "> SCRIPT", 0.45, 0.30, 0.10) then H._script_open() end   -- 9 dec. : lance un rush ecrit sans le garder
     end
   end
   local cap_mod = gfx.mouse_cap
