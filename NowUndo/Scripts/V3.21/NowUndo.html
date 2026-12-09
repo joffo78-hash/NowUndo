@@ -318,7 +318,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.12 · 9/12 MIDI Learn du Dashboard</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.13 · 9/12 rush introuvable</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1751,7 +1751,8 @@ body.dash-wide #nav2 { display: none; }
         e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
         return;
       }
-      const k = dbK(o); if (!k) { if (e.val) e.val.textContent = "?"; return; }
+      // 9 dec. : fonction absente du catalogue (rush supprime / recree = nouveau numero, ou plus continu) : le dire au lieu de « ? »
+      const k = dbK(o); if (!k) { if (e.val) e.val.textContent = /^rush_/.test(o.f) ? "rush introuvable : rechoisis-le (Réglages)" : "fonction inconnue"; e.el.classList.add("dim"); return; }
       if (!o.drag && now - o.hold > 400) {
         const v = gl ? dbVals.G[o.f] : L.v[o.f]; o.n = (v === undefined) ? dbNorm(k, k.def) : dbNorm(k, v);
       }

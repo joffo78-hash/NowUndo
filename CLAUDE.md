@@ -388,6 +388,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   → **le pont web doit tourner**. Clear dans le MIDI Learn = la ligne disparaît. Web **v4.12**, MIDI Learn `9dec-dblearn`.
   Bancs `tdblearn.lua`, `tdash_bridge.lua`, `tdash_learn.js`. Non testé dans REAPER.
 
+- **9 déc. (« ? » sur un knob du Dashboard)** : « ? » = fonction de l'objet absente du catalogue (rush supprimé ou recréé = nouveau
+  numéro). Le knob dit maintenant « rush introuvable : rechoisis-le (Réglages) » (ou « fonction inconnue ») et passe en grisé. Web **v4.13**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
