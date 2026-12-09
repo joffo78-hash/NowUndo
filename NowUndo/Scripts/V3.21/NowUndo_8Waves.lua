@@ -669,10 +669,16 @@ local function draw_row(i, x, y, w, h, now_t, s)
       lp[#lp + 1] = (math.abs(pch - math.floor(pch + .5)) < .05) and string.format("%+d st", math.floor(pch + .5)) or string.format("%+.1f st", pch)
     end
     local lx = wx + 2 + (VIS.R[i].tag or 0) + 4
+    -- 9 dec. (3) : LINK P/S (gmem +9) = magenta qui ondule, comme le Twister (meme couleur, meme rythme) ; sinon rose fixe
+    local pr, pg, pb = .95, .55, .82
+    if read(gb, 9) > .5 then
+      local k = .55 + .45 * (.5 + .5 * math.sin(now_t * 6))
+      pr, pg, pb = 1 * k, .15 * k, 1 * k
+    end
     for _, t in ipairs(lp) do
       local pw = gfx.measurestr(t)
       rect(lx, wy + 2, pw + 10, bf + 6, 0, 0, 0, .62, 1)
-      text(lx + 5, wy + 4, t, bf, .95, .55, .82, true)
+      text(lx + 5, wy + 4, t, bf, pr, pg, pb, true)
       lx = lx + pw + 14
     end
   end

@@ -437,6 +437,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (dub D : métal brossé)** : hachures refusées → fond **métal brossé gris** (`VIS.metal` : une ligne par pixel, 2 reflets,
   grain fixe tiré du numéro de ligne `VIS.hash`, traits de brossage clairs). Aperçu PIL envoyé. Non testé dans REAPER.
 
+- **9 déc. (pitch / vitesse en Link)** : pastilles `x1.50` / `+7 st` de 8Waves en **magenta qui ondule** quand le looper est en
+  Link P/S (gmem +9), même couleur et même rythme que le Twister ; rose fixe sinon. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
