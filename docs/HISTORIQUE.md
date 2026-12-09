@@ -1995,6 +1995,14 @@ owundosoft\pas touche\groove-v1.0.0-midionly`, `info.csv` = style / beat ou fill
   Learns classiques : Return reste l'écho de l'appui (proposé, pas fait). MIDI Learn **`9dec-retour`**, web **v4.15**. Bancs
   `tdblearn.lua`, `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (Auto intelligent partout)** : la logique du pad AUTO (looper vide = Auto + REC qui attend le signal, état 7 ; boucle = Auto +
+  Auto-Replace tout de suite ; éteindre = Auto-Replace coupé, REC encore en attente annulé par un clear, puis Auto coupé ; un REC déjà
+  parti continue) passe **dans le JSFX** : commande **49** (arg 0 bascule, 1 ON, 2 OFF), états acceptés pour l'Auto-Replace : arrêt, lecture,
+  Multiply (pas pendant REC / Dub / Replace : seul Auto s'allume). Tables de commandes : Launchpad (`CMD.auto`), MIDI Learn (`CMD.auto` + bouton Custom
+  « Auto Rec »), Twister (`CU_BTNS` + `twisterinoutreset.lua`), web (`DB.B` « auto »), pédalier. `VL.auto_pad` n'envoie plus qu'un « auto »
+  par looper qui diffère. **Pas touché** : Scenario / rushes (`H.auto` = cmd 19 brute, ils enchaînent `rec` / `replace` eux-mêmes). Banc
+  `tools/tauto_smart.py` (9 contrôles OK), `trepgrp.py` OK. Non testé dans REAPER (JSFX à recharger : rouvrir le projet).
+
 - **9 déc. (vrai retour MIDI des learns classiques)** : case **Return** sur une ligne classique = état réel du looper visé (looper
   nommé, sinon sélection), renvoyé à la sortie MIDI quand il change (`RT.poll`, toutes les 0,1 s). Boutons : REC, Stop/Play, Replace,
   Auto-Replace, Multiply (état gmem +2), Reverse, Auto Rev, Cloud, Beat Repeat, Mute, Auto Rec, Link P/S, Warp, Dub A/D, Slicer :

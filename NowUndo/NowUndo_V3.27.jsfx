@@ -3388,6 +3388,25 @@ loop(3,
     cmd == 45 ? ( os_on ? ( os_leave(); state_target = 0; ); ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off") = boucle ARRETEE, seul Play relance
     cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :
+    // 9 dec. : AUTO INTELLIGENT (49 ; arg 0 bascule, 1 ON, 2 OFF), pour TOUS les envoyeurs (MIDI Learn, Twister, web, Launchpad).
+    // ON : looper VIDE arrete = REC qui ATTEND le signal (etat 7) ; boucle presente a l'arret / en lecture / Multiply = Auto-Replace tout de
+    // suite ; pendant un REC / Dub / Replace : seul Auto s'allume. OFF : Auto-Replace coupe (Play), REC encore en attente annule (rien
+    // d'enregistre), puis Auto coupe ; un REC deja parti continue.
+    cmd == 49 ? (
+      auto_want = (cmd_arg > 1.5) ? 0 : ((cmd_arg > 0.5) ? 1 : !auto_on);
+      auto_want ? (
+        auto_on = 1;
+        length <= 0 ? (
+          state == 0 ? ( state_target = 7; last_state_target = -1; rec_start_lag = 0; rx_announce(); );
+        ) : (
+          (state == 0 || state == 2 || state == 6) ? state_target = 5;
+        );
+      ) : (
+        state == 5 ? state_target = 2;
+        (length <= 0 && state == 7) ? ( do_clear(0); state_target = 0; );
+        auto_on = 0;
+      );
+    ) :
     cmd == 20 ? ( // relative speed step: arg in semitones-ish ratio factors via 2^(st/12)
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;

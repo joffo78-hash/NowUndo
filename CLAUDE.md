@@ -84,7 +84,7 @@ sélectionnée, `6063` mode IN, `6070+L` mode Width du Twister, `6098/6099` aux,
 Auto) · 10 auto-replace · 11 clear full · 12 part · 13 multiply · 14 undo · 15 redo · 16 restart · 17 re-rec · 18 one-shot (une passe) ·
 19 auto · 20 speed step · 21 pitch step · 22 full loop · 23 quantise · 24 reset · 30 exclu · 31/32 import · 33 beat repeat · 34-36 drop ·
 37 mute · 38 warp · 39 dub A/D · 41 copie slicer · 42/43 copier/coller slicer · 44 clear all slicer · 45 quitter one-shot (boucle arrêtée) ·
-47 quantize des notes · 48 édition MIDI. **Paramètres (+180)** : 3 speed, 4 pitch calé, 5 mix, 7 fade, 19 fdbk, 20 dégr., 21 stéréo, 22 out vol,
+47 quantize des notes · 48 édition MIDI · **49 Auto intelligent** (arg 0 bascule, 1 ON, 2 OFF : looper vide = REC en attente d'un signal, boucle = Auto-Replace, OFF = sortie / annulation ; 19 = Auto brut, gardé pour Scenario / rushes). **Paramètres (+180)** : 3 speed, 4 pitch calé, 5 mix, 7 fade, 19 fdbk, 20 dégr., 21 stéréo, 22 out vol,
 26-28/35-41/62-64 cloud, 29 rec density, 49 preset slicer, 59 quant, 60 BR mix, 61 slicer mix, 65/66 warp, 67 dub A/D, 68 lissage LFO,
 69 pitch absolu, 70 gamme, 71 slice density, 72 loop beats.
 
@@ -231,6 +231,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   **8Waves** : `Q 1/8` à droite (gmem +25, sinon réglage Loop Quantize lu dans REAPER), pitch / vitesse en pastilles **à gauche**
   après l'étiquette (magenta ondulant en Link P/S), dub D = **fond métal brossé gris**. Tout est au banc seulement.
 - **Fil à reprendre (9 déc. soir)** : (1) « Q » : `Dripsody_8waves_diag.txt` (9dec-q2, reçu) = gmem+25 **et** réglage Loop Quantize à 0 / 0 sur les 8 loopers (réglage trouvé, pas -1) → la lecture marche, les loopers sont en Free (neutre = pastille masquée) ; **confirmé OK par l'utilisateur (« Q ok »)** ; (2) knobs d'envoi aux du Dashboard : **confirmé OK par l'utilisateur (« 2 ok »)** ; (3) vrai retour MIDI des lignes Return classiques : **fait** (`RT.poll`, MIDI Learn `9dec-retour2`, banc `tools/tretour_classic.lua`, détail dans l'historique) — à tester dans REAPER ; (4) rendu du métal brossé et de l'ondulation : **confirmé OK par l'utilisateur (« 4 ok »)**.
+
+- **9 déc. (soir)** : **Auto intelligent généralisé** = commande JSFX **49** (avant : décision dans `VL.auto_pad` du Launchpad seulement). Envoyée par Launchpad (pad AUTO), MIDI Learn, Twister (Custom), web (Dashboard), pédalier. **Scenario / rushes (`auto`) gardent la cmd 19 brute** (ils combinent `rec` / `replace` à la main). JSFX V3.27 à recharger (rouvrir le projet) ; bancs `tools/tauto_smart.py`, `trepgrp.py`.
 
 ## Outils de test (`tools/`)
 

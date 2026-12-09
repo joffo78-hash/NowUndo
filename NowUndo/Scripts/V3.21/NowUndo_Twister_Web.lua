@@ -331,7 +331,7 @@ DB.B = {
   { "multiply", "MULTIPLY", 13, nil, nil, "play" }, { "one_shot", "ONE-SHOT", 18, nil, nil, "play" },
   { "reset", "RESET", 24, nil, nil, "play" },
   { "reverse", "REVERSE", 4, 1, nil, "play" }, { "pingpong", "PING-PONG", 5, 2, nil, "play" },
-  { "mute", "MUTE", 37, 32, nil, "play" }, { "auto", "AUTO REC", 19, 64, nil, "play" },
+  { "mute", "MUTE", 37, 32, nil, "play" }, { "auto", "AUTO REC", 49, 64, nil, "play" },
   { "dub_ad", "DUB A / D", 39, nil, nil, "play", "159" },
   { "link", "LINK P/S", 8, nil, nil, "pitch", "p6" },
   { "speed_m", "SPEED -1 OCT", 20, nil, -12, "pitch" }, { "speed_p", "SPEED +1 OCT", 20, nil, 12, "pitch" },

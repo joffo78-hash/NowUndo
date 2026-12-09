@@ -79,7 +79,7 @@ local MODELS = {
 local CMDID = {
   rec_overdub = 1, clear = 2, clear_part = 2, stop_play = 3, reverse = 4, auto_rev = 5, slicer = 6, cloud = 7,
   link = 8, replace = 9, auto_rep = 10, clear_full = 11, part = 12, multiply = 13, undo = 14, redo = 15,
-  restart = 16, rerec = 17, one_shot = 18, auto = 19, speed_step = 20, pitch_step = 21, full_loop = 22,
+  restart = 16, rerec = 17, one_shot = 18, auto = 49, speed_step = 20, pitch_step = 21, full_loop = 22,
   quantise_inout = 23, reset_params = 24, reset = 24,
   mute = 37,                                   -- V3.25 : mute du looper
 }

@@ -255,7 +255,7 @@ local CMD = {
   clear_all = 2,     clear_all_full = 11,          -- court=part partout | long=3 parts partout
   multiply = 13,     undo = 14,                  redo = 15,
   restart = 16,      rerec = 17,                 one_shot = 18,
-  auto = 19,         speed_step = 20,            pitch_step = 21,
+  auto = 49,         speed_step = 20,            pitch_step = 21,
   full_loop = 22,    quantise_inout = 23,
   mute = 37,                                   -- V3.25 : mute du looper (bascule ; la boucle tourne sans son)
   reset_params = 24,                           -- RESET : tous les parametres a leur defaut sauf out_vol (JSFX cmd 24)
@@ -3779,25 +3779,14 @@ end
 -- 9 dec. : AUTO (pad D4 de la page 1). Allumer : looper VIDE = Auto + REC tout de suite, qui ATTEND le signal (etat 7) ;
 -- boucle presente = Auto + Auto-Replace tout de suite. Eteindre : Auto-Replace coupe, REC encore en attente annule (rien
 -- d'enregistre), Auto coupe ; un REC deja parti (le signal est venu) continue. Decision sur le looper selectionne, appliquee au groupe.
--- Commandes enchainees par la file (une commande par looper et par cycle). MIDI Learn / Twister / rushes : « auto » inchange.
+-- 9 dec. (soir) : la decision est dans le JSFX (cmd 49), donc la MEME pour MIDI Learn / Twister / web / pedalier ; rushes / Scenario : cmd 19 brute.
 function VL.auto_pad()
   local tg = VL.targets()
   local s0 = S.loopers[tg[1] or 1]
   local want = not (s0 and s0.auto)
   for _, i in ipairs(tg) do
     local L = S.loopers[i]
-    if L then
-      local st, empty = L.state or 0, (L.length or 0) <= 0
-      if want then
-        if not L.auto then VL.queue_op({ action = "auto", targets = { i } }) end
-        if empty and st == 0 then VL.queue_op({ action = "rec_overdub", targets = { i } })
-        elseif not empty and not L.replace and not L.rec then VL.queue_op({ action = "replace", targets = { i } }) end
-      else
-        if not empty and L.replace then VL.queue_op({ action = "replace", targets = { i } }) end
-        if empty and st == 7 then VL.queue_op({ action = "clear", targets = { i } }) end
-        if L.auto then VL.queue_op({ action = "auto", targets = { i } }) end
-      end
-    end
+    if L and (L.auto and true or false) ~= want then VL.queue_op({ action = "auto", targets = { i } }) end   -- le JSFX (cmd 49) decide : REC en attente / Auto-Replace / sortie
   end
   log("info", "AUTO %s -> %s", want and "ON" or "OFF", table.concat(tg, ","))
 end

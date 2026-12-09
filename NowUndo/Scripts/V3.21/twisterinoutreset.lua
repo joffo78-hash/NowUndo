@@ -819,7 +819,7 @@ CU_BTNS = {
   { "clear_full", "Clear Full",         "play",   11 },
   { "undo",       "Undo",               "play",   14 },
   { "redo",       "Redo",               "play",   15 },
-  { "auto",       "Auto Rec",           "play",   19 },
+  { "auto",       "Auto Rec",           "play",   49 },
   { "reverse",    "Reverse",            "play",   4 },
   { "pingpong",   "Ping-Pong",          "play",   5 },
   { "one_shot",   "One-Shot",           "play",   18 },

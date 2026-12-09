@@ -318,7 +318,7 @@ CU_BTNS = {
   { "clear_full", "Clear Full",         "play",   11 },
   { "undo",       "Undo",               "play",   14 },
   { "redo",       "Redo",               "play",   15 },
-  { "auto",       "Auto Rec",           "play",   19 },
+  { "auto",       "Auto Rec",           "play",   49 },
   { "reverse",    "Reverse",            "play",   4 },
   { "pingpong",   "Ping-Pong",          "play",   5 },
   { "one_shot",   "One-Shot",           "play",   18 },
@@ -614,7 +614,7 @@ local CMD = {
   reverse = 4, auto_rev = 5, slicer = 6, cloud = 7, link = 8,
   replace = 9, auto_rep = 10, clear_full = 11, part = 12,
   multiply = 13, undo = 14, redo = 15, restart = 16, rerec = 17,
-  one_shot = 18, auto = 19, speed_step = 20, pitch_step = 21,
+  one_shot = 18, auto = 49, speed_step = 20, pitch_step = 21,
   full_loop = 22, quantise_inout = 23, clear_all = 2, clear_all_full = 11, mute = 37, warp = 38, dub_raw = 39,
   reset = 24, reset_all = 24, beat_repeat = 33, restart_all = 16, stop_all = 3,
 }
