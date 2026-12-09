@@ -364,6 +364,13 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `op.qfmt`), Launchpad `VL.rec_dub_once` + `VL._rd.once` dans `VL.rec_dub_tick` (oublié si la prise est annulée / clear). Build **`9dec-odub`**.
   Bancs `tools/toverdub.lua`, `t9dec.lua`. Non testé dans REAPER.
 
+- **9 déc. (pad AUTO + REPLACE gate)** : pad **AUTO** (page 1, D4, `VL.auto_pad`) : allumer = looper vide → Auto + REC qui **attend le
+  signal** (état 7) ; boucle → Auto + **Auto-Replace tout de suite** ; éteindre = Auto-Replace coupé, REC encore en attente annulé (clear),
+  Auto coupé (un REC déjà parti continue). Commandes enchaînées par `VL.queue_op`. MIDI Learn / Twister / rushes `auto` : inchangés.
+  Pad **REPLACE** : mode **BASCULE / GATE** comme les sends (PAGE 1 maintenue + REPLACE = change le mode, `VirtualLaunchpad_FX_Mirror/repmode`),
+  gate = Replace (Auto-Replace si Auto) tant qu'on appuie (`VL.rep_gate`), libellé « REPLACE GATE / BASCULE ». Build **`9dec-auto`**.
+  Banc `tools/tauto.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

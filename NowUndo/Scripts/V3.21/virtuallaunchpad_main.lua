@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-odub"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-auto"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3666,7 +3666,7 @@ bind(1, 8, 3, act("one_shot"))
 -- one_shot et reverse ont echange leurs places : couleurs / libelles suivent
 PAD_RGB[1]["7,4"], PAD_RGB[1]["8,3"] = PAD_RGB[1]["8,3"], PAD_RGB[1]["7,4"]
 PAD_LABEL[1]["7,4"], PAD_LABEL[1]["8,3"] = PAD_LABEL[1]["8,3"], PAD_LABEL[1]["7,4"]
-bind(1, 8, 4, act("stop_play")); bind(1, 8, 5, act("multiply")); bind(1, 8, 6, act("replace"))
+bind(1, 8, 4, act("stop_play")); bind(1, 8, 5, act("multiply")); bind(1, 8, 6, { kind = "action", action = "replace", rep_pad = true })   -- 9 dec. : REPLACE bascule / gate
 -- DOUBLE APPUI = la meme action sur les 8 loopers (comme CLEAR / RESET) : STOP/PLAY -> arrete tous ceux qui jouent.
 -- 9 dec. (demande) : RESTART n'a plus de double appui (des Restart enchaines vite relancaient les 8 loopers) ;
 -- APPUI LONG (1 s) sur RESTART = redemarre toutes les boucles (le 1er appui a deja agi sur le looper / groupe).
@@ -3775,6 +3775,50 @@ function VL.rec_dub_once(i)
   if (L.length or 0) <= 0 or (rec and R.first[i]) then R.once[i] = true end
   send(i, "rec_overdub", nil)
   log("info", "rush overdub L%d (%s)", i, R.once[i] and "sortie du 1er rec en overdub" or "overdub")
+end
+-- 9 dec. : AUTO (pad D4 de la page 1). Allumer : looper VIDE = Auto + REC tout de suite, qui ATTEND le signal (etat 7) ;
+-- boucle presente = Auto + Auto-Replace tout de suite. Eteindre : Auto-Replace coupe, REC encore en attente annule (rien
+-- d'enregistre), Auto coupe ; un REC deja parti (le signal est venu) continue. Decision sur le looper selectionne, appliquee au groupe.
+-- Commandes enchainees par la file (une commande par looper et par cycle). MIDI Learn / Twister / rushes : « auto » inchange.
+function VL.auto_pad()
+  local tg = VL.targets()
+  local s0 = S.loopers[tg[1] or 1]
+  local want = not (s0 and s0.auto)
+  for _, i in ipairs(tg) do
+    local L = S.loopers[i]
+    if L then
+      local st, empty = L.state or 0, (L.length or 0) <= 0
+      if want then
+        if not L.auto then VL.queue_op({ action = "auto", targets = { i } }) end
+        if empty and st == 0 then VL.queue_op({ action = "rec_overdub", targets = { i } })
+        elseif not empty and not L.replace and not L.rec then VL.queue_op({ action = "replace", targets = { i } }) end
+      else
+        if not empty and L.replace then VL.queue_op({ action = "replace", targets = { i } }) end
+        if empty and st == 7 then VL.queue_op({ action = "clear", targets = { i } }) end
+        if L.auto then VL.queue_op({ action = "auto", targets = { i } }) end
+      end
+    end
+  end
+  log("info", "AUTO %s -> %s", want and "ON" or "OFF", table.concat(tg, ","))
+end
+-- 9 dec. : pad REPLACE : mode BASCULE (un appui = on / off) ou GATE (actif tant qu'on appuie) ; PAGE 1 maintenue + REPLACE = change
+function VL.rep_mode()
+  local v = (reaper and reaper.GetExtState) and reaper.GetExtState("VirtualLaunchpad_FX_Mirror", "repmode") or ""
+  return v == "gate" and "gate" or "toggle"
+end
+function VL.rep_set_mode(m)
+  if reaper and reaper.SetExtState then reaper.SetExtState("VirtualLaunchpad_FX_Mirror", "repmode", m, true) end
+  log("info", "REPLACE : mode %s", m)
+end
+function VL.rep_gate(tg, on)                 -- on : Replace (Auto-Replace si Auto) sur les boucles ; off : sortie
+  for _, i in ipairs(tg or {}) do
+    local L = S.loopers[i]
+    if L and (L.length or 0) > 0 then
+      if on and not L.replace and not L.rec then     -- pas pendant un REC / overdub (une seule commande par cycle)
+        send(i, "replace", true)
+      elseif not on and L.replace then send(i, "replace", false) end
+    end
+  end
 end
 function VL.rec_dub_tick()
   if VL.mirror_mode then return end
@@ -4195,7 +4239,7 @@ bind(1, 5, 3, fn(function() VL.scn_cmd("next") end, function() return "idle" end
 PAD_LABEL[1]["5,3"] = "PAS SUIVANT (scenario)"
 PAD_RGB[1]["5,3"] = 0x66CCFF
 -- D4 = AUTO
-bind(1, 5, 4, act("auto"))
+bind(1, 5, 4, { kind = "action", action = "auto", auto_pad = true })   -- 9 dec. : VL.auto_pad (vide = REC en attente ; boucle = Auto-Replace)
 PAD_LABEL[1]["5,4"] = "AUTO"
 PAD_RGB[1]["5,4"] = 0x9999FF
 -- D5-D8 = miroirs FX 1..4 uniquement
@@ -4392,6 +4436,7 @@ function VL.pad_label(page, row, col)
     local kind, id = VL.src_targets()
     return "SEND " .. a .. " " .. (kind == "input" and "IN" or "L") .. id .. " " .. VL.aux_pad_mode(a):upper()
   end
+  if page == 1 and row == 8 and col == 6 then return "REPLACE " .. (VL.rep_mode() == "gate" and "GATE" or "BASCULE") end
   if page == 1 and row == 7 and col == 1 then return S.top_in and "IN / LOOPER : ENTREES" or "IN / LOOPER : LOOPERS" end
   if row == 8 and col == 9 then return "RUSHES " .. cur_layer().name end   -- 9 dec. : nom, plus de numero
   if page == 1 and row == 1 and col >= 1 and col <= 8 then
@@ -4914,6 +4959,25 @@ function VL.on_pad_pressed(row, col, t)
     end
   else
     local tt = t or now()
+    if b.short and b.short.auto_pad and not S.launch then   -- 9 dec. : AUTO (voir VL.auto_pad)
+      VL.auto_pad()
+      down[key] = { t = tt, b = b, short_done = true }
+      VL.sync_out()
+      return
+    end
+    if b.short and b.short.rep_pad and not S.launch then    -- 9 dec. : REPLACE bascule / gate (PAGE 1 maintenue = mode), comme les sends
+      if down["5,9"] then
+        VL.rep_set_mode(VL.rep_mode() == "toggle" and "gate" or "toggle")
+        down[key] = { t = tt, b = b, short_done = true, fx_mode_switch = true }
+        VL.sync_out()
+        return
+      end
+      local tg, gate = VL.targets(), VL.rep_mode() == "gate"
+      down[key] = { t = tt, b = b, short_done = true, rep_pad = true, rep_gate = gate, rep_targets = tg }
+      if gate then VL.rep_gate(tg, true) else VL.trigger("replace", nil, tg) end
+      VL.sync_out()
+      return
+    end
     if b.short and b.short.aux_slot then             -- 27 nov. : pads de sends C5-C8 (toggle / gate, PAGE 1 maintenue = mode)
       local a = b.short.aux_slot
       if down["5,9"] then
@@ -4994,6 +5058,11 @@ function VL.on_pad_released(row, col, t)
   -- Toujours liberer le tracker chord, meme si release/long a court-circuite le handler
   if row == 0 and col >= 1 and col <= NLOOP then VL._held_loopers[col] = nil; VL._held_in[col] = nil end
   if not d then return end
+  if d.rep_pad then                                  -- 9 dec. : REPLACE en Gate = sortie au relachement (cibles capturees a l'appui)
+    if d.rep_gate then VL.rep_gate(d.rep_targets, false) end
+    VL.sync_out()
+    return
+  end
   if d.aux_pad then                                  -- 27 nov. : send en Gate = ferme au relachement (cibles capturees a l'appui)
     if d.aux_mode == "gate" then VL.aux_pad_apply(d.aux_targets, d.aux_slot, false) end
     VL.sync_out()
