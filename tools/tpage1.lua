@@ -152,4 +152,21 @@ ck(mcr():find("^5\t") ~= nil, "appui = rush 5 lance : " .. mcr():gsub("\n", "|")
 EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1"; EXT[MX .. "rev"] = "8"
 for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
 ck(VL.pad_label(1, 3, 4) ~= "MON RUSH", "rush retire de la page Scenario : pad d'usine revenu (" .. tostring(VL.pad_label(1, 3, 4)) .. ")")
+-- 16) GATE sur un pad d'usine : action a l'appui ET au relachement ; pad special (Auto) non concerne
+VL.p1o_clear_all(); VL.tick(CLOCK)
+ck(VL.p1o_gateable(VL.bind1("8,3")) and not VL.p1o_gateable(VL.bind1("5,4")), "gateable : ONE SHOT oui, AUTO non")
+VL.p1o_set("8,3", "f", "8,3", "g"); VL.tick(CLOCK)
+sent = {}
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK)
+local n1 = #sent
+VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(n1 >= 1 and #sent >= n1 + 1, "gate d'usine : action a l'appui (" .. n1 .. ") et au relachement (" .. #sent .. ")")
+ck(VL.cell_band(1, 8, 3) == "g", "gate d'usine : bandeau GATE affiche")
+VL.p1o_clear_all(); VL.tick(CLOCK)
+sent = {}
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent == 1, "retour en Normal : 1 seule action (" .. #sent .. ")")
+local m4; gfx.showmenu = function(m) m4 = m; return 0 end
+VL.p1o_menu(8, 3)
+ck(m4 and m4:find("Gate (actif", 1, true), "menu : Gate propose sur un pad d'usine")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

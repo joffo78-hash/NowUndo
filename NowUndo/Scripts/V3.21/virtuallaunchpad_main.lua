@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1scn"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1gate"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4870,6 +4870,10 @@ function VL.p1o_lay()                                -- cle "ligne,col" -> case 
   end
   return lay
 end
+function VL.p1o_gateable(b)                          -- pad d'usine simple (une action) : pas les pads a gestes propres (Auto, Replace, sends, FX)
+  local sh = b and b.short
+  return type(sh) == "table" and not (sh.auto_pad or sh.rep_pad or sh.aux_slot or sh.fx_mirror_slot)
+end
 function VL.p1o_install(key, cell, d)                -- pose le pad de rush : meme fonctionnement que la page 4 (mode, allumage, long / double)
   local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
   local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
@@ -4910,7 +4914,15 @@ function VL.p1o_apply()
         local orow, ocol = o:match("^(%d+),(%d+)$"); orow, ocol = tonumber(orow), tonumber(ocol)
         VL.p1o.defs[key] = { hex = function() return VL.p1o.orig.rgb[o] or COL.default end,
           label = function() VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, orow, ocol); VL._p1raw = false; return ok and l or nil end }
-        BIND[1][key] = VL.p1o.orig.bind[o]
+        local ob = VL.p1o.orig.bind[o]
+        BIND[1][key] = ob
+        if e.mode == "g" and VL.p1o_gateable(ob) then            -- GATE sur un pad d'usine : l'action part a l'appui ET au relachement (bascule on puis off)
+          VL.p1o.defs[key].band = function() return "g" end
+          BIND[1][key] = setmetatable({}, { __index = function(_, f)
+            if f == "release" then return ob.short elseif f == "instant" then return true elseif f == "long" or f == "double" then return nil end
+            return ob[f]
+          end })
+        end
       else
         local d = VL.macro_cell_def(cell)
         VL.p1o.defs[key] = d
@@ -4930,7 +4942,7 @@ function VL.p1o_swap(k1, k2)                        -- echange le contenu de 2 c
   local c1, c2 = p1cell(k1), p1cell(k2)
   local o1, o2 = VL.popt_get(c1) or { led = "", long = "", double = "" }, VL.popt_get(c2) or { led = "", long = "", double = "" }
   local l1, g1, d1, l2, g2, d2 = o1.led, o1.long, o1.double, o2.led, o2.long, o2.double
-  local function put(k, e) if e.k == "f" and e.v == k then VL.p1o.by[k] = nil else VL.p1o.by[k] = { k = e.k, v = e.v, mode = e.mode or "n", name = e.name or "", color = e.color or "" } end end
+  local function put(k, e) if e.k == "f" and e.v == k and (e.mode or "n") == "n" then VL.p1o.by[k] = nil else VL.p1o.by[k] = { k = e.k, v = e.v, mode = e.mode or "n", name = e.name or "", color = e.color or "" } end end
   put(k1, b); put(k2, a)
   VL.p1o_save()
   for _, f in ipairs({ { "led", l2, l1 }, { "long", g2, g1 }, { "double", d2, d1 } }) do VL.popt_set(c1, f[1], f[2] or ""); VL.popt_set(c2, f[1], f[3] or "") end
@@ -4991,6 +5003,17 @@ function VL.p1o_menu(row, col)
     rl[#rl + 1] = { text = (LPF.macro_label(VL.macros.by_id[id]):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_set(key, "m", id) end }
   end
   if #rl == 0 then rl[1] = { text = "(aucun rush : lance NowUndo_Scenario)", fn = function() end } end
+  VL.p1o_apply()
+  do                                                 -- pad d'usine : Normal / Gate (comme la page 4)
+    local origin = (e and e.k == "f") and e.v or ((not e) and key or nil)
+    local ob = origin and VL.p1o.orig and VL.p1o.orig.bind[origin]
+    if ob and VL.p1o_gateable(ob) then
+      local md = e and e.mode or "n"
+      items[#items + 1] = { text = "Normal (un appui = l'action)", check = md ~= "g", fn = function() VL.p1o_set(key, "f", origin, "n"); if origin == key then VL.p1o_remove(key) end end }
+      items[#items + 1] = { text = "Gate (actif tant que le pad est tenu)", check = md == "g", fn = function() VL.p1o_set(key, "f", origin, "g") end }
+      items[#items + 1] = { sep = true }
+    end
+  end
   items[#items + 1] = { text = "Remplacer par un de tes rushes", sub = rl }
   local fl = {}                                      -- pads d'usine (Auto, Replace, sends aux, Reverse...) : posables n'importe ou, comportement intact
   VL.p1o_apply()
