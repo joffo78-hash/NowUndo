@@ -1008,9 +1008,11 @@ end
 -- LOOPER VISE (sa position dans In / Out, dans le sens ou il joue). Boucle en cours de creation (1er REC) : tout de suite.
 -- On part juste AVANT le point (latence du script + bloc audio), comme avant.
 local function sync_ready(i, op, q, t, dt)
-  if q.released == op.grp then return true end       -- meme appui, meme looper : part avec la 1re
-  local F = fb(i)
   local qv = (type(op.sync) == "number") and op.sync or 1
+  -- meme appui, meme looper : part avec la 1re (rev*, pp* = ensemble). 9 dec. : SEULEMENT si meme valeur de * et sans REC dans l'histoire :
+  -- « rec*, rec off*2, rev*3 » partait en vrac (rec off et rev lances des que rec* partait, le REC n'etait jamais ferme).
+  if q.released == op.grp and q.rqv == qv and op.key ~= "rec" and q.rkey ~= "rec" then return true end
+  local F = fb(i)
   local ph
   if not F.alive or F.len <= 0 or F.st == 1 then
     -- 2 dec. : looper VIDE (ou 1er REC) = la longueur du MAITRE fait foi (pas de maitre : immediat, comme avant).
@@ -1033,7 +1035,7 @@ local function sync_ready(i, op, q, t, dt)
       local _, un = sync_info(i)
       if un and un > 0 then lead = math.max(0.03, math.min(0.12, 0.5 * un / sr)) end
       local hit = t >= op.rt + qv * period / sr - lead
-      if hit then q.released = op.grp end
+      if hit then q.released = op.grp; q.rqv = qv; q.rkey = op.key end
       return hit
     end
     ph = rd(so + 3) / period; ph = ph - math.floor(ph)                  -- vide et pas en REC : grille du cycle du maitre
@@ -1059,7 +1061,7 @@ local function sync_ready(i, op, q, t, dt)
   local lead = math.max(0.012, dt * 0.75) * (op.rate or 0)
   local hit = op.prog >= op.goal - lead
   if t - op.chg > 0.6 then hit = true end              -- looper arrete (horloge figee) : pas d'attente
-  if hit then q.released = op.grp end
+  if hit then q.released = op.grp; q.rqv = qv; q.rkey = op.key end
   return hit
 end
 
@@ -1301,7 +1303,7 @@ local function go()
     if it.glob then
       fire_glob(it); nglob = nglob + 1
     elseif rd(100 + it.i - 1) > 0 then
-      Q[it.i][#Q[it.i] + 1] = { ch = it.ch, f = it.f, t0 = t0, sync = it.sync, grp = grp_counter }
+      Q[it.i][#Q[it.i] + 1] = { ch = it.ch, f = it.f, t0 = t0, sync = it.sync, grp = grp_counter, key = it.key }
       if it.sync then nsync = nsync + 1 end
     elseif not it.all and not seen[it.i] then seen[it.i] = true; dead[#dead + 1] = "L" .. it.i end
   end
@@ -3138,7 +3140,7 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
     if it.glob then
       fire_glob(it); nglob = nglob + 1
     elseif rd(100 + it.i - 1) > 0 then
-      Q[it.i][#Q[it.i] + 1] = { ch = it.ch, f = it.f, t0 = t0, sync = it.sync, grp = grp_counter, mid = m.id, cont = H._cx_upd or nil }
+      Q[it.i][#Q[it.i] + 1] = { ch = it.ch, f = it.f, t0 = t0, sync = it.sync, grp = grp_counter, key = it.key, mid = m.id, cont = H._cx_upd or nil }
       if it.sync then nsync = nsync + 1 end
     elseif not it.all and not m.all and not seen[it.i] then seen[it.i] = true; dead[#dead + 1] = "L" .. it.i end   -- ALL : les loopers absents sont ignores
   end
