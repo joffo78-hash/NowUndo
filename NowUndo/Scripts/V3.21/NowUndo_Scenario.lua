@@ -445,7 +445,14 @@ H._inhib = function(q)
   local want = (q == "inhib_on") or (q == "inhib_tog" and not cur)
   reaper.SetExtState("nowundo_vl", "group_inhibit_ml", want and "1" or "0", false)
   msg = "Inhibe groupe : " .. (want and "ON (le looper seul)" or "OFF (le groupe suit)"); msg_err = false
-  H._locmsg = "INHIBE GROUPE : " .. (want and "ON" or "OFF")        -- 9 dec. : ajoute au bandeau du rush (sinon le message du rush l'ecrase)
+  do                                                                 -- diagnostic : Dripsody_inhib_diag.txt (dossier de REAPER), 200 lignes par lancement
+    H._inhd = (H._inhd or 0) + 1
+    if H._inhd <= 200 then
+      local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_inhib_diag.txt", "a")
+      if f then f:write(string.format("%.3f SCENARIO 9dec-inh3 %s : avant=%s -> apres=%s\n", reaper.time_precise(), tostring(q), cur and "1" or "0", want and "1" or "0")); f:close() end
+    end
+  end
+  H._locmsg = "INHIBE GROUPE : " .. (want and "ON" or "OFF") .. "  [9dec-inh3]"        -- 9 dec. : ajoute au bandeau du rush (sinon le message du rush l'ecrase)
 end
 H.overdub = function(v)                             -- 9 dec. : sortie du 1er REC directement en overdub (par le Launchpad)
   if v then return nil, "pas de valeur attendue" end

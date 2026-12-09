@@ -273,6 +273,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 25)** : pad `inhib` (toggle) **suit l’état réel** de l’inhibe groupe (ExtState `group_inhibit_ml`) : allumé = réellement actif, et un pad « décalé » (se croit allumé alors que l’inhibe est coupé, ex. après le démarrage de MIDI Learn qui remet l’inhibe à 0) se rallume au lieu de rester sur OFF ; bandeau du rush : « INHIBE GROUPE : ON / OFF ». Banc `tinhib_rush.lua`. Au banc seulement.
 
+- **9 déc. (soir, 26)** : diagnostic inhibe groupe : le Scenario écrit chaque bascule dans `Dripsody_inhib_diag.txt` (`SCENARIO 9dec-inh3 inhib_tog : avant -> après`), le Launchpad (build `9dec-modlong`+) y note chaque changement de `group_inhibit_ml` ; le bandeau du rush porte « [9dec-inh3] » pour vérifier la version. En attente du fichier de l’utilisateur (« inhib ne bascule plus » : cause non trouvée au banc).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

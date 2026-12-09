@@ -5908,6 +5908,11 @@ function VL.tick(t)
   end
   if fired then VL.sync_out() end
   VL.fx_editor_tick(t)
+  do                                                                       -- 9 dec. : diagnostic : l'inhibe groupe venu des rushes / MIDI Learn change (Dripsody_inhib_diag.txt)
+    local ml = reaper.GetExtState("nowundo_vl", "group_inhibit_ml")
+    if VL._ml_prev ~= nil and ml ~= VL._ml_prev then VL.inh_diag("group_inhibit_ml = %s (avant : %s)", tostring(ml), tostring(VL._ml_prev)) end
+    VL._ml_prev = ml
+  end
   -- 8 dec. : pad GROUP maintenu = « inhibe groupe » publie pour le Twister, le MIDI Learn et le Twister web
   if not VL.mirror_mode then
     local gi = VL.group_inhibit_local() and "1" or "0"
