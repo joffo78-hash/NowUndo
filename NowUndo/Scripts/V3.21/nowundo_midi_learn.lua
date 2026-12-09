@@ -1064,6 +1064,12 @@ local function fire_action(action, args, looper, follow)
   if SCN_CMD[action] then          -- [SCN] file de commandes lue par NowUndo_Scenario.lua
     local cur = reaper.GetExtState("NowUndo_Scn", "cmd")
     reaper.SetExtState("NowUndo_Scn", "cmd", cur .. string.format("%s\t%.3f\n", SCN_CMD[action], reaper.time_precise()), false)
+    if action == "scn_script" then                   -- 9 dec. : diagnostic (fichier, jamais de message) : la commande est-elle partie ?
+      pcall(function()
+        local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_scn_diag.txt", "a")
+        if f then f:write(os.date("%H:%M:%S "), "MIDI Learn : commande 'script' envoyee au Scenario\n"); f:close() end
+      end)
+    end
     return
   end
   if action == "launch_go" or action == "launch_cancel" or action == "sync_toggle" then

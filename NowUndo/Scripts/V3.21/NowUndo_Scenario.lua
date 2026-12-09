@@ -1996,6 +1996,10 @@ local function cap_cmd_poll()
                                                         -- (en onglet SCENARIO la capture s'active par appui long sur Launch : VALIDER n'ouvre rien)
       elseif what == "script" then          -- 9 dec. : MIDI Learn / clavier : ouvre la fenetre « > SCRIPT » (rouvre la fenetre du Scenario si fermee)
         H._script_cmd()
+        pcall(function()
+          local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_scn_diag.txt", "a")
+          if f then f:write(os.date("%H:%M:%S "), "Scenario : commande 'script' recue, fenetre de saisie ouverte\n"); f:close() end
+        end)
       elseif what == "prev" then            -- pads du Launchpad : en capture = on choisit ou inserer ; sinon = BACK
         if capturing then cur = math.max(1, cur - 1); want_visible = true else back() end
       elseif what == "next" then            -- en capture = pas suivant (sans executer) ; sinon = GO
