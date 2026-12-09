@@ -328,15 +328,15 @@ body.dash-wide #nav2 { display: none; }
       <div id="tw-bar">
         <div id="tw-conn" title="Backend Twister"></div>
         <!-- numeros = boutons de page du Launchpad / Twister v3.3+ (1 Volume, 3 In/Out) -->
-        <button class="pg" data-page="1">1 Volume</button>
-        <button class="pg" data-page="2">2 Pitch</button>
-        <button class="pg active" data-page="3">3 In/Out</button>
-        <button class="pg" data-page="4">4 Slicer</button>
-        <button class="pg" data-page="5">5 Cloud</button>
-        <button class="pg" data-page="6">6 Effets</button>
-        <button class="pg" data-page="7">7 Custom</button>
-        <button class="pg" data-page="8">8 Display</button>
-        <button class="pg" data-page="9">9 Looper</button>
+        <button class="pg" data-page="1">Volume</button>
+        <button class="pg" data-page="2">Pitch</button>
+        <button class="pg active" data-page="3">In/Out</button>
+        <button class="pg" data-page="4">Slicer</button>
+        <button class="pg" data-page="5">Cloud</button>
+        <button class="pg" data-page="6">Effets</button>
+        <button class="pg" data-page="7">Custom</button>
+        <button class="pg" data-page="8">Affichage</button>
+        <button class="pg" data-page="9">Looper</button>
         <span id="tw-lsel"></span>
         <button class="btn reset-btn" id="tw-reset">RESET</button>
         <span id="tw-diag" style="font-size:10px;color:#777;width:100%"></span>
@@ -346,7 +346,7 @@ body.dash-wide #nav2 { display: none; }
         <div class="tw-extra" id="tw-extra" style="display:none"></div>
         <div class="tw-knobs" id="tw-knobs" style="display:none"></div>
         <div class="tw-placeholder" id="tw-placeholder" style="display:none">
-          Page Twister à venir — pilotée aussi depuis le Launchpad (fighter page).
+          …
         </div>
       </div>
     </section>
@@ -1071,7 +1071,7 @@ body.dash-wide #nav2 { display: none; }
     showView("loopers"); lvRender(true);
   }
   // 8 pages du Twister, accessibles depuis toutes les vues
-  const NAV_TW = ["1 Vol", "2 Pitch", "3 In/Out", "4 Slicer", "5 Cloud", "6 FX", "7 Cust", "8 Disp", "9 Loop"];
+  const NAV_TW = ["Vol", "Pitch", "In/Out", "Slicer", "Cloud", "FX", "Custom", "Affich.", "Looper"];   // 9 dec. : noms, plus de numeros
   const navTw = document.getElementById("nav-tw");
   NAV_TW.forEach(function (lab, k) {
     const b = document.createElement("button");

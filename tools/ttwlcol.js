@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
   ck(d2 === 'rgb(255, 122, 0)', 'page 2 : pastille du groupe 1 en orange (' + d2 + ')');
   await send('tw_knobs', '9,L6,3866EB|0:0.4:In:40%:FF6060:|1:0.9:Out:90%:FF6060:g4');
   await pg.waitForTimeout(80);
-  ck((await pg.textContent('#nav-tw button.sel')) === '9 Loop', 'page 9 Looper affichee (barre de navigation)');
+  ck((await pg.textContent('#nav-tw button.sel')) === 'Looper', 'page 9 Looper affichee (barre de navigation)');
   ck((await pg.textContent('#tw-lsel')) === 'LOOPER 6', 'page 9 : LOOPER 6');
   await pg.screenshot({ path: out + '/tw_web_p9.png' });
   await pg.click('#nav-tw button >> nth=8');

@@ -62,9 +62,9 @@ function LOOPER_RGB(l)
   if hue < 1 or hue > 8 then hue = l end
   return LOOPER_HUES[hue] or LOOPER_HUES[1]
 end
-local PAGE_NAME = {
-  [1] = "In/Out", [2] = "Pitch/Speed", [3] = "Vol/Feedback",
-  [4] = "Slicer", [5] = "Cloud", [6] = "Effets", [7] = "Custom", [8] = "Display", [9] = "Looper", [10] = "Modulation", [11] = "Edition FX",
+local PAGE_NAME = {   -- 9 dec. : noms affiches a la place des numeros de page
+  [1] = "IN / OUT", [2] = "PITCH / SPEED", [3] = "VOLUME / FEEDBACK",
+  [4] = "SLICER", [5] = "CLOUD", [6] = "EFFETS", [7] = "CUSTOM", [8] = "AFFICHAGE", [9] = "LOOPER", [10] = "MODULATION", [11] = "EDITION FX",
 }
 
 --------------------------------------------------------------------------
@@ -2060,7 +2060,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.22-dual"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.23-noms"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -2068,7 +2068,7 @@ function init()
   reaper.gmem_attach(GMEM)
   local w = math.floor((COLS * 58 + 16) * SCALE)
   local h = math.floor((ROWS * 72 + 40) * SCALE)
-  NDDOCK.init("Dripsody Twister", "NowUndo_Twister", w, h)
+  NDDOCK.init("Dripsody Twister  v" .. SCRIPT_VERSION, "NowUndo_Twister", w, h)
   gfx.clear = 0x0C0C0F
 end
 
@@ -3105,7 +3105,7 @@ function main()
   gfx.setfont(1, "Arial", math.floor(11 * s), "b")
   gfx.set(col[1], col[2], col[3], 1)
   gfx.x, gfx.y = 6 * s, 4 * s
-  gfx.drawstr(string.format("TWISTER  P%d %s", PAGE_SLOT_SWAP[page] or page, PAGE_NAME[page] or ""))   -- numero affiche = bouton Launchpad
+  gfx.drawstr(PAGE_NAME[page] or "")                  -- 9 dec. : nom de la page seulement (plus de numero)
   if lsel then   -- 9 dec. : numero du looper selectionne, pastille a sa couleur
     local txt = " LOOPER " .. lsel .. " "
     local bx, bw, bh = gfx.x + 6 * s, gfx.measurestr(txt), 12 * s
@@ -3114,8 +3114,7 @@ function main()
     gfx.set(col[1], col[2], col[3], 1)
   end
   -- 9 dec. : version (verifier la copie qui tourne) + SOLO tant que l'inhibe groupe est recue
-  if tw_inhib() then gfx.set(1, 0.55, 0.1, 1); gfx.drawstr("   SOLO (groupe inhibe)") end
-  gfx.set(col[1], col[2], col[3], 0.6); gfx.drawstr("   v" .. SCRIPT_VERSION)
+  if tw_inhib() then gfx.set(1, 0.55, 0.1, 1); gfx.drawstr("   SOLO") end   -- version : dans le titre de la fenetre
   do   -- 9 dec. : loopers que le Twister voit en Link P/S (gmem +9)
     local t = {} for i = 1, 8 do if tw_linked(i) then t[#t + 1] = "L" .. i end end
     if #t > 0 then gfx.set(1, 0.15, 1, 1); gfx.drawstr("   LINK " .. table.concat(t, " ")) end
@@ -3123,12 +3122,11 @@ function main()
   gfx.setfont(1, "Arial", math.floor(8 * s))
   gfx.set(0.65, 0.65, 0.7, 1)
   gfx.x, gfx.y = 6 * s, 16 * s
-  local fb = midi_fb_status
-  if fb == "" then fb = "OUT: " .. midi_out_name() .. " | clic ici = port MIDI" end
-  gfx.drawstr(fb)
+  local fb = midi_fb_status                           -- 9 dec. : n'affiche que les problemes (clic sur la tete = port MIDI)
+  if fb:find("pas de MIDI OUT", 1, true) or fb:find("aucun", 1, true) then gfx.set(1, 0.45, 0.35, 1); gfx.drawstr(fb) end
   -- verrou des pages (nowundo_vl/tw_lock) : les actions ne changent plus la page, seuls les rappels manuels
   local lk_on = reaper.GetExtState(VL_SEC, "tw_lock") == "1"
-  local lk_txt = lk_on and "PAGE VERROUILLEE" or "page : suit les actions"
+  local lk_txt = lk_on and "VERROU" or "verrou"
   gfx.setfont(1, "Arial", math.floor(8 * s), lk_on and "b" or "")
   local lk_w = gfx.measurestr(lk_txt) + 8 * s
   local lk_x, lk_y = w - lk_w - 4 * s, 15 * s
@@ -3164,7 +3162,7 @@ function main()
     CU.sub_hov = hov
     gfx.set(0.7, 0.7, 0.7, 1)
     gfx.x, gfx.y = 68 * s, 16 * s
-    gfx.drawstr("Custom 7" .. string.char(96 + sub) .. "  → L" .. table.concat(page_targets(), ",L") .. "   (assignations : MIDI Learn > Custom P7" .. string.char(96 + sub) .. ")")
+    gfx.drawstr("→ L" .. table.concat(page_targets(), ",L"))
   elseif (page >= 4 and page <= 5) or page == 9 then
     gfx.setfont(1, "Arial", math.floor(9 * s))
     gfx.set(0.7, 0.7, 0.7, 1)
@@ -3178,7 +3176,7 @@ function main()
     gfx.x, gfx.y = 6 * s, 16 * s
     local e, L, i = CU.mod_cur()
     if not CU.MOD then gfx.set(1, 0.4, 0.4, 1); gfx.drawstr("MODULATION indisponible : nowundo_mod.lua introuvable (a copier a cote de twisterinoutreset.lua)")
-    else gfx.drawstr("MODULATION  " .. (e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune  -> touche un parametre puis rush : mlfo  /  mside l3")) end
+    else gfx.drawstr(e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune modulation") end
   elseif page == 11 then                               -- 8 dec. : effet edite + banques < >
     local tr = CU.fe_target()
     gfx.setfont(1, "Arial", math.floor(9 * s))

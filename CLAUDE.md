@@ -178,7 +178,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Ajouté du 7 au 9 déc.** (détail : historique, « Journal du 6 au 9 déc. ») :
   - **Rushes** : `drum` (batteur), `xgrid` (grille de sortie du REC synchro du MSV3, pads exclusifs), `drop` (DROP du Launchpad) ;
     Scenario lancé sans fenêtre au démarrage (`__startup.lua`). SYNC sur loopers vides = Host direct ; batteur sous Host.
-  - **Launchpad** (build **`9dec-mirmod`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
+  - **Launchpad** (build **`9dec-noms`**) : éditeur d'effet (appui long FX SLOT / SEND + Twister page 11), inhibe groupe partagé
     (pad GROUP tenu), REC long = REC>DUB (aussi looper vide, aussi MIDI Learn), RESTART long = tous, NORMAL / REVERSE / AUTO REV
     refait (une commande par looper et par cycle : `VL.queue_op`), page 3 orientée comme la page 2, miroir `Virtual_Launchpad_routing.lua`.
   - **Claviers** : l'entrée MIDI des pistes IN (choisie dans REAPER) définit le contrôleur ; en page 2, affecter une entrée coupe
@@ -299,6 +299,14 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (au relâchement) ; pas de Gate sur un knob double. Choisi dans le MIDI Learn, rangées **« Knob N push tenu »** (onglet Twister,
   `NowUndo_MIDILearn/custom<n>s` = `s<idx>=id;…`, aussi dans les modèles ; « (aucun) » = knob normal). Twister **`3.22-dual`**
   (`CU.sec_cell`, `CU.dual_cell`, `CU.hold_press`, `CU.held`). Pas sur la fenêtre / le web. Bancs `tools/tdual.lua`, `tools/tlearn_dual.lua`. Non testé dans REAPER.
+
+- **9 déc. (noms de pages, textes en trop)** : pages désignées par leur **nom** au lieu du numéro. Twister (**`3.23-noms`**) : tête =
+  nom seul (VOLUME / FEEDBACK, PITCH / SPEED, IN / OUT, SLICER, CLOUD, EFFETS, CUSTOM, AFFICHAGE, LOOPER, MODULATION, EDITION FX), version
+  dans le titre de la fenêtre, « SOLO », ligne MIDI OUT seulement en cas de problème, « verrou », Custom = sous-pages + loopers visés,
+  Modulation « aucune modulation ». Web (onglet Twister + barre) : noms sans numéros. Launchpad (**`9dec-noms`**, fenêtre + web + miroirs) :
+  pads TW VOLUME… TW AFFICHAGE, MAIN / ROUTING IN / ROUTING LOOPERS / RUSHES <sous-page>, LAUNCH / GO, PAS PREC. / SUIV., DROP,
+  « CIBLE MODULATION : aucune », Idle / Saturation. Les rushes (`go t9`…) et le MIDI Learn gardent les numéros. Bancs `tvl_routing.lua`,
+  `ttwlcol.js` mis à jour. Non testé dans REAPER.
 
 ## Outils de test (`tools/`)
 

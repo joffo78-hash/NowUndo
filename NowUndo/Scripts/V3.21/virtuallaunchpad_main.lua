@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-mirmod"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-noms"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3570,14 +3570,14 @@ end
 
 
 -- Twister pages (rangee 2 apres decalage statut)
-PAD_LABEL[1]["2,1"] = "Twister 1 Vol/Feedback"   -- pages 1 et 3 permutees (Twister v3.3)
-PAD_LABEL[1]["2,2"] = "Twister 2 Pitch/Speed"
-PAD_LABEL[1]["2,3"] = "Twister 3 In/Out"
-PAD_LABEL[1]["2,4"] = "Twister 4 Slicer"
-PAD_LABEL[1]["2,5"] = "Twister 5 Cloud"
-PAD_LABEL[1]["2,6"] = "Twister 6 Effects"
-PAD_LABEL[1]["2,7"] = "Twister 7 Custom"
-PAD_LABEL[1]["2,8"] = "Twister 8 Display"
+PAD_LABEL[1]["2,1"] = "TW VOLUME"   -- pages 1 et 3 permutees (Twister v3.3) ; 9 dec. : noms sans numeros
+PAD_LABEL[1]["2,2"] = "TW PITCH"
+PAD_LABEL[1]["2,3"] = "TW IN / OUT"
+PAD_LABEL[1]["2,4"] = "TW SLICER"
+PAD_LABEL[1]["2,5"] = "TW CLOUD"
+PAD_LABEL[1]["2,6"] = "TW EFFETS"
+PAD_LABEL[1]["2,7"] = "TW CUSTOM"
+PAD_LABEL[1]["2,8"] = "TW AFFICHAGE"
 PAD_RGB[1]["2,6"] = PAD_RGB[1]["2,5"] or 0x666666
 
 -- (pads 2,7 / 2,8 : ex Previous / Next looper -> pages Twister 7 et 8 ; Prev / Next restent dans le MIDI Learn et le pedalier)
@@ -3595,12 +3595,12 @@ end
 VL._lp_rgb = PAD_RGB[1]["5,1"]
 bind(1, 5, 1, fn(function() VL.launch_go() end,
                  function()   -- [SCN] pad rouge pendant la capture du scenario
-                   if VL.scn_on() then PAD_RGB[1]["5,1"] = 0xFF2020; PAD_LABEL[1]["5,1"] = "LAUNCH / GO  [CAPTURE ACTIVE]"
-                   else PAD_RGB[1]["5,1"] = VL._lp_rgb; PAD_LABEL[1]["5,1"] = "LAUNCH / GO (long = capture scenario)" end
+                   if VL.scn_on() then PAD_RGB[1]["5,1"] = 0xFF2020; PAD_LABEL[1]["5,1"] = "GO  CAPTURE"
+                   else PAD_RGB[1]["5,1"] = VL._lp_rgb; PAD_LABEL[1]["5,1"] = "LAUNCH / GO" end
                    return S.launch and (#S.armed > 0 and "armed" or "on") or "idle"
                  end),
                fn(function() VL.launch_cancel(); VL.scn_cmd("toggle") end))   -- [SCN] long : capture on/off ; court volontairement differe pour proteger GO
-PAD_LABEL[1]["5,1"] = "LAUNCH / GO (long = capture scenario)"
+PAD_LABEL[1]["5,1"] = "LAUNCH / GO"
 -- SYNC / UNSYNC du module Master Sync : court = part en cours (Main/Chorus/Bridge), long = les 3 parts. Allume = synchro engagee.
 bind(1, 5, 2, fn(function() if pedal_capture_action("sync_toggle") then return end VL.sync_toggle(false) end, function() return VL.sync_is_on() and "on" or "idle" end),
                fn(function() if pedal_capture_action("sync_toggle_all") then return end VL.sync_toggle(true) end), true)
@@ -3610,7 +3610,7 @@ PAD_LABEL[1]["5,2"] = "SYNC/UNSYNC"; PAD_RGB[1]["5,2"] = 0x40C0FF   -- court = p
 bind(1, 5, 7, fn(function() if pedal_capture_action("drop_group") then return end VL.drop_group() end,
                  function() local R = VL.DROP.run; return R and ((R.phase == "cap" and not R.exit) and "armed" or "on") or "idle" end),
                fn(function() VL.drop_cancel() end))   -- V3.27 : appui long = annuler le drop en cours
-PAD_LABEL[1]["5,7"] = "DROP : 1er appui = capture, 2e = fin au tour en cours (tout est garde), long = annuler"; PAD_RGB[1]["5,7"] = 0xFF66CC
+PAD_LABEL[1]["5,7"] = "DROP"   -- 1er appui = capture, 2e = fin au tour en cours (tout est garde), long = annuler; PAD_RGB[1]["5,7"] = 0xFF66CC
 -- 27 nov. : ex FULL LOOP (reste au MIDI Learn / Twister) -> IN / LOOPER : la rangee du haut selectionne les entrees
 bind(1, 5, 8, fn(function() VL.set_top_in() end, function() return S.top_in and "on" or "idle" end))
 -- Miroirs FX : helpers (les binds sont UNIQUEMENT sur D5-D8 = 5,5..5,8 plus bas).
@@ -4343,12 +4343,12 @@ function VL.pad_label(page, row, col)
   -- Rangée D (row 5) : labels HARDCODÉS — indépendants de PAD_LABEL / MOVE (évite les bugs remote)
   if page == 1 and row == 5 then
     if col == 1 then
-      if VL.scn_on and VL.scn_on() then return "LAUNCH / GO  [CAPTURE ACTIVE]" end
-      return "LAUNCH / GO (long = capture scenario)"
+      if VL.scn_on and VL.scn_on() then return "GO  CAPTURE" end   -- 9 dec. : textes raccourcis (long = capture scenario)
+      return "LAUNCH / GO"
     elseif col == 2 then
-      return "PAS PRECEDENT (scenario)"
+      return "PAS PREC."
     elseif col == 3 then
-      return "PAS SUIVANT (scenario)"
+      return "PAS SUIV."
     elseif col == 4 then
       return "AUTO"
     elseif col >= 5 and col <= 8 then
@@ -4373,7 +4373,7 @@ function VL.pad_label(page, row, col)
     return "SEND " .. a .. " " .. (kind == "input" and "IN" or "L") .. id .. " " .. VL.aux_pad_mode(a):upper()
   end
   if page == 1 and row == 7 and col == 1 then return S.top_in and "IN / LOOPER : ENTREES" or "IN / LOOPER : LOOPERS" end
-  if row == 8 and col == 9 then return "Launchpad PAGE 4 " .. cur_layer().name end
+  if row == 8 and col == 9 then return "RUSHES " .. cur_layer().name end   -- 9 dec. : nom, plus de numero
   if page == 1 and row == 1 and col >= 1 and col <= 8 then
     local label = looper_status(col)
     return "L" .. col .. " " .. label
@@ -4383,8 +4383,12 @@ function VL.pad_label(page, row, col)
     if not spec then return nil end
     return type(spec.label) == "function" and spec.label() or spec.label
   end
-  return PAD_LABEL[page] and PAD_LABEL[page][row .. "," .. col]
+  local lab = PAD_LABEL[page] and PAD_LABEL[page][row .. "," .. col]
+  return lab and (VL.LBL_SHORT[lab] or lab)
 end
+-- 9 dec. : pads de page du Launchpad : nom de la page, plus de numero ni de texte en trop
+VL.LBL_SHORT = { ["Launchpad PAGE 1 Main"] = "MAIN", ["Launchpad PAGE 2 Routing in"] = "ROUTING IN", ["Launchpad PAGE 3 Routing lp"] = "ROUTING LOOPERS",
+                 ["PAGE 4"] = "RUSHES" }
 
 -- 27 nov. : "t" (toggle) / "g" (gate) pour un pad de rush de la page 4, sinon nil
 function VL.cell_band(page, row, col)
@@ -7347,7 +7351,7 @@ local HOLD = {
       gfx.set(0.55, 0.58, 0.64, 1); gfx.rect(bx, by, bw, bh, 0)
       gfx.set(1, 1, 1, 1)
       gfx.setfont(1, "Arial", math.max(10, math.floor(15 * s)), 98)
-      local txt = lbl and ("CIBLE MODULATION  >  " .. lbl) or "CIBLE MODULATION  :  aucune  (bouge un reglage, ou ouvre un effet et bouge un parametre)"
+      local txt = lbl and ("CIBLE MODULATION  >  " .. lbl) or "CIBLE MODULATION  :  aucune"
       while #txt > 8 and gfx.measurestr(txt) > bw - 12 * s do txt = txt:sub(1, -3) end
       gfx.x, gfx.y = bx + 6 * s, by + 3 * s
       gfx.drawstr(txt)
@@ -7410,8 +7414,8 @@ local HOLD = {
       gfx.x, gfx.y = r.x + 6 * s, r.y + (r.h - gfx.texth) / 2
       gfx.drawstr(text)
     end
-    draw_slider(SL_IDLE, HW.idle_pos, string.format("Launchpad - Idle : %.1f %%  (actif 100 %%)", hw_idle() * 100))
-    draw_slider(SL_SAT, HW.sat / 2, string.format("Launchpad - Saturation : %d %%", math.floor(HW.sat * 100 + 0.5)))
+    draw_slider(SL_IDLE, HW.idle_pos, string.format("Idle %.0f %%", hw_idle() * 100))
+    draw_slider(SL_SAT, HW.sat / 2, string.format("Saturation %d %%", math.floor(HW.sat * 100 + 0.5)))
 
     -- Bouton QR Remote
     do

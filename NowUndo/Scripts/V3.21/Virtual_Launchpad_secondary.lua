@@ -155,9 +155,9 @@ local function frame_for_page(page)
 end
 
 local function page_title(p)
-  if p == 4 then return string.format("PAGE 4  ·  %s", layer_name()) end
-  local names = { "PAGE 1  ·  Main", "PAGE 2  ·  Routing in", "PAGE 3  ·  Routing L→L" }
-  return names[p] or ("PAGE " .. p)
+  if p == 4 then return "RUSHES  ·  " .. layer_name() end   -- 9 dec. : noms, plus de numeros
+  local names = { "MAIN", "ROUTING IN", "ROUTING LOOPERS" }
+  return names[p] or ""
 end
 
 --------------------------------------------------------------------------

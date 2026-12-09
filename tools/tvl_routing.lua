@@ -23,7 +23,7 @@ dofile("Virtual_Launchpad_routing.lua")
 local function step() CLOCK = CLOCK + 0.03; local f = DEFER; DEFER = nil; if f then f() end end
 step(); step()
 local tt = table.concat(TITLES, "|")
-ck(tt:find("PAGE 2", 1, true) and tt:find("PAGE 3", 1, true) and not tt:find("PAGE 1", 1, true) and not tt:find("PAGE 4", 1, true), "affiche pages 2 et 3 seulement")
+ck(tt:find("ROUTING IN", 1, true) and tt:find("ROUTING LOOPERS", 1, true) and not tt:find("MAIN", 1, true) and not tt:find("RUSHES", 1, true), "affiche pages 2 et 3 seulement (noms)")
 -- geometrie (meme calcul que le script)
 local s = math.max(0.35, math.min(math.min(400 / (10 * 2 + 40 * 8), 760 / (10 + 2 * (22 + 40 * 8) + 10 + 10 + 36)), 2.4))
 local CELL, GAP, TITLE, MARGIN = 40 * s, 10 * s, 22 * s, 10 * s
@@ -38,7 +38,7 @@ local function routing() local st = EXT["nowundo_vl/state"] or ""; return st end
 local before = routing()
 EXT["nowundo_vl/active_page"] = "4"; step()
 TITLES = {}; step(); tt = table.concat(TITLES, "|")
-ck(tt:find("PAGE 2", 1, true) and tt:find("PAGE 3", 1, true), "Launchpad en page 4 : le miroir reste sur 2 et 3")
+ck(tt:find("ROUTING IN", 1, true) and tt:find("ROUTING LOOPERS", 1, true), "Launchpad en page 4 : le miroir reste sur 2 et 3")
 click(2, 3, 5)   -- page 3 (grille du bas), ligne 3, colonne 5 = L3 -> L5 (9 dec. : comme la page 2, ligne = source)
 local after = routing()
 local function ll(a, b) local f = load("return " .. routing(), "s", "t", {}); local t = f and f(); return t and t.routing and t.routing.l_l[a][b] end
