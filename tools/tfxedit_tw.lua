@@ -10,6 +10,10 @@ local TRK = { guid = "{T11}" }
 local CONT = 0x2000000 + 1 * 3 + 2                 -- 1er enfant du container (1er niveau index 1, piste a 2 effets)
 reaper = {
   GetExtState = function(s, k) return EXT[s .. "/" .. k] or "" end,
+  SetExtState = function(s, k, v) EXT[s .. "/" .. k] = v end,
+  TrackFX_GetFXName = function() return true, "VSTi: Synth (Vendor)" end,
+  GetTouchedOrFocusedFX = function() return TOUCH ~= nil, 0, -1, -1, TOUCH and TOUCH[1] or 0, TOUCH and TOUCH[2] or 0 end,
+  GetMasterTrack = function() return {} end,
   CountTracks = function() return 1 end, GetTrack = function() return TRK end, GetTrackGUID = function(t) return t.guid end,
   ValidatePtr2 = function() return true end,
   TrackFX_GetCount = function() return 2 end,
@@ -49,4 +53,30 @@ CU.FE.bank = 1; C = CU.p11_cells()
 ck(C["0,0"].label == "Param17" and C["0,3"].label == "Param20" and C["1,0"] == nil, "banque 2 : parametres 17..20")
 EXT["nowundo_vl/fx_edit"] = ""
 ck(next(CU.p11_cells()) == nil and CU.FE.bank == 0, "editeur ferme : page vide, banque remise a 1")
+-- 9 dec. : FAVORIS (mode APPRENDRE)
+EXT["nowundo_vl/fx_edit"] = "{T11}|{EQ}|IN3 INST : Synth"
+C = CU.p11_cells()
+local F = CU.FE
+F.learn = true; F.lt = nil
+TOUCH = { CONT, 4 }; CU.fav_tick()
+ck(#F.favs == 0, "ce qui etait touche avant APPRENDRE est ignore")
+TOUCH = { CONT, 17 }; CU.fav_tick()
+TOUCH = { CONT, 2 }; CU.fav_tick()
+TOUCH = { 0, 5 }; CU.fav_tick()
+ck(#F.favs == 2 and F.favs[1] == 17 and F.favs[2] == 2, "params touches = favoris dans l'ordre ; autre effet ignore (" .. table.concat(F.favs, ",") .. ")")
+TOUCH = { CONT, 21 }; CU.fav_tick()
+ck(#F.favs == 2, "Bypass jamais pris")
+ck(EXT["NowUndo_FXFav/VSTi_ Synth (Vendor)"] == "17,2", "memorise par plugin : " .. tostring(EXT["NowUndo_FXFav/VSTi_ Synth (Vendor)"]))
+C = CU.p11_cells()
+ck(F.bank == 0 and C["0,0"].label == "Param18" and C["0,1"].label == "Param3" and C["0,2"] == nil, "banque etoile = les favoris")
+ck(CU.fe_nbanks() == 3, "etoile + 2 banques")
+F.bank = 1; C = CU.p11_cells(); ck(C["0,0"].label == "Param1", "banque 1 normale apres l'etoile")
+F.bank = 0; C = CU.p11_cells()
+C["0,0"].push(); C = CU.p11_cells()
+ck(#F.favs == 1 and F.favs[1] == 2, "APPRENDRE : push = retire le favori")
+F.learn = false
+C["0,0"].set(nil, 0.7); ck(math.abs(P[3].v - 0.7) < 1e-9, "hors APPRENDRE : le knob regle le favori")
+EXT["nowundo_vl/fx_edit"] = ""; CU.p11_cells()
+EXT["nowundo_vl/fx_edit"] = "{T11}|{EQ}|L2 FX1 : Synth"; C = CU.p11_cells()
+ck(#F.favs == 1 and F.bank == 0 and C["0,0"].label == "Param3", "rouvert : favoris recharges, banque etoile")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

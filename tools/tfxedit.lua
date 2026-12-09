@@ -9,6 +9,8 @@ local function F(name, guid, kids) return { name = name, guid = guid, en = true,
 -- looper 1 (piste 11) : JSFX looper + 2 containers d'effets (slot 1 = ReaEQ, slot 2 = ReaDelay)
 TR[11].fx = { F("JS: NowUndo looper", "{NU}"), F("Container", "{C1}", { F("VST: ReaEQ", "{EQ}") }), F("Container", "{C2}", { F("VST: ReaDelay", "{DL}") }) }
 TR[20].fx = { F("VST: ReaVerbate", "{RV}") }                                 -- aux 1 (send 1)
+-- 9 dec. : IN3 (piste 4) : container d'instrument = tap + synthe, puis un slot d'effet
+TR[4].fx = { F("Container", "{CI}", { F("JS: NU_MidiTap", "{TAP}"), F("VSTi: Synth (Vendor)", "{SY}") }), F("Container", "{C3}", { F("VST: ReaEQ", "{EQ3}") }) }
 local function resolve(tr, a)                                              -- adresse -> objet effet (1er niveau ou container)
   if a < 0x2000000 then return tr.fx[a + 1] end
   local r = a - 0x2000000
@@ -117,4 +119,16 @@ check("D5 gate relache : effet coupe", S.fx.looper[1][1], false)
 VL.on_pad_pressed(5, 9, CLOCK); VL.on_pad_pressed(5, 5, CLOCK); VL.on_pad_released(5, 5, CLOCK); VL.on_pad_released(5, 9, CLOCK)
 hold(5, 5, 1.2); VL.set_fighter_page(1); FLOAT["{EQ}"] = nil; run(0.3)
 check("page choisie a la main pendant l'edition : conservee", S.fighter_page, 1)
+-- 10) 9 dec. : rush inst (instrument d'une entree, jamais le tap)
+VL.fx_editor_close(false)
+local function q(name) EXT["NowUndo_VLcmd/q"] = name .. "\t" .. string.format("%.3f", CLOCK) .. "\n"; run(0.3) end
+q("inst_3")
+check("inst in3 : le synthe (pas le tap)", (EXT["nowundo_vl/fx_edit"] or ""):match("|({%w+})|"), "{SY}")
+check("inst in3 : fenetre du synthe ouverte", FLOAT["{SY}"], "hwnd")
+check("inst in3 : Twister en EDITION FX", S.fighter_page, 11)
+check("libelle", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"), "IN3 INST : Synth (Vendor)")
+q("inst_3")
+check("2e inst in3 = ferme", EXT["nowundo_vl/fx_edit"] or "", "")
+q("inst_5")
+check("inst sur une entree sans instrument : rien", EXT["nowundo_vl/fx_edit"] or "", "")
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

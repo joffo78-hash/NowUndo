@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-noms"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-inst"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4107,6 +4107,8 @@ function VL.ext_cmd_poll()
       elseif fe == "clr" and fn_ and fn_ >= 1 and fn_ <= NLOOP then gmem_write_cmd(fn_, 44) end
       local ia = name:match("^instru_(%w+)$")                              -- 30 nov. : rush instru 3 (= selectionner IN3) / next / prev
       if ia and not VL.mirror_mode then VL.instr(ia) end
+      local ie = tonumber(name:match("^inst_(%d+)$") or "")                -- 9 dec. : rush inst [in3] / 8Waves = editer l'instrument
+      if ie and not VL.mirror_mode then VL.fx_editor("inst", "input", (ie >= 1 and ie <= NIN) and ie or VL.sel_in(), nil, S.fighter_page) end
       if not VL.mirror_mode then                                           -- 30 nov. (soir) : instruments dans les entrees
         local mk, mh = name:match("^inmode_(%d+)_(%a+)$")
         if mk then VL.set_in_mode(tonumber(mk), mh) end
@@ -5385,11 +5387,27 @@ function VL.fx_editor_close(restore)
   if was then log("info", "editeur d'effet ferme") end
 end
 
--- what = "slot" (kind, id, slot) | "send" (a = numero d'aux) ; tw0 = page Twister avant l'appui
+-- 9 dec. : instrument d'une entree (1er effet VSTi / CLAPi... de la piste, dans un container ou non ; jamais le tap)
+function LPF.fx_find_instr(tr, list, depth)
+  if not list then
+    list = {}
+    for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do list[#list + 1] = fx end
+  end
+  for _, fx in ipairs(list) do
+    if LPF.fx_is_instr(tr, fx) and not VL.instr_is_tap(tr, fx) and not LPF.fx_kids(tr, fx) then return fx end
+    local kids = (depth or 0) < 3 and LPF.fx_kids(tr, fx)
+    if kids then local a = LPF.fx_find_instr(tr, kids, (depth or 0) + 1); if a then return a end end
+  end
+end
+-- what = "slot" (kind, id, slot) | "send" (a = numero d'aux) | "inst" (id = entree) ; tw0 = page Twister avant l'appui
 function VL.fx_editor(what, kind, id, slot, tw0)
   if not (reaper and reaper.CountTracks) then return false end
   local tr, top, label
-  if what == "send" then
+  if what == "inst" then
+    tr = VL.resolve_tracks(false).inputs[id]
+    top = tr and LPF.fx_find_instr(tr)
+    label = "IN" .. tostring(id) .. " INST"
+  elseif what == "send" then
     tr = LPF.aux_track(slot)
     top = tr and reaper.TrackFX_GetCount(tr) > 0 and 0 or nil
     label = "SEND " .. slot

@@ -1508,6 +1508,7 @@ function CU.fe_target()                          -- piste, adresse de l'effet ed
   local raw = reaper.GetExtState(VL_SEC, "fx_edit") or ""
   if raw ~= F.sig then
     F.sig, F.tr, F.guid, F.fx, F.bank, F.params, F.np, F.init = raw, nil, nil, nil, 0, {}, -1, {}
+    F.fkey, F.favs, F.learn, F.lt = nil, {}, false, nil
     local tg, fg, lbl = raw:match("^([^|]+)|([^|]+)|?(.*)$")
     F.label = lbl or ""
     if tg then
@@ -1531,15 +1532,80 @@ function CU.fe_target()                          -- piste, adresse de l'effet ed
       if pi and pi >= 0 then skip[pi] = true end
     end
     for pi = 0, np - 1 do if not skip[pi] then F.params[#F.params + 1] = pi end end
-    if F.bank * 16 >= #F.params then F.bank = 0 end
+    F.skip = skip
+    CU.fav_load(tr, F.fx)
+    if F.bank >= CU.fe_nbanks() then F.bank = 0 end
   end
   return tr, F.fx
 end
-function CU.fe_nbanks() return math.max(1, math.ceil(#CU.FE.params / 16)) end
+-- 9 dec. : FAVORIS de la page EDITION FX (instruments, FX SLOT, SEND). Memorises PAR PLUGIN (meme plugin = memes favoris
+-- dans tous les projets) : ExtState NowUndo_FXFav/<plugin> = "12,45,3" (16 au plus, dans l'ordre des knobs).
+-- Banque 0 = favoris (s'il y en a), puis les banques de 16 parametres. Mode APPRENDRE (etoile de la fenetre) : chaque
+-- parametre bouge dans la fenetre du plugin prend le knob libre suivant ; push d'un favori = le retirer.
+CU.FAV_EXT = "NowUndo_FXFav"
+function CU.fav_key(tr, fx)
+  local id
+  for _, k in ipairs({ "fx_ident", "fx_name" }) do
+    local ok, v = reaper.TrackFX_GetNamedConfigParm(tr, fx, k)
+    if ok and type(v) == "string" and v ~= "" then id = v; break end
+  end
+  if not id then local _, nm = reaper.TrackFX_GetFXName(tr, fx, ""); id = nm or "" end
+  id = id:gsub("^.*[/\\]", ""):gsub("[^%w%-%.%(%) ]", "_")   -- nom du fichier du plugin, sans chemin
+  return id:sub(1, 120)
+end
+function CU.fav_load(tr, fx)
+  local F = CU.FE
+  F.fkey = CU.fav_key(tr, fx)
+  F.favs = {}
+  for v in (reaper.GetExtState(CU.FAV_EXT, F.fkey) or ""):gmatch("%d+") do
+    local pi = tonumber(v)
+    if pi < F.np and not F.skip[pi] and #F.favs < 16 then F.favs[#F.favs + 1] = pi end
+  end
+end
+function CU.fav_save()
+  local F = CU.FE
+  if not F.fkey then return end
+  reaper.SetExtState(CU.FAV_EXT, F.fkey, table.concat(F.favs, ","), true)
+  F.csig = nil                                         -- knobs reconstruits
+  if F.bank >= CU.fe_nbanks() then F.bank = 0 end
+  CU.recolor = true
+end
+function CU.fav_has(pi) for i, v in ipairs(CU.FE.favs) do if v == pi then return i end end end
+function CU.fav_toggle(pi)
+  local F = CU.FE
+  local i = CU.fav_has(pi)
+  if i then table.remove(F.favs, i)
+  elseif #F.favs < 16 and not F.skip[pi] then F.favs[#F.favs + 1] = pi end
+  CU.fav_save()
+end
+-- mode APPRENDRE : le dernier parametre touche dans REAPER (sur CET effet) devient le favori suivant
+function CU.fav_tick()
+  local F = CU.FE
+  if not F.learn or not reaper.GetTouchedOrFocusedFX then return end
+  local tr, fx = CU.fe_target()
+  if not tr then F.learn = false return end
+  local ok, ti, _, _, fxi, pi = reaper.GetTouchedOrFocusedFX(0)
+  if not ok then return end
+  local key = ti .. ":" .. fxi .. ":" .. pi
+  if F.lt == nil then F.lt = key return end            -- ce qui etait touche avant le mode : ignore
+  if key == F.lt then return end
+  F.lt = key
+  local t2 = (ti < 0) and reaper.GetMasterTrack(0) or reaper.GetTrack(0, ti)
+  if t2 ~= tr or reaper.TrackFX_GetFXGUID(tr, fxi) ~= F.guid then return end
+  if not CU.fav_has(pi) and #F.favs < 16 and not F.skip[pi] then
+    F.favs[#F.favs + 1] = pi
+    F.bank = 0
+    CU.fav_save()
+  end
+end
+function CU.fe_nbanks() return math.max(1, math.ceil(#CU.FE.params / 16) + ((#(CU.FE.favs or {}) > 0) and 1 or 0)) end
 function CU.fe_param(idx)
   local tr, fx = CU.fe_target()
   if not tr then return nil end
-  local pi = CU.FE.params[CU.FE.bank * 16 + idx + 1]
+  local F, pi = CU.FE, nil
+  if #F.favs > 0 then
+    if F.bank == 0 then pi = F.favs[idx + 1] else pi = F.params[(F.bank - 1) * 16 + idx + 1] end
+  else pi = F.params[F.bank * 16 + idx + 1] end
   if pi then return tr, fx, pi end
 end
 function CU.fe_get(idx)
@@ -1558,7 +1624,7 @@ end
 function CU.p11_cells()                          -- reconstruit seulement si l'effet / la banque / le nb de parametres changent
   local F = CU.FE
   local tr = CU.fe_target()
-  local sig = tostring(F.sig) .. "#" .. F.bank .. "#" .. F.np .. "#" .. tostring(tr ~= nil)
+  local sig = tostring(F.sig) .. "#" .. F.bank .. "#" .. F.np .. "#" .. tostring(tr ~= nil) .. "#" .. table.concat(F.favs or {}, ",")
   if sig == F.csig then return F.cells end
   F.csig, F.cells = sig, {}
   if not tr then return F.cells end
@@ -1568,12 +1634,13 @@ function CU.p11_cells()                          -- reconstruit seulement si l'e
       local _, nm = reaper.TrackFX_GetParamName(tr2, fx, pi, "")
       nm = (nm and nm ~= "") and nm or ("P" .. (pi + 1))
       F.cells[math.floor(idx / 4) .. "," .. (idx % 4)] = {
-        label = nm:sub(1, 10), col = PAGE_COL[11], twc = 72,
+        label = nm:sub(1, 10), col = (CU.fav_has(pi) and { 1, 0.80, 0.20 }) or PAGE_COL[11], twc = CU.fav_has(pi) and 62 or 72,   -- favori = or
         get = function() return CU.fe_get(idx) end,
         set = function(_, n) CU.fe_set(idx, n) end,
         to_n = function(n) return n end, from_n = function(n) return n end,
         push = function()
           local t3, f3, p3 = CU.fe_param(idx)
+          if t3 and F.learn then CU.fav_toggle(p3) return end   -- 9 dec. : APPRENDRE : push = ajouter / retirer des favoris
           if t3 and F.init[p3] ~= nil then reaper.TrackFX_SetParamNormalized(t3, f3, p3, F.init[p3]) end
         end,
         disp = function()
@@ -2060,7 +2127,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.23-noms"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.24-fav"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -3053,7 +3120,8 @@ function main()
   local page = fighter_page()
   if page == 7 then CU.cells() end
   if page == 11 then                                   -- 8 dec. : autre effet / autre banque = renvoi complet (valeurs + couleurs)
-    local k = tostring(CU.FE.sig) .. "#" .. CU.FE.bank
+    pcall(CU.fav_tick)                                 -- 9 dec. : mode APPRENDRE des favoris
+    local k = tostring(CU.FE.sig) .. "#" .. CU.FE.bank .. "#" .. table.concat(CU.FE.favs or {}, ",")
     CU.p11_cells()
     if k ~= CU.FE.fbk then CU.FE.fbk = k; last_fighter_page = -1 end
   end
@@ -3184,18 +3252,40 @@ function main()
     gfx.x, gfx.y = 6 * s, 16 * s
     gfx.drawstr(tr and CU.FE.label or "aucun effet ouvert")
     local nb = CU.fe_nbanks()
-    CU.FE.bank_hov = false
+    local F = CU.FE
+    F.bank_hov = false
+    local right = w - 6 * s
+    gfx.setfont(1, "Arial", math.floor(10 * s), "b")
     if tr and nb > 1 then                              -- banques de 16 parametres : < > sur la ligne du haut, a droite
-      gfx.setfont(1, "Arial", math.floor(10 * s), "b")
-      local txt = string.format("<  %d/%d  >", CU.FE.bank + 1, nb)
+      local cur = (#F.favs > 0 and F.bank == 0) and "★" or tostring(F.bank + ((#F.favs > 0) and 0 or 1))
+      local txt = "<  " .. cur .. "/" .. (nb - ((#F.favs > 0) and 1 or 0)) .. "  >"
       local tw = gfx.measurestr(txt)
-      local bx = w - tw - 6 * s
+      local bx = right - tw
+      gfx.set(col[1], col[2], col[3], 1)
       gfx.x, gfx.y = bx, 3 * s
       gfx.drawstr(txt)
-      CU.FE.bank_hov = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx - 4 * s
-      if mouse_click and CU.FE.bank_hov then
-        CU.FE.bank = (CU.FE.bank + ((gfx.mouse_x < bx + tw * 0.5) and -1 or 1)) % nb
+      F.bank_hov = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx - 4 * s
+      if mouse_click and F.bank_hov then
+        F.bank = (F.bank + ((gfx.mouse_x < bx + tw * 0.5) and -1 or 1)) % nb
       end
+      right = bx - 10 * s
+    end
+    if tr then                                         -- 9 dec. : etoile = mode APPRENDRE les favoris (clic droit = tout effacer)
+      local txt = F.learn and (" ★ APPRENDRE " .. #F.favs .. "/16 ") or " ★ "
+      local tw = gfx.measurestr(txt)
+      local bx = right - tw
+      if F.learn then gfx.set(1, 0.80, 0.20, 1); gfx.rect(bx, 2 * s, tw, 12 * s, 1); gfx.set(0, 0, 0, 1)
+      else gfx.set(1, 0.80, 0.20, (#F.favs > 0) and 1 or 0.5) end
+      gfx.x, gfx.y = bx, 3 * s
+      gfx.drawstr(txt)
+      local hv = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx and gfx.mouse_x < bx + tw
+      F.bank_hov = F.bank_hov or hv
+      if hv and mouse_click then F.learn = not F.learn; F.lt = nil; if F.learn and #F.favs > 0 then F.bank = 0 end end
+      if hv and (gfx.mouse_cap & 2) == 2 and not F.rdown and #F.favs > 0 then
+        gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
+        if gfx.showmenu("Effacer les favoris de cet effet") == 1 then F.favs = {}; CU.fav_save() end
+      end
+      F.rdown = (gfx.mouse_cap & 2) == 2
     end
   elseif page == 6 then
     local st6 = fx_struct()

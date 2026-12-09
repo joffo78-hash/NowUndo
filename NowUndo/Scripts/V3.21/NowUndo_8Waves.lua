@@ -920,7 +920,11 @@ function IMP.tick(now_t, w, h)
   if rd and not IMP.rdown then
     local i, R = UI.row_at(mx, my)
     local b = R and UI.badge(R, mx, my)
-    if b then UI.lp(string.format("auxrx_%d_%d_tog", R.ds, b.a))   -- 27 nov. : clic droit sur un send = l'aux revient dans ce looper (on / off)
+    local ic = VIS.in_hit(mx, my)
+    if ic and ic.k then                                -- 9 dec. : clic droit sur une ENTREE = editer son instrument sur le Twister
+      gfx.x, gfx.y = mx, my
+      if gfx.showmenu("Editer l'instrument de IN" .. ic.k .. " sur le Twister") == 1 then UI.lp("inst_" .. ic.k) end
+    elseif b then UI.lp(string.format("auxrx_%d_%d_tog", R.ds, b.a))   -- 27 nov. : clic droit sur un send = l'aux revient dans ce looper (on / off)
     elseif R then
       -- pas de separateur ni de ligne grisee : la numerotation de gfx.showmenu reste 1, 2, 3, 4
       local items = { "Charger un fichier audio dans le looper " .. (i + 1) .. "...",

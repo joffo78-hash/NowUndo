@@ -169,6 +169,13 @@ H.midi     = function() return nil, "midi = mode d'une ENTREE : in3 midi / in3 a
 -- ch 0 = canal d'origine) | clav2 in4 (le clavier 2 joue toujours IN4) | clav2 sel (il suit la selection) | clavier [inst|loop].
 -- Renvoie le nom de commande du Launchpad, ou nil + erreur, ou false (pas concerne).
 function H._inm(a, tm)
+  local ie = a:match("^inst%s*(.-)$")                 -- 9 dec. : inst = editer l'instrument de l'entree selectionnee ; inst in3 / inst 3
+  if ie and not a:match("^instru") then
+    if ie == "" or ie == "sel" then return "inst_0" end
+    local k = tonumber(ie:match("^in%s*(%d+)$") or ie:match("^(%d+)$") or "")
+    if not k or k < 1 or k > 8 then return nil, "inst, inst in3 attendu (entree 1..8)" end
+    return "inst_" .. k
+  end
   local k, w, x = a:match("^in(%d*)%s+(%a+)%s*(%a*)$")
   if k and (w == "midi" or w == "audio") then
     k = tonumber(k) or 0
@@ -1472,6 +1479,7 @@ local HELP = {
   { "clav", "clav2 in4 = le clavier 2 joue toujours IN4 ; clav2 sel = il joue l'entree selectionnee" },
   { "clavier", "clavier = bascule claviers -> instruments / loopers ; clavier inst | clavier loop" },
   { "instru", "instru 3 = selectionner IN3 (le clavier joue son instrument) ; instru next / instru prev" },
+  { "inst", "inst = fenetre de l'instrument de l'entree selectionnee + ses reglages sur le Twister (page EDITION FX) ; inst in3 = celui de IN3" },
   { "sdens rdens", "slice density (0..100 : % de slices jouees) | rec density (0..100 : % enregistre ; en slicer = slices enregistrees). ex : l1 sdens 50, rdens 25" },
   { "smax sdetect sdhold", "slicer : max slices (0..32), detect, detect hold" },
   { "sroot srelease spitch", "slicer : root (0..127), release (0..3000), pitch (0..100)" },
@@ -2472,7 +2480,7 @@ ED.CATS = {
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth...", "clfoshape..." } },
   { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "smode...", "sdetect...", "sdhold...", "sroot...", "srelease...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
-  { "Groupes / pages", { "to...", "go...", "inputs", "instru..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
+  { "Groupes / pages", { "to...", "go...", "inputs", "instru...", "inst..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
   { "Tempo",          { "xtpo", "/tpo" } },
