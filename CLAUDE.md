@@ -257,7 +257,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 17)** : pad `inN` seul : **appui long = `inN mute` par défaut** (`VL.popt_eff`, sauf si un appui long est défini) ; **exclusif looper / entrée** : `sel_in_N` passe la rangée du haut en mode ENTREES, `sel_l_N` en mode LOOPERS ; pad `inN` allumé seulement en mode ENTREES, pad `lN` seulement en mode LOOPERS (build `9dec-sel2`). Au banc seulement.
 
-- **9 déc. (soir, 18)** : pad de rush **`inN` seul = exactement un pad de la rangée du haut en mode ENTREES** (`VL.in_rush` / `in_rush_press` / `in_top_led`, build `9dec-sel5`) : appui = `VL.in_top_press` (sélection, re-tap, GROUP tenu, HOLD, appui long = in mute), allumage identique (couleur du groupe, bleu = mute, clignote = sélectionné dans un groupe), passe la rangée du haut en ENTREES ; **exclusif** : éteint en mode LOOPERS, et un pad `lN` seul est éteint en mode ENTREES. Pas de chord (maintenir une entrée + une autre) sur ces pads. Banc `tsel_lp.lua`. Au banc seulement.
+- **9 déc. (soir, 18)** : pad de rush **`inN` seul = exactement un pad de la rangée du haut en mode ENTREES** (`VL.in_rush` / `in_rush_press` / `in_top_led`, build `9dec-sel7`) : appui = `VL.in_top_press` (sélection, re-tap, GROUP tenu, HOLD, appui long = in mute), allumage identique (couleur du groupe, bleu = mute, clignote = sélectionné dans un groupe). **La rangée du haut physique ne bascule PAS** ; rangée d’`inN` et rangée de `lN` visibles en même temps, **un seul pad allumé parmi les deux** (`VL.sel_kind` = dernier choix : l’autre rangée reste atténuée). Pas de chord sur ces pads. Banc `tsel_lp.lua`. Au banc seulement.
 
 ## Outils de test (`tools/`)
 

@@ -28,8 +28,7 @@ EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes"; EXT[M
 local function cmd(n) EXT["NowUndo_VLcmd/q"] = string.format("%s\t%.3f\n", n, reaper.time_precise()); VL.ext_cmd_poll() end
 cmd("sel_in_4"); ck(VL.sel_in() == 4, "sel_in_4 : entree 4")
 cmd("sel_l_6"); ck(S.sel_looper == 6, "sel_l_6 : looper 6 (" .. tostring(S.sel_looper) .. ")")
-ck(S.top_in == false, "looper choisi : mode ENTREES quitte")
-cmd("sel_in_2"); ck(S.top_in == true and VL.sel_in() == 2, "entree choisie : mode ENTREES")
+cmd("sel_in_2"); ck(S.top_in == false and VL.sel_in() == 2, "entree choisie : rangee du haut inchangee")
 -- pad de rush "in3" (page 4, case 1,1 de la page a) = comme la rangee du haut en mode ENTREES
 EXT[MX .. "set"] = "M\t1\t255\tENT3\tin3\t0\t0\t0\nM\t2\t255\tENT4\tin4\t0\t0\t0\nL\t1\t1\nL\t2\t2\nP\t1\tRushes"; EXT[MX .. "rev"] = "7"
 S.top_in = false
@@ -38,7 +37,7 @@ for k = 1, 5 do tick() end
 local muted
 VL.set_input_mute = function(k, m) muted = k .. m end
 VL.on_pad_pressed(1, 1, CLOCK); tick()
-ck(S.top_in == true, "pad in3 : rangee du haut passee en ENTREES")
+ck(S.top_in == false, "pad in3 : la rangee du haut ne bascule PAS")
 ck(VL.sel_in() == 3, "pad in3 : entree 3 selectionnee (" .. VL.sel_in() .. ")")
 local _, md = VL.in_top_led(3); ck(md == "on", "pad in3 allume (" .. md .. ")")
 local _, md4 = VL.in_top_led(4); ck(md4 == "idle", "pad in4 eteint (" .. md4 .. ")")
@@ -51,9 +50,10 @@ VL.on_pad_pressed(1, 2, CLOCK + 0.5); tick(); VL.on_pad_released(1, 2, CLOCK + 0
 ck(S.kb_off == true, "re-tap sur l'entree choisie : plus d'entree jouee (comme la rangee du haut)")
 local fr = VL.build_frame()
 ck(fr["1,1"] and fr["1,1"][1] ~= 255, "LED du pad = couleur de la rangee d'entrees (" .. tostring(fr["1,1"] and fr["1,1"][1]) .. ")")
-cmd("sel_l_2"); local _, md3 = VL.in_top_led(3); ck(md3 == "off", "looper choisi : pad in3 ETEINT (" .. md3 .. ")")
+cmd("sel_l_2"); local _, md3 = VL.in_top_led(3); ck(md3 == "idle", "looper choisi : pad in3 attenue, pas allume (" .. md3 .. ")")
 EXT[MX .. "set"] = "M\t1\t255\tL3\tl3\t0\t0\t0\nL\t1\t1\nP\t1\tRushes"; EXT[MX .. "rev"] = "8"
 CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
-S.top_in = true; local f2 = VL.build_frame(); ck(f2["1,1"][2] == "off", "pad l3 eteint quand la rangee est sur les ENTREES (" .. tostring(f2["1,1"][2]) .. ")")
-S.top_in = false; f2 = VL.build_frame(); ck(f2["1,1"][2] ~= "off", "pad l3 visible en mode LOOPERS (" .. tostring(f2["1,1"][2]) .. ")")
+VL.select_input(3); local f2 = VL.build_frame(); ck(f2["1,1"][2] == "idle", "pad l3 attenue quand une entree est choisie (" .. tostring(f2["1,1"][2]) .. ")")
+VL.select_looper(2); f2 = VL.build_frame(); ck(f2["1,1"][2] == "idle", "pad l3 (looper 2 choisi) : attenue (" .. tostring(f2["1,1"][2]) .. ")")
+VL.select_looper(3); f2 = VL.build_frame(); ck(f2["1,1"][2] == "on", "pad l3 allume quand le looper 3 est choisi (" .. tostring(f2["1,1"][2]) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

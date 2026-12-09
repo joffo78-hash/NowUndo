@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sel5"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sel7"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2200,6 +2200,7 @@ function VL.tw_follow_sel()
   VL.set_fighter_page(9)
 end
 function VL.select_looper(i)
+  VL.sel_kind = "l"
   S.sel_looper = clamp(i, 1, NLOOP)
   VL.tw_follow_sel()
   follow_group()
@@ -2320,6 +2321,7 @@ function VL.select_input_tog(k)
   else VL.select_input(k) end
 end
 function VL.select_input(k)
+  VL.sel_kind = "in"
   S.kb_off = false
   S.sel_input = clamp(k, 1, NIN)
   S.sel_in_group = S.in_group_of[S.sel_input] or 0
@@ -4208,9 +4210,9 @@ function VL.ext_cmd_poll()
       if sk and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
         sn = tonumber(sn)
         if sk == "l" and sn >= 1 and sn <= NLOOP then
-          if S.top_in then VL.set_top_in(false) end; VL.select_looper(sn)          -- exclusif : choisir un looper quitte le mode ENTREES
+          VL.select_looper(sn)
         elseif sk == "in" and sn >= 1 and sn <= NIN then
-          if not S.top_in then VL.set_top_in(true) end; VL.select_input(sn)         -- ... et inversement
+          VL.select_input(sn)
         end
       end
       local xm = name:match("^excl_(%a+)$")                               -- 9 dec. : rush "exclu" (EXCLU / SUPER EXCLU du pad C2)
@@ -4832,7 +4834,7 @@ function VL.popt_eff(cell, f)                         -- 9 dec. : champ long / d
   return ""
 end
 -- 9 dec. : pad de rush « inN » seul = EXACTEMENT un pad de la rangee du haut en mode ENTREES (VL.in_top_press : selection / re-tap, GROUP tenu = groupe,
--- HOLD, appui long = in mute ; allumage identique : couleur du groupe, bleu = mute / MIDI, curseur). Choisir une entree passe la rangee du haut en ENTREES.
+-- HOLD, appui long = in mute ; allumage identique : couleur du groupe, bleu = mute / MIDI, curseur). La rangee du haut physique ne change pas ; exclusif avec les loopers (VL.sel_kind = dernier choix).
 function VL.in_rush(cell)
   local m = VL.macro_at(cell)
   local t = m and (m.text or "")
@@ -4844,7 +4846,6 @@ function VL.l_rush(cell)
   return t and tonumber(t:match("^%s*l(%d+)%s*$") or t:match("^%s*l(%d+)%s+sel%s*$")) or nil
 end
 function VL.in_rush_press(k, key)
-  if not S.top_in then VL.set_top_in(true) end
   local b = BIND[S.page][key]
   VL.in_top_press(k, now(), key, b)
   local d = VL.down_of(key)
@@ -4857,7 +4858,7 @@ function VL.in_top_led(k)
   local base = (g > 0) and GROUP_COL[g] or 0x99FF66
   if VL.in_is_midi(k) then base = 0x1EC8FF end
   if VL.input_parent_cut and VL.input_parent_cut(k) then base = 0x2D5BFF end
-  if not S.top_in then return base, "off" end                             -- exclusif avec les loopers : ETEINT tant que la rangee est sur les loopers (comme la rangee du haut)
+  if VL.sel_kind ~= "in" then return base, "idle" end                     -- exclusif avec les loopers : la rangee reste VISIBLE (attenuee), un seul pad allume parmi entrees + loopers
   local sel = VL.sel_in() == k and not S.kb_off
   if hg then return base, (g == hg) and "on" or "idle"
   elseif sg then
@@ -4897,7 +4898,7 @@ function VL.macro_cell_def(cell)
     state = function()
       if not VL.macro_at(cell) then return "off" end
       local ik = VL.in_rush(cell); if ik then local _, md = VL.in_top_led(ik); return md end
-      if S.top_in and VL.l_rush(cell) then return "off" end                -- pad « lN » : eteint tant que la rangee est sur les ENTREES
+      local lk = VL.l_rush(cell); if lk then return (VL.sel_kind ~= "in" and S.sel_looper == lk) and "on" or "idle" end   -- pad « lN » : allume seulement si c'est le dernier choix (exclusif avec les entrees)
       if (VL.macros.flash[cell] or 0) > now() then return "armed" end
       local mm = VL.macro_at(cell)
       if VL.macros.pend and VL.macros.pend[mm.id] then return "armed" end   -- action(s) en attente du point de synchro : clignote
