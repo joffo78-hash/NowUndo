@@ -421,6 +421,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (« je ne vois pas frac »)** : le « Q 1/8 » était caché quand la ligne du looper est basse (pas la place sous le M / S / F) ;
   il s'écrit maintenant **à gauche du M / S / F** dans ce cas. Banc `tools/t8waves_quant.lua` (l'ancienne version échoue à 360 px). Non testé dans REAPER.
 
+- **9 déc. (jauges pitch / vitesse illisibles + couleur perdue en bougeant In / Out)** : jauges retirées (le voile gris hors In / Out
+  passait dessus). Remplacées par des **pastilles écrites à la taille du M / S / F**, en haut à droite : `x1.50` et `+7 st` en rose,
+  `Q 1/8` en vert ; dessous si la ligne est haute, sinon à gauche du M / S / F ; dessinées après le voile. Banc `t8waves_quant.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
