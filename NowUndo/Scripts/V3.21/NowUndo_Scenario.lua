@@ -252,7 +252,8 @@ for a = 1, 8 do
       local n, suf = num(v)
       if not n then return nil, "niveau (0..1, -6db, 50%) ou on / off attendu" end
       if suf == "db" then n = (n <= -150) and 0 or 10 ^ (n / 20) end
-      if n < 0 or n > 4 then return nil, "niveau entre 0 et 4 (ou en dB)" end
+      if n < 0 and suf ~= "db" then return nil, "un niveau negatif est en dB : ecris db (ex. -6db, plage -80..0db)" end
+      if n < 0 or n > 4 then return nil, "niveau entre 0 et 4 (ou en dB : -6db)" end
       mode = tostring(math.floor(n * 1000 + 0.5))
     end
     if H._omode then mode = (mode == "off") and "on" or "off" end     -- GATE relache / TOGGLE eteint : on defait

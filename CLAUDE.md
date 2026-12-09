@@ -338,6 +338,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   texte brut ; un rush continu (plage `a..b`) est maintenant vérifié à la position 0 (comme `mac_check`), message « OK : rush continu ».
   L'enregistrement marchait déjà. Non testé dans REAPER.
 
+- **9 déc. (rush aux en dB)** : `aux1 -80..0` refusé (nombre négatif sans `db` = niveau linéaire) ; message clair : écrire
+  `aux1 -80..0db` (l'unité de la 2e borne vaut pour les deux). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
