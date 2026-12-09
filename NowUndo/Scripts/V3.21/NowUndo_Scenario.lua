@@ -3037,6 +3037,39 @@ H._cont_items = function(m, targets, x, upd)
   end
   return out
 end
+-- 9 dec. : LIGNE DE RUSH LIBRE envoyee par le Dashboard (pont web) : ExtState NowUndo_Scn/mtx = lignes
+-- « texte<TAB>heure<TAB>on|off|<TAB>mode n|t|g ». Le texte est compile comme un rush (memes regles, meme moteur) ;
+-- un rush « fantome » par texte (id 900000+) garde l'etat d'une BASCULE ou d'un GATE. Rien n'est ajoute a la liste des rushes.
+H._tx = H._tx or { n = 0, m = {} }
+H._mtx_rush = function(text)
+  local X = H._tx
+  local m = X.m[text]
+  if not m then
+    X.n = X.n + 1
+    m = { id = 900000 + X.n, name = "", text = mac_clean(((text or ""):gsub(";", ","))) }
+    mac_check(m)
+    X.m[text] = m
+  end
+  return m
+end
+H._mtx_poll = function(t)
+  local q = reaper.GetExtState(CAPEXT, "mtx")
+  if q == "" then return end
+  reaper.SetExtState(CAPEXT, "mtx", "", false)
+  for line in q:gmatch("[^\n]+") do
+    local tx, ts, gst, md = line:match("^([^\t]+)\t([%d%.]+)\t?(%a*)\t?(%a*)")
+    if tx and t - tonumber(ts) < 2 then
+      local m = H._mtx_rush(tx)
+      if m.err then
+        msg = "Dashboard : « " .. tx .. " » : " .. m.err; msg_err = true
+        reaper.SetExtState(CAPEXT, "mtx_err", tx .. "\t" .. m.err, false)
+      else
+        if md == "t" or md == "g" then m = H._as(m, md, 0) end
+        run_macro(m, sel_targets(), gst, tonumber(ts))
+      end
+    end
+  end
+end
 H._cx_poll = function(t)
   if t - (H._cxt or 0) < 0.03 then return end
   H._cxt = t
@@ -3260,6 +3293,7 @@ local function mac_poll()
   end
   H._learn_poll()
   H._cx_poll(t)
+  H._mtx_poll(t)                                     -- 9 dec. : lignes de rush du Dashboard
   local q = reaper.GetExtState(CAPEXT, "mcr")
   if q == "" then return end
   reaper.SetExtState(CAPEXT, "mcr", "", false)

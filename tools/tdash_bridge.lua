@@ -133,4 +133,32 @@ check("bouton OUT / WIDTH : L4 repasse en Out", GM[6074], 0)
 EXT["nowundo_tw/db_cmd"] = "@abc;#94:V,4,in,0.1"
 step()
 check("Out : In L4 = commande 1", GM[b4 + 160], 1)
+-- 9 dec. : OBJETS GLOBAUX (commandes pretes, rushes, commande libre)
+local AN = 0; reaper.Main_OnCommand = function(c) if c == 40345 then AN = AN + 1 end end
+EXT["NowUndo_Macros/set"] = "NOWUNDO_MACROS 1\nM\t7\t0\tMon, rush\tl1 rec\nM\t8\t0\t\tl2 pitch -12..12"
+EXT["NowUndo_Macros/rev"] = "r1"
+CLOCK = CLOCK + 2; step()
+local cat = EXT["nowundo_tw/db_cat"]
+check("cat : CLEAR TOUS global", cat:match("B,g_clearall,CLEAR TOUS,0,global,g,") ~= nil, true)
+check("cat : page Twister nommee", cat:match("B,g_tw3,TWISTER : VOLUME / FEEDBACK,0,pages,g,") ~= nil, true)
+check("cat : rush 7 (virgule du nom otee)", cat:match("B,rush_7,Mon  rush,0,rush,g,ntg") ~= nil, true)
+check("cat : rush 8 continu = knob", cat:match("K,rush_8,l2 pitch %-12%.%.12,0,1,0,lin,pct,rush,,g") ~= nil, true)
+EXT["NowUndo_Scn/mtx"] = ""; EXT["NowUndo_Scn/mcr"] = ""
+EXT["nowundo_tw/db_cmd"] = "@abc;#200:B,s,g_xtpo,1,n;#201:B,s,g_xtpo,0,n"
+step()
+check("TEMPO x2 -> ligne de rush xtpo (une fois)", (EXT["NowUndo_Scn/mtx"]:gsub("\t[%d%.]+\t", "|")), "xtpo|\tn\n")
+EXT["nowundo_tw/db_cmd"] = "@abc;#202:B,s,g_ano,1,n"; step()
+check("ALL NOTES OFF = action 40345", AN, 1)
+EXT["nowundo_tw/db_cmd"] = "@abc;#203:B,s,rush_7,1,g;#204:B,s,rush_7,0,g"; step()
+check("rush 7 en GATE : appui + relachement", (EXT["NowUndo_Scn/mcr"]:gsub("\t[%d%.]+\t", "|")), "7\t|on\tg\t0\n7\t|off\tg\t0\n")
+EXT["NowUndo_Scn/mtx"] = ""
+EXT["nowundo_tw/db_cmd"] = "@abc;#205:B,s,t:l2%20rec%2C%20l3%20rev,1,t"; step()
+check("commande libre decodee", (EXT["NowUndo_Scn/mtx"]:gsub("\t[%d%.]+\t", "|")), "l2 rec, l3 rev|\tt\n")
+EXT["nowundo_tw/db_cmd"] = "@abc;#206:V,s,rush_8,0.75"; step()
+check("rush continu -> cx_8", EXT["NowUndo_Scn/cx_8"], "0.7500")
+EXT["nowundo_vl/active_page"] = "3"; EXT["nowundo_vl/fighter_page"] = "9"; GM[6063] = 1
+step()
+local G = EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""
+check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,g_inputs:1,g_lp3:1,g_tw9:1")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
+do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

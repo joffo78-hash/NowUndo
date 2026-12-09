@@ -321,6 +321,15 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   existe **toujours** (banque 0, même vide) ; ouverture sur FAVORIS s'il y en a, sinon TOUS. Nom de page sur la ligne 2 (« EDITION FX · … »).
   Twister **`3.26-onglets`**. Rendu de la fenêtre non vérifié (pas d'affichage au banc). **Leçon : fonctions visibles et nommées, pas de symbole ni de geste caché.**
 
+- **9 déc. (Dashboard : objets globaux)** : dans les réglages d'un objet, nouvelles familles (sans Cible) : **Tes rushes** (boutons
+  Normal / Bascule / Gate ; rush continu `a..b` = knob / slider, valeur `NowUndo_Scn/cx_<id>`), **Global** (CLEAR TOUS, CLEAR TOUS 3 PARTS,
+  SYNC / UNSYNC (3 PARTS), DROP, TEMPO x2 / 2, ALL NOTES OFF = action 40345, RANGÉE DU HAUT EN ENTRÉES, ÉDITER L'INSTRUMENT), **Batteur**
+  (marche / arrêt, fill), **Modulation** (arrêter la visée, tout arrêter, fenêtre), **Pages** (4 Launchpad + 10 Twister, allumée = page
+  affichée), et **Commande libre** = un texte écrit comme un rush (`t:<texte encodé>` dans la disposition). Pont : `DB.GC`, `DB.gbtn`,
+  catalogue (6e champ `g`, 7e = modes), valeurs `;G,id:v,...` ; lignes de rush exécutées par Scenario via **`NowUndo_Scn/mtx`**
+  (`texte\tts\tgst\tmode`, `H._mtx_poll`, erreur dans `mtx_err` + bandeau de Scenario). Web **v4.6**. Bancs `tdash_bridge.lua`
+  (écrit `/tmp/dbcat.txt`), `tdash_mtx.lua`, `tdash_glob.js`. Non testé dans REAPER (Scenario doit tourner pour les commandes / rushes).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

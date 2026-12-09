@@ -348,6 +348,70 @@ DB.B = {
   { "sl_pre1", "PRESET SLICER 1", nil, nil, nil, "slicer", "pre1" }, { "sl_pre2", "PRESET SLICER 2", nil, nil, nil, "slicer", "pre2" },
   { "sl_pre3", "PRESET SLICER 3", nil, nil, nil, "slicer", "pre3" }, { "sl_pre4", "PRESET SLICER 4", nil, nil, nil, "slicer", "pre4" },
 }
+-- 9 dec. : OBJETS GLOBAUX (pas d'un looper) : commandes pretes (= lignes de rush executees par Scenario, sauf ALL NOTES OFF),
+-- tes rushes (boutons ; rushes continus = knobs / sliders) et la COMMANDE LIBRE (bouton « t:<ligne de rush> », tapee dans le Dashboard).
+-- { id, libelle, famille, ligne de rush, allume si ("lpN" page Launchpad / "twN" page Twister / "gmN" gmem N > 0.5), mode force }
+DB.GC = {
+  { "g_clearall", "CLEAR TOUS", "global", "clearall" }, { "g_clearallf", "CLEAR TOUS (3 PARTS)", "global", "clearallfull" },
+  { "g_sync", "SYNC", "global", "sync" }, { "g_unsync", "UNSYNC", "global", "unsync" },
+  { "g_syncall", "SYNC 3 PARTS", "global", "syncall" }, { "g_unsyncall", "UNSYNC 3 PARTS", "global", "unsyncall" },
+  { "g_drop", "DROP", "global", "drop" }, { "g_xtpo", "TEMPO x2", "global", "xtpo" }, { "g_dtpo", "TEMPO / 2", "global", "/tpo" },
+  { "g_ano", "ALL NOTES OFF", "global", nil },
+  { "g_inputs", "RANGEE DU HAUT EN ENTREES", "global", "inputs", "gm6063", "t" }, { "g_inst", "EDITER L'INSTRUMENT", "global", "inst" },
+  { "g_drum", "BATTEUR MARCHE / ARRET", "drum", "drum" }, { "g_drumf", "BATTEUR FILL", "drum", "drum fill" },
+  { "g_moff", "MODULATION : ARRETER CELLE VISEE", "mod", "moff" }, { "g_mclear", "MODULATION : TOUT ARRETER", "mod", "all mclear" },
+  { "g_mwin", "FENETRE MODULATIONS", "mod", "mwin" },
+  { "g_lp1", "LAUNCHPAD : MAIN", "pages", "go lp 1", "lp1" }, { "g_lp2", "LAUNCHPAD : ROUTING IN", "pages", "go lp 2", "lp2" },
+  { "g_lp3", "LAUNCHPAD : ROUTING LOOPERS", "pages", "go lp 3", "lp3" }, { "g_lp4", "LAUNCHPAD : RUSHES", "pages", "go lp 4", "lp4" },
+}
+for n, nm in ipairs({ "IN / OUT", "PITCH / SPEED", "VOLUME / FEEDBACK", "SLICER", "CLOUD", "EFFETS", "CUSTOM", "AFFICHAGE", "LOOPER", "MODULATION" }) do
+  DB.GC[#DB.GC + 1] = { "g_tw" .. n, "TWISTER : " .. nm, "pages", "go t" .. n, "tw" .. n }
+end
+DB.GCI = {}
+for _, g in ipairs(DB.GC) do DB.GCI[g[1]] = g end
+DB.RS = { rev = nil, list = {} }
+function DB.rushes()                                  -- tes rushes (liste de Scenario) : { id, nom, continu }
+  local rev = reaper.GetExtState("NowUndo_Macros", "rev") .. "#" .. #(reaper.GetExtState("NowUndo_Macros", "set") or "")
+  if rev == DB.RS.rev then return DB.RS.list end
+  DB.RS.rev, DB.RS.list = rev, {}
+  for line in (reaper.GetExtState("NowUndo_Macros", "set") or ""):gmatch("[^\r\n]+") do
+    local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
+    if id then
+      local lab = ((nm ~= "" and nm) or tx):gsub("[,|;~]", " "):sub(1, 28)
+      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%s*%.%.%s*%-?%.?%d") ~= nil }
+    end
+  end
+  return DB.RS.list
+end
+function DB.udec(x) return (x:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
+function DB.mtx(text, gst, md)                        -- une ligne de rush a executer par Scenario
+  local q = reaper.GetExtState("NowUndo_Scn", "mtx")
+  reaper.SetExtState("NowUndo_Scn", "mtx", q .. text:gsub("[\t\r\n]", " ") .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\t" .. (gst or "") .. "\t" .. (md or "") .. "\n", false)
+end
+function DB.mcr(rid, gst, md)                         -- un de tes rushes, avec le mode du bouton
+  local q = reaper.GetExtState("NowUndo_Scn", "mcr")
+  reaper.SetExtState("NowUndo_Scn", "mcr", q .. string.format("%d\t\t%.3f\t%s\t%s\t0\n", rid, reaper.time_precise(), gst or "", md or "n"), false)
+end
+-- bouton global : down = appui (true) / relachement (false) ; md = n | t | g
+function DB.gbtn(id, down, md)
+  local gst = (md == "g") and (down and "on" or "off") or ""
+  if md ~= "g" and not down then return end
+  local rid = tonumber(id:match("^rush_(%d+)$") or "")
+  if rid then DB.mcr(rid, gst, md) return end
+  local tx = id:match("^t:(.+)$")
+  if tx then DB.mtx(DB.udec(tx), gst, md) return end
+  local g = DB.GCI[id]
+  if not g or not down then return end
+  if id == "g_ano" then reaper.Main_OnCommand(40345, 0) return end   -- REAPER : All notes off (toutes les sorties / plugins)
+  DB.mtx(g[4], "", g[6] or "n")
+end
+function DB.glit(g)                                   -- page affichee = bouton allume
+  if not g[5] then return false end
+  local kind, n = g[5]:match("^(%a+)(%d+)$")
+  if kind == "gm" then return reaper.gmem_read(tonumber(n)) > 0.5 end
+  if kind == "lp" then return reaper.GetExtState("nowundo_vl", "active_page") == n end
+  return reaper.GetExtState("nowundo_vl", "fighter_page") == n
+end
 DB.KI, DB.BI = {}, {}
 for _, k in ipairs(DB.K) do DB.KI[k[1]] = k end
 for _, b in ipairs(DB.B) do DB.BI[b[1]] = b end
@@ -508,6 +572,16 @@ end
 -- une commande de la page : V,cible,id,valeur | B,cible,id,1|0,mode (n|g) | M (enregistrer le modele)
 function DB.run(c)
   local op, sc, id, v, md = c:match("^(%a),?([^,]*),?([^,]*),?([^,]*),?([^,]*)$")
+  local rk = op == "V" and tonumber(id:match("^rush_(%d+)$") or "")
+  if rk then                                          -- 9 dec. : rush continu (0..1, lu par Scenario)
+    local x = tonumber(v)
+    if x then reaper.SetExtState("NowUndo_Scn", "cx_" .. rk, string.format("%.4f", clamp(x, 0, 1)), false) end
+    return
+  end
+  if op == "B" and (DB.GCI[id] or id:match("^rush_%d+$") or id:match("^t:")) then   -- 9 dec. : bouton global
+    DB.gbtn(id, v == "1", (md ~= "" and md) or "n")
+    return
+  end
   if op == "V" then
     local k, x = DB.KI[id], tonumber(v)
     if not k or not x then return end
@@ -632,6 +706,12 @@ function DB.cat()
     p[#p + 1] = table.concat({ "K", k[1], k[2], k[5], k[6], k[7], k[8] or "lin", k[9], k[11] or "", k[12] or "" }, ",")
   end
   for _, b in ipairs(DB.B) do p[#p + 1] = table.concat({ "B", b[1], b[2], (b[4] or b[7]) and 1 or 0, b[6] or "" }, ",") end
+  -- 9 dec. : globaux (6e champ "g" ; 7e = modes permis du bouton)
+  for _, g in ipairs(DB.GC) do p[#p + 1] = table.concat({ "B", g[1], g[2], 0, g[3], "g", "" }, ",") end
+  for _, r in ipairs(DB.rushes()) do
+    p[#p + 1] = table.concat({ "B", "rush_" .. r[1], r[2], 0, "rush", "g", "ntg" }, ",")
+    if r[3] then p[#p + 1] = table.concat({ "K", "rush_" .. r[1], r[2], 0, 1, 0, "lin", "pct", "rush", "", "g" }, ",") end
+  end
   return table.concat(p, "|")
 end
 function DB.tick(t)
@@ -658,6 +738,12 @@ function DB.tick(t)
     r[#r + 1] = string.format("%d", bm)
     p[#p + 1] = table.concat(r, ",")
   end
+  local gv = { "G" }                                   -- 9 dec. : globaux : rushes continus (valeur) + pages affichees (1)
+  for _, r in ipairs(DB.rushes()) do
+    if r[3] then gv[#gv + 1] = "rush_" .. r[1] .. ":" .. string.format("%.3f", tonumber(reaper.GetExtState("NowUndo_Scn", "cx_" .. r[1])) or 0) end
+  end
+  for _, g in ipairs(DB.GC) do if DB.glit(g) then gv[#gv + 1] = g[1] .. ":1" end end
+  p[#p + 1] = table.concat(gv, ",")
   reaper.SetExtState(SECTION, "db_vals", table.concat(p, ";"), false)
   -- 30 nov. onglet Slicer : presse-papiers (looper source, preset, jeton) + preset / pas de chaque looper
   local q = { string.format("%d,%d,%d", reaper.gmem_read(125998) or 0, reaper.gmem_read(125997) or 0, reaper.gmem_read(125999) or 0) }
