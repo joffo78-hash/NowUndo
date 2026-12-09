@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1drop"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1drop2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4871,6 +4871,14 @@ function VL.drop_poll(pad_at, CELL, OX, OY)
           local r, c = pad_at(cx, cy, CELL, OX, OY)
           local cell
           local moff = VL.p4_moff()
+          do                                                                        -- diagnostic du depot (fichier, jamais de message en jeu)
+            local f = io.open(reaper.GetResourcePath() .. "/Dripsody_drop_diag.txt", "w")
+            if f then
+              f:write(string.format("build %s\npage LP %s\nrush(s) %s\nligne %s col %s\npage Scenario 'Launchpad 1' = %s\npages du Scenario : %s\n",
+                tostring(VL.BUILD), tostring(S.page), ids_s, tostring(r), tostring(c), tostring(VL.p1o_pageidx()), table.concat((VL.macros and VL.macros.pages) or {}, " | ")))
+              f:close()
+            end
+          end
           if S.page == 1 then                                                       -- 9 dec. : page 1 = page « Launchpad 1 » du Scenario
             local kp = VL.p1o_pageidx()
             if kp and r and r >= 2 and c and c <= 8 then cell = (kp - 1) * 64 + (r - 1) * 8 + c
