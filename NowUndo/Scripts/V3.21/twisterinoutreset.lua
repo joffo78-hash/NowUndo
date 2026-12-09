@@ -1637,6 +1637,7 @@ function CU.p11_cells()                          -- reconstruit seulement si l'e
         label = nm:sub(1, 10), col = (CU.fav_has(pi) and { 1, 0.80, 0.20 }) or PAGE_COL[11], twc = CU.fav_has(pi) and 62 or 72,   -- favori = or
         get = function() return CU.fe_get(idx) end,
         set = function(_, n) CU.fe_set(idx, n) end,
+        fav_toggle = function() local t3, _, p3 = CU.fe_param(idx); if t3 then CU.fav_toggle(p3) end end,   -- clic droit
         to_n = function(n) return n end, from_n = function(n) return n end,
         push = function()
           local t3, f3, p3 = CU.fe_param(idx)
@@ -2127,7 +2128,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.24-fav"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.25-fav2"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -3247,6 +3248,9 @@ function main()
     else gfx.drawstr(e and (e.name .. "  ·  " .. CU.MOD.describe(e)) or "aucune modulation") end
   elseif page == 11 then                               -- 8 dec. : effet edite + banques < >
     local tr = CU.fe_target()
+    local rdk = (gfx.mouse_cap & 2) == 2                -- 9 dec. : clic droit sur un knob = favori oui / non
+    CU.FE.rclick = rdk and not CU.FE.krd
+    CU.FE.krd = rdk
     gfx.setfont(1, "Arial", math.floor(9 * s))
     gfx.set(col[1], col[2], col[3], 1)
     gfx.x, gfx.y = 6 * s, 16 * s
@@ -3458,6 +3462,7 @@ function main()
           local off = spec.inactive and spec.inactive() or false
           local hov = alive and (not off) and gfx.mouse_x >= cx - 20*s and gfx.mouse_x <= cx + 20*s
                            and gfx.mouse_y >= cy - 20*s and gfx.mouse_y <= cy + 20*s
+          if page == 11 and hov and CU.FE.rclick and spec.fav_toggle then CU.FE.rclick = false; spec.fav_toggle() end
 
           if mouse_down then
             if mouse_click and hov and active_id < 0 and not pedal_capture(spec) then
