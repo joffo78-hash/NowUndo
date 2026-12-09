@@ -306,7 +306,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.10 · 9/12 courbe de fader dB</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.11 · 9/12 erreurs de commande</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1483,6 +1483,23 @@ body.dash-wide #nav2 { display: none; }
   }
 
   // catalogue (publie par le pont)
+  // 9 dec. : commande refusee par le Scenario (texte faux) : bandeau rouge 10 s en haut du Dashboard (l'ancienne erreur ignoree au chargement)
+  let dbErrLast = null, dbErrT = null;
+  function dbErrIn(val) {
+    if (dbErrLast === null) { dbErrLast = val || ""; return; }
+    if (!val || val === dbErrLast) return;
+    dbErrLast = val;
+    let e = document.getElementById("db-err");
+    if (!e) {
+      e = document.createElement("div"); e.id = "db-err";
+      e.style.cssText = "position:sticky;top:0;z-index:30;margin:4px 8px;padding:8px 12px;border-radius:6px;background:#5a1010;color:#ffd0d0;font-size:13px;font-weight:700;cursor:pointer";
+      e.addEventListener("click", function () { e.style.display = "none"; });
+      dbSurf.parentNode.insertBefore(e, dbSurf);
+    }
+    e.textContent = "Commande refusée " + val.replace(/^[\d.]+\s*/, "") + "  (toucher pour fermer)";
+    e.style.display = "";
+    clearTimeout(dbErrT); dbErrT = setTimeout(function () { e.style.display = "none"; }, 10000);
+  }
   function dbParseCat(str) {
     if (!str || str === dbCatRaw) return;
     dbCatRaw = str;
@@ -2047,6 +2064,7 @@ body.dash-wide #nav2 { display: none; }
       else if (key === "db_ack") dbAck(val);
       else if (key === "db_cat") dbParseCat(val);
       else if (key === "db_ver") dbBV = parseInt(val, 10) || 0;
+      else if (key === "db_err") dbErrIn(val);
       else if (key === "db_layout") { dbLayRaw = val; }
       else if (key === "db_rev") { if (val && val !== dbRev && dbLayoutIn(dbLayRaw)) dbRev = val; }
       else if (key === "tw_state") parseTwState(val);
@@ -2096,7 +2114,7 @@ body.dash-wide #nav2 { display: none; }
   wwr_req_recur("GET/EXTSTATE/" + SECTION + "/web_labels", 300);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/lv_wave", 500);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_vals;GET/EXTSTATE/" + TW_SECTION + "/db_ack;GET/EXTSTATE/" + TW_SECTION + "/sl_vals", 70);
-  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev;GET/EXTSTATE/" + TW_SECTION + "/db_ver", 600);
+  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev;GET/EXTSTATE/" + TW_SECTION + "/db_ver;GET/EXTSTATE/" + TW_SECTION + "/db_err", 600);
 })();
 </script>
 </body>

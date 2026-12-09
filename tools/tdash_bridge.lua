@@ -166,4 +166,6 @@ EXT["NowUndo_Scn/mtx"] = ""
 EXT["nowundo_tw/db_cmd"] = "@abc;#300:V,s,t:pitch%200..12,0.5"; step()
 check("knob commande libre -> mtx mode x", (EXT["NowUndo_Scn/mtx"]:gsub("\t[%d%.]+\t", "|", 1)), "pitch 0..12|0.5000\tx\n")
 step(); check("valeur republiee (G)", EXT["nowundo_tw/db_vals"]:find("t:pitch%200..12:0.500", 1, true) ~= nil, true)
+EXT["NowUndo_Scn/mtx_err"] = "blabla\t[blabla] mot inconnu : blabla\t123.456"; step()
+check("erreur publiee pour la page", EXT["nowundo_tw/db_err"], "123.456 « blabla » : [blabla] mot inconnu : blabla")
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

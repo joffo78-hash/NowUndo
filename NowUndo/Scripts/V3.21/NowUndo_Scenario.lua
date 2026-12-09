@@ -604,6 +604,7 @@ H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = 
   text = text:gsub("%f[%a]([eE])%s*%(%s*([1-4])%s*%)", "%1%2")
   text = text:gsub("%f[%a][fF][xX]%s*%(%s*([1-4])%s*%)", "e%1")
   text = text:gsub("%f[%a][fF][xX]%s*([1-4])%f[%D]", "e%1")
+  text = text:gsub("%f[%a]([aA][uU][xX])%s+([1-8])%f[%D]", "%1%2")   -- 9 dec. : « aux 2 » = aux2
   return text
 end
 local function parse_target(s)
@@ -3082,7 +3083,7 @@ H._mtx_poll = function(t)
       local m = H._mtx_rush(tx)
       if m.err then
         msg = "Dashboard : « " .. tx .. " » : " .. m.err; msg_err = true
-        reaper.SetExtState(CAPEXT, "mtx_err", tx .. "\t" .. m.err, false)
+        reaper.SetExtState(CAPEXT, "mtx_err", tx .. "\t" .. m.err .. "\t" .. string.format("%.3f", t), false)   -- lu par le pont web (bandeau du Dashboard)
       elseif md == "x" then                                   -- 9 dec. : knob du Dashboard sur une commande avec plage
         if m.cont then
           H._cx = H._cx or {}

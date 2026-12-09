@@ -85,6 +85,11 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.evaluate(c => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\n'), c2); await pg.waitForTimeout(100);
   check('rush cree pendant que les reglages sont ouverts : apparait', await pg.locator('#dbp-f option[value="rush_99"]').count() === 1);
   await pg.click('#dbp-ok');
+  await pg.evaluate(() => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_err\t1.0 ancienne\n')); await pg.waitForTimeout(50);
+  check('ancienne erreur ignoree au chargement', (await pg.locator('#db-err').count()) === 0);
+  await pg.evaluate(() => wwr_onreply('EXTSTATE\tnowundo_tw\tdb_err\t2.5 « aux 9 » : mot inconnu\n')); await pg.waitForTimeout(50);
+  const et = await pg.locator('#db-err').textContent();
+  check('nouvelle erreur : bandeau', /Commande refusée « aux 9 » : mot inconnu/.test(et), et);
   check('aucune erreur JS', errs.length === 0, errs.join(' / '));
   await pg.screenshot({ path: 'tools/dash_glob.png' });
   console.log(fails === 0 ? 'TOUT OK (' + n + ')' : fails + ' ECHEC(S) sur ' + n);

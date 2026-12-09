@@ -755,6 +755,12 @@ function DB.tick(t)
     r[#r + 1] = string.format("%d", bm)
     p[#p + 1] = table.concat(r, ",")
   end
+  local me = reaper.GetExtState("NowUndo_Scn", "mtx_err")   -- 9 dec. : commande du Dashboard refusee par le Scenario -> bandeau de la page
+  if me ~= "" and me ~= DB.lerr then
+    DB.lerr = me
+    local tx, er, ts = me:match("^([^\t]*)\t([^\t]*)\t?([%d%.]*)")
+    if tx then reaper.SetExtState(SECTION, "db_err", (ts ~= "" and ts or "0") .. " « " .. tx .. " » : " .. er, false) end
+  end
   local gv = { "G" }                                   -- 9 dec. : globaux : rushes continus (valeur) + pages affichees (1)
   for _, r in ipairs(DB.rushes()) do
     if r[3] then gv[#gv + 1] = "rush_" .. r[1] .. ":" .. string.format("%.3f", tonumber(reaper.GetExtState("NowUndo_Scn", "cx_" .. r[1])) or 0) end

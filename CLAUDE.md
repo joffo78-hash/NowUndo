@@ -371,6 +371,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   gate = Replace (Auto-Replace si Auto) tant qu'on appuie (`VL.rep_gate`), libellé « REPLACE GATE / BASCULE ». Build **`9dec-auto`**.
   Banc `tools/tauto.lua`. Non testé dans REAPER.
 
+- **9 déc. (commande libre « aux 2 -80db..0db » sans effet)** : le Scenario ne connaissait que `aux2` (collé) → `H._norm` accepte
+  `aux 2`. Et l'erreur restait invisible dans le Dashboard : Scenario `mtx_err` (+ heure) → pont `db_err` → **bandeau rouge** 10 s en haut
+  du Dashboard (« Commande refusée « … » : … », ancienne erreur ignorée au chargement). Web **v4.11**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

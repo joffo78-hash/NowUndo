@@ -81,6 +81,8 @@ ck(qa == "143", "aux1 -80db..0db a mi-course = -17 dB = niveau 0.143 (" .. tostr
 LOG = {}; EXT["NowUndo_VLcmd/q"] = ""; kx("aux1 -80db..0db", 0); run(10)
 qa = (EXT["NowUndo_VLcmd/q"] or ""):match("aux_l_1_1_(%d+)")
 ck(qa == "0", "a 0 = -80 dB (niveau 0.0001 -> 0) (" .. tostring(qa) .. ")")
+LOG = {}; EXT["NowUndo_VLcmd/q"] = ""; kx("aux 2 -80db..0db", 0.5); run(10)
+ck((EXT["NowUndo_VLcmd/q"] or ""):match("aux_l_1_2_143") ~= nil, "knob « aux 2 -80db..0db » (espace) -> aux2 a -17 dB (" .. (EXT["NowUndo_VLcmd/q"] or ""):gsub("\t[%d%.]+\n", " ") .. ")")
 LOG = {}; kx("rev", 0.5); run(10)
 ck(#LOG == 0, "knob sur un texte sans plage : rien joue")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
