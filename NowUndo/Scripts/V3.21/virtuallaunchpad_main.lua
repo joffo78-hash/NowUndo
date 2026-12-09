@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1alt"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-modlong"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4831,6 +4831,10 @@ end
 function VL.popt_eff(cell, f)                         -- 9 dec. : champ long / double ; un pad « inN » seul garde sa 2e fonction d'origine : appui long = mute de l'entree
   local o = VL.popt_get(cell)
   if o and o[f] ~= "" then return o[f] end
+  if f == "long" then                                                      -- 9 dec. : pad « go tmod » (page Modulation du Twister) : appui long = liste des modulations (rush mp)
+    local m = VL.macro_at(cell)
+    if m and (m.text or ""):match("^%s*go%s+tmod%s*$") then return "mp" end
+  end
   return ""
 end
 -- 9 dec. : pad de rush « inN » seul = EXACTEMENT un pad de la rangee du haut en mode ENTREES (VL.in_top_press : selection / re-tap, GROUP tenu = groupe,

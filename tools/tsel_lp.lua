@@ -67,4 +67,8 @@ ck(fr3["1,1"][2] == "on", "pad in1 allume (" .. tostring(fr3["1,1"][2]) .. ")")
 ck(fr3["0,1"][2] ~= "on" and fr3["0,1"][2] ~= "cursor" and fr3["0,1"][2] ~= "member_cursor", "rangee du haut : plus de looper selectionne (" .. tostring(fr3["0,1"][2]) .. ")")
 VL.select_looper(2); fr3 = VL.build_frame()
 ck(fr3["1,1"][2] == "idle" and fr3["0,2"][2] == "on", "looper 2 choisi : in1 attenue, looper 2 allume")
+local om2 = VL.macro_at; VL.macro_at = function() return { text = "go tmod" } end
+ck(VL.popt_eff(9999, "long") == "mp", "pad go tmod : appui long = mp (" .. VL.popt_eff(9999, "long") .. ")")
+VL.macro_at = function() return { text = "go tmod" } end; VL.popt_set(9999, "long", "l1 rev"); ck(VL.popt_eff(9999, "long") == "l1 rev", "appui long defini par l'utilisateur : prioritaire")
+VL.popt_set(9999, "long", ""); VL.macro_at = om2
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

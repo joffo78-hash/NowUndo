@@ -263,6 +263,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 20)** : **retirer un pad de rush = Alt + clic** (au lieu de Ctrl + clic, trop risqué : Ctrl = HOLD du groupe) : `VL.alt_held` (page 1 et page 4, aussi pads `inN`). Pads `inN` : 1er appui = choisit l’entrée (même si c’est la « choisie » par défaut), allumage transmis à la page 1 (build `9dec-p1alt`). Au banc seulement.
 
+- **9 déc. (soir, 21)** : pad `go tmod` (page Modulation du Twister) : **appui long = liste des modulations** (`mp`), par défaut (`VL.popt_eff`, build `9dec-modlong`) ; l’appui long défini par l’utilisateur (clic droit → « Appui long (1 s)... », page 1 et 4) reste prioritaire. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
