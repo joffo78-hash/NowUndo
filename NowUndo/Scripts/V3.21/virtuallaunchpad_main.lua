@@ -4676,6 +4676,60 @@ function VL.macro_release(cell)
   if VL.macros.gate_tg then VL.macros.gate_tg[cell] = nil end
   VL.macro_fire(cell, "off", tg)   -- gate : relachement = tout OFF (pas une bascule)
 end
+-- 9 dec. (soir) : OPTIONS PAR PAD (propres a la case, ExtState persistant NowUndo_Macros/opt, lignes « case<TAB>led<TAB>long<TAB>double ») :
+--   led    = regle d'allumage (etat reel du looper vise : rec, auto, rev...) au lieu de « toujours allume / bascule du rush »
+--   long   = rush (texte libre, comme un objet du Dashboard) lance apres 1 s de maintien ; le pad lance toujours son rush a l'appui
+--   double = rush lance au double appui (a la place de l'appui court)
+-- Texte execute par le script Scenario (file « mtx »), sur la selection / le groupe actif. Pas de long / double sur un pad GATE.
+VL.LEDR = {
+  { "rec", "REC / Dub", function(L) return L.rec end },           { "overdub", "Overdub", function(L) return L.overdub end },
+  { "play", "Play", function(L) return L.playing end },           { "replace", "Replace", function(L) return L.replace end },
+  { "multiply", "Multiply", function(L) return L.multiply end },  { "auto", "Auto", function(L) return L.auto end },
+  { "rev", "Reverse", function(L) return L.rev end },             { "autorev", "Auto Reverse", function(L) return L.pingpong end },
+  { "mute", "Mute", function(L) return L.mute end },              { "slicer", "Slicer", function(L) return L.slicer end },
+  { "cloud", "Cloud", function(L) return L.cloud end },           { "link", "Link P/S", function(L) return L.link end },
+  { "oneshot", "One-Shot", function(L) return L.oneshot end },    { "recdub", "Mode REC>DUB", function() return VL.rec_dub end },
+}
+VL.LEDR_BY = {}; for _, r in ipairs(VL.LEDR) do VL.LEDR_BY[r[1]] = r end
+VL.popt = { raw = nil, by = {} }
+function VL.popt_get(cell)
+  local raw = reaper.GetExtState(MACRO_EXT, "opt")
+  if raw ~= VL.popt.raw then
+    VL.popt.raw, VL.popt.by = raw, {}
+    for line in raw:gmatch("[^\n]+") do
+      local c, led, lg, db = line:match("^(%d+)\t([^\t]*)\t([^\t]*)\t?([^\t]*)")
+      if c then VL.popt.by[tonumber(c)] = { led = led, long = lg, double = db } end
+    end
+  end
+  return VL.popt.by[cell]
+end
+function VL.popt_set(cell, field, v)
+  VL.popt_get(cell)
+  local o = VL.popt.by[cell] or { led = "", long = "", double = "" }
+  o[field] = (v or ""):gsub("[\t\r\n]", " ")
+  VL.popt.by[cell] = o
+  local lines = {}
+  for c, x in pairs(VL.popt.by) do
+    if x.led ~= "" or x.long ~= "" or x.double ~= "" then lines[#lines + 1] = string.format("%d\t%s\t%s\t%s", c, x.led, x.long, x.double) end
+  end
+  table.sort(lines)
+  local txt = table.concat(lines, "\n")
+  reaper.SetExtState(MACRO_EXT, "opt", txt, true)
+  VL.popt.raw = txt
+end
+function VL.popt_run(text)                           -- rush libre : meme file que les objets « commande libre » du Dashboard
+  if not text or text == "" then return end
+  local q = reaper.GetExtState("NowUndo_Scn", "mtx")
+  reaper.SetExtState("NowUndo_Scn", "mtx", q .. (text:gsub("[\t\r\n]", " ")) .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\t\t\n", false)
+  log("info", "pad : « %s »", text)
+end
+function VL.popt_led(cell)                           -- nil = pas de regle ; true / false = etat du looper vise
+  local o = VL.popt_get(cell)
+  local r = o and VL.LEDR_BY[o.led]
+  if not r then return nil end
+  local L = S.loopers[ref_looper(VL.targets())]
+  return L and r[3](L) and true or false
+end
 function VL.macro_cell_def(cell)
   return {
     short = fn(function() VL.macro_press(cell) end),
@@ -4688,6 +4742,8 @@ function VL.macro_cell_def(cell)
       if (VL.macros.flash[cell] or 0) > now() then return "armed" end
       local mm = VL.macro_at(cell)
       if VL.macros.pend and VL.macros.pend[mm.id] then return "armed" end   -- action(s) en attente du point de synchro : clignote
+      local lr = VL.popt_led(cell)
+      if lr ~= nil then return lr and "on" or "idle" end        -- 9 dec. (soir) : regle d'allumage du pad (etat reel du looper)
       local md = VL.cell_mode(cell)
       if md == "t" then return (VL.macros.on[mm.id .. "@" .. cell] or VL.macros.on[tostring(mm.id)]) and "on" or "idle" end
       if md == "g" then return (VL.macros.gate_tg and VL.macros.gate_tg[cell]) and "on" or "idle" end   -- gate : allume tant qu'on tient
@@ -4704,6 +4760,23 @@ for k = 1, 26 do
   VL.register_layer({ id = "rp" .. k, name = string.char(96 + k), cell = function(row, col)
     return VL.macro_cell_def((k - 1) * 64 + (row - 1) * 8 + col)
   end })
+end
+for k = 1, 26 do                                     -- 9 dec. (soir) : long / double presents SEULEMENT si le pad en a (le gate ne doit jamais etre perturbe)
+  for key, spec in pairs(LAYER_BY_ID["rp" .. k].cells) do
+    local row, col = key:match("^(%d+),(%d+)$")
+    local cell = (k - 1) * 64 + (tonumber(row) - 1) * 8 + tonumber(col)
+    local st = spec.bind
+    local lg = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.long) end end)
+    local db = fn(function() local o = VL.popt_get(cell); if o then VL.popt_run(o.double) end end)
+    spec.bind = setmetatable({}, { __index = function(_, f)
+      if f == "long" or f == "double" then
+        local o = VL.popt_get(cell)
+        if o and o[f] ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
+        return nil
+      end
+      return st[f]
+    end })
+  end
 end
 function VL.p4_moff()                       -- 1re case de la sous-page courante - 1 (nil si la couche n'est pas une page de rushes)
   local k = tonumber((S.p4_layer or ""):match("^rp(%d+)$"))
@@ -7264,9 +7337,21 @@ local HOLD = {
           local cm = VL.cell_mode(cell)
           local function ck(x) return (cm == x) and "!" or "" end
           gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
-          local ch = gfx.showmenu("Editer le rush|" .. ck("n") .. "Normal|" .. ck("t") .. "Toggle|" .. ck("g") .. "Gate")
+          local po = VL.popt_get(cell) or { led = "", long = "", double = "" }
+          local lm = ">Allumage (LED)|" .. ((po.led == "") and "!" or "") .. "Aucune regle"
+          for _, r in ipairs(VL.LEDR) do lm = lm .. "|" .. ((po.led == r[1]) and "!" or "") .. r[2] end
+          lm = lm:gsub("|([^|]*)$", "|<%1")                              -- dernier choix ferme le sous-menu
+          local ch = gfx.showmenu("Editer le rush|" .. ck("n") .. "Normal|" .. ck("t") .. "Toggle|" .. ck("g") .. "Gate|" .. lm ..
+            "|Appui long (1 s)" .. (po.long ~= "" and " : " .. po.long or "") .. "...|Double appui" .. (po.double ~= "" and " : " .. po.double or "") .. "...")
           edit = (ch == 1)
           if ch >= 2 and ch <= 4 then VL.set_cell_mode(cell, ({ "n", "t", "g" })[ch - 1]) end
+          local nl = #VL.LEDR + 1
+          if ch >= 5 and ch < 5 + nl then VL.popt_set(cell, "led", (ch == 5) and "" or VL.LEDR[ch - 5][1])
+          elseif ch == 5 + nl or ch == 6 + nl then
+            local f = (ch == 5 + nl) and "long" or "double"
+            local ok, v = reaper.GetUserInputs((f == "long") and "Appui long (1 s)" or "Double appui", 1, "Rush (vide = rien) :,extrawidth=320", po[f] or "")
+            if ok then VL.popt_set(cell, f, v:gsub("^%s+", ""):gsub("%s+$", "")) end
+          end
         end
         if edit then
           reaper.SetExtState("NowUndo_Scn", "lp_new", string.format("%d\t%d\t%.3f", cell, VL.macros.layout[cell] or 0, reaper.time_precise()), false)
