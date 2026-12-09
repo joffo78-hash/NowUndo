@@ -750,7 +750,7 @@ local function compile(text, forced, toggle, gate_off)
     local sc = SYNC_WORDS[(act:lower():gsub("%s+", ""))]
     local gq, gerr = H._go(act:lower())                 -- V3.27 : go lp 2 | go 4c | go t3
     local tgs, tgn = act:lower():match("^(.-)%s*%f[%a]to%s+g%s*%(?%s*(%d+)%s*%)?$")   -- V3.27 : l3 to g2 (g0 = sans groupe)
-    local fxs, fxa, fxm = act:lower():match("^(.-)%s*%f[%a]from%s+aux%s*(%d)%s*(%a*)$")   -- 26 nov. : l3 from aux2 = aux2 -> looper 3
+    local fxs, fxa, fxm = act:lower():match("^(.-)%s*%f[%a]from%s+aux%s*([%d/aux]+)%s*(%a*)$")   -- 26 nov. : l3 from aux2 = aux2 -> looper 3
     local inw = act:lower():match("^inputs%s*(%a*)$")   -- 27 nov. : inputs [on|off] = rangee du haut du Launchpad en mode ENTREES
     local isw = act:lower():match("^instru%s+(%w+)$")   -- 30 nov. : instru 3 (slot 3 du container de la piste instrument) | instru next | instru prev
     local imq, ime = H._inm(act:lower(), tmode)
@@ -788,7 +788,9 @@ local function compile(text, forced, toggle, gate_off)
         end
       end
     elseif fxa then
-      fxa = tonumber(fxa)
+      local fxl = {}                                   -- 9 dec. : from aux1/2 = from aux1/aux2 (liste developpee par H._norm)
+      for n in fxa:gmatch("%d+") do fxl[#fxl + 1] = tonumber(n) end
+      fxa = fxl[1] or 0
       local tt, te
       if fxs == "" then tt = last_targets or forced; te = "cible manquante (l3 from aux2)"
       else tt, te = parse_target((fxs:gsub("%s+", ""))) end
@@ -801,7 +803,10 @@ local function compile(text, forced, toggle, gate_off)
         if H._omode then md = (md == "off") and "on" or "off" end
         for _, i in ipairs(tt) do
           if i >= 100 then errs[#errs + 1] = "[" .. act .. "] from aux : seulement vers un looper (l1..l8)"; break end
-          items[#items + 1] = { i = i, glob = "auxrx", qname = string.format("auxrx_%d_%d_%s", i, fxa, md), key = "from#" .. fxa }
+          for _, fa in ipairs(fxl) do
+            if fa < 1 or fa > 8 then errs[#errs + 1] = "[" .. act .. "] aux" .. fa .. " inexistante"; break end
+            items[#items + 1] = { i = i, glob = "auxrx", qname = string.format("auxrx_%d_%d_%s", i, fa, md), key = "from#" .. fa }
+          end
         end
       end
     elseif (sc or pk) and H._omode then
@@ -3262,16 +3267,20 @@ local function mac_active(m, targets)
     targets = tt; table.remove(t, 1)
   end
   -- 27 nov. : sends aux = MIROIR de l'etat reel (gmem 6100.. loopers, 6164.. entrees, 6228.. aux -> looper, publies par le Launchpad)
-  local axn = tonumber((t[1] or ""):match("^aux(%d)$")) or ((t[1] == "from") and tonumber((t[2] or ""):match("^aux(%d)$")))
+  local axn = tonumber((t[1] or ""):match("^aux(%d)")) or ((t[1] == "from") and tonumber((t[2] or ""):match("^aux(%d)")))
   if axn then
+    local axl = {}                                      -- 9 dec. : aux1/4 = liste developpee (aux1/aux2/...) : allume si TOUS sont dans l'etat voulu
+    for n in ((t[1] == "from") and (t[2] or "") or (t[1] or "")):gmatch("aux(%d)") do axl[#axl + 1] = tonumber(n) end
     if m.all then targets = {}; for i = 1, NLOOP do targets[i] = i end end
     local off = (t[1] ~= "from" and t[2] == "off") or (t[1] == "from" and t[3] == "off")
     for _, i in ipairs(targets) do
-      local v
-      if t[1] == "from" then v = (i <= NLOOP) and rd(6228 + (i - 1) * 8 + axn - 1) or 0
-      elseif i > 100 then v = rd(6164 + (i - 101) * 8 + axn - 1)
-      else v = rd(6100 + (i - 1) * 8 + axn - 1) end
-      if (v > 0) == off then return false end
+      for _, ax in ipairs(axl) do
+        local v
+        if t[1] == "from" then v = (i <= NLOOP) and rd(6228 + (i - 1) * 8 + ax - 1) or 0
+        elseif i > 100 then v = rd(6164 + (i - 101) * 8 + ax - 1)
+        else v = rd(6100 + (i - 1) * 8 + ax - 1) end
+        if (v > 0) == off then return false end
+      end
     end
     return #targets > 0
   end
