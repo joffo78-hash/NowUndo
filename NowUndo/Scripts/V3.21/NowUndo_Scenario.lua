@@ -3445,6 +3445,7 @@ H._mirror = function(m)
   if w[1] and is_tgt(w[1]) then table.remove(w, 1) end
   if inp and w[1] and w[1]:match("^mute") then return true end        -- mute d'une entree : suit la piste
   if w[1] == "mlfo" or w[1] == "mside" then return true end   -- 5 dec. : pad suit l'etat reel de la modulation du parametre vise
+  if w[1] == "inhib" then return true end                      -- 9 dec. : pad « inhib » : allume = inhibe groupe reellement actif (aussi s'il est change ailleurs)
   if w[1] == "inputs" then return true end            -- 27 nov. : allume = rangee du haut en mode ENTREES (gmem 6063)
   if w[1] == "xgrid" and w[2] then return true end    -- 9 dec. : grille de sortie : le pad suit la grille reelle du MSV3 (exclusifs)
   if w[1] == "d" or w[1] == "d*" then return true end  -- interrupteur A / D : suit le mode reel (allume = D)

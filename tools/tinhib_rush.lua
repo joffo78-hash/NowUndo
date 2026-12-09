@@ -52,4 +52,10 @@ fire(6, ""); ck(inh() == "0", "valeur inconnue : rien")
 EXT["nowundo_vl/group_inhibit_ml"] = "0"; fire(4, ""); ck(inh() == "1", "toggle : etat reel OFF, appui -> ON (" .. tostring(inh()) .. ")")
 EXT["nowundo_vl/group_inhibit_ml"] = "0"; fire(4, ""); ck(inh() == "1", "pad decale (reel OFF alors que le pad se croit ON) : l'appui rallume (" .. tostring(inh()) .. ")")
 fire(4, ""); ck(inh() == "0", "puis eteint")
+-- allumage du pad toggle (ExtState NowUndo_Macros/on = ids allumes) : suit l'etat REEL
+local function lit() return (EXT["NowUndo_Macros/on"] or ""):find("4", 1, true) ~= nil end
+EXT["nowundo_vl/group_inhibit_ml"] = "0"; run(20); ck(not lit(), "inhibe OFF : pad eteint (" .. tostring(EXT["NowUndo_Macros/on"]) .. ")")
+EXT["nowundo_vl/group_inhibit_ml"] = "1"; run(20); ck(lit(), "inhibe ON (change ailleurs) : pad allume (" .. tostring(EXT["NowUndo_Macros/on"]) .. ")")
+fire(4, ""); run(20); ck(inh() == "0" and not lit(), "appui : OFF et pad ETEINT (" .. tostring(inh()) .. " / " .. tostring(EXT["NowUndo_Macros/on"]) .. ")")
+fire(4, ""); run(20); ck(inh() == "1" and lit(), "appui : ON et pad allume")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
