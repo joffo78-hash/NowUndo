@@ -426,7 +426,7 @@ function CUL.rushes()
   local out = {}
   for line in (reaper.GetExtState("NowUndo_Macros", "set") or ""):gmatch("[^\r\n]+") do
     local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
-    if id and tx:find("%d%s*%.%.%s*%-?%d") then out[#out + 1] = { "rush_" .. id, (nm ~= "" and nm or tx) } end
+    if id and tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") then out[#out + 1] = { "rush_" .. id, (nm ~= "" and nm or tx) } end
   end
   return out
 end
@@ -1937,7 +1937,7 @@ local function draw()
   gfx.setfont(1, "Arial", font_title, "b")
   gfx.set(0.95, 0.45, 0.40)
   gfx.x, gfx.y = S(10), S(6)
-  gfx.drawstr("Dripsody MIDI Learn  (9dec-mod)")   -- 9 dec. : version visible (onglet Modulation)
+  gfx.drawstr("Dripsody MIDI Learn  (9dec-rcont)")   -- 9 dec. : version visible (onglet Modulation)
 
   local nmap = 0
   for _ in pairs(maps) do nmap = nmap + 1 end

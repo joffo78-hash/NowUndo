@@ -135,13 +135,14 @@ step()
 check("Out : In L4 = commande 1", GM[b4 + 160], 1)
 -- 9 dec. : OBJETS GLOBAUX (commandes pretes, rushes, commande libre)
 local AN = 0; reaper.Main_OnCommand = function(c) if c == 40345 then AN = AN + 1 end end
-EXT["NowUndo_Macros/set"] = "NOWUNDO_MACROS 1\nM\t7\t0\tMon, rush\tl1 rec\nM\t8\t0\t\tl2 pitch -12..12"
+EXT["NowUndo_Macros/set"] = "NOWUNDO_MACROS 1\nM\t7\t0\tMon, rush\tl1 rec\nM\t8\t0\t\tl2 pitch -12..12\nM\t9\t0\t\taux1 -80db..0DB"
 EXT["NowUndo_Macros/rev"] = "r1"
 CLOCK = CLOCK + 2; step()
 local cat = EXT["nowundo_tw/db_cat"]
 check("cat : CLEAR TOUS global", cat:match("B,g_clearall,CLEAR TOUS,0,global,g,") ~= nil, true)
 check("cat : page Twister nommee", cat:match("B,g_tw3,TWISTER : VOLUME / FEEDBACK,0,pages,g,") ~= nil, true)
 check("cat : rush 7 (virgule du nom otee)", cat:match("B,rush_7,Mon  rush,0,rush,g,ntg") ~= nil, true)
+check("cat : rush 9 (unite avant ..) continu = knob", cat:match("K,rush_9,aux1 %-80db%.%.0DB,") ~= nil, true)
 check("cat : rush 8 continu = knob", cat:match("K,rush_8,l2 pitch %-12%.%.12,0,1,0,lin,pct,rush,,g") ~= nil, true)
 EXT["NowUndo_Scn/mtx"] = ""; EXT["NowUndo_Scn/mcr"] = ""
 EXT["nowundo_tw/db_cmd"] = "@abc;#200:B,s,g_xtpo,1,n;#201:B,s,g_xtpo,0,n"
@@ -159,7 +160,7 @@ check("rush continu -> cx_8", EXT["NowUndo_Scn/cx_8"], "0.7500")
 EXT["nowundo_vl/active_page"] = "3"; EXT["nowundo_vl/fighter_page"] = "9"; GM[6063] = 1
 step()
 local G = EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""
-check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,g_inputs:1,g_lp3:1,g_tw9:1")
+check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,rush_9:0.000,g_inputs:1,g_lp3:1,g_tw9:1")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 EXT["NowUndo_Scn/mtx"] = ""
 EXT["nowundo_tw/db_cmd"] = "@abc;#300:V,s,t:pitch%200..12,0.5"; step()

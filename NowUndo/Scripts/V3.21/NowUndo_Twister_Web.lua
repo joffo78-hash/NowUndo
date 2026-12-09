@@ -384,7 +384,7 @@ function DB.rushes()                                  -- tes rushes (liste de Sc
     local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
     if id then
       local lab = ((nm ~= "" and nm) or tx):gsub("[,|;~]", " "):sub(1, 28)
-      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%s*%.%.%s*%-?%.?%d") ~= nil }
+      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") ~= nil }
     end
   end
   return DB.RS.list

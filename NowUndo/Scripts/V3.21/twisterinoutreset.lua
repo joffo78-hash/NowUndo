@@ -997,7 +997,7 @@ function CU.rush_load()
       local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
       if id then
         CU.rn[tonumber(id)] = (nm ~= "" and nm) or tx
-        CU.rc[tonumber(id)] = tx:find("%d%s*%.%.%s*%-?%.?%d") ~= nil   -- rush continu (plage a..b)
+        CU.rc[tonumber(id)] = tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") ~= nil   -- rush continu (plage a..b)
         CU.rn_n = CU.rn_n + 1
       end
     end
@@ -2127,7 +2127,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.26-onglets"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.27-rcont"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 

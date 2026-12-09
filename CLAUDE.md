@@ -347,6 +347,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Liste Fonction des réglages **reconstruite** quand le catalogue change (rush créé pendant que les réglages sont ouverts). Web **v4.8**.
   Rafraîchissement d'un rush créé : Scenario `mac_save` → pont (≤ 2 s) → page (0,6 s). Bancs `tdash_mtx.lua`, `tdash_bridge.lua`, `tdash_glob.js`. Non testé dans REAPER.
 
+- **9 déc. (rush continu avec unité : `aux1 -80db..0DB` introuvable)** : le pont web, le Twister et le MIDI Learn ne reconnaissaient
+  une plage que si le chiffre touchait les `..` ; motif aligné sur le Scenario (`%d%a*%%?%s*%.%.%s*%-?%.?%d`). Twister **`3.27-rcont`**,
+  MIDI Learn `9dec-rcont`. Banc `tdash_bridge.lua` (rush 9). Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
