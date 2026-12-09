@@ -281,6 +281,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 29)** : pads `mside` / `mlfo` : allumage lu **directement** dans le Launchpad (`mod_state`, `mside_armed`), sans passer par la liste du Scenario ; avertissement + ligne dans `Dripsody_mod_diag.txt` si `nowundo_mod.lua` est trop ancien (mside impossible) ; la ligne de démarrage du diag donne la version du module (build `9dec-modled3`). Au banc seulement ; retour utilisateur : « ça marchait, ça marche plus » (cause non confirmée).
 
+- **9 déc. (soir, 30)** : pads `mside` / `mlfo` restent allumés tant que la modulation **sélectionnée** (dernière posée / « Choix » du Twister) est de ce type, même si le dernier réglage touché n’en a pas (`mod_selkind`, build `9dec-modled4`). Cause probable de « le pad ne reste pas allumé » : l’allumage ne suivait que le dernier réglage touché. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

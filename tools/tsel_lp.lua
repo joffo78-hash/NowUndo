@@ -86,4 +86,8 @@ fm = VL.build_frame(); ck(fm["1,1"][2] == "idle", "mside : rien : attenue")
 EXT["nowundo_vl/mside_armed"] = "l1"; fm = VL.build_frame(); ck(fm["1,1"][2] == "on", "mside ARME : allume direct (" .. tostring(fm["1,1"][2]) .. ")")
 EXT["nowundo_vl/mside_armed"] = ""; EXT["nowundo_vl/mod_state"] = "side"; fm = VL.build_frame(); ck(fm["1,1"][2] == "on" and fm["1,2"][2] == "idle", "side-chain pose : mside allume, mlfo attenue")
 EXT["nowundo_vl/mod_state"] = "lfo"; fm = VL.build_frame(); ck(fm["1,2"][2] == "on" and fm["1,1"][2] == "idle", "LFO pose : mlfo allume, mside attenue")
+-- reglage touche SANS modulation, mais une modulation side-chain est selectionnee : le pad mside reste allume
+EXT["nowundo_vl/mod_state"] = ""; EXT["nowundo_vl/mod_selkind"] = "side"; EXT["nowundo_vl/mside_armed"] = ""
+fm = VL.build_frame(); ck(fm["1,1"][2] == "on" and fm["1,2"][2] == "idle", "autre reglage touche : mside reste allume (modulation selectionnee) (" .. tostring(fm["1,1"][2]) .. ")")
+EXT["nowundo_vl/mod_selkind"] = ""
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

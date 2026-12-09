@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-modled3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-modled4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4914,6 +4914,7 @@ function VL.macro_cell_def(cell)
         local w1, w2 = (mm.text or ""):match("^%s*(%a+)%s*(%S*)")
         if w1 == "mside" or w1 == "mlfo" then
           local st = reaper.GetExtState("nowundo_vl", "mod_state")
+          if st == "" then st = reaper.GetExtState("nowundo_vl", "mod_selkind") end   -- le reglage touche n'est pas module : on suit la modulation selectionnee (posee en dernier)
           local on
           if w1 == "mside" then on = st == "side" or (w2 == "" and (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "")
           else on = (st == "lfo" or st == "sh") end
@@ -5836,6 +5837,13 @@ function VL.mod_tick(t)
     local okst, st = pcall(M.target_state)
     st = okst and st or ""
     if st ~= VL._mod_state then VL._mod_state = st; reaper.SetExtState("nowundo_vl", "mod_state", st, false) end
+    local sk = ""                                          -- 9 dec. : type de la modulation SELECTIONNEE (derniere posee / « Choix » du Twister) : les pads mside / mlfo restent allumes dessus
+    pcall(function()
+      local sel = reaper.GetExtState("nowundo_vl", "mod_sel")
+      local en = sel ~= "" and M.get_entry(sel)
+      sk = (en and en.kind) or ""
+    end)
+    if sk ~= VL._mod_selkind then VL._mod_selkind = sk; reaper.SetExtState("nowundo_vl", "mod_selkind", sk, false) end
   end
   reaper.gmem_attach(GMEM_NAME)
   local seen, changed, n = VL._mod_seen, {}, 0
