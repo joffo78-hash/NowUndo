@@ -820,9 +820,10 @@ CU_BTNS = {
   { "undo",       "Undo",               "play",   14 },
   { "redo",       "Redo",               "play",   15 },
   { "auto",       "Auto Rec",           "play",   49 },
-  { "reverse",    "Reverse",            "play",   4 },
+  { "reverse",    "Reverse",            "play",   50 },   -- 9 dec. (soir) : intelligent (sort de l'Auto Reverse)
   { "pingpong",   "Ping-Pong",          "play",   5 },
   { "one_shot",   "One-Shot",           "play",   18 },
+  { "rec_dub",    "REC>DUB (mode)",     "play",   53 },   -- 9 dec. (soir) : sortie du 1er REC en overdub
   { "dub_ad",     "Dub A/D",            "play",   39, 0 },   -- 9 dec. : overdub A (compense) <-> D (brut)
   { "reset",      "Reset params",       "play",   24 },
   { "link",       "Link P/S",           "pitch",  8 },

@@ -383,7 +383,7 @@ end
 H.overdub = function(v)                             -- 9 dec. : sortie du 1er REC directement en overdub (par le Launchpad)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return {} end
-  return { { glob = "mod", qfmt = "recdub_l%d" } }
+  return { { ch = "cmd", f = function(i) return fb(i).b, 52 end } }   -- 9 dec. (soir) : directement le JSFX (cmd 52), sans le Launchpad
 end
 H.mclear = function(v)
   if v then return nil, "pas de valeur attendue" end

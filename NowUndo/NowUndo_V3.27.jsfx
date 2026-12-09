@@ -3388,6 +3388,34 @@ loop(3,
     cmd == 45 ? ( os_on ? ( os_leave(); state_target = 0; ); ) :   // 30 nov. : sortie du One-Shot (rush "oneshot off") = boucle ARRETEE, seul Play relance
     cmd == 18 ? os_fire() :   // 30 nov. : One-Shot = chaque appui joue un cycle (Play = retour a la boucle synchronisee)
     cmd == 19 ? ( auto_on = !auto_on; ) :
+    // 9 dec. (soir) : REVERSE INTELLIGENT (50) comme le pad NORMAL / REVERSE / AUTO REV du Launchpad, pour tous les envoyeurs.
+    // arg 0 (appui court) : en AUTO REV (ping-pong) = retour en NORMAL (pp off + reverse off), sinon reverse on / off ;
+    // arg 1 (appui long, envoye ~1 s apres) : le reverse de l'appui est annule et AUTO REV passe on, SAUF si l'appui court venait de sortir de l'AUTO REV.
+    cmd == 50 ? (
+      cmd_arg > 0.5 ? (
+        rv_exit ? ( rv_exit = 0; ) : ( rev_on = 0; slider16 = 0; pingpong_on = 1; slider17 = 1; );
+      ) : (
+        pingpong_on ? ( pingpong_on = 0; slider17 = 0; rev_on = 0; slider16 = 0; rv_exit = 1; ) : ( rev_on = !rev_on; slider16 = rev_on; rv_exit = 0; );
+      );
+    ) :
+    // REC > OVERDUB (mode global gmem 6090 : la sortie du 1er REC passe directement en overdub, voir plus bas rd_prev).
+    // 51 : REC long (geste du pad REC) : une prise vide en cours est annulee (clear), puis mode REC>DUB = arg 1 on / 2 off.
+    cmd == 51 ? (
+      (state == 1 || state == 7 || state == 8) ? ( do_clear(0); state_target = 0; last_state_target = -1; rd_once = 0; );
+      gmem[6090] = (cmd_arg > 1.5) ? 0 : 1;
+    ) :
+    // 52 : OVERDUB pour CETTE prise seulement (rush « overdub ») : looper vide / 1er REC = sortie en overdub ; boucle = overdub / sortie.
+    cmd == 52 ? (
+      (length <= 0 || state == 1 || state == 7 || state == 8) ? rd_once = 1;
+      length > 0 && state != 1 && state != 8 ? state_target = (state == 3 ? 2 : 3) : ( rec_cmd = 1; rec_lag_pend = cmd_lag; );
+    ) :
+    // 53 : bascule du mode REC>DUB (arg 0 bascule, 1 on, 2 off) ; une seule bascule par 0,3 s (un groupe envoie a plusieurs loopers).
+    cmd == 53 ? (
+      time_precise() - gmem[6091] > 0.3 ? (
+        gmem[6090] = (cmd_arg > 1.5) ? 0 : ((cmd_arg > 0.5) ? 1 : !gmem[6090]);
+        gmem[6091] = time_precise();
+      );
+    ) :
     // 9 dec. : AUTO INTELLIGENT (49 ; arg 0 bascule, 1 ON, 2 OFF), pour TOUS les envoyeurs (MIDI Learn, Twister, web, Launchpad).
     // ON : looper VIDE arrete = REC qui ATTEND le signal (etat 7) ; boucle presente a l'arret / en lecture / Multiply = Auto-Replace tout de
     // suite ; pendant un REC / Dub / Replace : seul Auto s'allume. OFF : Auto-Replace coupe (Play), REC encore en attente annule (rien
@@ -4100,6 +4128,15 @@ xarm != 0 ? (
     xarm = 0;
   );
 );
+
+// 9 dec. (soir) : REC > OVERDUB. Fin du PREMIER REC (1 ou 8 -> 2) avec le mode global (gmem 6090) ou « overdub » pour cette prise (rd_once) :
+// le looper part directement en overdub. Prise annulee / clear (retour a 0) : rd_once oublie. (Avant : surveille par le script Launchpad.)
+(rd_prev == 1 || rd_prev == 8) && state == 2 ? (
+  (gmem[6090] > 0.5 || rd_once) ? ( state_target = 3; last_state_target = -1; );
+  rd_once = 0;
+);
+(rd_prev != 0 && state == 0) ? rd_once = 0;
+rd_prev = state;
 
 state_target != last_state_target ? (
   (state == 3 || state == 4 || state == 5) ? dub_flush();

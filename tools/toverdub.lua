@@ -20,19 +20,24 @@ local function ck(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c 
 local cmds = {}
 local function b(i) return 1000 + (i - 1) * 600 end
 for i = 1, 8 do GM[100 + i - 1] = CLOCK end
--- faux JSFX : cmd 1 = rec / ferme le rec / dub ; etats 0 vide, 1 rec, 2 play, 3 dub
+-- faux JSFX : cmd 1 = rec / ferme le rec / dub ; cmd 52 = pareil + « overdub pour cette prise » ; mode global gmem 6090 ;
+-- fin du 1er REC (1 -> 2) avec mode ou prise marquee = OVERDUB (comme le vrai JSFX, banc tools/trecdub.py) ; etats 0 vide, 1 rec, 2 play, 3 dub
+local once = {}
 local function jsfx()
   for i = 1, 8 do
     local c = GM[b(i) + 48] or 0
     if c > 0 then
       cmds[#cmds + 1] = "L" .. i .. ":" .. c; GM[b(i) + 48] = 0
       local st = GM[b(i) + 2] or 0
+      if c == 52 then once[i] = (st == 0 or st == 1) or once[i]; c = 1 end
       if c == 1 then
         if st == 0 then GM[b(i) + 2] = 1
-        elseif st == 1 then GM[b(i) + 2] = 2; GM[b(i) + 46] = 48000; GM[b(i) + 45] = 48000
+        elseif st == 1 then
+          GM[b(i) + 46] = 48000; GM[b(i) + 45] = 48000
+          GM[b(i) + 2] = ((GM[6090] or 0) > 0.5 or once[i]) and 3 or 2; once[i] = nil
         elseif st == 2 then GM[b(i) + 2] = 3
         elseif st == 3 then GM[b(i) + 2] = 2 end
-      elseif c == 2 then GM[b(i) + 2] = 0; GM[b(i) + 46] = 0; GM[b(i) + 45] = 0 end
+      elseif c == 2 then once[i] = nil; GM[b(i) + 2] = 0; GM[b(i) + 46] = 0; GM[b(i) + 45] = 0 end
     end
     GM[100 + i - 1] = CLOCK; GM[130 + i - 1] = CLOCK
   end

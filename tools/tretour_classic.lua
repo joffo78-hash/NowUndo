@@ -49,6 +49,17 @@ check("Undo : echo de l'appui conserve", table.concat(OUT, " / "), "2:90 62 127"
 -- knob tourne au controleur : pas d'echo
 GM[1022] = 2 * (50 / 127); alive(); run(4); OUT = {}; CLOCK = CLOCK + 1; alive(); push(0xB0, 21, 50); run(2); GM[1022] = 2 * (50 / 127); alive(); run(4)
 check("knob tourne : pas d'echo de sa propre valeur", #OUT, 0)
+-- appui long (1 s) sur Reverse / REC appris : JSFX cmd 50 arg 1 (Auto Reverse) / cmd 51 (REC>DUB) sans le Launchpad
+GM[6090] = 0; GM[1048] = 0; GM[1049] = 0; CLOCK = CLOCK + 1; alive(); push(0x90, 61, 100); run(2)
+check("Reverse appris : appui court = cmd 50 (arg 0)", GM[1048] .. "/" .. GM[1049], "50/0")
+GM[1048] = 0; for k = 1, 30 do alive(); run(1) end
+check("Reverse tenu 1 s : cmd 50 arg 1 (Auto Reverse)", GM[1048] .. "/" .. GM[1049], "50/1")
+push(0x80, 61, 0); run(2)
+GM[1048] = 0; GM[1049] = 0; CLOCK = CLOCK + 1; alive(); push(0x90, 60, 100); run(2); GM[1048] = 0; for k = 1, 30 do alive(); run(1) end
+check("REC tenu 1 s : cmd 51 arg 1 (mode REC>DUB on)", GM[1048] .. "/" .. GM[1049], "51/1")
+push(0x80, 60, 0); run(2)
+GM[6090] = 1; GM[1048] = 0; GM[1049] = 0; CLOCK = CLOCK + 1; alive(); push(0x90, 60, 100); run(2); GM[1048] = 0; for k = 1, 30 do alive(); run(1) end
+check("REC tenu 1 s, mode deja on : arg 2 (off)", GM[1048] .. "/" .. GM[1049], "51/2")
 -- looper plus vivant : rien
 OUT = {}; GM[130] = 0; run(4); check("looper absent : rien", #OUT, 0)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

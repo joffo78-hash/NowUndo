@@ -319,9 +319,10 @@ CU_BTNS = {
   { "undo",       "Undo",               "play",   14 },
   { "redo",       "Redo",               "play",   15 },
   { "auto",       "Auto Rec",           "play",   49 },
-  { "reverse",    "Reverse",            "play",   4 },
+  { "reverse",    "Reverse",            "play",   50 },   -- 9 dec. (soir) : intelligent (sort de l'Auto Reverse)
   { "pingpong",   "Ping-Pong",          "play",   5 },
   { "one_shot",   "One-Shot",           "play",   18 },
+  { "rec_dub",    "REC>DUB (mode)",     "play",   53 },   -- 9 dec. (soir) : sortie du 1er REC en overdub
   { "dub_ad",     "Dub A/D",            "play",   39, 0 },   -- 9 dec. : overdub A (compense) <-> D (brut)
   { "reset",      "Reset params",       "play",   24 },
   { "link",       "Link P/S",           "pitch",  8 },
@@ -611,7 +612,7 @@ end
 
 local CMD = {
   rec_overdub = 1, clear = 2, clear_part = 2, stop_play = 3,
-  reverse = 4, auto_rev = 5, slicer = 6, cloud = 7, link = 8,
+  reverse = 50, auto_rev = 5, slicer = 6, cloud = 7, link = 8,   -- 50 = Reverse intelligent (JSFX)
   replace = 9, auto_rep = 10, clear_full = 11, part = 12,
   multiply = 13, undo = 14, redo = 15, restart = 16, rerec = 17,
   one_shot = 18, auto = 49, speed_step = 20, pitch_step = 21,
@@ -1050,7 +1051,11 @@ local function fire_action(action, args, looper, follow)
     reaper.SetExtState("NowUndo_VLcmd", "q", cur .. string.format("%s\t%.3f\n", c, reaper.time_precise()), false)
     return
   end
-  if action == "rec_dub_toggle" or action == "drop_group" then   -- [REC>DUB] / drop : file de commandes lue par le Launchpad
+  if action == "rec_dub_toggle" then                 -- 9 dec. (soir) : mode REC>DUB bascule dans le JSFX (cmd 53), sans le Launchpad
+    local s = sel_looper(); if alive(s) then write_cmd(s, 53, 0) end
+    return
+  end
+  if action == "drop_group" then   -- drop : file de commandes lue par le Launchpad
     local cur = reaper.GetExtState("NowUndo_VLcmd", "q")
     reaper.SetExtState("NowUndo_VLcmd", "q", cur .. string.format("%s\t%.3f\n", action, reaper.time_precise()), false)
     return
@@ -1355,12 +1360,14 @@ local function auto_twister(action, looper, args)
   fire_ui({ fighter = pg })
 end
 
--- 9 dec. : APPUI LONG sur un REC appris (1 s, comme le pad REC du Launchpad) = bascule REC>DUB (+ prise annulee sur looper vide).
--- Le REC part toujours a l'appui ; si la commande est tenue 1 s, le Launchpad recoit rec_long_<masque des loopers vises>.
--- CC : seulement si ce bouton a deja envoye un relachement (valeur 0), sinon un bouton sans relachement ferait toujours un appui long.
-local RECL = { t = nil, id = nil, mask = 0, cc0 = {} }
+-- 9 dec. : APPUI LONG (1 s, comme les pads du Launchpad) sur un REC ou un REVERSE appris.
+--   REC     : bascule REC>DUB + prise vide en cours annulee (JSFX cmd 51 : arg 1 = mode on, 2 = off) ; REC part toujours a l'appui.
+--   REVERSE : AUTO REVERSE (JSFX cmd 50, arg 1) ; l'appui court a deja agi (reverse on / sortie de l'Auto Reverse).
+-- (9 dec. soir : plus besoin du Launchpad, tout passe par le JSFX.) CC : seulement si ce bouton a deja envoye un relachement (valeur 0),
+-- sinon un bouton sans relachement ferait toujours un appui long.
+local RECL = { t = nil, id = nil, mask = 0, act = nil, cc0 = {} }
 local function recl_note(tgt, m, velocity, is_on, is_off)
-  if tgt.kind ~= "action" or tgt.action ~= "rec_overdub" or m.gate then return end
+  if tgt.kind ~= "action" or (tgt.action ~= "rec_overdub" and tgt.action ~= "reverse") or m.gate then return end
   local rel = is_off or (m.status == 0xB0 and (velocity or 0) == 0)
   if rel then
     if m.status == 0xB0 then RECL.cc0[tgt.id] = true end
@@ -1371,13 +1378,16 @@ local function recl_note(tgt, m, velocity, is_on, is_off)
   local list = tgt.looper and (tgt.grp and group_members(tgt.looper) or { tgt.looper }) or targets()
   local mask = 0
   for _, i in ipairs(list) do mask = mask | (1 << (i - 1)) end
-  RECL.t = reaper.time_precise(); RECL.id = tgt.id; RECL.mask = mask
+  RECL.t = reaper.time_precise(); RECL.id = tgt.id; RECL.mask = mask; RECL.act = tgt.action
 end
 local function recl_tick(now)
   if RECL.t and now - RECL.t >= 1.0 then
-    if RECL.mask > 0 then
-      local cur = reaper.GetExtState("NowUndo_VLcmd", "q")
-      reaper.SetExtState("NowUndo_VLcmd", "q", cur .. string.format("rec_long_%d\t%.3f\n", RECL.mask, now), false)
+    reaper.gmem_attach(GMEM)
+    local want = ((reaper.gmem_read(6090) or 0) > 0.5) and 2 or 1      -- REC>DUB : on si off, off si on
+    for i = 1, 8 do
+      if RECL.mask & (1 << (i - 1)) ~= 0 and alive(i) then
+        if RECL.act == "reverse" then write_cmd(i, 50, 1) else write_cmd(i, 51, want) end
+      end
     end
     RECL.t = nil; RECL.id = nil
   end

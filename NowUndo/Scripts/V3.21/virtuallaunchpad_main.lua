@@ -3724,6 +3724,7 @@ function VL.rec_dub_apply()
 end
 function VL.rec_dub_toggle()
   VL.rec_dub = not VL.rec_dub
+  if reaper and reaper.gmem_write then reaper.gmem_attach(GMEM_NAME); reaper.gmem_write(6090, VL.rec_dub and 1 or 0) end   -- 9 dec. (soir) : le JSFX applique le mode (gmem 6090)
   if reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "rec_dub", VL.rec_dub and "1" or "0", true) end
   VL.rec_dub_apply()
   log("info", "REC -> OVERDUB a la sortie du 1er rec : %s", VL.rec_dub and "ON" or "OFF")
@@ -3760,6 +3761,7 @@ end
 
 VL.rec_dub = (reaper and reaper.GetExtState and reaper.GetExtState("nowundo_vl", "rec_dub") == "1") or false
 VL.rec_dub_apply()
+if reaper and reaper.gmem_write then reaper.gmem_attach(GMEM_NAME); reaper.gmem_write(6090, VL.rec_dub and 1 or 0) end   -- mode sauvegarde -> JSFX
 -- surveille chaque looper : fin du PREMIER rec (1 ou 8 -> 2 sur boucle vide au depart) => rec_overdub envoye une fois de plus.
 -- Envoi direct au backend (pas d'evenement de capture scenario : la ligne enregistree reste "rec off").
 -- 9 dec. : RUSH « overdub » (file recdub_l<i>) = REC>DUB pour CE looper et CETTE prise seulement :
@@ -3773,7 +3775,8 @@ function VL.rec_dub_once(i)
   local st = L.state or 0
   local rec = st == 1 or st == 7 or st == 8
   if (L.length or 0) <= 0 or (rec and R.first[i]) then R.once[i] = true end
-  send(i, "rec_overdub", nil)
+  VL.scn_op("rec_overdub", i, nil)               -- [SCN]
+  gmem_write_cmd(i, 52)                          -- 9 dec. (soir) : JSFX cmd 52 (overdub pour cette prise)
   log("info", "rush overdub L%d (%s)", i, R.once[i] and "sortie du 1er rec en overdub" or "overdub")
 end
 -- 9 dec. : AUTO (pad D4 de la page 1). Allumer : looper VIDE = Auto + REC tout de suite, qui ATTEND le signal (etat 7) ;
@@ -3811,6 +3814,15 @@ function VL.rep_gate(tg, on)                 -- on : Replace (Auto-Replace si Au
 end
 function VL.rec_dub_tick()
   if VL.mirror_mode then return end
+  if reaper and reaper.gmem_read then            -- mode REC>DUB change par un autre envoyeur (MIDI Learn, Twister, web) : LED et sauvegarde
+    reaper.gmem_attach(GMEM_NAME)
+    local g = (reaper.gmem_read(6090) or 0) > 0.5
+    if g ~= VL.rec_dub then
+      VL.rec_dub = g
+      reaper.SetExtState("nowundo_vl", "rec_dub", g and "1" or "0", true)
+      VL.rec_dub_apply()
+    end
+  end
   local R = VL._rd
   for i = 1, NLOOP do
     local L = S.loopers[i]
@@ -3822,8 +3834,7 @@ function VL.rec_dub_tick()
         R.first[i] = (R.len[i] or 0) <= 0
       end
       if (prev == 1 or prev == 8) and st == 2 then
-        if (VL.rec_dub or (R.once and R.once[i])) and R.first[i] then VL.backend.send(i, "rec_overdub", true) end
-        R.first[i] = false
+        R.first[i] = false      -- 9 dec. (soir) : la sortie du 1er REC en overdub est faite par le JSFX (mode gmem 6090, cmd 52)
         if R.once then R.once[i] = nil end
       end
       if st == 0 and prev ~= 0 and R.once then R.once[i] = nil end   -- 9 dec. : prise annulee / clear : le rush overdub ne vaut plus

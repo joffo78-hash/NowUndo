@@ -1995,6 +1995,16 @@ owundosoft\pas touche\groove-v1.0.0-midionly`, `info.csv` = style / beat ou fill
   Learns classiques : Return reste l'écho de l'appui (proposé, pas fait). MIDI Learn **`9dec-retour`**, web **v4.15**. Bancs
   `tdblearn.lua`, `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (REC>DUB + Reverse / Auto Reverse partout)** : même démarche que l'Auto (la logique qui n'était que dans les pads du Launchpad passe
+  dans le JSFX). **Reverse intelligent** (cmd 50) : appui court = reverse on / off, ou retour en NORMAL si le looper est en AUTO REV ;
+  appui long (arg 1) = reverse de l'appui annulé + AUTO REV on, sauf si l'appui court vient de sortir de l'AUTO REV (drapeau `rv_exit`).
+  **REC>DUB** : mode global gmem **6090** ; le JSFX surveille la fin du 1er REC (état 1 ou 8 → 2, `rd_prev`) et part directement en overdub
+  (mode ou `rd_once` = cette prise seulement) ; cmd 51 = geste long du pad REC (prise vide annulée + mode on / off), 52 = rush `overdub`,
+  53 = bascule du mode (anti-rebond 0,3 s pour les groupes). Launchpad : `rec_dub_tick` ne renvoie plus rien (il suit gmem 6090 pour la LED et
+  la sauvegarde) ; MIDI Learn : appui long REC / REVERSE sans Launchpad, bouton Custom « REC>DUB (mode) » (Twister + MIDI Learn + web, `CU_BTNS`
+  / `DB.B`), `CMD.reverse = 50` partout sauf les pads du Launchpad (qui gardent leur logique à 3 états en Lua : cmd 4 / 5). Rush `overdub` :
+  direct (cmd 52). Bancs `trecdub.py`, `tretour_classic.lua`, `toverdub.lua`. Non testé dans REAPER.
+
 - **9 déc. (Auto intelligent partout)** : la logique du pad AUTO (looper vide = Auto + REC qui attend le signal, état 7 ; boucle = Auto +
   Auto-Replace tout de suite ; éteindre = Auto-Replace coupé, REC encore en attente annulé par un clear, puis Auto coupé ; un REC déjà
   parti continue) passe **dans le JSFX** : commande **49** (arg 0 bascule, 1 ON, 2 OFF), états acceptés pour l'Auto-Replace : arrêt, lecture,

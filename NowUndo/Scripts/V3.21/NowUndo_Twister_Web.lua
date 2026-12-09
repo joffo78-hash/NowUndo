@@ -330,7 +330,7 @@ DB.B = {
   { "replace", "REPLACE", 9, nil, nil, "play" }, { "auto_rep", "AUTO-REPLACE", 10, nil, nil, "play", "s5" },
   { "multiply", "MULTIPLY", 13, nil, nil, "play" }, { "one_shot", "ONE-SHOT", 18, nil, nil, "play" },
   { "reset", "RESET", 24, nil, nil, "play" },
-  { "reverse", "REVERSE", 4, 1, nil, "play" }, { "pingpong", "PING-PONG", 5, 2, nil, "play" },
+  { "reverse", "REVERSE", 50, 1, nil, "play" }, { "rec_dub", "REC>DUB (mode)", 53, nil, nil, "play", "rd" }, { "pingpong", "PING-PONG", 5, 2, nil, "play" },
   { "mute", "MUTE", 37, 32, nil, "play" }, { "auto", "AUTO REC", 49, 64, nil, "play" },
   { "dub_ad", "DUB A / D", 39, nil, nil, "play", "159" },
   { "link", "LINK P/S", 8, nil, nil, "pitch", "p6" },
@@ -609,6 +609,7 @@ function DB.bon(i, b)
   if b[4] then return (DB.flags(i) & b[4]) ~= 0 end
   if not b[7] then return nil end
   if b[7] == "w" then return (reaper.gmem_read(6070 + i) or 0) > 0.5 end   -- mode Width du looper (partage avec le Twister)
+  if b[7] == "rd" then return (reaper.gmem_read(6090) or 0) > 0.5 end        -- 9 dec. (soir) : mode REC>DUB (global, gmem 6090)
   local pk = b[7]:match("^pre(%d)$")                   -- preset Slicer courant (gmem bloc + 169)
   if pk then return math.floor((reaper.gmem_read(DB.gb(i) + 169) or 1) + 0.5) == tonumber(pk) end
   local st = b[7]:match("^s(%d+)$")

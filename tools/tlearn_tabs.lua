@@ -49,7 +49,7 @@ push(0xB1, 24, 127, 3); run(3)
 print("4 restart L1 -> cmd L1 / L2 :", GM[1000 + 48], GM[1600 + 48], "(attendu : 16 0)")
 GM[1000 + 48], GM[1600 + 48] = 0, 0
 push(0xB1, 25, 127, 3); run(3)
-print("  reverse L2 -> cmd L1 / L2 / L3 :", GM[1000 + 48], GM[1600 + 48], GM[2200 + 48], "(attendu : 4 4 0)")
+print("  reverse L2 -> cmd L1 / L2 / L3 :", GM[1000 + 48], GM[1600 + 48], GM[2200 + 48], "(attendu : 50 50 0)")
 GM[1000 + 48], GM[1600 + 48] = 0, 0
 -- 5) la selection (L1 selectionne, groupe 0) : volume de sortie sur le seul looper selectionne
 EXT["nowundo_vl/sel_looper"] = "4"; clr()
