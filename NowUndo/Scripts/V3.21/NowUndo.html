@@ -306,7 +306,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.6 · 9/12 dashboard global</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.7 · 9/12 dashboard rushes</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1887,8 +1887,18 @@ body.dash-wide #nav2 { display: none; }
     const TN = { btn: "Bouton", knob: "Knob", hs: "Slider horizontal", vs: "Slider vertical" };
     document.getElementById("dbp-title").textContent = TN[o.t];
     dbpF.innerHTML = "";
-    const FN = [["play", "Lecture / Sortie / Transport"], ["pitch", "Pitch / Speed / Grain"], ["inout", "In / Out / Rec"], ["slicer", "Slicer"], ["cloud", "Cloud"],
-      ["rush", "Tes rushes"], ["global", "Global (tous les loopers)"], ["drum", "Batteur"], ["mod", "Modulation"], ["pages", "Pages Launchpad / Twister"], ["", "Autres"]];
+    // 9 dec. : TES RUSHES en premier (+ ligne grisee qui dit pourquoi la liste est vide)
+    if (dbBV < 3) {
+      const g = document.createElement("optgroup"); g.label = "Tes rushes";
+      const op = document.createElement("option"); op.disabled = true; op.textContent = "pont web trop ancien : remplace et relance NowUndo_Twister_Web.lua"; g.appendChild(op); dbpF.appendChild(g);
+    } else if (!(o.t === "btn" ? dbCat.bg : dbCat.kg).some(function (c) { return c.fam === "rush"; })) {
+      const g = document.createElement("optgroup"); g.label = "Tes rushes";
+      const op = document.createElement("option"); op.disabled = true;
+      op.textContent = o.t === "btn" ? "aucun rush trouvé : lance le Scenario une fois" : "aucun rush continu (plage a..b) : les autres vont sur un bouton";
+      g.appendChild(op); dbpF.appendChild(g);
+    }
+    const FN = [["rush", "Tes rushes"], ["play", "Lecture / Sortie / Transport"], ["pitch", "Pitch / Speed / Grain"], ["inout", "In / Out / Rec"], ["slicer", "Slicer"], ["cloud", "Cloud"],
+      ["global", "Global (tous les loopers)"], ["drum", "Batteur"], ["mod", "Modulation"], ["pages", "Pages Launchpad / Twister"], ["", "Autres"]];
     const list = o.t === "btn" ? dbCat.bl.concat(dbCat.bg) : dbCat.kl.concat(dbCat.kg);
     FN.forEach(function (fm) {                                             // fonctions rangees par famille
       const items = list.filter(function (c) { return (c.fam || "") === fm[0] || (fm[0] === "" && !FN.some(function (x) { return x[0] && x[0] === c.fam; })); });

@@ -18,7 +18,7 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   const row = i => [i, 1, 0, 0, 0].concat(Array(nk).fill(0.5)).concat([0]).join(',');
   const vals = '1,0;' + [1, 2, 3, 4, 5, 6, 7, 8].map(row).join(';') + ';G,rush_8:0.250,g_lp3:1';
   await pg.evaluate(([c, l, v]) => {
-    wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_layout\t' + l + '\nEXTSTATE\tnowundo_tw\tdb_rev\t1.1\nEXTSTATE\tnowundo_tw\tdb_ver\t2\nEXTSTATE\tnowundo_tw\tdb_vals\t' + v + '\n');
+    wwr_onreply('EXTSTATE\tnowundo_tw\tdb_cat\t' + c + '\nEXTSTATE\tnowundo_tw\tdb_layout\t' + l + '\nEXTSTATE\tnowundo_tw\tdb_rev\t1.1\nEXTSTATE\tnowundo_tw\tdb_ver\t3\nEXTSTATE\tnowundo_tw\tdb_vals\t' + v + '\n');
   }, [CAT, LAYOUT, vals]);
   await pg.waitForTimeout(150);
   const labs = await pg.locator('.db-obj .db-l').allTextContents();

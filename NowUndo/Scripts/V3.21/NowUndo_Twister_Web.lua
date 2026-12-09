@@ -374,7 +374,12 @@ function DB.rushes()                                  -- tes rushes (liste de Sc
   local rev = reaper.GetExtState("NowUndo_Macros", "rev") .. "#" .. #(reaper.GetExtState("NowUndo_Macros", "set") or "")
   if rev == DB.RS.rev then return DB.RS.list end
   DB.RS.rev, DB.RS.list = rev, {}
-  for line in (reaper.GetExtState("NowUndo_Macros", "set") or ""):gmatch("[^\r\n]+") do
+  local set = reaper.GetExtState("NowUndo_Macros", "set") or ""
+  if not set:find("\nM\t") then                         -- liste pas encore publiee (Scenario jamais lance depuis REAPER) : copie de secours
+    local f = io.open(reaper.GetResourcePath() .. "/Data/NowUndo_Macros/_autosave.txt", "r")
+    if f then set = f:read("a") or ""; f:close() end
+  end
+  for line in set:gmatch("[^\r\n]+") do
     local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
     if id then
       local lab = ((nm ~= "" and nm) or tx):gsub("[,|;~]", " "):sub(1, 28)
@@ -725,7 +730,7 @@ function DB.tick(t)
     local key = tostring(pj) .. "|" .. (reaper.GetProjectName and reaper.GetProjectName(pj) or "")
     if key ~= DB.proj then DB.proj = key; DB.load() end
   end
-  if t - DB.ct > 2 then DB.ct = t; reaper.SetExtState(SECTION, "db_cat", DB.cat(), false); reaper.SetExtState(SECTION, "db_ver", "2", false) end   -- 2 = disposition en morceaux
+  if t - DB.ct > 2 then DB.ct = t; reaper.SetExtState(SECTION, "db_cat", DB.cat(), false); reaper.SetExtState(SECTION, "db_ver", "3", false) end   -- 2 = disposition en morceaux ; 3 = objets globaux (9 dec.)
   if t - DB.vt < 0.066 then return end
   DB.vt = t
   local p = { DB.sel() .. "," .. (tonumber(reaper.GetExtState("nowundo_vl", "sel_group")) or 0) }

@@ -330,6 +330,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   (`texte\tts\tgst\tmode`, `H._mtx_poll`, erreur dans `mtx_err` + bandeau de Scenario). Web **v4.6**. Bancs `tdash_bridge.lua`
   (écrit `/tmp/dbcat.txt`), `tdash_mtx.lua`, `tdash_glob.js`. Non testé dans REAPER (Scenario doit tourner pour les commandes / rushes).
 
+- **9 déc. (Dashboard : « je ne trouve pas mes rushes »)** : « Tes rushes » en **premier** dans la liste Fonction ; ligne grisée qui dit
+  pourquoi elle est vide (pont trop ancien → `db_ver` passe à **3** ; aucun rush ; knob = seulement les rushes continus) ; si `NowUndo_Macros/set`
+  est vide, le pont lit `Data/NowUndo_Macros/_autosave.txt`. Web **v4.7**. Cause réelle non confirmée. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
