@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1mv"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1mv2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5051,7 +5051,7 @@ function VL.p1o_apply()
       elseif e.k == "f" then                         -- pad d'usine pose ailleurs : meme bind (Auto, Replace, sends aux, Reverse...), meme couleur, meme nom
         local o = e.v
         local orow, ocol = o:match("^(%d+),(%d+)$"); orow, ocol = tonumber(orow), tonumber(ocol)
-        VL.p1o.defs[key] = { hex = function() return VL.p1o.orig.rgb[o] or COL.default end,
+        VL.p1o.defs[key] = { hex = function() if orow == 2 then return VL.tw_row_hex(ocol) end return VL.p1o.orig.rgb[o] or COL.default end,   -- pads TW : couleur propre a leur colonne d'origine
           label = function() VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, orow, ocol); VL._p1raw = false; return ok and l or nil end }
         local ob = VL.p1o.orig.bind[o]
         BIND[1][key] = ob
