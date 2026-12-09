@@ -409,6 +409,21 @@ H.silent = function(v)
   return { { glob = "mod", qfmt = "iso_%d_" .. md } }
 end
 H.iso = H.silent
+-- 9 dec. : « exclu » = mode EXCLU du Launchpad (pad C2) : exclu bascule, exclu on / off, « exclu super » = SUPER EXCLU. GATE : tant que tenu.
+H.exclu = function(v)
+  local md = "tog"
+  if v ~= nil then
+    v = tostring(v):lower()
+    if v == "super" then md = "super"
+    else
+      local w = onoff(v)
+      if w == nil then return nil, "on, off ou super attendu" end
+      md = w and "on" or "off"
+    end
+  end
+  if H._omode then md = (md == "off") and "on" or "off" end
+  return { { glob = "mod", qname = "excl_" .. md } }
+end
 H._inhib = function(q)
   local cur = reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1"
   local want = (q == "inhib_on") or (q == "inhib_tog" and not cur)
@@ -610,7 +625,7 @@ end
 
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
-  tempo = "speed", ["1shot"] = "oneshot" }
+  tempo = "speed", ["1shot"] = "oneshot", excl = "exclu", exclusif = "exclu" }
 local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
@@ -870,7 +885,7 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
-               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "xgrid" and H._xg[tn])
+               or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "exclu" and tn == "super") or (keys[1] == "xgrid" and H._xg[tn])
                or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
             if keys[1] == "mlfo" and val then            -- 3 dec. : vitesse ET forme (mlfo 2hz tri)
               while t[idx] and H._modval("mlfo", t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
@@ -1519,6 +1534,7 @@ local HELP = {
   { "undo  redo", "annuler / refaire" },
   { "restart", "relance la lecture au debut" },
   { "rerec", "efface la part et relance un REC" },
+  { "exclu  exclu on  exclu off  exclu super", "mode EXCLU du Launchpad (pad C2 : les loopers d'un groupe partagent la meme reference de synchro) ; exclu = bascule, exclu super = SUPER EXCLU (loopers seuls = groupes). GATE : tant que tenu" },
   { "inhib  inhib on  inhib off", "INHIBE GROUPE (comme maintenir un pad GROUP) : les actions suivantes ne visent que le looper selectionne, sans le groupe. inhib = bascule ; GATE : tant que le pad est tenu ; TOGGLE : un appui on, un appui off" },
   { "overdub", "sortie du 1er REC directement en overdub (pendant le REC : ferme la boucle et enchaine l'overdub ; looper vide : lance le REC ; boucle qui joue : overdub)" },
   { "fullloop", "remet la boucle entiere (In/Out)" },
@@ -2565,7 +2581,7 @@ ED.CATS = {
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
   { "Tempo",          { "xtpo", "/tpo" } },
   { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },
-  { "Groupes",        { "inhib", "inhib on", "inhib off" } },
+  { "Groupes",        { "inhib", "inhib on", "inhib off", "exclu", "exclu on", "exclu off", "exclu super" } },
   { "Sortie REC sync", { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16", "xgrid" } },   -- 9 dec. : grille de sortie (MSV3)   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
@@ -2646,7 +2662,7 @@ function ED.accept(i)
   local w = ED.sug[i or ED.si]
   if not w then return false end
   local k = ALIAS[w] or w
-  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib" or k == "silent" or k == "iso") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
+  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib" or k == "exclu" or k == "silent" or k == "iso") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
   ED.text = ED.text:sub(1, ED.cur - #ED.pre) .. w .. tail .. ED.text:sub(ED.cur + 1)
   ED.cur = ED.cur - #ED.pre + #w + #tail
   ED.si = 1
@@ -3255,6 +3271,12 @@ local function mac_active(m, targets)
     if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" or st == "side" end   -- mside seul : allume = mode arme OU le reglage vise est deja en side-chain (appui, appui = arret)
     if t[1] == "mside" then return st == "side" end
     return st == "lfo" or st == "sh"
+  end
+  if t[1] == "exclu" then                            -- 9 dec. : allume = EXCLU actif (« exclu super » : SUPER EXCLU seulement)
+    local ex = reaper.GetExtState("nowundo_vl", "excl_state")
+    if t[2] == "super" then return ex == "2" end
+    if t[2] == "off" then return ex == "" end
+    return ex ~= ""
   end
   if t[1] == "xgrid" then                            -- 9 dec. : allume = le MSV3 est sur CETTE grille (gmem 99) : un seul pad xgrid allume a la fois
     local g = H._xg[t[2] or ""]

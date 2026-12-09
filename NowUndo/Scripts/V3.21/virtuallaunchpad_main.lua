@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-mpage"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-excl"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2529,6 +2529,10 @@ function VL.excl_toggle()
   end
 end
 function VL.excl_poll(t)
+  if not VL.mirror_mode and reaper and reaper.SetExtState then               -- 9 dec. : etat publie pour le pad du rush "exclu" ("" / "1" / "2" = super)
+    local st = S.exclusive and (S.super and "2" or "1") or ""
+    if st ~= VL._excl_pub then VL._excl_pub = st; reaper.SetExtState("nowundo_vl", "excl_state", st, false) end
+  end
   if VL.mirror_mode or not S.exclusive then return end
   if VL.excl_job_tick then VL.excl_job_tick(t) end
 end
@@ -4200,6 +4204,15 @@ function VL.ext_cmd_poll()
       local asa, asm = name:match("^auxsel_(%d+)_(%a+)$")                 -- 27 nov. : send aux a de la selection (pad C5-C8)
       if asa then VL.aux_sel_cmd(tonumber(asa), asm)
       elseif name:match("^aux") then VL.aux_cmd(name) end                   -- 26 nov. : sends aux (rushes)
+      local xm = name:match("^excl_(%a+)$")                               -- 9 dec. : rush "exclu" (EXCLU / SUPER EXCLU du pad C2)
+      if xm and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
+        local want = (xm == "on" or xm == "super") and true or (xm == "off" and false or nil)
+        if xm == "super" then
+          if not S.exclusive or not S.super then if not S.exclusive then VL.excl_toggle() end; S.super = true end
+        elseif want == nil then VL.excl_toggle()
+        elseif want ~= (S.exclusive == true) then VL.excl_toggle()
+        elseif want and S.super then S.super = false end                  -- "exclu on" quand SUPER : retour a EXCLU simple
+      end
       local ik, im = name:match("^iso_(%d+)_(%a+)$")                      -- 9 dec. : rush "iso" (mute qui sort du parent et des sends aux)
       if ik then VL.set_looper_iso(tonumber(ik), im) end
       local mk, mm = name:match("^inmute_(%d+)_(%a+)$")                    -- V3.27 : rush "in1 mute" / "in1 mute off"
