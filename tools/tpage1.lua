@@ -169,4 +169,22 @@ ck(#sent == 1, "retour en Normal : 1 seule action (" .. #sent .. ")")
 local m4; gfx.showmenu = function(m) m4 = m; return 0 end
 VL.p1o_menu(8, 3)
 ck(m4 and m4:find("Gate (actif", 1, true), "menu : Gate propose sur un pad d'usine")
+-- 17) PAGE 1 maintenue + pad = bascule Toggle <-> Gate
+VL.p1o_clear_all(); VL.tick(CLOCK)
+VL.on_pad_pressed(5, 9, CLOCK); VL.tick(CLOCK)
+sent = {}
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent == 0 and VL.cell_band(1, 8, 3) == "g", "page 1 tenue + ONE SHOT : passe en gate, sans lancer l'action")
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent == 0 and VL.cell_band(1, 8, 3) == nil, "re-bascule : retour normal")
+VL.p1o_set("3,3", "t", "rec", "n", "X"); VL.tick(CLOCK)
+VL.on_pad_pressed(3, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(3, 3, CLOCK); VL.tick(CLOCK)
+ck(VL.cell_band(1, 3, 3) == "g", "page 1 tenue + pad rush : normal -> gate")
+VL.on_pad_pressed(3, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(3, 3, CLOCK); VL.tick(CLOCK)
+ck(VL.cell_band(1, 3, 3) == "t", "page 1 tenue + pad rush : gate -> toggle")
+VL.on_pad_released(5, 9, CLOCK); VL.tick(CLOCK)
+sent = {}
+VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
+ck(#sent == 1, "page 1 relachee : le pad agit de nouveau")
+VL.p1o_clear_all(); VL.tick(CLOCK)
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1gate"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1hold"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4933,6 +4933,23 @@ function VL.p1o_apply()
 end
 function VL.p1o_tick() if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end end
 function VL.bind1(key) return BIND[1][key] end                -- (bancs)
+function VL.p1o_hold_mode(key)                      -- vrai si le pad a change de mode (Replace / sends aux gardent leur propre bascule, plus bas)
+  local r = tonumber(key:match("^(%d+),")); local c = tonumber(key:match(",(%d+)$"))
+  if not r or r < 2 or r > 8 or c > 8 then return false end
+  VL.p1o_apply()
+  local lc = VL.p1o.lay[key]
+  if lc then VL.set_cell_mode(lc, VL.cell_mode(lc) == "g" and "t" or "g"); return true end
+  local e = VL.p1o.by[key]
+  if e and (e.k == "m" or e.k == "t") then VL.p1o_set(key, e.k, e.v, e.mode == "g" and "t" or "g"); return true end
+  local origin = e and e.k == "f" and e.v or (not e) and key or nil
+  local ob = origin and VL.p1o.orig and VL.p1o.orig.bind[origin]
+  if ob and VL.p1o_gateable(ob) then
+    if e and e.mode == "g" then VL.p1o_set(key, "f", origin, "n"); if origin == key then VL.p1o_remove(key) end
+    else VL.p1o_set(key, "f", origin, "g") end
+    return true
+  end
+  return false
+end
 function VL.p1o_def(row, col) return VL.p1o.defs[row .. "," .. col] end
 function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
 function VL.p1o_eff(key) VL.p1o_parse(); return VL.p1o.by[key] or { k = "f", v = key, mode = "n", name = "", color = "" } end
@@ -5338,6 +5355,11 @@ function VL.on_pad_pressed(row, col, t)
     end
   else
     local tt = t or now()
+    if S.page == 1 and down["5,9"] and VL.p1o_hold_mode(key) then     -- 9 dec. : PAGE 1 maintenue + pad = bascule Toggle <-> Gate de ce pad (tous les pads de la page 1)
+      down[key] = { t = tt, b = b, short_done = true, fx_mode_switch = true }
+      VL.sync_out()
+      return
+    end
     if b.short and b.short.auto_pad and not S.launch then   -- 9 dec. : AUTO (voir VL.auto_pad)
       VL.auto_pad()
       down[key] = { t = tt, b = b, short_done = true }
