@@ -500,7 +500,7 @@ end
 function DB.sel() return math.max(1, math.min(8, tonumber(reaper.GetExtState("nowundo_vl", "sel_looper")) or 1)) end
 function DB.members(i)
   local g = DB.group_of(i)
-  if g == 0 or reaper.GetExtState("nowundo_vl", "group_inhibit") == "1" then return { i } end
+  if g == 0 or (reaper.GetExtState("nowundo_vl", "group_inhibit") == "1" or reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1") then return { i } end
   local t = {}
   for k = 1, 8 do if DB.group_of(k) == g then t[#t + 1] = k end end
   return #t > 0 and t or { i }
@@ -515,7 +515,7 @@ function DB.targets(sc)
     t = DB.members(math.max(1, math.min(8, math.floor(tonumber(sc)))))
   else                                                -- selection : le groupe selectionne au Launchpad, sinon le looper selectionne
     local g = tonumber(reaper.GetExtState("nowundo_vl", "sel_group")) or 0
-    if g >= 1 and g <= 4 and reaper.GetExtState("nowundo_vl", "group_inhibit") ~= "1" then
+    if g >= 1 and g <= 4 and reaper.GetExtState("nowundo_vl", "group_inhibit") ~= "1" and reaper.GetExtState("nowundo_vl", "group_inhibit_ml") ~= "1" then
       t = {}
       for i = 1, 8 do if DB.group_of(i) == g then t[#t + 1] = i end end
     end

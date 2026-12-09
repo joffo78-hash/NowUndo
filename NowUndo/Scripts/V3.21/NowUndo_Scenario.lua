@@ -380,6 +380,25 @@ H._mp = function()                                      -- charge dripsody_modul
   end
   H._mpmod.open()
 end
+-- 9 dec. (soir) : INHIBE GROUPE en rush (comme maintenir un pad GROUP du Launchpad) : les actions suivantes ne visent plus que le looper
+-- selectionne, sans faire suivre le groupe (Launchpad, MIDI Learn, Twister, web). « inhib » = bascule, « inhib on » / « inhib off ».
+-- GATE : appui = on, relachement = off ; TOGGLE : 1er appui = on, 2e = off. Etat partage : ExtState nowundo_vl/group_inhibit_ml.
+H.inhib = function(v)
+  local md = "tog"
+  if v ~= nil then
+    local w = onoff(tostring(v):lower())
+    if w == nil then return nil, "on ou off attendu" end
+    md = w and "on" or "off"
+  end
+  if H._omode then md = (md == "tog") and "off" or ((md == "on") and "off" or "on") end
+  return { { glob = "mod", qname = "inhib_" .. md } }
+end
+H._inhib = function(q)
+  local cur = reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1"
+  local want = (q == "inhib_on") or (q == "inhib_tog" and not cur)
+  reaper.SetExtState("nowundo_vl", "group_inhibit_ml", want and "1" or "0", false)
+  msg = "Inhibe groupe : " .. (want and "ON (le looper seul)" or "OFF (le groupe suit)"); msg_err = false
+end
 H.overdub = function(v)                             -- 9 dec. : sortie du 1er REC directement en overdub (par le Launchpad)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return {} end
@@ -1173,6 +1192,7 @@ end
 
 local function fire_glob(it)
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
+  if it.qname and it.qname:match("^inhib_") then H._inhib(it.qname); return end   -- 9 dec. : inhibe groupe, pilote ici
   if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
   if it.qname and it.qname:match("^xgrid_") then H._xgrid(it.qname); return end -- 9 dec. : grille de sortie du REC (MSV3)
   local name
@@ -1457,6 +1477,7 @@ local HELP = {
   { "undo  redo", "annuler / refaire" },
   { "restart", "relance la lecture au debut" },
   { "rerec", "efface la part et relance un REC" },
+  { "inhib  inhib on  inhib off", "INHIBE GROUPE (comme maintenir un pad GROUP) : les actions suivantes ne visent que le looper selectionne, sans le groupe. inhib = bascule ; GATE : tant que le pad est tenu ; TOGGLE : un appui on, un appui off" },
   { "overdub", "sortie du 1er REC directement en overdub (pendant le REC : ferme la boucle et enchaine l'overdub ; looper vide : lance le REC ; boucle qui joue : overdub)" },
   { "fullloop", "remet la boucle entiere (In/Out)" },
   { "br", "beat repeat : In a la tete de lecture, Out a la fraction quantize suivante (Free = prochaine transitoire). br off desactive" },
@@ -2502,6 +2523,7 @@ ED.CATS = {
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
   { "Tempo",          { "xtpo", "/tpo" } },
   { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },
+  { "Groupes",        { "inhib", "inhib on", "inhib off" } },
   { "Sortie REC sync", { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16", "xgrid" } },   -- 9 dec. : grille de sortie (MSV3)   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
@@ -2582,7 +2604,7 @@ function ED.accept(i)
   local w = ED.sug[i or ED.si]
   if not w then return false end
   local k = ALIAS[w] or w
-  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
+  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
   ED.text = ED.text:sub(1, ED.cur - #ED.pre) .. w .. tail .. ED.text:sub(ED.cur + 1)
   ED.cur = ED.cur - #ED.pre + #w + #tail
   ED.si = 1
