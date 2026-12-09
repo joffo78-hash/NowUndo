@@ -26,7 +26,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "l1 aux1/4 off", "l1 aux1.2 0.5", "l1 aux1/4 cut", "l1 e1/4 off", "l1 fx 1.3 off", "l1 aux1/9 off", "l1 aux2/3 -6db", "l1 aux1-2 on", "l1 aux1 0.5", "l1 aux1.3.4 off", "in1 aux1/2 0.5", "l3 from aux1/2", "l2 from aux1.3 off", "all fx off", "l1 fx on", "l1 fx 2 off" }
+local R = { "l1 aux1/4 off", "l1 aux1.2 0.5", "l1 aux1/4 cut", "l1 e1/4 off", "l1 fx 1.3 off", "l1 aux1/9 off", "l1 aux2/3 -6db", "l1 aux1-2 on", "l1 aux1 0.5", "l1 aux1.3.4 off", "in1 aux1/2 0.5", "l3 from aux1/2", "l2 from aux1.3 off", "all fx off", "l1 fx on", "l1 fx 2 off", "fx off", "e2 off" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -57,6 +57,8 @@ q = fire(13); ck(q:find("auxrx_2_1_off",1,true) and q:find("auxrx_2_3_off",1,tru
 q = fire(14); ck(q:find("fx_1_1_off",1,true) and q:find("fx_8_4_off",1,true), "all fx off : " .. q)
 q = fire(15); ck(q == "fx_1_1_on fx_1_2_on fx_1_3_on fx_1_4_on ", "l1 fx on : " .. q)
 q = fire(16); ck(q == "fx_1_2_off ", "l1 fx 2 off intact : " .. q)
+q = fire(17); print("fx off (sans cible) ->", q, EXT["NowUndo_Scn/err"] or "")
+q = fire(18); print("e2 off (sans cible) ->", q)
 -- allumage : toutes les aux de la liste doivent etre dans l'etat voulu
 for a = 1, 4 do GM[6100 + a - 1] = 0.5 end
 EXT["NowUndo_Macros/set"] = EXT["NowUndo_Macros/set"]
