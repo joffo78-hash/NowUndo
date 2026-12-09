@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1drop3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1drop4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4880,7 +4880,7 @@ function VL.drop_poll(pad_at, CELL, OX, OY)
             end
           end
           if S.page == 1 then                                                       -- 9 dec. : page 1 = page « Launchpad 1 » du Scenario
-            local kp = VL.p1o_pageidx()
+            local kp = VL.p1o_pageidx() or VL.p1_page_create()
             if kp and r and r >= 2 and c and c <= 8 then cell = (kp - 1) * 64 + (r - 1) * 8 + c
             elseif not kp then log("warn", "rush non pose : relance NowUndo_Scenario (page « Launchpad 1 » absente)")
             else log("warn", "rush non pose : relache-le sur un pad des lignes 2 a 8") end
@@ -4896,6 +4896,19 @@ function VL.drop_poll(pad_at, CELL, OX, OY)
         end
       end
     end
+end
+function VL.p1_page_create()                         -- cree la page « Launchpad 1 » dans le jeu de rushes (ligne P) si le Scenario ne l'a pas fait
+  local pg = VL.macros and VL.macros.pages or {}
+  local n = #pg
+  if n >= 26 then return nil end
+  local txt = reaper.GetExtState(MACRO_EXT, "set") or ""
+  if txt ~= "" and txt:sub(-1) ~= "\n" then txt = txt .. "\n" end
+  reaper.SetExtState(MACRO_EXT, "set", txt .. "P\t" .. (n + 1) .. "\t" .. VL.P1PAGE, true)
+  reaper.SetExtState(MACRO_EXT, "rev", string.format("%.4f", reaper.time_precise()), false)
+  local np = {}; for k = 1, n do np[k] = pg[k] end; np[n + 1] = VL.P1PAGE
+  VL.macros.pages = np
+  log("info", "page « %s » creee (page %d du Scenario)", VL.P1PAGE, n + 1)
+  return n + 1
 end
 function VL.p1o_pageidx()                           -- numero de la page « Launchpad 1 » dans le Scenario (nil si elle n'existe pas)
   local pg = VL.macros and VL.macros.pages or {}

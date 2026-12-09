@@ -216,5 +216,6 @@ do
   EXT["NowUndo_Macros/drop"] = "5\t100\t100\t" .. string.format("%.3f", CLOCK)
   local okd, err = pcall(VL.drop_poll, function() return 3, 4 end, 1, 0, 0)
   ck(okd, "depot sans page Launchpad 1 : pas d'erreur " .. tostring(err))
+  ck(EXT[MX .. "set"]:find("P\t2\tLaunchpad 1", 1, true) and EXT[MX .. "set"]:find("L\t", 1, true), "page Launchpad 1 creee par le Launchpad (P 2) et rush pose : " .. EXT[MX .. "set"]:gsub("\n", "|"):sub(-60))
 end
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
