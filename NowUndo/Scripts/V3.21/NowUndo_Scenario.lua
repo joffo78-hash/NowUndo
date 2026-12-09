@@ -366,7 +366,7 @@ H.xgrid = function(v)
 end
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
-  if H._omode then return {} end                        -- GATE, relachement : on laisse la fenetre ouverte
+  if H._omode then return { { glob = "mod", qname = "mod_panel_close" } } end   -- 9 dec. : pad eteint (toggle off / gate relache) = FERME la fenetre
   return { { glob = "mod", qname = "mod_panel" } }
 end
 H._mp = function()                                      -- charge dripsody_modulations.lua (meme dossier) une fois, puis (re)ouvre la fenetre
@@ -1268,6 +1268,10 @@ H._xgrid = function(q)
 end
 
 local function fire_glob(it)
+  if it.qname == "mod_panel_close" then                  -- 9 dec. : pad « mp » eteint : ferme la fenetre des modulations
+    if H._mpmod and H._mpmod.close then H._mpmod.close() end
+    return
+  end
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
   if it.qname and it.qname:match("^inhib_") then H._inhib(it.qname); return end   -- 9 dec. : inhibe groupe, pilote ici
   if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
@@ -3308,6 +3312,7 @@ local function mac_active(m, targets)
     end
     return true
   end
+  if t[1] == "mp" and #t == 1 then return (H._mpmod and H._mpmod.is_open and H._mpmod.is_open()) and true or false end   -- 9 dec. : pad « mp » allume = la fenetre est ouverte
   if t[1] == "mlfo" or t[1] == "mside" then          -- 5 dec. : pad allume = le parametre vise (touche) est module par Dripsody (publie par le Launchpad)
     local st = reaper.GetExtState("nowundo_vl", "mod_state")
     if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" or st == "side" end   -- mside seul : allume = mode arme OU le reglage vise est deja en side-chain (appui, appui = arret)
@@ -3404,6 +3409,7 @@ H._probe_ok = function(m)
   if t[1] and is_tgt(t[1]) and #t > 1 then table.remove(t, 1) end   -- V3.27 : cible ecrite dans le rush
   local key = t[1] and split_key(t[1]:match("[^/]+") or "")
   if not key then return false end
+  if key == "mp" then return true end                                -- 9 dec. : pad « mp » : l'etat reel = fenetre ouverte (rallume si fermee a la main)
   if PROBE[key] or key:match("^e[1-4]$") then return true end
   local x = t[2] and num(t[2])
   return x ~= nil and (key == "in" or key == "out" or (VPID and VPID[key] ~= nil))

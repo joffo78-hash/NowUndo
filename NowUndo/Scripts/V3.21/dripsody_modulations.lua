@@ -236,7 +236,9 @@ local function draw_row(i, m)
   ImGui.PopID(ctx)
 end
 
+local close_req = false
 local function loop()
+  if close_req then close_req = false; ctx = nil; running = false; return end   -- 9 dec. : fermeture demandee (pad « mp » eteint)
   if not ctx then ctx = ImGui.CreateContext('Dripsody – Modulations') end
   if not dragging and reaper.time_precise() - last_scan > REFRESH then
     local ok, err = pcall(scan)
@@ -291,6 +293,9 @@ function M.open()
   last_scan = -math.huge
   reaper.defer(loop)
 end
+
+function M.close() if running then close_req = true end end
+function M.is_open() return running and not close_req end
 
 -- Lance seul : le script ouvre la fenetre. Charge par NowUndo_Scenario (dofile) : il renvoie M et attend « mp ».
 if not DRIPSODY_MP_MODULE then M.open() end
