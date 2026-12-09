@@ -71,4 +71,9 @@ local om2 = VL.macro_at; VL.macro_at = function() return { text = "go tmod" } en
 ck(VL.popt_eff(9999, "long") == "mp", "pad go tmod : appui long = mp (" .. VL.popt_eff(9999, "long") .. ")")
 VL.macro_at = function() return { text = "go tmod" } end; VL.popt_set(9999, "long", "l1 rev"); ck(VL.popt_eff(9999, "long") == "l1 rev", "appui long defini par l'utilisateur : prioritaire")
 VL.popt_set(9999, "long", ""); VL.macro_at = om2
+-- pad « inhib » en mode NORMAL : allume seulement si l'inhibe groupe est actif
+EXT[MX .. "set"] = "M\t1\t255\tINH\tinhib\t1\t0\t0\nL\t1\t1\nP\t1\tRushes"; EXT[MX .. "rev"] = "30"
+CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
+EXT["nowundo_vl/group_inhibit_ml"] = "0"; local fi = VL.build_frame(); ck(fi["1,1"][2] == "idle", "pad inhib, inhibe OFF : attenue (" .. tostring(fi["1,1"][2]) .. ")")
+EXT["nowundo_vl/group_inhibit_ml"] = "1"; fi = VL.build_frame(); ck(fi["1,1"][2] == "on", "pad inhib, inhibe ON : allume (" .. tostring(fi["1,1"][2]) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

@@ -275,6 +275,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 26)** : diagnostic inhibe groupe : le Scenario écrit chaque bascule dans `Dripsody_inhib_diag.txt` (`SCENARIO 9dec-inh3 inhib_tog : avant -> après`), le Launchpad (build `9dec-modlong`+) y note chaque changement de `group_inhibit_ml` ; le bandeau du rush porte « [9dec-inh3] » pour vérifier la version. En attente du fichier de l’utilisateur (« inhib ne bascule plus » : cause non trouvée au banc).
 
+- **9 déc. (soir, 27)** : pad `inhib` **allumé = inhibe réellement actif, quel que soit le mode du pad** (un pad en mode Normal restait toujours allumé : `macro_cell_def.state` lit `group_inhibit_ml`, build `9dec-inhled`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
