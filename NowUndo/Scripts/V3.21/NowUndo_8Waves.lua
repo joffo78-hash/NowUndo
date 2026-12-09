@@ -343,6 +343,38 @@ local function win_save()
   end
 end
 
+-- 9 dec. : fractions de la quantisation In / Out (comme CU.FRAC du Twister ; 0 = Free)
+VIS.QFRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64" }
+-- 9 dec. : JAUGES pitch / vitesse (seulement si pas neutres), rose comme la tete de lecture :
+--   pitch   = barre verticale sur le bord GAUCHE de la forme d'onde, du milieu vers le haut (+) ou le bas (-) ; pleine hauteur = 24 demi-tons,
+--             traits blancs a +-12 (une octave)
+--   vitesse = barre horizontale sur le bord du BAS, du milieu vers la droite (plus vite) ou la gauche (plus lent) ; bout = x4 / x0.25,
+--             traits blancs a x2 / x0.5
+function VIS.pgauge(wx, wy, ww, wh, spd, pch)
+  local g = math.max(4, math.min(8, math.floor(wh * .07)))
+  if math.abs(pch) > .05 then
+    local mid, half = wy + wh / 2, wh / 2 - 1
+    local hh = math.max(1, math.min(1, math.abs(pch) / 24) * half)
+    gfx.set(0, 0, 0, .55); gfx.rect(wx, wy, g + 2, wh, 1)
+    setc_hi(.95, .55, .82, 1)
+    if pch > 0 then gfx.rect(wx + 1, mid - hh, g, hh, 1) else gfx.rect(wx + 1, mid, g, hh, 1) end
+    gfx.set(1, 1, 1, .9)
+    gfx.line(wx, mid, wx + g + 1, mid)
+    gfx.line(wx, mid - half / 2, wx + g + 1, mid - half / 2); gfx.line(wx, mid + half / 2, wx + g + 1, mid + half / 2)
+  end
+  if spd > 0 and math.abs(spd - 1) > .005 then
+    local mid, half = wx + ww / 2, ww / 2 - 1
+    local l2 = math.log(spd, 2)
+    local hw = math.max(1, math.min(1, math.abs(l2) / 2) * half)
+    local gy = wy + wh - g - 2
+    gfx.set(0, 0, 0, .55); gfx.rect(wx, gy, ww, g + 2, 1)
+    setc_hi(.95, .55, .82, 1)
+    if l2 > 0 then gfx.rect(mid, gy + 1, hw, g, 1) else gfx.rect(mid - hw, gy + 1, hw, g, 1) end
+    gfx.set(1, 1, 1, .9)
+    gfx.line(mid, gy, mid, gy + g + 1)
+    gfx.line(mid - half / 2, gy, mid - half / 2, gy + g + 1); gfx.line(mid + half / 2, gy, mid + half / 2, gy + g + 1)
+  end
+end
 local function draw_row(i, x, y, w, h, now_t, s)
   VIS.s = 1
   local base0 = 1000 + i * 600
@@ -404,6 +436,16 @@ local function draw_row(i, x, y, w, h, now_t, s)
   rect(x, y, 4, h, is_stop and hc[1] * DIM or hc[1], is_stop and hc[2] * DIM or hc[2], is_stop and hc[3] * DIM or hc[3], 1, 1)   -- liseré couleur du looper
   if slicer_on then rect(wx - 1, wy - 1, ww + 2, wh + 2, .96, .78, .12, 1, 0) end
   if cloud_on then rect(wx - 2, wy - 2, ww + 4, wh + 4, .35, .70, 1, 1, 0) end
+
+  -- 9 dec. : DUB D (brut, gmem +159) : fond de la forme d'onde finement hachure en diagonale (lisible sans texte en plus)
+  if read(gb, 159) > .5 then
+    gfx.set(1, 1, 1, .07)
+    local sp = math.max(6, math.floor(wh / 7))
+    for k = 0, ww + wh, sp do
+      local t0, t1 = math.max(0, k - ww), math.min(wh, k)
+      if t1 > t0 then gfx.line(wx + k - t0, wy + t0, wx + k - t1, wy + t1) end
+    end
+  end
 
   local wc = (state == 2) and {.20, .82, .38} or st_col
   if cloud_on and state == 2 then wc = {.35, .70, 1} end
@@ -473,6 +515,7 @@ local function draw_row(i, x, y, w, h, now_t, s)
     end
   end
 
+  VIS.pgauge(wx, wy, ww, wh, read(gb, 3), read(gb, 4))         -- 9 dec. : sous les poignees In / Out et la tete de lecture
   -- parties exclues de In / Out : grisees (voile par-dessus la forme d'onde)
   if length > 0 and lw > 0 then
     local gx0 = wx + math.max(0, math.min(1, ls / length)) * ww
@@ -538,15 +581,14 @@ local function draw_row(i, x, y, w, h, now_t, s)
   if slicer_on then parts[#parts + 1] = {"SLICE", .98, .83, .22} end
   if cloud_on then parts[#parts + 1] = {"CLOUD", .45, .75, 1} end
   if nc.n > 0 then parts[#parts + 1] = {"MIDI " .. nc.n, .45, .72, 1} end
-  local spd, pch = read(gb, 3), read(gb, 4)                       -- vitesse / pitch publies par le looper (+3 / +4)
-  if spd > 0 and math.abs(spd - 1) > .005 then parts[#parts + 1] = {string.format("SP x%.2f", spd), .95, .55, .82} end
-  if math.abs(pch) > .05 then parts[#parts + 1] = {string.format("PS %+.1f", pch), .95, .55, .82} end
+  -- 9 dec. : pitch / vitesse = jauges sur les bords de la forme d'onde (VIS.pgauge), plus de « SP x / PS » ecrits en petit
   -- 27 nov. : plus de « FX n » dans l'etiquette : les FX d'insert ont leur colonne (carres FX1..FX4 a droite)
   local tw, gapw = 0, fs * .9
   for k, pt in ipairs(parts) do pt.w = gfx.measurestr(pt[1]); tw = tw + pt.w + (k > 1 and gapw or 0) end
-  rect(wx + 2, wy + 2, tw + 10, fs + 6, 0, 0, 0, .55, 1)
-  VIS.R[i].tag = tw + 12                                           -- etiquette : un clic dessus = selection seule
-  local tx = wx + 6
+  local po = (math.abs(read(gb, 4)) > .05) and (math.max(4, math.min(8, math.floor(wh * .07))) + 4) or 0   -- 9 dec. : place de la jauge de pitch
+  rect(wx + 2 + po, wy + 2, tw + 10, fs + 6, 0, 0, 0, .55, 1)
+  VIS.R[i].tag = tw + 12 + po                                      -- etiquette : un clic dessus = selection seule
+  local tx = wx + 6 + po
   for _, pt in ipairs(parts) do text(tx, wy + 4, pt[1], fs, pt[2], pt[3], pt[4], true); tx = tx + pt.w + gapw end
 
   VIS.ins_badges(i, ds_i, x + w - AW - 2 - (AW > 0 and 4 or 0) - FW, wy, FW, wh)   -- 27 nov. : FX d'insert 1..4 (petits carres)
@@ -564,6 +606,15 @@ local function draw_row(i, x, y, w, h, now_t, s)
     setfont(math.floor(bf), true); local tgw = gfx.measurestr(tag)
     rect(wx + ww - tgw - 12, wy + 2, tgw + 10, bf + 6, 0, 0, 0, .55, 1)
     text(wx + ww - tgw - 7, wy + 4, tag, bf, cr, cg, cb, true)
+    -- 9 dec. : quantisation de In / Out (gmem +25, Free = rien), dessous, meme hauteur, couleur des poignees In / Out
+    local qv = math.floor(read(gb, 25) + .5)
+    local ql = VIS.QFRAC[qv]
+    if qv >= 1 and ql and wh > 2 * bf + 16 then
+      ql = "Q " .. ql
+      local qw = gfx.measurestr(ql)
+      rect(wx + ww - qw - 12, wy + bf + 10, qw + 10, bf + 6, 0, 0, 0, .55, 1)
+      text(wx + ww - qw - 7, wy + bf + 12, ql, bf, .55, 1, .68, true)
+    end
   end
 
   -- cadre de selection / groupe (meme code que le Launchpad et le panneau)

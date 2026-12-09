@@ -412,6 +412,12 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   chez l'utilisateur non confirmée : diagnostic **`Dripsody_dash_diag.txt`** (dossier de REAPER, pont `9dec-auxdiag`) = chaque knob
   commande libre / rush continu, la forme lue, la case gmem et sa valeur, nb d'aux publié (6099). Banc `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (8Waves : quantisation, dub D, pitch / vitesse)** : sous le M / S / F, même hauteur : **« Q 1/8 »** = quantisation In / Out
+  (gmem +25, rien si Free, vert des poignées, `VIS.QFRAC`) ; **dub D** (+159) = fond de la forme d'onde **hachuré en diagonale**, très
+  léger ; **pitch / vitesse** = jauges roses (`VIS.pgauge`) au lieu de « SP x / PS » écrits en petit : pitch = barre verticale bord gauche
+  (pleine = ±24, traits à ±12), vitesse = barre horizontale bord bas (bout = x4 / x0.25, traits à x2 / x0.5) ; l'étiquette se décale si
+  la jauge de pitch est là. Rendu NON vérifié (pas d'affichage au banc). `t8waves_inputs` : échec déjà là avant (attente d'avant la courbe de fader).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
