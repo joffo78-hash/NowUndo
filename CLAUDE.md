@@ -425,6 +425,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   passait dessus). Remplacées par des **pastilles écrites à la taille du M / S / F**, en haut à droite : `x1.50` et `+7 st` en rose,
   `Q 1/8` en vert ; dessous si la ligne est haute, sinon à gauche du M / S / F ; dessinées après le voile. Banc `t8waves_quant.lua`. Non testé dans REAPER.
 
+- **9 déc. (« je vois toujours pas frac »)** : le « Q 1/8 » de 8Waves ne lisait que gmem +25 (publié par le looper). 2e source :
+  le réglage **« Loop Quantize »** lu directement dans le looper de REAPER (`VIS.qscan` toutes les 3 s, `VIS.qval`, par « Looper ID »).
+  Diagnostic **`Dripsody_8waves_diag.txt`** (dossier de REAPER, `9dec-q2`) : par looper, valeur gmem / valeur du réglage (-1 = looper
+  introuvable). Banc `t8waves_quant.lua` étendu. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

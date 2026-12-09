@@ -345,6 +345,56 @@ end
 
 -- 9 dec. : fractions de la quantisation In / Out (comme CU.FRAC du Twister ; 0 = Free)
 VIS.QFRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64" }
+-- 9 dec. : 2e source de la quantisation In / Out = le reglage « Loop Quantize » lu dans le looper de REAPER (si gmem +25 reste a 0 :
+-- JSFX plus ancien...). Pistes scannees toutes les 3 s, index des parametres gardes par effet (GUID). Diag : Dripsody_8waves_diag.txt
+VIS.QFX, VIS.QPI, VIS.qscan_t, VIS.qdiag_t, VIS.qdiag_s = {}, {}, -10, -10, ""
+function VIS.qscan(now_t)
+  if now_t - VIS.qscan_t < 3 or not reaper.TrackFX_GetParamName then return end
+  VIS.qscan_t = now_t
+  local m = {}
+  for t = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, t)
+    for f = 0, reaper.TrackFX_GetCount(tr) - 1 do
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, ""); nm = (nm or ""):lower()
+      if (nm:find("nowundo", 1, true) or nm:find("dripsody looper", 1, true)) and not nm:find("drop", 1, true) then
+        local g = reaper.TrackFX_GetFXGUID and reaper.TrackFX_GetFXGUID(tr, f) or (t .. ":" .. f)
+        local pi = VIS.QPI[g]
+        if not pi then
+          pi = {}
+          for k = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
+            local _, pn = reaper.TrackFX_GetParamName(tr, f, k, "")
+            if pn == "Loop Quantize" then pi.q = k elseif pn == "Looper ID (0=Auto)" then pi.id = k end
+          end
+          VIS.QPI[g] = pi
+        end
+        if pi.q then
+          local id = pi.id and math.floor(reaper.TrackFX_GetParam(tr, f, pi.id) + .5) or 0
+          if id < 1 then id = 1 end
+          if not m[id] then m[id] = { tr = tr, fx = f, q = pi.q } end
+        end
+      end
+    end
+  end
+  VIS.QFX = m
+end
+-- quantisation In / Out du looper i (0 = Free) : gmem +25 sinon le reglage du looper ; garde les 2 pour le diag
+function VIS.qval(i, gb, now_t)
+  local g = math.floor(read(gb, 25) + .5)
+  local e, sv = VIS.QFX[i + 1], -1
+  if e and reaper.ValidatePtr2(0, e.tr, "MediaTrack*") then sv = math.floor((reaper.TrackFX_GetParam(e.tr, e.fx, e.q) or 0) + .5) end
+  VIS.qd = VIS.qd or {}; VIS.qd[i + 1] = g .. " / " .. sv
+  if g >= 1 then return g end
+  return sv >= 1 and sv or 0
+end
+function VIS.qdiag(now_t)
+  if not VIS.qd or now_t - VIS.qdiag_t < 2 then return end
+  local s = ""
+  for k = 1, 8 do s = s .. "looper " .. k .. " : gmem+25 / reglage Loop Quantize = " .. (VIS.qd[k] or "-") .. "\n" end
+  if s == VIS.qdiag_s and now_t - VIS.qdiag_t < 10 then return end
+  VIS.qdiag_t, VIS.qdiag_s = now_t, s
+  local fh = io.open(reaper.GetResourcePath() .. "/Dripsody_8waves_diag.txt", "w")
+  if fh then fh:write("8Waves 9dec-q2 (" .. os.date() .. ")\n(-1 = looper introuvable dans REAPER ; 0 = Free)\n" .. s); fh:close() end
+end
 local function draw_row(i, x, y, w, h, now_t, s)
   VIS.s = 1
   local base0 = 1000 + i * 600
@@ -584,7 +634,7 @@ local function draw_row(i, x, y, w, h, now_t, s)
       local ps = (math.abs(pch - math.floor(pch + .5)) < .05) and string.format("%+d st", math.floor(pch + .5)) or string.format("%+.1f st", pch)
       pills[#pills + 1] = { ps, .95, .55, .82 }
     end
-    local qv = math.floor(read(gb, 25) + .5)
+    local qv = VIS.qval(i, gb, now_t)
     if qv >= 1 and VIS.QFRAC[qv] then pills[#pills + 1] = { "Q " .. VIS.QFRAC[qv], .55, 1, .68 } end
     if #pills > 0 then
       local below = wh >= 2 * bf + 16
@@ -1301,7 +1351,9 @@ local function main()
   if not (reaper.GetTrack and reaper.GetTrackName) then IW = 0 end
   if IW > 0 then VIS.inputs(m, m, IW, h - 2 * m, now_t) end
   local lx = m + (IW > 0 and IW + 10 or 0)
+  VIS.qscan(now_t)
   for i = 0, MAX_INST - 1 do draw_row(i, lx, m + i * (rh + gap), w - lx - m, rh, now_t) end
+  VIS.qdiag(now_t)
   IMP.tick(now_t, w, h)
   EDT.tick(now_t)
   gfx.update(); reaper.defer(main)
