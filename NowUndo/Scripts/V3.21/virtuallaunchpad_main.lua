@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-twcol2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-twcol3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3581,7 +3581,7 @@ PAD_LABEL[1]["2,8"] = "TW AFFICHAGE"
 -- 9 dec. (soir) : couleur FIXE de chaque pad TW, toutes differentes : volume rouge, pitch rose, in/out vert, slicer jaune, cloud bleu,
 -- effets orange, custom violet, affichage blanc. Eteint = sombre, allume = clair (seule la page Twister affichee s'allume).
 VL.TW_COL = { 0xFF3030, 0xFF66B8, 0x30E050, 0xFFE020, 0x3070FF, 0xFF8A20, 0xB060FF, 0xDDDDDD }
-function VL.tw_row_hex(col) return VL.TW_COL[col] end
+function VL.tw_row_hex(col) if col == 5 then return PAD_RGB[1]["7,5"] or 0x66CCFF end return VL.TW_COL[col] end   -- cloud = exactement la couleur du pad CLOUD
 for n = 1, 8 do PAD_RGB[1]["2," .. n] = 0xDDDDDD end   -- 9 dec. (soir) : les 8 pads TW de la meme couleur : eteint = sombre, SEULE la page Twister affichee s'allume
 
 -- (pads 2,7 / 2,8 : ex Previous / Next looper -> pages Twister 7 et 8 ; Prev / Next restent dans le MIDI Learn et le pedalier)
