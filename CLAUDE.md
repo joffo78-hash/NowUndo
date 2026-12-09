@@ -300,7 +300,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `NowUndo_MIDILearn/custom<n>s` = `s<idx>=id;…`, aussi dans les modèles ; « (aucun) » = knob normal). Twister **`3.22-dual`**
   (`CU.sec_cell`, `CU.dual_cell`, `CU.hold_press`, `CU.held`). Pas sur la fenêtre / le web. Bancs `tools/tdual.lua`, `tools/tlearn_dual.lua`. Non testé dans REAPER.
 
-- **9 déc. (noms de pages, textes en trop)** : pages désignées par leur **nom** au lieu du numéro. Twister (**`3.25-fav2`**) : tête =
+- **9 déc. (noms de pages, textes en trop)** : pages désignées par leur **nom** au lieu du numéro. Twister (**`3.26-onglets`**) : tête =
   nom seul (VOLUME / FEEDBACK, PITCH / SPEED, IN / OUT, SLICER, CLOUD, EFFETS, CUSTOM, AFFICHAGE, LOOPER, MODULATION, EDITION FX), version
   dans le titre de la fenêtre, « SOLO », ligne MIDI OUT seulement en cas de problème, « verrou », Custom = sous-pages + loopers visés,
   Modulation « aucune modulation ». Web (onglet Twister + barre) : noms sans numéros. Launchpad (**`9dec-noms`**, fenêtre + web + miroirs) :
@@ -316,6 +316,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   banque ★ en premier ; mémorisés **par plugin** (`NowUndo_FXFav/<fx_ident>`), favoris en or. Twister **`3.24-fav`**, Launchpad
   **`9dec-inst`**. Bancs `tfxedit.lua`, `tfxedit_tw.lua` étendus. Pas fait : banques / APPRENDRE depuis le Twister matériel. Non testé dans REAPER.
   Puis (l'utilisateur ne trouvait pas comment retirer) : **clic droit sur un knob** de la fenêtre = favori oui / non, à tout moment. Twister **`3.25-fav2`**.
+  Puis (« cauchemar », « si tu effaces tout il te dégage la page ») : **onglets écrits** en haut à droite de la fenêtre : `FAVORIS n` |
+  `TOUS` ; FAVORIS = boutons `APPRENDRE` (+ `EFFACER` pendant APPRENDRE) et aide sur la ligne 2 ; TOUS = `< n/N >`. L'onglet FAVORIS
+  existe **toujours** (banque 0, même vide) ; ouverture sur FAVORIS s'il y en a, sinon TOUS. Nom de page sur la ligne 2 (« EDITION FX · … »).
+  Twister **`3.26-onglets`**. Rendu de la fenêtre non vérifié (pas d'affichage au banc). **Leçon : fonctions visibles et nommées, pas de symbole ni de geste caché.**
 
 ## Outils de test (`tools/`)
 

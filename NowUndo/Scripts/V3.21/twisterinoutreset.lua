@@ -1534,7 +1534,8 @@ function CU.fe_target()                          -- piste, adresse de l'effet ed
     for pi = 0, np - 1 do if not skip[pi] then F.params[#F.params + 1] = pi end end
     F.skip = skip
     CU.fav_load(tr, F.fx)
-    if F.bank >= CU.fe_nbanks() then F.bank = 0 end
+    F.bank = (#F.favs > 0) and 0 or 1                 -- 9 dec. : onglet FAVORIS s'il y en a, sinon TOUS
+    F.lastb = 1
   end
   return tr, F.fx
 end
@@ -1566,8 +1567,7 @@ function CU.fav_save()
   local F = CU.FE
   if not F.fkey then return end
   reaper.SetExtState(CU.FAV_EXT, F.fkey, table.concat(F.favs, ","), true)
-  F.csig = nil                                         -- knobs reconstruits
-  if F.bank >= CU.fe_nbanks() then F.bank = 0 end
+  F.csig = nil                                         -- knobs reconstruits (l'onglet reste le meme, meme vide)
   CU.recolor = true
 end
 function CU.fav_has(pi) for i, v in ipairs(CU.FE.favs) do if v == pi then return i end end end
@@ -1598,14 +1598,13 @@ function CU.fav_tick()
     CU.fav_save()
   end
 end
-function CU.fe_nbanks() return math.max(1, math.ceil(#CU.FE.params / 16) + ((#(CU.FE.favs or {}) > 0) and 1 or 0)) end
+-- 9 dec. : banque 0 = onglet FAVORIS (toujours la, meme vide) ; banques 1..n = onglet TOUS (16 parametres chacune)
+function CU.fe_nbanks() return 1 + math.max(1, math.ceil(#CU.FE.params / 16)) end
 function CU.fe_param(idx)
   local tr, fx = CU.fe_target()
   if not tr then return nil end
   local F, pi = CU.FE, nil
-  if #F.favs > 0 then
-    if F.bank == 0 then pi = F.favs[idx + 1] else pi = F.params[(F.bank - 1) * 16 + idx + 1] end
-  else pi = F.params[F.bank * 16 + idx + 1] end
+  if F.bank == 0 then pi = F.favs[idx + 1] else pi = F.params[(F.bank - 1) * 16 + idx + 1] end
   if pi then return tr, fx, pi end
 end
 function CU.fe_get(idx)
@@ -2128,7 +2127,7 @@ end
 -- Init / loop
 --------------------------------------------------------------------------
 local HB_EXT = "NowUndo_Twister"
-local SCRIPT_VERSION = "3.25-fav2"   -- change a chaque version : la nouvelle instance remplace l'ancienne
+local SCRIPT_VERSION = "3.26-onglets"   -- change a chaque version : la nouvelle instance remplace l'ancienne
 INHD.ver = SCRIPT_VERSION
 local ui_open = true
 
@@ -3174,7 +3173,7 @@ function main()
   gfx.setfont(1, "Arial", math.floor(11 * s), "b")
   gfx.set(col[1], col[2], col[3], 1)
   gfx.x, gfx.y = 6 * s, 4 * s
-  gfx.drawstr(PAGE_NAME[page] or "")                  -- 9 dec. : nom de la page seulement (plus de numero)
+  gfx.drawstr(((page == 11 and CU.FE.tr) and "" or PAGE_NAME[page]) or "")   -- 9 dec. : nom seul ; EDITION FX : ligne 2 (place des onglets)
   if lsel then   -- 9 dec. : numero du looper selectionne, pastille a sa couleur
     local txt = " LOOPER " .. lsel .. " "
     local bx, bw, bh = gfx.x + 6 * s, gfx.measurestr(txt), 12 * s
@@ -3251,45 +3250,52 @@ function main()
     local rdk = (gfx.mouse_cap & 2) == 2                -- 9 dec. : clic droit sur un knob = favori oui / non
     CU.FE.rclick = rdk and not CU.FE.krd
     CU.FE.krd = rdk
+    local F = CU.FE
+    local nb = CU.fe_nbanks()
+    -- ligne 2 : effet edite, ou l'aide de l'onglet FAVORIS
     gfx.setfont(1, "Arial", math.floor(9 * s))
     gfx.set(col[1], col[2], col[3], 1)
     gfx.x, gfx.y = 6 * s, 16 * s
-    gfx.drawstr(tr and CU.FE.label or "aucun effet ouvert")
-    local nb = CU.fe_nbanks()
-    local F = CU.FE
+    local l2 = tr and ("EDITION FX  ·  " .. F.label) or "aucun effet ouvert"
+    if tr and F.bank == 0 and F.learn then gfx.set(1, 0.80, 0.20, 1); l2 = "bouge des reglages dans la fenetre du plugin  ·  clic droit sur un knob = retirer"
+    elseif tr and F.bank == 0 and #F.favs == 0 then gfx.set(1, 0.80, 0.20, 1); l2 = "aucun favori : clique sur APPRENDRE" end
+    gfx.drawstr(l2)
+    -- ligne 1, a droite : onglets FAVORIS | TOUS, puis APPRENDRE / EFFACER (favoris) ou < n/N > (tous)
     F.bank_hov = false
-    local right = w - 6 * s
-    gfx.setfont(1, "Arial", math.floor(10 * s), "b")
-    if tr and nb > 1 then                              -- banques de 16 parametres : < > sur la ligne du haut, a droite
-      local cur = (#F.favs > 0 and F.bank == 0) and "★" or tostring(F.bank + ((#F.favs > 0) and 0 or 1))
-      local txt = "<  " .. cur .. "/" .. (nb - ((#F.favs > 0) and 1 or 0)) .. "  >"
-      local tw = gfx.measurestr(txt)
-      local bx = right - tw
-      gfx.set(col[1], col[2], col[3], 1)
-      gfx.x, gfx.y = bx, 3 * s
-      gfx.drawstr(txt)
-      F.bank_hov = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx - 4 * s
-      if mouse_click and F.bank_hov then
-        F.bank = (F.bank + ((gfx.mouse_x < bx + tw * 0.5) and -1 or 1)) % nb
+    if tr then
+      gfx.setfont(1, "Arial", math.floor(9 * s), "b")
+      local right = w - 6 * s
+      local function btn(txt, on, rgb)               -- bouton a gauche du precedent ; renvoie survol + clic
+        local tw = gfx.measurestr(txt) + 8 * s
+        local bx = right - tw
+        local hv = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx and gfx.mouse_x < bx + tw
+        if on then gfx.set(rgb[1], rgb[2], rgb[3], 1) else gfx.set(hv and 0.32 or 0.22, hv and 0.32 or 0.22, hv and 0.36 or 0.26, 1) end
+        gfx.rect(bx, 2 * s, tw, 12 * s, 1)
+        if on then gfx.set(0, 0, 0, 1) else gfx.set(0.85, 0.85, 0.9, 1) end
+        gfx.x, gfx.y = bx + 4 * s, 3 * s
+        gfx.drawstr(txt)
+        right = bx - 3 * s
+        F.bank_hov = F.bank_hov or hv
+        return hv and mouse_click
       end
-      right = bx - 10 * s
-    end
-    if tr then                                         -- 9 dec. : etoile = mode APPRENDRE les favoris (clic droit = tout effacer)
-      local txt = F.learn and (" ★ APPRENDRE " .. #F.favs .. "/16 ") or " ★ "
-      local tw = gfx.measurestr(txt)
-      local bx = right - tw
-      if F.learn then gfx.set(1, 0.80, 0.20, 1); gfx.rect(bx, 2 * s, tw, 12 * s, 1); gfx.set(0, 0, 0, 1)
-      else gfx.set(1, 0.80, 0.20, (#F.favs > 0) and 1 or 0.5) end
-      gfx.x, gfx.y = bx, 3 * s
-      gfx.drawstr(txt)
-      local hv = gfx.mouse_y < 14 * s and gfx.mouse_x >= bx and gfx.mouse_x < bx + tw
-      F.bank_hov = F.bank_hov or hv
-      if hv and mouse_click then F.learn = not F.learn; F.lt = nil; if F.learn and #F.favs > 0 then F.bank = 0 end end
-      if hv and (gfx.mouse_cap & 2) == 2 and not F.rdown and #F.favs > 0 then
-        gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
-        if gfx.showmenu("Effacer les favoris de cet effet") == 1 then F.favs = {}; CU.fav_save() end
+      local fav = F.bank == 0
+      if btn("TOUS", not fav, col) and fav then F.bank = F.lastb or 1 end
+      if btn("FAVORIS " .. #F.favs, fav, { 1, 0.80, 0.20 }) and not fav then F.lastb = F.bank; F.bank = 0 end
+      right = right - 8 * s
+      if F.bank == 0 then
+        if F.learn and #F.favs > 0 and btn("EFFACER", false) then
+          gfx.x, gfx.y = gfx.mouse_x, gfx.mouse_y
+          if gfx.showmenu("Effacer les " .. #F.favs .. " favoris de cet effet") == 1 then F.favs = {}; CU.fav_save() end
+        end
+        if btn("APPRENDRE", F.learn, { 1, 0.80, 0.20 }) then F.learn = not F.learn; F.lt = nil end
+      elseif nb > 2 then
+        if btn(">", false) then F.bank = (F.bank % (nb - 1)) + 1 end
+        gfx.set(col[1], col[2], col[3], 1)
+        local txt = F.bank .. "/" .. (nb - 1)
+        local tw = gfx.measurestr(txt)
+        gfx.x, gfx.y = right - tw, 3 * s; gfx.drawstr(txt); right = right - tw - 3 * s
+        if btn("<", false) then F.bank = ((F.bank - 2) % (nb - 1)) + 1 end
       end
-      F.rdown = (gfx.mouse_cap & 2) == 2
     end
   elseif page == 6 then
     local st6 = fx_struct()
