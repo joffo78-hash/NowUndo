@@ -434,6 +434,9 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `x1.50` / `+7 st` **à gauche, juste après l'étiquette du looper** (là où étaient « SP / PS »), taille du M / S / F ; seul « Q » reste
   à droite. Banc `t8waves_quant.lua`. Non testé dans REAPER.
 
+- **9 déc. (dub D : métal brossé)** : hachures refusées → fond **métal brossé gris** (`VIS.metal` : une ligne par pixel, 2 reflets,
+  grain fixe tiré du numéro de ligne `VIS.hash`, traits de brossage clairs). Aperçu PIL envoyé. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

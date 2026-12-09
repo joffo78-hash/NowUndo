@@ -344,6 +344,29 @@ local function win_save()
 end
 
 -- 9 dec. : fractions de la quantisation In / Out (comme CU.FRAC du Twister ; 0 = Free)
+function VIS.hash(a) local v = math.sin(a * 12.9898 + 78.233) * 43758.5453; return v - math.floor(v) end
+function VIS.metal(wx, wy, ww, wh)
+  if ww < 4 or wh < 4 then return end
+  local pi2 = math.pi * 2
+  for y = 0, wh - 1 do
+    local t = y / wh
+    local sheen = .5 + .5 * math.cos((t - .22) * pi2)                  -- reflet large vers le haut
+    local sheen2 = math.max(0, math.cos((t - .78) * pi2 * 1.6)) * .5    -- 2e reflet plus etroit vers le bas
+    local a = .045 + .07 * sheen + .05 * sheen2 + .035 * VIS.hash(y)
+    local g = .70 + .12 * sheen
+    gfx.set(g, g + .01, g + .03, a)
+    gfx.line(wx, wy + y, wx + ww - 1, wy + y)
+  end
+  -- traits de brossage : courts segments horizontaux un peu plus clairs (positions fixes)
+  local n = math.floor(ww * wh / 900)
+  for k = 1, n do
+    local yy = math.floor(VIS.hash(k * 3.1) * wh)
+    local x0 = math.floor(VIS.hash(k * 7.7) * ww)
+    local ln = math.floor(ww * (.05 + .2 * VIS.hash(k * 5.3)))
+    gfx.set(.92, .93, .95, .05 + .05 * VIS.hash(k * 9.1))
+    gfx.line(wx + x0, wy + yy, wx + math.min(ww - 1, x0 + ln), wy + yy)
+  end
+end
 VIS.QFRAC = { [0] = "Free", "1/2", "1/3", "1/4", "1/6", "1/8", "1/12", "1/16", "1/32", "1/64" }
 -- 9 dec. : 2e source de la quantisation In / Out = le reglage « Loop Quantize » lu dans le looper de REAPER (si gmem +25 reste a 0 :
 -- JSFX plus ancien...). Pistes scannees toutes les 3 s, index des parametres gardes par effet (GUID). Diag : Dripsody_8waves_diag.txt
@@ -458,14 +481,9 @@ local function draw_row(i, x, y, w, h, now_t, s)
   if cloud_on then rect(wx - 2, wy - 2, ww + 4, wh + 4, .35, .70, 1, 1, 0) end
 
   -- 9 dec. : DUB D (brut, gmem +159) : fond de la forme d'onde finement hachure en diagonale (lisible sans texte en plus)
-  if read(gb, 159) > .5 then
-    gfx.set(1, 1, 1, .07)
-    local sp = math.max(6, math.floor(wh / 7))
-    for k = 0, ww + wh, sp do
-      local t0, t1 = math.max(0, k - ww), math.min(wh, k)
-      if t1 > t0 then gfx.line(wx + k - t0, wy + t0, wx + k - t1, wy + t1) end
-    end
-  end
+  -- 9 dec. (2) : dub D = fond METAL BROSSE gris (au lieu des hachures) : une ligne par pixel, reflet doux en haut et plus bas,
+  -- grain fixe (meme dessin a chaque image : hasard tire du numero de ligne), quelques traits de brossage plus clairs
+  if read(gb, 159) > .5 then VIS.metal(wx, wy, ww, wh) end
 
   local wc = (state == 2) and {.20, .82, .38} or st_col
   if cloud_on and state == 2 then wc = {.35, .70, 1} end
