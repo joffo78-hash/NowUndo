@@ -267,6 +267,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 22)** : rush **`mp`** (liste des modulations) : **pad éteint (toggle off / gate relâché) = ferme la fenêtre** (`M.close` / `M.is_open` dans `dripsody_modulations.lua`, qname `mod_panel_close`) ; le pad `mp` est allumé tant que la fenêtre est ouverte (rallumé si fermée à la main). Banc `tmp_panel.lua`. Au banc seulement (ReaImGui non testé).
 
+- **9 déc. (soir, 23)** : rush **`lfo`** accepté comme `mlfo` (`H._norm`) ; banc `tlfoalias.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -665,6 +665,7 @@ local function is_tgt(w)
       or w:match("^in?%d") ~= nil or w:match("^in?%(") ~= nil
 end
 H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = e2
+  text = text:gsub("%f[%a][lL][fF][oO]%f[%A]", "mlfo")                                       -- 9 dec. : « lfo » = « mlfo » (nom du pad, plus naturel)
   text = text:gsub("%f[%a]([eE])%s*%(%s*([1-4])%s*%)", "%1%2")
   text = text:gsub("%f[%a][fF][xX]%s*%(%s*([1-4])%s*%)", "e%1")
   text = text:gsub("%f[%a][fF][xX]%s*([1-4])%f[%D]", "e%1")
