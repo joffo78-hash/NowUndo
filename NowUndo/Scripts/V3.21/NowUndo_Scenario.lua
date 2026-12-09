@@ -215,7 +215,7 @@ do   -- V3.27 : mode d'overdub  a = A (compense, "bande")  |  d = D (brut, trans
         if want == nil then return nil, "on/off attendu" end
       end
       if H._omode then want = not want end   -- GATE, relachement : l'autre mode
-      if tmode then return { { ch = "cmd", f = function(i) return fb(i).b, 39 end } } end
+      if tmode then return { { ch = "cmd", f = function(i) return fb(i).b, 39, 0 end } } end   -- 9 dec. : arg 0 = bascule (sans lui, un ancien argument 1 / 2 restait dans gmem +49 : le toggle ne basculait plus)
       local val = (want == raw) and 1 or 0
       return { { ch = "param", f = function(i)
         local F = fb(i)
