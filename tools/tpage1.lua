@@ -218,4 +218,15 @@ do
   ck(okd, "depot sans page Launchpad 1 : pas d'erreur " .. tostring(err))
   ck(EXT[MX .. "set"]:find("P\t2\tLaunchpad 1", 1, true) and EXT[MX .. "set"]:find("L\t", 1, true), "page Launchpad 1 creee par le Launchpad (P 2) et rush pose : " .. EXT[MX .. "set"]:gsub("\n", "|"):sub(-60))
 end
+-- 21) case videe : plus de libelle (y compris rangees 5-8 aux libelles codes en dur) ; pad perso sur une case « send » : son propre libelle
+VL.p1o_clear_all(); VL.tick(CLOCK)
+for _, k in ipairs({ "5,4", "6,4", "6,6", "7,1", "8,6", "8,3" }) do
+  local r, c = k:match("^(%d+),(%d+)$"); r, c = tonumber(r), tonumber(c)
+  ck(VL.pad_label(1, r, c) ~= nil, "avant : libelle d'usine en " .. k)
+  VL.p1o_set(k, "x", "-"); VL.tick(CLOCK)
+  ck(VL.pad_label(1, r, c) == nil, "case videe " .. k .. " : plus de libelle (" .. tostring(VL.pad_label(1, r, c)) .. ")")
+end
+VL.p1o_set("6,6", "t", "rec", "n", "MON REC"); VL.tick(CLOCK)
+ck(VL.pad_label(1, 6, 6) == "MON REC", "rush ecrit sur une case aux libelles d'usine : son nom (" .. tostring(VL.pad_label(1, 6, 6)) .. ")")
+VL.p1o_clear_all(); VL.tick(CLOCK)
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

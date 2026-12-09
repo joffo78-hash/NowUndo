@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1drop4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1vide"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4404,6 +4404,13 @@ local function looper_status(i)
 end
 
 function VL.pad_label(page, row, col)
+  if page == 1 and row and row >= 2 and col and col <= 8 and not VL._p1raw then   -- 9 dec. (soir) : pad perso / vide (avant les libelles d'usine des rangees 5-8)
+    local k = row .. "," .. col
+    local e = VL.p1o.by and VL.p1o.by[k]
+    if e and e.k == "x" and not (VL.p1o.lay and VL.p1o.lay[k]) then return nil end
+    local pd = VL.p1o_def(row, col)
+    if pd then return type(pd.label) == "function" and pd.label() or pd.label end
+  end
   -- Rangée D (row 5) : labels HARDCODÉS — indépendants de PAD_LABEL / MOVE (évite les bugs remote)
   if page == 1 and row == 5 then
     if col == 1 then
