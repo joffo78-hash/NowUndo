@@ -271,6 +271,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 24)** : rush **`mlfo 40%`** = amplitude (profondeur) du LFO à la pose (`mlfo 2hz tri 40%`, plafonné à 100 %) : qname `mod_lfo_..._depth_N_...` → `M.lfo_last({depth})` (build `9dec-lfodepth`). Sans `%` : profondeur 0 comme avant. Bancs `tlfodepth.lua`, `tlfodepth_lp.lua`. Au banc seulement.
 
+- **9 déc. (soir, 25)** : pad `inhib` (toggle) **suit l’état réel** de l’inhibe groupe (ExtState `group_inhibit_ml`) : allumé = réellement actif, et un pad « décalé » (se croit allumé alors que l’inhibe est coupé, ex. après le démarrage de MIDI Learn qui remet l’inhibe à 0) se rallume au lieu de rester sur OFF ; bandeau du rush : « INHIBE GROUPE : ON / OFF ». Banc `tinhib_rush.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

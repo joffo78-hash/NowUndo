@@ -48,4 +48,8 @@ fire(5, "off"); ck(inh() == "0", "GATE relachement -> off")
 fire(4, ""); ck(inh() == "1", "TOGGLE 1er appui -> on")
 fire(4, ""); ck(inh() == "0", "TOGGLE 2e appui -> off")
 fire(6, ""); ck(inh() == "0", "valeur inconnue : rien")
+-- pad « allume » a tort (etat reel OFF) : l'appui suivant doit ALLUMER l'inhibe, pas rester sur OFF
+EXT["nowundo_vl/group_inhibit_ml"] = "0"; fire(4, ""); ck(inh() == "1", "toggle : etat reel OFF, appui -> ON (" .. tostring(inh()) .. ")")
+EXT["nowundo_vl/group_inhibit_ml"] = "0"; fire(4, ""); ck(inh() == "1", "pad decale (reel OFF alors que le pad se croit ON) : l'appui rallume (" .. tostring(inh()) .. ")")
+fire(4, ""); ck(inh() == "0", "puis eteint")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

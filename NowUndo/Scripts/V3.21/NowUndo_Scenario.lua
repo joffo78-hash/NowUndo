@@ -3318,6 +3318,11 @@ local function mac_active(m, targets)
     end
     return true
   end
+  if t[1] == "inhib" then                            -- 9 dec. : pad allume = l'inhibe groupe est REELLEMENT actif (ExtState partage) ; « inhib off » : allume quand il ne l'est pas
+    local on = reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1"
+    if t[2] == "off" then return not on end
+    return on
+  end
   if t[1] == "mp" and #t == 1 then return (H._mpmod and H._mpmod.is_open and H._mpmod.is_open()) and true or false end   -- 9 dec. : pad « mp » allume = la fenetre est ouverte
   if t[1] == "mlfo" or t[1] == "mside" then          -- 5 dec. : pad allume = le parametre vise (touche) est module par Dripsody (publie par le Launchpad)
     local st = reaper.GetExtState("nowundo_vl", "mod_state")
@@ -3415,6 +3420,7 @@ H._probe_ok = function(m)
   if t[1] and is_tgt(t[1]) and #t > 1 then table.remove(t, 1) end   -- V3.27 : cible ecrite dans le rush
   local key = t[1] and split_key(t[1]:match("[^/]+") or "")
   if not key then return false end
+  if key == "inhib" then return true end                             -- 9 dec. : pad « inhib » : suit l'etat reel (jamais de decalage pad / inhibe)
   if key == "mp" then return true end                                -- 9 dec. : pad « mp » : l'etat reel = fenetre ouverte (rallume si fermee a la main)
   if PROBE[key] or key:match("^e[1-4]$") then return true end
   local x = t[2] and num(t[2])
