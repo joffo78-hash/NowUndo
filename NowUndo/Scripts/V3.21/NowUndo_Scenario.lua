@@ -275,21 +275,23 @@ end
 H._modshape = { sine = 1, sin = 1, square = 1, sq = 1, saw = 1, ramp = 1, tri = 1, triangle = 1, random = 1, rnd = 1, sh = 1, snh = 1, hold = 1 }
 H._modval = function(k, tn)                              -- le mot suivant est-il la valeur de mlfo / mside ?
   tn = tostring(tn):lower()
-  if k == "mlfo" then return H._modenc(tn) ~= nil or H._modshape[tn] ~= nil or tn == "off" end
+  if k == "mlfo" then return H._modenc(tn) ~= nil or H._modshape[tn] ~= nil or tn == "off" or tn:match("^%d+%%$") ~= nil end
   if k == "mside" then return tn:match("^l%d$") ~= nil or tn:match("^in%d$") ~= nil end
   return false
 end
 H.mlfo = function(v)
   local q = "mod_lfo"
   if v ~= nil then
-    local sp, sh
+    local sp, sh, dp
     for w in tostring(v):lower():gmatch("%S+") do
       if w == "off" then sp, sh = nil, nil; q = "mod_off"; break end
+      if w:match("^%d+%%$") then dp = math.min(100, tonumber(w:match("^(%d+)"))) goto next_w end   -- 9 dec. : 40% = amplitude (profondeur) du LFO
       if H._modshape[w] then sh = (w == "sin" and "sine" or w == "sq" and "square" or w == "triangle" and "tri" or (w == "rnd") and "random" or ((w == "snh" or w == "hold") and "sh" or w))
       elseif H._modenc(w) then sp = H._modenc(w)
-      else return nil, "vitesse (0.5, 2hz, 1/4) ou forme (sine square saw ramp tri random) attendue" end
+      else return nil, "vitesse (0.5, 2hz, 1/4), amplitude (40%) ou forme (sine square saw ramp tri random) attendue" end
+      ::next_w::
     end
-    if q ~= "mod_off" then q = "mod_lfo" .. (sp and ("_" .. sp) or "") .. (sh and ("_shape_" .. sh) or "") end
+    if q ~= "mod_off" then q = "mod_lfo" .. (sp and ("_" .. sp) or "") .. (dp and ("_depth_" .. dp) or "") .. (sh and ("_shape_" .. sh) or "") end
   end
   if H._omode then q = "mod_off" elseif tmode then q = "mod_lfo_tog" end
   return { { glob = "mod", qname = q } }

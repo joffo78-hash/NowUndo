@@ -269,6 +269,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 23)** : rush **`lfo`** accepté comme `mlfo` (`H._norm`) ; banc `tlfoalias.lua`. Au banc seulement.
 
+- **9 déc. (soir, 24)** : rush **`mlfo 40%`** = amplitude (profondeur) du LFO à la pose (`mlfo 2hz tri 40%`, plafonné à 100 %) : qname `mod_lfo_..._depth_N_...` → `M.lfo_last({depth})` (build `9dec-lfodepth`). Sans `%` : profondeur 0 comme avant. Bancs `tlfodepth.lua`, `tlfodepth_lp.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

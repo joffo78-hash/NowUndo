@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-modlong"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-lfodepth"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5760,6 +5760,8 @@ function VL.mod_cmd(name)
     local sh = name:match("_shape_(%a+)$")
     if hz then o.speed = hz:gsub("p", ".") elseif bt then o.speed = bt:gsub("x", "/") end
     o.shape = sh
+    local dpn = tonumber(name:match("_depth_(%d+)"))                          -- 9 dec. : « mlfo 40% » = amplitude
+    if dpn then o.depth = math.min(100, dpn) / 100 end
     o.toggle = (name == "mod_lfo_tog")
     e, err = M.lfo_last(o, VL.mod_owner)
   elseif name:match("^mod_sidemode_") then
