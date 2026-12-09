@@ -56,4 +56,15 @@ CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
 VL.select_input(3); local f2 = VL.build_frame(); ck(f2["1,1"][2] == "idle", "pad l3 attenue quand une entree est choisie (" .. tostring(f2["1,1"][2]) .. ")")
 VL.select_looper(2); f2 = VL.build_frame(); ck(f2["1,1"][2] == "idle", "pad l3 (looper 2 choisi) : attenue (" .. tostring(f2["1,1"][2]) .. ")")
 VL.select_looper(3); f2 = VL.build_frame(); ck(f2["1,1"][2] == "on", "pad l3 allume quand le looper 3 est choisi (" .. tostring(f2["1,1"][2]) .. ")")
+-- depart "neuf" : entree 1 choisie par defaut, looper 1 selectionne
+VL.sel_kind = nil; S.top_in = false; S.kb_off = false; VL.select_looper(1); VL.sel_kind = nil
+EXT[MX .. "set"] = "M\t1\t255\tENT1\tin1\t0\t0\t0\nL\t1\t1\nP\t1\tRushes"; EXT[MX .. "rev"] = "20"
+CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
+VL.on_pad_pressed(1, 1, CLOCK); tick(); VL.on_pad_released(1, 1, CLOCK + 0.05); tick()
+local fr3 = VL.build_frame()
+ck(S.kb_off == false and VL.sel_kind == "in", "1er appui sur in1 (deja 'choisie' par defaut) : elle est CHOISIE, pas coupee")
+ck(fr3["1,1"][2] == "on", "pad in1 allume (" .. tostring(fr3["1,1"][2]) .. ")")
+ck(fr3["0,1"][2] ~= "on" and fr3["0,1"][2] ~= "cursor" and fr3["0,1"][2] ~= "member_cursor", "rangee du haut : plus de looper selectionne (" .. tostring(fr3["0,1"][2]) .. ")")
+VL.select_looper(2); fr3 = VL.build_frame()
+ck(fr3["1,1"][2] == "idle" and fr3["0,2"][2] == "on", "looper 2 choisi : in1 attenue, looper 2 allume")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

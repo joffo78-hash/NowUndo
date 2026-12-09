@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1free2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1free3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2360,7 +2360,7 @@ function VL.set_top_in(on)
   if on == nil then on = not S.top_in end
   S.top_in = on and true or false
   if S.top_in then VL.select_input(VL.sel_in())
-  else S.fx_source = NIN + clamp(S.sel_looper or 1, 1, NLOOP); VL.publish_fx_source() end
+  else VL.sel_kind = "l"; S.fx_source = NIN + clamp(S.sel_looper or 1, 1, NLOOP); VL.publish_fx_source() end
   log("info", "rangee du haut : %s", S.top_in and "ENTREES" or "LOOPERS")
 end
 -- source des pads d'effets / de sends : (kind, id, liste des cibles {kind, id}) ; le groupe (looper ou entree) suit,
@@ -4847,6 +4847,7 @@ function VL.l_rush(cell)
 end
 function VL.in_rush_press(k, key)
   local b = BIND[S.page][key]
+  if (VL.sel_kind or (S.top_in and "in" or "l")) ~= "in" then S.kb_off = true end   -- une entree qui n'est pas CHOISIE : le 1er appui la choisit (sinon l'entree 1, « choisie » par defaut, serait coupee)
   VL.in_top_press(k, now(), key, b)
   local d = VL.down_of(key)
   if d and b and b.long then d.in_long = nil end                          -- un appui long defini par l'utilisateur garde la priorite
@@ -6467,7 +6468,7 @@ function VL.build_frame()
   for i = 1, (S.top_in and 0 or NLOOP) do
     local g = S.group_of[i]
     local base = (g > 0) and GROUP_COL[g] or rgb["0," .. i] or COL.looper   -- looper groupe : couleur de son groupe
-    local sel = S.sel_looper == i
+    local sel = S.sel_looper == i and VL.sel_kind ~= "in"            -- une entree choisie (pad « inN ») : plus de looper selectionne
     if hg then
       put(0, i, base, (g == hg) and "on" or "idle")                     -- edition : membres du groupe edite en vif
     elseif ag then
