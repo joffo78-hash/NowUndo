@@ -4821,7 +4821,7 @@ function VL.p1o_parse()
     local f = {}
     for w in (line .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = w end
     local r, c = (f[1] or ""):match("^(%d+),(%d+)$")
-    if r and tonumber(r) >= 2 and tonumber(r) <= 8 and tonumber(c) >= 1 and tonumber(c) <= 8 and (f[2] == "m" or f[2] == "t" or (f[2] == "f" and (f[3] or ""):match("^[2-8],[1-8]$"))) and (f[3] or "") ~= "" then
+    if r and tonumber(r) >= 2 and tonumber(r) <= 8 and tonumber(c) >= 1 and tonumber(c) <= 8 and (f[2] == "m" or f[2] == "t" or f[2] == "x" or (f[2] == "f" and (f[3] or ""):match("^[2-8],[1-8]$"))) and (f[3] or "") ~= "" then
       local e = { k = f[2], v = f[3], mode = (f[4] == "t" or f[4] == "g") and f[4] or "n", name = f[5] or "", color = f[6] or "" }
       local prev = old[f[1]]
       if prev and prev.v == e.v then e.flip = prev.flip end
@@ -4866,6 +4866,7 @@ function VL.p1o_apply()
   for key, e in pairs(VL.p1o.by) do
     local cell = p1cell(key)
     if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
+    if e.k == "x" then BIND[1][key] = nil; VL.p1o.defs[key] = nil; goto continue end   -- case videe : rien, LED eteinte
     if e.k == "f" then                               -- pad d'usine pose ailleurs : meme bind (Auto, Replace, sends aux, Reverse...), meme couleur, meme nom
       local o = e.v
       local orow, ocol = o:match("^(%d+),(%d+)$"); orow, ocol = tonumber(orow), tonumber(ocol)
@@ -4894,6 +4895,18 @@ function VL.p1o_tick() if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.
 function VL.bind1(key) return BIND[1][key] end                -- (bancs)
 function VL.p1o_def(row, col) return VL.p1o.defs[row .. "," .. col] end
 function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
+function VL.p1o_eff(key) VL.p1o_parse(); return VL.p1o.by[key] or { k = "f", v = key, mode = "n", name = "", color = "" } end
+function VL.p1o_swap(k1, k2)                        -- echange le contenu de 2 cases (pad, mode, allumage, appui long / double)
+  if k1 == k2 then return end
+  local a, b = VL.p1o_eff(k1), VL.p1o_eff(k2)
+  local c1, c2 = p1cell(k1), p1cell(k2)
+  local o1, o2 = VL.popt_get(c1) or { led = "", long = "", double = "" }, VL.popt_get(c2) or { led = "", long = "", double = "" }
+  local l1, g1, d1, l2, g2, d2 = o1.led, o1.long, o1.double, o2.led, o2.long, o2.double
+  local function put(k, e) if e.k == "f" and e.v == k then VL.p1o.by[k] = nil else VL.p1o.by[k] = { k = e.k, v = e.v, mode = e.mode or "n", name = e.name or "", color = e.color or "" } end end
+  put(k1, b); put(k2, a)
+  VL.p1o_save()
+  for _, f in ipairs({ { "led", l2, l1 }, { "long", g2, g1 }, { "double", d2, d1 } }) do VL.popt_set(c1, f[1], f[2] or ""); VL.popt_set(c2, f[1], f[3] or "") end
+end
 function VL.menu_run(items)                          -- items : { text =, fn = } | { text =, sub = { ... } } | { sep = true } ; renvoie rien, lance fn
   local parts, acts = {}, {}
   local function add(list)
@@ -4953,10 +4966,10 @@ function VL.p1o_menu(row, col)
     if tx == "" then return end
     VL.p1o_set(key, "t", tx, nil, (nm:gsub("^%s+", ""):gsub("%s+$", "")), (co:gsub("^%s+", ""):gsub("%s+$", "")))
   end }
-  if e and e.k == "f" then
+  if e and (e.k == "f" or e.k == "x") then
     items[#items + 1] = { sep = true }
     items[#items + 1] = { text = "Retirer : revenir au pad d'usine de cette case", fn = function() VL.p1o_remove(key) end }
-  elseif e then
+  elseif e and e.k ~= "x" then
     local md = e.mode
     items[#items + 1] = { sep = true }
     items[#items + 1] = { text = "Normal", check = md == "n", fn = function() VL.p1o_set(key, e.k, e.v, "n") end }
@@ -4975,6 +4988,23 @@ function VL.p1o_menu(row, col)
     items[#items + 1] = { sep = true }
     items[#items + 1] = { text = "Retirer : revenir au pad d'usine", fn = function() VL.p1o_remove(key) end }
   end
+  items[#items + 1] = { sep = true }
+  if not (e and e.k == "x") then items[#items + 1] = { text = "Vider ce pad (case vide)", fn = function() VL.p1o_set(key, "x", "-") end } end
+  local sw = {}
+  for r = 2, 8 do
+    local sub = {}
+    for c = 1, 8 do
+      local k = r .. "," .. c
+      if k ~= key then
+        local ee = VL.p1o_eff(k)
+        local nm = (ee.k == "x") and "(vide)" or ee.name ~= "" and ee.name or (ee.k == "m" and ("rush " .. ee.v)) or ee.k == "t" and ee.v or nil
+        if not nm then VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, tonumber(ee.v:match("^(%d+)")), tonumber(ee.v:match(",(%d+)"))); VL._p1raw = false; nm = ok and l or k end
+        sub[#sub + 1] = { text = (c .. " : " .. tostring(nm):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_swap(key, k) end }
+      end
+    end
+    sw[#sw + 1] = { text = "Ligne " .. r, sub = sub }
+  end
+  items[#items + 1] = { text = "Echanger avec la case...", sub = sw }
   local any = next(VL.p1o.by) ~= nil
   if any then items[#items + 1] = { text = "Restaurer TOUTE la page 1 d'usine", fn = function()
     if reaper.MB("Retirer tous les pads perso de la page 1 ?", "Dripsody", 4) == 6 then VL.p1o_clear_all() end
