@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sexcl"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1mv"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -7938,6 +7938,15 @@ local HOLD = {
           local dd = down[r .. "," .. c]
           if dd then dd.consumed = true end                                       -- ne declenche pas la macro
           VL.macro_move(moff + (r - 1) * 8 + c, moff + (r2 - 1) * 8 + c2)
+        end
+      end
+      if S.page == 1 and r >= 2 and c <= 8 and not (VL.p1o.lay and VL.p1o.lay[r .. "," .. c]) then   -- 9 dec. : page 1, relache sur un autre pad (lignes 2-8) = on ECHANGE les 2 pads
+        local r2, c2 = pad_at(gfx.mouse_x, gfx.mouse_y, CELL, OX, OY)
+        if r2 and r2 >= 2 and c2 and c2 <= 8 and (r2 ~= r or c2 ~= c) and not (VL.p1o.lay and VL.p1o.lay[r2 .. "," .. c2]) then
+          local dd = down[r .. "," .. c]
+          if dd then dd.consumed = true end
+          VL.p1o_swap(r .. "," .. c, r2 .. "," .. c2)
+          VL.sync_out()
         end
       end
       if sticky_on and not sticky_pad and VL.is_holdable(r, c)
