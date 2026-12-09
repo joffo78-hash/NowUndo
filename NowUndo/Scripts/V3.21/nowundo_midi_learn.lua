@@ -1382,6 +1382,7 @@ local function recl_tick(now)
     RECL.t = nil; RECL.id = nil
   end
 end
+local RT = { t = 0, sent = {}, got = {} }   -- retour MIDI reel des learns classiques (defini plus bas)
 local function execute_target(tgt, m, velocity, is_on, is_off)
   recl_note(tgt, m, velocity, is_on, is_off)
   if tgt.kind == "dash" then                         -- 9 dec. : objet du Dashboard, joue par le pont web
@@ -1400,6 +1401,7 @@ local function execute_target(tgt, m, velocity, is_on, is_off)
       local n = velocity / 127
       if pickup[tgt.id] and not param_pickup_ok(tgt, n) then return end
       param_write(tgt, param_value(tgt, n))
+      RT.got[tgt.id] = math.floor(velocity)
     elseif is_on then
       param_write(tgt, tgt.def)                      -- note / push : valeur par defaut
     end
@@ -1463,6 +1465,7 @@ local function execute_target(tgt, m, velocity, is_on, is_off)
   elseif tgt.kind == "tw_knob" or tgt.kind == "tw_btn" then
     -- Applique par le script Twister (lit les memes maps ExtState)
   end
+  if RT.known(tgt) then return end                  -- etat reel renvoye par RT.poll
   if is_on then send_return(m, 127) end
   if is_off then send_return(m, 0) end
 end
@@ -1683,6 +1686,56 @@ function DL.poll(now)
       DL.sent[id] = val
       if DL.got[id] ~= val then send_return(m, val) end
       DL.got[id] = nil
+    end
+  end
+end
+
+-- 9 dec. (soir) : VRAI RETOUR MIDI des learns classiques (case Return) : etat reel du looper vise (selection ou looper nomme),
+-- envoye quand il change. Bouton = 127 allume / 0 eteint (REC, PLAY, Reverse, Slicer, Cloud...), knob « param » = valeur 0..127.
+-- Actions sans etat connu (Clear, Undo, Restart...) : l'ancien echo de l'appui reste. Twister / Dashboard : gere ailleurs.
+RT.ST = {                                              -- action -> etat du looper i (nil = pas d'etat connu)
+  rec_overdub = function(st) return st == 1 or st == 3 or st == 8 end,
+  stop_play = function(st) return st >= 2 and st <= 6 end,
+  replace = function(st) return st == 4 or st == 5 end,
+  auto_rep = function(st) return st == 5 end,
+  multiply = function(st) return st == 6 end,
+}
+RT.GM = { reverse = 17, auto_rev = 18, cloud = 24, beat_repeat = 189, mute = 199, auto = 43, link = 9, warp = 156, dub_raw = 159 }
+function RT.state(t, i)
+  reaper.gmem_attach(GMEM)
+  local b = gbase(i, active_part(i))
+  if t.kind == "param" then
+    if type(t.off) ~= "number" then return nil end
+    return math.floor(param_norm(t, reaper.gmem_read(b + t.off) or t.def) * 127 + 0.5)
+  end
+  if t.kind ~= "action" then return nil end
+  local f = RT.ST[t.action]
+  local st = math.floor((reaper.gmem_read(b + 2) or 0) + 0.5)
+  if f then return f(st) and 127 or 0 end
+  if t.action == "slicer" then return math.floor((reaper.gmem_read(b + 8) or 0) + 0.5) == 1 and 127 or 0 end
+  local o = RT.GM[t.action]
+  if o then return (reaper.gmem_read(b + o) or 0) > 0.5 and 127 or 0 end
+  return nil
+end
+function RT.known(t)
+  return t.kind == "param" or (t.kind == "action" and (RT.ST[t.action] or RT.GM[t.action] or t.action == "slicer") and true or false)
+end
+function RT.poll(now)
+  if now - RT.t < 0.1 then return end
+  RT.t = now
+  for _, t in ipairs(TARGETS) do
+    local m = maps[t.id]
+    if m and m.ret and (m.status or 0) > 0 and RT.known(t) then
+      local i = t.looper or sel_looper()
+      local v = alive(i) and RT.state(t, i) or nil
+      if v == nil then RT.sent[t.id] = nil
+      elseif RT.sent[t.id] ~= v then
+        RT.sent[t.id] = v
+        if RT.got[t.id] ~= v then send_return(m, v) end    -- pas d'echo de la valeur que le controleur vient d'envoyer
+        RT.got[t.id] = nil
+      end
+    else
+      RT.sent[t.id] = nil                                  -- Return decoche : renvoye des qu'on le recoche
     end
   end
 end
@@ -2039,7 +2092,7 @@ local function draw()
   gfx.setfont(1, "Arial", font_title, "b")
   gfx.set(0.95, 0.45, 0.40)
   gfx.x, gfx.y = S(10), S(6)
-  gfx.drawstr("Dripsody MIDI Learn  (9dec-retour)")   -- 9 dec. : version visible (onglet Modulation)
+  gfx.drawstr("Dripsody MIDI Learn  (9dec-retour2)")   -- 9 dec. : version visible (onglet Modulation)
 
   local nmap = 0
   for _ in pairs(maps) do nmap = nmap + 1 end
@@ -2574,6 +2627,7 @@ local function main()
   reaper.SetExtState(EXT, "hb", tostring(reaper.time_precise()), false)
   RL.poll(reaper.time_precise())
   DL.poll(reaper.time_precise())
+  RT.poll(reaper.time_precise())
   process_midi()
   process_keys()
   recl_tick(reaper.time_precise())                     -- 9 dec. : appui long sur un REC appris

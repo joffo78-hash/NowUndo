@@ -230,7 +230,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Dashboard du MIDI Learn) + **retour MIDI** ; rushes `overdub`, pad AUTO, REPLACE gate ; courbe de fader en dB partout ;
   **8Waves** : `Q 1/8` à droite (gmem +25, sinon réglage Loop Quantize lu dans REAPER), pitch / vitesse en pastilles **à gauche**
   après l'étiquette (magenta ondulant en Link P/S), dub D = **fond métal brossé gris**. Tout est au banc seulement.
-- **Fil à reprendre (9 déc. soir)** : (1) « Q » : `Dripsody_8waves_diag.txt` (9dec-q2, reçu) = gmem+25 **et** réglage Loop Quantize à 0 / 0 sur les 8 loopers (réglage trouvé, pas -1) → la lecture marche, les loopers sont en Free (neutre = pastille masquée) ; **confirmé OK par l'utilisateur (« Q ok »)** ; (2) knobs d'envoi aux du Dashboard : **confirmé OK par l'utilisateur (« 2 ok »)** ; (3) retour MIDI des lignes Return classiques : **pas à faire, l'utilisateur dit que ça fonctionne tel quel** ; (4) rendu du métal brossé et de l'ondulation : **confirmé OK par l'utilisateur (« 4 ok »)**.
+- **Fil à reprendre (9 déc. soir)** : (1) « Q » : `Dripsody_8waves_diag.txt` (9dec-q2, reçu) = gmem+25 **et** réglage Loop Quantize à 0 / 0 sur les 8 loopers (réglage trouvé, pas -1) → la lecture marche, les loopers sont en Free (neutre = pastille masquée) ; **confirmé OK par l'utilisateur (« Q ok »)** ; (2) knobs d'envoi aux du Dashboard : **confirmé OK par l'utilisateur (« 2 ok »)** ; (3) vrai retour MIDI des lignes Return classiques : **fait** (`RT.poll`, MIDI Learn `9dec-retour2`, banc `tools/tretour_classic.lua`, détail dans l'historique) — à tester dans REAPER ; (4) rendu du métal brossé et de l'ondulation : **confirmé OK par l'utilisateur (« 4 ok »)**.
 
 ## Outils de test (`tools/`)
 

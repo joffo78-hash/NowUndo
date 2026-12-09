@@ -1995,6 +1995,15 @@ owundosoft\pas touche\groove-v1.0.0-midionly`, `info.csv` = style / beat ou fill
   Learns classiques : Return reste l'écho de l'appui (proposé, pas fait). MIDI Learn **`9dec-retour`**, web **v4.15**. Bancs
   `tdblearn.lua`, `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (vrai retour MIDI des learns classiques)** : case **Return** sur une ligne classique = état réel du looper visé (looper
+  nommé, sinon sélection), renvoyé à la sortie MIDI quand il change (`RT.poll`, toutes les 0,1 s). Boutons : REC, Stop/Play, Replace,
+  Auto-Replace, Multiply (état gmem +2), Reverse, Auto Rev, Cloud, Beat Repeat, Mute, Auto Rec, Link P/S, Warp, Dub A/D, Slicer :
+  127 allumé / 0 éteint. Knobs « param » (Volume, Mix, Fade, Feedback…) : valeur 0..127 lue dans le looper (changer de sélection
+  renvoie la valeur du nouveau looper). Pour ces cibles l'ancien écho de l'appui (127 / 0) est supprimé ; pas d'écho de la valeur
+  qu'on vient de tourner. Actions sans état (Clear, Undo, Restart, Part…), In/Out/Width, Twister (renvoyé par son script) : inchangé.
+  MIDI Learn **`9dec-retour2`**. Banc `tools/tretour_classic.lua` (10 contrôles OK ; `tdblearn`, `tlearn_dual`, `tlearn_tabs` sans
+  régression). Non testé dans REAPER.
+
 - **9 déc. (knob d'envoi aux qui ne suivait pas « all aux cut »)** : un knob « commande libre » ou rush continu de forme
   `[l3|in2] aux N a..b[db]` affiche maintenant le **vrai niveau** publié par le Launchpad (gmem `6100+` loopers / `6164+` entrées ;
   fermé = en bas), même jamais tourné ; aussi pour le retour MIDI. Pont `DB.realx`, liste des knobs `t:` de la disposition `DB.txk`.
