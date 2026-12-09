@@ -223,6 +223,13 @@ DB.lay = DB.lay .. ";knob,0,12,6,8,t:aux%202%20-80db..0db,s,,"; step()
 check("« aux 2 » (espace) lu aussi", gv("t:aux%202%20-80db..0db"), string.format("%.3f", p12))
 GM[6100 + 5 * 8 + 1] = -(10 ^ (-12 / 20)); step()        -- aux cut : ferme
 check("aux cut : knob en bas", gv("t:aux2%20-80db..0db"), "0.000")
+-- 9 dec. (soir) : allumage par regle d'un bouton de rush / commande ecrite (9e champ de l'objet) -> retour MIDI = etat reel du looper
+DB.lay = "#2|Page 1~btn,0,0,4,4,t:l3%20rec,s,,REC,rec;btn,4,0,4,4,rush_7,s,,AR,auto;btn,8,0,4,4,t:clear,s,,CL,"; step()
+EXT["NowUndo_MIDILearn/hb"] = tostring(CLOCK); EXT["NowUndo_MIDILearn/db_maps"] = "|3~t:l3%20rec~n=Note ch1 n70|3~rush_7~n=Note ch1 n71|3~t:clear~n=Note ch1 n72"
+GM[b3 + 2] = 1; GM[b3 + 43] = 0; step()
+check("regle rec : REC en cours = 127, auto = 0, sans regle = rien", EXT["NowUndo_MIDILearn/db_fb"], "3~t:l3%20rec~n=127|3~rush_7~n=0")
+GM[b3 + 2] = 2; GM[b3 + 43] = 1; step()
+check("regle rec : fini = 0 ; regle auto : allume = 127", EXT["NowUndo_MIDILearn/db_fb"], "3~t:l3%20rec~n=0|3~rush_7~n=127")
 EXT["nowundo_vl/sel_looper"] = "3"
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

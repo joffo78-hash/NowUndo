@@ -431,6 +431,7 @@ body.dash-wide #nav2 { display: none; }
   <label id="dbp-trow"><span id="dbp-tlab">Commande</span><input id="dbp-t" maxlength="80"></label>
   <label id="dbp-srow">Cible<select id="dbp-s"></select></label>
   <label id="dbp-mrow">Mode<select id="dbp-m"><option value="">Normal (un appui)</option><option value="t">Bascule (1er appui / 2e appui)</option><option value="g">Gate (actif tant qu'on appuie)</option></select></label>
+  <label id="dbp-ledrow">Allumage (état du looper visé)<select id="dbp-led"><option value="">Aucune règle (comme avant)</option><option value="rec">REC / Dub</option><option value="overdub">Overdub</option><option value="play">Play</option><option value="replace">Replace</option><option value="multiply">Multiply</option><option value="auto">Auto</option><option value="rev">Reverse</option><option value="autorev">Auto Reverse</option><option value="mute">Mute</option><option value="slicer">Slicer</option><option value="cloud">Cloud</option></select></label>
   <label>Nom (vide = nom de la fonction)<input id="dbp-lab" maxlength="24"></label>
   <div class="row"><button class="btn del" id="dbp-del">Supprimer</button><button class="btn" id="dbp-dup">Dupliquer</button><button class="btn" id="dbp-ok">OK</button></div>
 </div></div>
@@ -1341,7 +1342,7 @@ body.dash-wide #nav2 { display: none; }
       rest.split(";").forEach(function (o) {
         const f = o.split(","); if (f.length < 7 || !DB_DEF[f[0]]) return;
         objs.push({ uid: ++dbUid, t: f[0], x: (+f[1] || 0) * k2, y: (+f[2] || 0) * k2, w: Math.max(1, (+f[3] || 2) * k2), h: Math.max(1, (+f[4] || 2) * k2),
-                    f: f[5], s: f[6] || "s", m: f[7] || "", lab: f[8] || "", n: null, hold: 0 });
+                    f: f[5], s: f[6] || "s", m: f[7] || "", lab: f[8] || "", led: f[9] || "", n: null, hold: 0 });
       });
       pages.push({ name: dbClean(name) || ("Page " + (pages.length + 1)), objs: objs });
     });
@@ -1350,7 +1351,7 @@ body.dash-wide #nav2 { display: none; }
   function dbSer() {
     return "#2|" + dbPages.map(function (p) {
       return dbClean(p.name) + "~" + p.objs.map(function (o) {
-        return [o.t, o.x, o.y, o.w, o.h, o.f, o.s, o.m, dbClean(o.lab)].join(",");
+        return [o.t, o.x, o.y, o.w, o.h, o.f, o.s, o.m, dbClean(o.lab)].concat(o.led ? [dbClean(o.led)] : []).join(",");   // 10e champ seulement s'il y a une regle (disposition inchangee sinon)
       }).join(";");
     }).join("|");
   }
@@ -1660,6 +1661,13 @@ body.dash-wide #nav2 { display: none; }
     }
     if (dbView.classList.contains("active")) dbUpdate();
   }
+  // 9 dec. (soir) : ALLUMAGE PAR REGLE d'un bouton de rush / commande ecrite (meme noms que les pads de rushes du Launchpad)
+  const DB_LED = {
+    rec: function (L) { return L.st === 1 || L.st === 3 || L.st === 7 || L.st === 8; }, overdub: function (L) { return L.st === 3; },
+    play: function (L) { return L.st >= 2 && L.st <= 6; }, replace: function (L) { return L.st === 4 || L.st === 5; },
+    multiply: function (L) { return L.st === 6; }, auto: function (L) { return (L.fl & 64) !== 0; },
+    rev: function (L) { return (L.fl & 1) !== 0; }, autorev: function (L) { return (L.fl & 2) !== 0; },
+    mute: function (L) { return (L.fl & 32) !== 0; }, slicer: function (L) { return (L.fl & 4) !== 0; }, cloud: function (L) { return (L.fl & 8) !== 0; } };
   function dbLit(o, L) {
     const st = L.st, cb = dbCat.B[o.f];
     if (cb && cb.gate && L.bm >= 0) return Math.floor(L.bm / Math.pow(2, cb.si)) % 2 === 1;   // etat publie par le pont
@@ -1749,7 +1757,7 @@ body.dash-wide #nav2 { display: none; }
       e.lab.textContent = dbLabel(o);
       if (o.t === "btn") {
         const cb = dbCat.B[o.f], col = DB_BCOL[o.f] || (cb && DB_FAMC[cb.fam]) || (gl ? DB_FAMC.rush : "#CCCCCC");
-        const on = !!o.down || (gl ? (dbVals.G[o.f] || 0) > 0.5 : dbLit(o, L));
+        const on = !!o.down || (o.led && DB_LED[o.led] ? DB_LED[o.led](L) : (gl ? (dbVals.G[o.f] || 0) > 0.5 : dbLit(o, L)));
         e.inn.classList.toggle("on", on);
         e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
         return;
@@ -2000,6 +2008,7 @@ body.dash-wide #nav2 { display: none; }
   });
   // proprietes d'un objet
   const dbpF = document.getElementById("dbp-f"), dbpS = document.getElementById("dbp-s"), dbpM = document.getElementById("dbp-m");
+  const dbpLed = document.getElementById("dbp-led"), dbpLedrow = document.getElementById("dbp-ledrow");
   const dbpLab = document.getElementById("dbp-lab"), dbpMrow = document.getElementById("dbp-mrow"), dbpT = document.getElementById("dbp-t");
   [["s", "Sélection (looper / groupe sélectionné)"], ["1", "L1"], ["2", "L2"], ["3", "L3"], ["4", "L4"], ["5", "L5"], ["6", "L6"], ["7", "L7"], ["8", "L8"], ["a", "Tous les loopers"]]
     .forEach(function (c) { const op = document.createElement("option"); op.value = c[0]; op.textContent = c[1]; dbpS.appendChild(op); });
@@ -2034,7 +2043,7 @@ body.dash-wide #nav2 { display: none; }
       op.textContent = o.t === "btn" ? "Commande écrite (comme un rush)" : "Commande écrite avec une plage (ex. pitch -12..12)"; g.appendChild(op);
       dbpF.appendChild(g);
     }
-    dbpF.value = dbIsTxt(o.f) ? "__txt" : o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || "";
+    dbpF.value = dbIsTxt(o.f) ? "__txt" : o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || ""; dbpLed.value = o.led || "";
     dbpT.value = dbIsTxt(o.f) ? dbTxt(o.f) : "";
     dbPropsMode(o);
     dbProps.classList.add("show");
@@ -2052,15 +2061,16 @@ body.dash-wide #nav2 { display: none; }
     document.getElementById("dbp-tlab").textContent = o.t === "btn" ? "Commande (écrite comme un rush, ex. : l2 rec, l3 rev)"
       : "Commande avec une plage de..à (ex. : pitch -12..12 ; l2 vol 0..1.5, fb 0.2..1 ; aux1 -40..0db)";
     document.getElementById("dbp-srow").style.display = dbIsG(o) ? "none" : "";
+    dbpLedrow.style.display = (o.t === "btn" && (txt || /^rush_/.test(o.f))) ? "" : "none";   // 9 dec. (soir) : allumage par regle (rushes et commandes ecrites)
   }
   function dbPropChange() {
     const o = dbPick; if (!o) return;
-    o.f = dbpF.value === "__txt" ? dbTxtId(dbpT.value) : dbpF.value; o.s = dbpS.value; o.m = dbpM.value; o.lab = dbClean(dbpLab.value); o.n = null; o.hold = 0;
+    o.f = dbpF.value === "__txt" ? dbTxtId(dbpT.value) : dbpF.value; o.s = dbpS.value; o.m = dbpM.value; o.lab = dbClean(dbpLab.value); o.led = dbpLed.value; o.n = null; o.hold = 0;
     dbPropsMode(o); dbSave();
     const e = dbEls[o.uid]; if (e) e.lab.textContent = dbLabel(o);
     dbUpdate();
   }
-  [dbpF, dbpS, dbpM].forEach(function (x) { x.addEventListener("change", dbPropChange); });
+  [dbpF, dbpS, dbpM, dbpLed].forEach(function (x) { x.addEventListener("change", dbPropChange); });
   dbpLab.addEventListener("input", dbPropChange);
   dbpF.addEventListener("change", function () { if (dbpF.value === "__txt") setTimeout(function () { dbpT.focus(); }, 0); });
   dbpT.addEventListener("change", dbPropChange);

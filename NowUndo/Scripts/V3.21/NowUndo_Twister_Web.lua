@@ -775,6 +775,25 @@ function DB.blit(i, f)
   if f == "multiply" then return st == 6 end
   return nil
 end
+-- 9 dec. (soir) : ALLUMAGE PAR REGLE des boutons de rush / commande ecrite (10e champ de l objet (1-based) dans la disposition) : meme regles que le web
+DB.LEDR = {
+  rec = function(st) return st == 1 or st == 3 or st == 7 or st == 8 end, overdub = function(st) return st == 3 end,
+  play = function(st) return st >= 2 and st <= 6 end, replace = function(st) return st == 4 or st == 5 end,
+  multiply = function(st) return st == 6 end, auto = function(_, fl) return fl & 64 ~= 0 end,
+  rev = function(_, fl) return fl & 1 ~= 0 end, autorev = function(_, fl) return fl & 2 ~= 0 end,
+  mute = function(_, fl) return fl & 32 ~= 0 end, slicer = function(_, fl) return fl & 4 ~= 0 end, cloud = function(_, fl) return fl & 8 ~= 0 end,
+}
+function DB.ledmap()                                    -- fonction (rush_N / t:...) -> regle, lu dans la disposition (cache tant qu'elle ne change pas)
+  if DB._lm_src ~= DB.lay then
+    DB._lm_src, DB._lm = DB.lay, {}
+    for chunk in (DB.lay or ""):gmatch("[^;|]+") do
+      local f = {}
+      for w in ((chunk:match("~(.*)$") or chunk) .. ","):gmatch("([^,]*),") do f[#f + 1] = w end
+      if f[1] == "btn" and (f[10] or "") ~= "" and DB.LEDR[f[10]] and ((f[6] or ""):match("^rush_") or (f[6] or ""):match("^t:")) then DB._lm[f[6]] = f[10] end
+    end
+  end
+  return DB._lm
+end
 function DB.fbval(key)
   local s, f, md = key:match("^([^~]*)~([^~]+)~(.+)$")
   if not s then return nil end
@@ -800,6 +819,11 @@ function DB.fbval(key)
     return x and math.floor(math.max(0, math.min(1, x)) * 127 + 0.5)
   end
   local g, on = DB.GCI[f], nil
+  local lr = DB.ledmap()[f]
+  if lr then
+    local st = math.floor((reaper.gmem_read(DB.gb(i) + 2) or 0) + 0.5)
+    return DB.LEDR[lr](st, DB.flags(i)) and 127 or 0
+  end
   if g then on = DB.glit(g)
   elseif not f:match("^t:") and not f:match("^rush_") then on = DB.blit(i, f) end
   if on == nil then return nil end
