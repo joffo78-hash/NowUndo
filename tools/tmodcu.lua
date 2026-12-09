@@ -65,4 +65,18 @@ ck(C["0,2"] and C["0,2"].disp() == "push" and C["0,2"].label == "suivante", "Cus
 ck(C["0,3"] and C["0,3"].label == "Speed", "knob normal intact")
 EXT["NowUndo_VLcmd/q"] = ""; CU.mod_btn("mod_page"); ck(EXT["NowUndo_VLcmd/q"]:match("^twpage_10t\t") ~= nil, "push page Modulation -> twpage_10t")
 CU.mod_btn("mod_stopall"); ck(#CU.MOD.load() == 0, "tout arreter vide le registre")
+-- 9 dec. : knobs inutiles grises selon le type (LFO / side-chain)
+do
+  local e = { id = "X", kind = "lfo", p = 3 }
+  local old = CU.mod_cur
+  CU.mod_cur = function() return e end
+  local k0 = e.kind
+  ck(not CU.P10["0,2"].inactive() and not CU.P10["0,3"].inactive(), "LFO : Vitesse / Forme actifs")
+  ck(CU.P10["2,0"].inactive() and CU.P10["2,3"].inactive(), "LFO : Attaque / Seuil haut grises")
+  ck(CU.P10["0,0"].inactive == nil and CU.P10["0,1"].inactive == nil, "Base / Profondeur jamais grises")
+  e.kind = "side"
+  ck(CU.P10["0,2"].inactive() and CU.P10["1,2"].inactive(), "side : Vitesse / Sync grises")
+  ck(not CU.P10["2,0"].inactive(), "side : Attaque active")
+  CU.mod_cur = old
+end
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

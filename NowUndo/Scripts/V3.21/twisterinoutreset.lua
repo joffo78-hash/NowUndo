@@ -1305,6 +1305,7 @@ function CU.p10_cell(label, twc, kind, spec)                  -- kind : "lfo" | 
     get = function() local e = on(); return e and clamp(spec.get(e), 0, 1) or 0 end,
     set = function(_, n) local e = on(); if e and spec.set then spec.set(e, clamp(n, 0, 1)) end end,
     to_n = function(n) return n end, from_n = function(n) return n end,
+    inactive = (kind ~= nil) and function() local e = CU.mod_cur(); return e ~= nil and not on() end or nil,   -- 9 dec. : knob inutile pour ce type (LFO <-> side-chain) = grise (fenetre, web, anneau eteint)
     push = spec.push and function() local e = on(); if e or spec.always then spec.push(e) end end or nil,
     disp = function() local e = on(); return e and spec.disp(e) or "-" end,
   }
@@ -2428,7 +2429,7 @@ local function twister_send_colors(page)
         log_sent(0xB0, TW_COLOR_CH, enc, val)
         pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB0 + TW_COLOR_CH, enc, val))
       end
-      bright(enc, val ~= nil)                        -- page 8 / encodeur non assigne : couleur eteinte
+      bright(enc, val ~= nil and not (spec and spec.inactive and spec.inactive()))   -- page 8 / encodeur non assigne / knob inutile (9 dec.) : couleur eteinte
       if val and CU.link_twc(page, enc) then pulse(enc) end
     end
     return
@@ -3125,6 +3126,10 @@ function main()
     local k = tostring(CU.FE.sig) .. "#" .. CU.FE.bank .. "#" .. table.concat(CU.FE.favs or {}, ",")
     CU.p11_cells()
     if k ~= CU.FE.fbk then CU.FE.fbk = k; last_fighter_page = -1 end
+  end
+  if page == 10 then                                   -- 9 dec. : LFO <-> side-chain : les knobs inutiles changent (grises) -> renvoi des couleurs
+    local e10 = CU.mod_cur(); local ks = e10 and (e10.id .. ":" .. tostring(e10.kind)) or ""
+    if ks ~= CU._p10k then CU._p10k = ks; CU.recolor = true end
   end
   local lsig = CU.link_sig(page)                       -- 9 dec. : Link P/S allume / eteint = couleurs renvoyees
   if page ~= last_fighter_page or ((page == 7 or page == 10) and CU.recolor) or lsig ~= CU.link_last then
