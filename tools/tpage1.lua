@@ -187,4 +187,15 @@ sent = {}
 VL.on_pad_pressed(8, 3, CLOCK); VL.tick(CLOCK); VL.on_pad_released(8, 3, CLOCK); VL.tick(CLOCK)
 ck(#sent == 1, "page 1 relachee : le pad agit de nouveau")
 VL.p1o_clear_all(); VL.tick(CLOCK)
+-- 18) menu : tous les rushes sont proposes (100 rushes -> 4 groupes de 30 max, aucun cache)
+do
+  local L = { "P\t1\tRushes" }
+  for k = 1, 100 do L[#L + 1] = "M\t" .. k .. "\t255\tR" .. k .. "\trec\t0\t0\t0" end
+  EXT[MX .. "set"] = table.concat(L, "\n"); EXT[MX .. "rev"] = "20"
+  for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+  local mm; gfx.showmenu = function(m) mm = m; return 0 end
+  VL.p1o_menu(3, 3)
+  local n = 0; for _ in mm:gmatch("R%d+") do n = n + 1 end
+  ck(n == 100 and mm:find("1 - 30", 1, true) and mm:find("91 - 100", 1, true), "menu : 100 rushes proposes (" .. n .. ")")
+end
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

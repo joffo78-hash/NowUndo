@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1hold"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1all"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5015,9 +5015,18 @@ function VL.p1o_menu(row, col)
   for id in pairs(VL.macros.by_id or {}) do ids[#ids + 1] = id end
   table.sort(ids)
   local rl = {}
-  for k = 1, math.min(#ids, 40) do
+  local flat = {}
+  for k = 1, #ids do
     local id = ids[k]
-    rl[#rl + 1] = { text = (LPF.macro_label(VL.macros.by_id[id]):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_set(key, "m", id) end }
+    flat[#flat + 1] = { text = (LPF.macro_label(VL.macros.by_id[id]):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_set(key, "m", id) end }
+  end
+  if #flat <= 30 then rl = flat
+  else                                               -- beaucoup de rushes : groupes de 30 (aucun rush n'est cache)
+    for g0 = 1, #flat, 30 do
+      local sub = {}
+      for k = g0, math.min(#flat, g0 + 29) do sub[#sub + 1] = flat[k] end
+      rl[#rl + 1] = { text = g0 .. " - " .. math.min(#flat, g0 + 29), sub = sub }
+    end
   end
   if #rl == 0 then rl[1] = { text = "(aucun rush : lance NowUndo_Scenario)", fn = function() end } end
   VL.p1o_apply()
