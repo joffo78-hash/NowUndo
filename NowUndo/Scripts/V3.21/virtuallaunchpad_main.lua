@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sel3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sel5"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4829,12 +4829,42 @@ end
 function VL.popt_eff(cell, f)                         -- 9 dec. : champ long / double ; un pad « inN » seul garde sa 2e fonction d'origine : appui long = mute de l'entree
   local o = VL.popt_get(cell)
   if o and o[f] ~= "" then return o[f] end
-  if f == "long" then
-    local m = VL.macro_at(cell)
-    local n = m and ((m.text or ""):match("^%s*in(%d+)%s*$") or (m.text or ""):match("^%s*in(%d+)%s+sel%s*$"))
-    if n then return "in" .. n .. " mute" end
-  end
   return ""
+end
+-- 9 dec. : pad de rush « inN » seul = EXACTEMENT un pad de la rangee du haut en mode ENTREES (VL.in_top_press : selection / re-tap, GROUP tenu = groupe,
+-- HOLD, appui long = in mute ; allumage identique : couleur du groupe, bleu = mute / MIDI, curseur). Choisir une entree passe la rangee du haut en ENTREES.
+function VL.in_rush(cell)
+  local m = VL.macro_at(cell)
+  local t = m and (m.text or "")
+  return t and tonumber(t:match("^%s*in(%d+)%s*$") or t:match("^%s*in(%d+)%s+sel%s*$")) or nil
+end
+function VL.l_rush(cell)
+  local m = VL.macro_at(cell)
+  local t = m and (m.text or "")
+  return t and tonumber(t:match("^%s*l(%d+)%s*$") or t:match("^%s*l(%d+)%s+sel%s*$")) or nil
+end
+function VL.in_rush_press(k, key)
+  if not S.top_in then VL.set_top_in(true) end
+  local b = BIND[S.page][key]
+  VL.in_top_press(k, now(), key, b)
+  local d = VL.down_of(key)
+  if d and b and b.long then d.in_long = nil end                          -- un appui long defini par l'utilisateur garde la priorite
+end
+function VL.in_top_led(k)
+  local hg = VL.held_group()
+  local sg = (S.sel_in_group > 0 and #VL.in_members(S.sel_in_group) > 0) and S.sel_in_group or nil
+  local g = S.in_group_of[k] or 0
+  local base = (g > 0) and GROUP_COL[g] or 0x99FF66
+  if VL.in_is_midi(k) then base = 0x1EC8FF end
+  if VL.input_parent_cut and VL.input_parent_cut(k) then base = 0x2D5BFF end
+  if not S.top_in then return base, "off" end                             -- exclusif avec les loopers : ETEINT tant que la rangee est sur les loopers (comme la rangee du haut)
+  local sel = VL.sel_in() == k and not S.kb_off
+  if hg then return base, (g == hg) and "on" or "idle"
+  elseif sg then
+    if g == sg then return base, sel and "member_cursor" or "on" end
+    return base, sel and "cursor" or "idle"
+  end
+  return base, sel and "on" or "idle"
 end
 function VL.popt_long_run(cell)                        -- appui long : le rush libre du pad ; sinon, pad « inN » = BASCULE le mute de l'entree (direct, sans passer par Scenario)
   local o = VL.popt_get(cell)
@@ -4862,10 +4892,12 @@ function VL.macro_cell_def(cell)
     short = fn(function() VL.macro_press(cell) end),
     release = fn(function() VL.macro_release(cell) end),  -- no-op si la macro n'est pas en mode GATE
     instant = true,   -- fire a l'appui (gate = on ; non-gate = declenchement)
-    hex = function() local mm = VL.macro_at(cell); return mm and mm.color or 0x222222 end,
+    hex = function() local ik = VL.in_rush(cell); if ik then return (VL.in_top_led(ik)) end local mm = VL.macro_at(cell); return mm and mm.color or 0x222222 end,
     label = function() local mm = VL.macro_at(cell); return mm and LPF.macro_label(mm) or "" end,
     state = function()
       if not VL.macro_at(cell) then return "off" end
+      local ik = VL.in_rush(cell); if ik then local _, md = VL.in_top_led(ik); return md end
+      if S.top_in and VL.l_rush(cell) then return "off" end                -- pad « lN » : eteint tant que la rangee est sur les ENTREES
       if (VL.macros.flash[cell] or 0) > now() then return "armed" end
       local mm = VL.macro_at(cell)
       if VL.macros.pend and VL.macros.pend[mm.id] then return "armed" end   -- action(s) en attente du point de synchro : clignote
@@ -4895,7 +4927,9 @@ for k = 1, 26 do                                     -- 9 dec. (soir) : long / d
     local st = spec.bind
     local lg = fn(function() VL.popt_long_run(cell) end)
     local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
+    local ipress = fn(function() local ik = VL.in_rush(cell); if ik then VL.in_rush_press(ik, key) end end)
     spec.bind = setmetatable({}, { __index = function(_, f)
+      if f == "short" and VL.in_rush(cell) then return ipress end
       if f == "long" or f == "double" then
         if VL.popt_eff(cell, f) ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
         return nil
@@ -5043,8 +5077,9 @@ function VL.p1o_install(key, cell, d)                -- pose le pad de rush : me
   local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
   local lg = fn(function() VL.popt_long_run(cell) end)
   local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
+  local ipress = fn(function() local ik = VL.in_rush(cell); if ik then VL.in_rush_press(ik, key) end end)
   BIND[1][key] = setmetatable({}, { __index = function(_, f)
-    if f == "short" then return sh elseif f == "release" then return d.release elseif f == "instant" then return true end
+    if f == "short" then return (VL.in_rush(cell) and ipress) or sh elseif f == "release" then return d.release elseif f == "instant" then return true end
     if f == "long" or f == "double" then
       if VL.popt_eff(cell, f) ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
     end
@@ -5291,6 +5326,7 @@ local function dispatch(b)
 end
 
 local down = {}
+function VL.down_of(key) return down[key] end
 local last_rel = {}      -- dernier relachement court par pad (detection du double clic)
 
 -- Maintien virtuel (bouton HOLD de la fenetre) ou clavier (Ctrl) : meme effet tant qu'ils sont actifs.
