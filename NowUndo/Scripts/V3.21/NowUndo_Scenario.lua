@@ -396,6 +396,18 @@ H.inhib = function(v)
   if H._omode then md = (md == "tog") and "off" or ((md == "on") and "off" or "on") end
   return { { glob = "mod", qname = "inhib_" .. md } }
 end
+-- 9 dec. : « iso » = mute different : le looper sort de sa piste parent et de ses sends aux (ses sends vers d'autres loopers restent).
+-- iso / iso on / iso off ; GATE = tant que tenu, TOGGLE = on / off. Execute par le Launchpad (qfmt avec le numero du looper).
+H.iso = function(v)
+  local md = "tog"
+  if v ~= nil then
+    local w = onoff(tostring(v):lower())
+    if w == nil then return nil, "on ou off attendu" end
+    md = w and "on" or "off"
+  end
+  if H._omode then md = (md == "tog") and "off" or ((md == "on") and "off" or "on") end
+  return { { glob = "mod", qfmt = "iso_%d_" .. md } }
+end
 H._inhib = function(q)
   local cur = reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1"
   local want = (q == "inhib_on") or (q == "inhib_tog" and not cur)
@@ -1430,6 +1442,7 @@ local HELP = {
   { "//", "commentaire jusqu'a la fin de la ligne" },
   { "R(n)  G(n)", "rappelle le preset de ROUTING (R) / de GROUPE (G) n°1-8 de la page principale du Launchpad  (r(2), g(3))" },
   { "in1 fx 2", "effet 2 de l'entree 1 (in1-in8, ou i1) ; l1 fx 2 = l1 e2 = effet 2 du looper 1. Sur une entree : fx et mute" },
+  { "iso", "mute DIFFERENT du looper : il sort de sa piste parent et de ses sends aux (ses sends vers d'autres loopers restent : on peut l'envoyer muet dans un autre looper ou n'utiliser que sa modulation) ; iso off = remet seulement ce qu'il a coupe" },
   { "in1 mute", "sort l'entree 1 du parent (comme l'appui long en page 2 : plus d'ecoute directe, les loopers la recoivent toujours) ; in1 mute off = la remet" },
   { "l3 to g2", "met L3 dans le groupe 2 (il quitte son ancien groupe) ; to g0 = sans groupe. En toggle / gate : OFF = sort du groupe" },
   { "go lp 2  go 4c  go t3", "appelle la page 2 du Launchpad | la page de rushes c (page 4) | la page 3 du Twister" },
@@ -2608,7 +2621,7 @@ function ED.accept(i)
   local w = ED.sug[i or ED.si]
   if not w then return false end
   local k = ALIAS[w] or w
-  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
+  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib" or k == "iso") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
   ED.text = ED.text:sub(1, ED.cur - #ED.pre) .. w .. tail .. ED.text:sub(ED.cur + 1)
   ED.cur = ED.cur - #ED.pre + #w + #tail
   ED.si = 1

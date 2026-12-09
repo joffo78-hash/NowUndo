@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-mside"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-iso"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -692,6 +692,55 @@ function VL.input_muted(k) return VL.input_parent_cut(k) end
 function VL.set_input_mute(k, mode)
   local on = (mode == "on") or (mode == "tog" and not VL.input_parent_cut(k))
   return VL.set_input_parent(k, not on)
+end
+
+-- 9 dec. : MUTE « ISO » d'un looper (rush `iso`) : different du mute (qui coupe la sortie du looper). Ici le looper SORT de sa piste parent
+-- (B_MAINSEND = 0) et ses sends vers les pistes AUX sont coupes ; les sends vers d'autres loopers restent (looper -> looper muet) et sa
+-- modulation d'amplitude reste utilisable sans qu'on l'entende. On retient ce qu'on a coupe (P_EXT de la piste) : « off » ne remet QUE ca.
+VL.ISO_KEY = "P_EXT:nowundo_iso"
+function VL.looper_iso(i)
+  if not (reaper and reaper.GetSetMediaTrackInfo_String) then return false end
+  local tr = VL.resolve_tracks(false).loopers[i]
+  if not tr then return false end
+  local _, v = reaper.GetSetMediaTrackInfo_String(tr, VL.ISO_KEY, "", false)
+  return (v or "") ~= ""
+end
+function VL.set_looper_iso(i, mode)
+  if not (reaper and reaper.SetMediaTrackInfo_Value) then return false end
+  local tr = VL.resolve_tracks(false).loopers[i]
+  if not tr then return false end
+  local cur = VL.looper_iso(i)
+  local on = (mode == "on") or (mode == "tog" and not cur)
+  if on == cur then return false end
+  if on then
+    local own = reaper.GetMediaTrackInfo_Value(tr, "B_MAINSEND") == 1
+    if own then reaper.SetMediaTrackInfo_Value(tr, "B_MAINSEND", 0) end
+    local af, ac = VL.config.aux_track_first or 20, VL.config.aux_track_count or 4
+    local cut = {}
+    for s = 0, (reaper.GetTrackNumSends(tr, 0) or 0) - 1 do
+      local dst = reaper.GetTrackSendInfo_Value(tr, 0, s, "P_DESTTRACK")
+      local n = dst and dst ~= 0 and reaper.GetMediaTrackInfo_Value(dst, "IP_TRACKNUMBER") or 0
+      if n >= af and n < af + ac and reaper.GetTrackSendInfo_Value(tr, 0, s, "B_MUTE") == 0 then
+        reaper.SetTrackSendInfo_Value(tr, 0, s, "B_MUTE", 1); cut[#cut + 1] = tostring(math.floor(n))
+      end
+    end
+    reaper.GetSetMediaTrackInfo_String(tr, VL.ISO_KEY, string.format("p=%d;s=%s", own and 1 or 0, table.concat(cut, ",")), true)
+  else
+    local _, v = reaper.GetSetMediaTrackInfo_String(tr, VL.ISO_KEY, "", false)
+    v = v or ""
+    if v:match("p=1") then reaper.SetMediaTrackInfo_Value(tr, "B_MAINSEND", 1) end
+    local set = {}
+    for n in (v:match("s=([%d,]*)") or ""):gmatch("%d+") do set[tonumber(n)] = true end
+    for s = 0, (reaper.GetTrackNumSends(tr, 0) or 0) - 1 do
+      local dst = reaper.GetTrackSendInfo_Value(tr, 0, s, "P_DESTTRACK")
+      local n = dst and dst ~= 0 and reaper.GetMediaTrackInfo_Value(dst, "IP_TRACKNUMBER") or 0
+      if set[math.floor(n)] then reaper.SetTrackSendInfo_Value(tr, 0, s, "B_MUTE", 0) end
+    end
+    reaper.GetSetMediaTrackInfo_String(tr, VL.ISO_KEY, "", true)
+  end
+  if reaper.UpdateArrange then reaper.UpdateArrange() end
+  log("info", "L%d : iso %s", i, on and "actif" or "retire")
+  return true
 end
 
 -- Retire le mute automatique pose par le script (pas les mutes manuels)
@@ -4151,6 +4200,8 @@ function VL.ext_cmd_poll()
       local asa, asm = name:match("^auxsel_(%d+)_(%a+)$")                 -- 27 nov. : send aux a de la selection (pad C5-C8)
       if asa then VL.aux_sel_cmd(tonumber(asa), asm)
       elseif name:match("^aux") then VL.aux_cmd(name) end                   -- 26 nov. : sends aux (rushes)
+      local ik, im = name:match("^iso_(%d+)_(%a+)$")                      -- 9 dec. : rush "iso" (mute qui sort du parent et des sends aux)
+      if ik then VL.set_looper_iso(tonumber(ik), im) end
       local mk, mm = name:match("^inmute_(%d+)_(%a+)$")                    -- V3.27 : rush "in1 mute" / "in1 mute off"
       mk = tonumber(mk); if mk == 0 then mk = VL.sel_in() end
       if mk and mk >= 1 and mk <= NIN then VL.set_input_mute(mk, mm) end
