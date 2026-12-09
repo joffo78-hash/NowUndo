@@ -209,5 +209,18 @@ CLOCK = CLOCK + 5; step()
 check("MIDI Learn arrete", EXT["nowundo_tw/db_mmap"]:sub(1, 1), "0")
 EXT["NowUndo_Scn/mtx_err"] = "blabla\t[blabla] mot inconnu : blabla\t123.456"; step()
 check("erreur publiee pour la page", EXT["nowundo_tw/db_err"], "123.456 « blabla » : [blabla] mot inconnu : blabla")
+-- 9 dec. : knob « envoi aux » = VRAI niveau publie par le Launchpad (suit un « all aux cut »)
+GM[6099] = 4
+EXT["nowundo_vl/sel_looper"] = "6"
+GM[6100 + 5 * 8 + 1] = 10 ^ (-12 / 20)                    -- L6 aux2 ouvert a -12 dB
+DB.lay = "#2|Page 1~knob,0,0,6,8,t:aux2%20-80db..0db,s,,;knob,6,0,6,8,t:l6%20aux2%200..1,s,,;btn,0,8,4,4,t:aux2%20-80db..0db,s,,"
+step()
+local function gv(id) return EXT["nowundo_tw/db_vals"]:match(";G[^;]*," .. id:gsub("%p", "%%%0") .. ":([%d%.]+)") end
+local p12 = ((10 ^ (-12 / 20)) ^ (1 / 3) - (10 ^ (-80 / 20)) ^ (1 / 3)) / (1 - (10 ^ (-80 / 20)) ^ (1 / 3))
+check("aux2 ouvert -12 dB : position", gv("t:aux2%20-80db..0db"), string.format("%.3f", p12))
+check("l6 aux2 0..1 : niveau lineaire", gv("t:l6%20aux2%200..1"), string.format("%.3f", 10 ^ (-12 / 20)))
+GM[6100 + 5 * 8 + 1] = -(10 ^ (-12 / 20)); step()        -- aux cut : ferme
+check("aux cut : knob en bas", gv("t:aux2%20-80db..0db"), "0.000")
+EXT["nowundo_vl/sel_looper"] = "3"
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

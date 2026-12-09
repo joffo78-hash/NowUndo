@@ -378,6 +378,35 @@ function DB.tgt(tx)
   return tx:match("^%s*l%d") ~= nil or tx:match("^%s*g%d") ~= nil or tx:match("^%s*in%s*%d") ~= nil or tx:match("^%s*all%f[%A]") ~= nil
 end
 function DB.vkey(tx) return DB.tgt(tx) and 0 or DB.sel() end
+-- 9 dec. : knob d'un ENVOI AUX (« aux2 -80db..0db », « l3 aux 1 0..1 », « in2 aux3 -40..0db ») : position lue sur le VRAI niveau
+-- publie par le Launchpad (gmem 6100 + (i-1)*8 + (a-1) loopers, 6164 + (k-1)*8 + (a-1) entrees ; > 0 ouvert, < 0 ferme, 0 = pas d'envoi)
+-- -> le knob suit aussi un « aux cut », le Launchpad, 8Waves... ; nil = texte d'une autre forme (valeur gardee par le pont)
+function DB.realx(tx)
+  tx = (tx or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  local who, n, rest = tx:match("^(%a*)(%d*)%s*(.*)$")
+  local base, i = 6100, DB.sel()
+  if who == "l" and n ~= "" then i = tonumber(n)
+  elseif who == "in" and n ~= "" then base, i = 6164, tonumber(n)
+  elseif who == "" or (who == "aux" and n ~= "") then rest = tx
+  else return nil end                                        -- g2 / all / autre mot : pas de lecture
+  local a, lo, ulo, hi, uhi = rest:match("^aux%s*([1-8])%s+(%-?%d+%.?%d*)(%a*)%s*%.%.%s*(%-?%d+%.?%d*)(%a*)$")
+  if not a or not i or i < 1 or i > 8 then return nil end
+  a, lo, hi = tonumber(a), tonumber(lo), tonumber(hi)
+  if a > (reaper.gmem_read(6099) or 0) then return nil end
+  local v = reaper.gmem_read(base + (i - 1) * 8 + (a - 1)) or 0
+  v = v > 0 and v or 0                                       -- ferme (ou pas d'envoi) = silence
+  local x
+  if (uhi ~= "" and uhi or ulo) == "db" then                -- courbe de fader (racine cubique du niveau), comme le Scenario
+    local function fp(d) return d <= -150 and 0 or (10 ^ (d / 20)) ^ (1 / 3) end
+    local pa, pb = fp(lo), fp(hi)
+    if pb == pa then return nil end
+    x = (v ^ (1 / 3) - pa) / (pb - pa)
+  else
+    if hi == lo then return nil end
+    x = (v - lo) / (hi - lo)
+  end
+  return math.max(0, math.min(1, x))
+end
 function DB.rushes()                                  -- tes rushes (liste de Scenario) : { id, nom, continu }
   local rev = reaper.GetExtState("NowUndo_Macros", "rev") .. "#" .. #(reaper.GetExtState("NowUndo_Macros", "set") or "")
   if rev == DB.RS.rev then return DB.RS.list end
@@ -391,7 +420,7 @@ function DB.rushes()                                  -- tes rushes (liste de Sc
     local id, nm, tx = line:match("^M\t(%d+)\t[^\t]*\t([^\t]*)\t([^\t]*)")
     if id then
       local lab = ((nm ~= "" and nm) or tx):gsub("[,|;~]", " "):sub(1, 28)
-      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") ~= nil, DB.rfmt(tx), DB.tgt(tx) }
+      DB.RS.list[#DB.RS.list + 1] = { tonumber(id), lab, tx:find("%d%a*%%?%s*%.%.%s*%-?%.?%d") ~= nil, DB.rfmt(tx), DB.tgt(tx), tx }
     end
   end
   return DB.RS.list
@@ -732,12 +761,13 @@ function DB.fbval(key)
   if md == "k" then
     local x
     if f:match("^t:") then
-      local m = DB.TXV[f]; x = m and m[DB.vkey(DB.udec(f:sub(3)))]
+      local m = DB.TXV[f]; x = DB.realx(DB.udec(f:sub(3))) or (m and m[DB.vkey(DB.udec(f:sub(3)))])
     elseif f:match("^rush_%d+$") then
       local rk = tonumber(f:sub(6))
       local tg = false
-      for _, r in ipairs(DB.rushes()) do if r[1] == rk then tg = r[5] end end
-      local m = DB.RXV[rk]; x = m and m[tg and 0 or DB.sel()]
+      local tx
+      for _, r in ipairs(DB.rushes()) do if r[1] == rk then tg, tx = r[5], r[6] end end
+      local m = DB.RXV[rk]; x = DB.realx(tx) or (m and m[tg and 0 or DB.sel()])
     else
       local k = DB.KI[f]
       if k then
@@ -885,6 +915,7 @@ function DB.tick(t)
       local m = DB.RXV[r[1]]
       local x = m and m[r[5] and 0 or DB.sel()]
       if not m and r[5] then x = tonumber(reaper.GetExtState("NowUndo_Scn", "cx_" .. r[1])) end
+      x = DB.realx(r[6]) or x                          -- envoi aux : vrai niveau
       if x then gv[#gv + 1] = "rush_" .. r[1] .. ":" .. string.format("%.3f", x) end
     end
   end
@@ -892,6 +923,20 @@ function DB.tick(t)
   for id, m in pairs(DB.TXV) do
     local x = m[DB.vkey(DB.udec(id:sub(3)))]
     if x then gv[#gv + 1] = id .. ":" .. string.format("%.3f", x) end
+  end
+  if DB.lay ~= DB.txl then                               -- knobs « commande libre » de la disposition (relus quand elle change)
+    DB.txl, DB.txk = DB.lay, {}
+    local seen = {}
+    for ty, f in ((DB.lay or "") .. ";"):gmatch("[~;](%a+),[^,;]*,[^,;]*,[^,;]*,[^,;]*,(t:[^,;|~]+)") do
+      if ty ~= "btn" and not seen[f] then seen[f] = true; DB.txk[#DB.txk + 1] = f end
+    end
+  end
+  for _, o in ipairs(DB.txk or {}) do                    -- 9 dec. : knobs « envoi aux » de la disposition : vrai niveau (meme jamais tournes)
+    local x = DB.realx(DB.udec(o:sub(3)))
+    if x then
+      for k = #gv, 2, -1 do if gv[k]:sub(1, #o + 1) == o .. ":" then table.remove(gv, k) end end
+      gv[#gv + 1] = o .. ":" .. string.format("%.3f", x)
+    end
   end
   p[#p + 1] = table.concat(gv, ",")
   reaper.SetExtState(SECTION, "db_vals", table.concat(p, ";"), false)

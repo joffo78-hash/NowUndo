@@ -403,6 +403,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Learns classiques : Return reste l'écho de l'appui (proposé, pas fait). MIDI Learn **`9dec-retour`**, web **v4.15**. Bancs
   `tdblearn.lua`, `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (knob d'envoi aux qui ne suivait pas « all aux cut »)** : un knob « commande libre » ou rush continu de forme
+  `[l3|in2] aux N a..b[db]` affiche maintenant le **vrai niveau** publié par le Launchpad (gmem `6100+` loopers / `6164+` entrées ;
+  fermé = en bas), même jamais tourné ; aussi pour le retour MIDI. Pont `DB.realx`, liste des knobs `t:` de la disposition `DB.txk`.
+  Autres formes (pitch, `g2`, `all`…) : valeur gardée comme avant. Banc `tdash_bridge.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
