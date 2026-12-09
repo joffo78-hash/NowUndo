@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-modled4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-modled5"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5844,6 +5844,17 @@ function VL.mod_tick(t)
       sk = (en and en.kind) or ""
     end)
     if sk ~= VL._mod_selkind then VL._mod_selkind = sk; reaper.SetExtState("nowundo_vl", "mod_selkind", sk, false) end
+    do                                                     -- diagnostic des pads mside / mlfo : chaque changement d'etat est note dans Dripsody_mod_diag.txt (300 lignes par lancement)
+      local ar = reaper.GetExtState("nowundo_vl", "mside_armed") or ""
+      local sig = st .. "|" .. sk .. "|" .. ar
+      if sig ~= VL._mod_sig then
+        VL._mod_sig = sig; VL._mod_sign = (VL._mod_sign or 0) + 1
+        if VL._mod_sign <= 300 then pcall(function()
+          local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+          if f then f:write(os.date("%H:%M:%S "), "ETAT pads : reglage touche = '", st, "' | modulation selectionnee = '", sk, "' | mside arme = '", ar, "' | build ", tostring(VL.BUILD), "\n"); f:close() end
+        end) end
+      end
+    end
   end
   reaper.gmem_attach(GMEM_NAME)
   local seen, changed, n = VL._mod_seen, {}, 0
