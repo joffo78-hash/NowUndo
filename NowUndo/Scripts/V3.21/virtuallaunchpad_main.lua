@@ -4436,7 +4436,7 @@ function VL.pad_label(page, row, col)
     local kind, id = VL.src_targets()
     return "SEND " .. a .. " " .. (kind == "input" and "IN" or "L") .. id .. " " .. VL.aux_pad_mode(a):upper()
   end
-  if page == 1 and row and row >= 2 and VL.p1o_def(row, col) then                  -- 9 dec. (soir) : pad perso de la page 1
+  if page == 1 and row and row >= 2 and not VL._p1raw and VL.p1o_def(row, col) then                  -- 9 dec. (soir) : pad perso de la page 1
     local pd = VL.p1o_def(row, col)
     return type(pd.label) == "function" and pd.label() or pd.label
   end
@@ -4821,7 +4821,7 @@ function VL.p1o_parse()
     local f = {}
     for w in (line .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = w end
     local r, c = (f[1] or ""):match("^(%d+),(%d+)$")
-    if r and tonumber(r) >= 2 and tonumber(r) <= 8 and tonumber(c) >= 1 and tonumber(c) <= 8 and (f[2] == "m" or f[2] == "t") and (f[3] or "") ~= "" then
+    if r and tonumber(r) >= 2 and tonumber(r) <= 8 and tonumber(c) >= 1 and tonumber(c) <= 8 and (f[2] == "m" or f[2] == "t" or (f[2] == "f" and (f[3] or ""):match("^[2-8],[1-8]$"))) and (f[3] or "") ~= "" then
       local e = { k = f[2], v = f[3], mode = (f[4] == "t" or f[4] == "g") and f[4] or "n", name = f[5] or "", color = f[6] or "" }
       local prev = old[f[1]]
       if prev and prev.v == e.v then e.flip = prev.flip end
@@ -4859,9 +4859,21 @@ function VL.p1o_apply()
   for key, fb in pairs(VL.p1o.fact) do
     if not VL.p1o.by[key] then BIND[1][key] = fb or nil; VL.p1o.fact[key] = nil; VL.p1o.defs[key] = nil end
   end
-  for key in pairs(VL.p1o.by) do
+  if not VL.p1o.orig then                            -- photo des pads d'usine (avant tout remplacement) : sert aux pads « d'usine deplaces »
+    VL.p1o.orig = { bind = {}, rgb = {} }
+    for r = 2, 8 do for c = 1, 8 do local k = r .. "," .. c; VL.p1o.orig.bind[k] = BIND[1][k]; VL.p1o.orig.rgb[k] = PAD_RGB[1][k] end end
+  end
+  for key, e in pairs(VL.p1o.by) do
     local cell = p1cell(key)
     if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
+    if e.k == "f" then                               -- pad d'usine pose ailleurs : meme bind (Auto, Replace, sends aux, Reverse...), meme couleur, meme nom
+      local o = e.v
+      local orow, ocol = o:match("^(%d+),(%d+)$"); orow, ocol = tonumber(orow), tonumber(ocol)
+      VL.p1o.defs[key] = { hex = function() return VL.p1o.orig.rgb[o] or COL.default end,
+        label = function() VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, orow, ocol); VL._p1raw = false; return ok and l or nil end }
+      BIND[1][key] = VL.p1o.orig.bind[o]
+      goto continue
+    end
     local d = VL.macro_cell_def(cell)
     VL.p1o.defs[key] = d
     local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
@@ -4875,9 +4887,11 @@ function VL.p1o_apply()
       end
       return nil
     end })
+    ::continue::
   end
 end
 function VL.p1o_tick() if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end end
+function VL.bind1(key) return BIND[1][key] end                -- (bancs)
 function VL.p1o_def(row, col) return VL.p1o.defs[row .. "," .. col] end
 function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
 function VL.menu_run(items)                          -- items : { text =, fn = } | { text =, sub = { ... } } | { sep = true } ; renvoie rien, lance fn
@@ -4915,6 +4929,20 @@ function VL.p1o_menu(row, col)
   end
   if #rl == 0 then rl[1] = { text = "(aucun rush : lance NowUndo_Scenario)", fn = function() end } end
   items[#items + 1] = { text = "Remplacer par un de tes rushes", sub = rl }
+  local fl = {}                                      -- pads d'usine (Auto, Replace, sends aux, Reverse...) : posables n'importe ou, comportement intact
+  VL.p1o_apply()
+  for r = 2, 8 do
+    local sub = {}
+    for c = 1, 8 do
+      local k = r .. "," .. c
+      if VL.p1o.orig and VL.p1o.orig.bind[k] then
+        VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, r, c); VL._p1raw = false
+        sub[#sub + 1] = { text = (((ok and l) or k):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_set(key, "f", k) end }
+      end
+    end
+    if #sub > 0 then fl[#fl + 1] = { text = "Ligne " .. r .. " d'usine", sub = sub } end
+  end
+  items[#items + 1] = { text = "Mettre un pad d'usine ici", sub = fl }
   items[#items + 1] = { text = e and e.k == "t" and "Modifier le rush ecrit / nom / couleur..." or "Remplacer par un rush ecrit...", fn = function()
     local ok, v = reaper.GetUserInputs("Pad perso (page 1)", 3, "Nom,Rush (ex. l2 rec, l3 rev),Couleur hex (ex. FF8040),extrawidth=260",
       ((e and e.k == "t") and e.name or "") .. "," .. ((e and e.k == "t") and e.v or "") .. "," .. ((e and e.color) or ""))
@@ -4925,7 +4953,10 @@ function VL.p1o_menu(row, col)
     if tx == "" then return end
     VL.p1o_set(key, "t", tx, nil, (nm:gsub("^%s+", ""):gsub("%s+$", "")), (co:gsub("^%s+", ""):gsub("%s+$", "")))
   end }
-  if e then
+  if e and e.k == "f" then
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { text = "Retirer : revenir au pad d'usine de cette case", fn = function() VL.p1o_remove(key) end }
+  elseif e then
     local md = e.mode
     items[#items + 1] = { sep = true }
     items[#items + 1] = { text = "Normal", check = md == "n", fn = function() VL.p1o_set(key, e.k, e.v, "n") end }
