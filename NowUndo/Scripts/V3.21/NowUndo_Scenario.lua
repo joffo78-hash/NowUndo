@@ -2127,7 +2127,7 @@ local function mac_label(m)                            -- libelle affiche : le n
   if n == "" or n:match("^Macro %d+$") then return m.text end
   return n
 end
--- 29 nov. : RUSH CONTINU = rush avec des plages « a..b » (ex. l1 fdbk 0.2..0.9, cloud size 1..0.3) pilote par un knob du Twister
+-- 29 nov. : RUSH CONTINU = rush avec des plages « a..b » (ex. l1 fb 0.2..0.9, cdens 1..0.3) pilote par un knob du Twister
 -- (page Custom, id rush_<id>) ou un CC appris : x (0..1, ExtState NowUndo_Scn/cx_<id>) parcourt toutes les plages en meme temps.
 H._crx = "(%-?%d+%.?%d*)(%a*%%?)%s*%.%.%s*(%-?%d+%.?%d*)(%a*%%?)"
 H._iscont = function(text) return (text or ""):find(H._crx) ~= nil end
@@ -2687,11 +2687,12 @@ function ED.draw(W, Hh, eclick)
     ED.cur = p; ED.suggest()
   end
   -- verification en direct
-  local _, errs = compile(ED.text, { 1 }, m and m.toggle)
+  local cont = H._iscont(ED.text)                     -- 9 dec. : rush continu (plage a..b) : verifie a la position 0, comme mac_check
+  local _, errs = compile(cont and H._ctext(ED.text, 0) or ED.text, { 1 }, (not cont) and m and m.toggle)
   gfx.setfont(2, "Arial", 12)
   if ED.text == "" then gfx.set(1, 1, 1, 0.45); gfx.x, gfx.y = tx, ty + th + 6; gfx.drawstr("Tapez (l'assistant propose, Tab / Entree accepte) ou cliquez des actions ; clic droit = action en OFF.")
   elseif #errs > 0 then gfx.set(1, 0.4, 0.4, 1); gfx.x, gfx.y = tx, ty + th + 6; gfx.drawstr(fit(errs[1], tw))
-  else gfx.set(0.4, 1, 0.5, 1); gfx.x, gfx.y = tx, ty + th + 6; gfx.drawstr("OK") end
+  else gfx.set(0.4, 1, 0.5, 1); gfx.x, gfx.y = tx, ty + th + 6; gfx.drawstr(cont and "OK : rush continu (pour un knob : Twister Custom, Dashboard, CC appris)" or "OK") end
   -- commandes
   local by, bh = ty + th + 26, 26
   gfx.setfont(2, "Arial", 12, 'b')

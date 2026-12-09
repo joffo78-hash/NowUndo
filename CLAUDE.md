@@ -334,6 +334,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   pourquoi elle est vide (pont trop ancien → `db_ver` passe à **3** ; aucun rush ; knob = seulement les rushes continus) ; si `NowUndo_Macros/set`
   est vide, le pont lit `Data/NowUndo_Macros/_autosave.txt`. Web **v4.7**. Cause réelle non confirmée. Non testé dans REAPER.
 
+- **9 déc. (éditeur de rush : « pitch -12..12 : valeur attendue »)** : la vérification en direct de l'éditeur du Scenario compilait le
+  texte brut ; un rush continu (plage `a..b`) est maintenant vérifié à la position 0 (comme `mac_check`), message « OK : rush continu ».
+  L'enregistrement marchait déjà. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
