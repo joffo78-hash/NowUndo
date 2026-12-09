@@ -76,4 +76,10 @@ EXT[MX .. "set"] = "M\t1\t255\tINH\tinhib\t1\t0\t0\nL\t1\t1\nP\t1\tRushes"; EXT[
 CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
 EXT["nowundo_vl/group_inhibit_ml"] = "0"; local fi = VL.build_frame(); ck(fi["1,1"][2] == "idle", "pad inhib, inhibe OFF : attenue (" .. tostring(fi["1,1"][2]) .. ")")
 EXT["nowundo_vl/group_inhibit_ml"] = "1"; fi = VL.build_frame(); ck(fi["1,1"][2] == "on", "pad inhib, inhibe ON : allume (" .. tostring(fi["1,1"][2]) .. ")")
+-- pads mside / mlfo en mode NORMAL : suivent l'etat publie par le Scenario (ExtState NowUndo_Macros/on)
+EXT[MX .. "set"] = "M\t1\t255\tSIDE\tmside\t0\t0\t0\nM\t2\t255\tLFO\tmlfo 2hz\t0\t0\t0\nL\t1\t1\tn\nL\t2\t2\tn\nP\t1\tRushes"; EXT[MX .. "rev"] = "31"
+EXT[MX .. "on"] = ""; CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
+local fm = VL.build_frame(); ck(fm["1,1"][2] == "idle" and fm["1,2"][2] == "idle", "mside / mlfo normaux, rien de module : attenues (" .. tostring(fm["1,1"][2]) .. "," .. tostring(fm["1,2"][2]) .. ")")
+EXT[MX .. "on"] = "1@1"; CLOCK = CLOCK + 5; for k = 1, 5 do tick() end
+fm = VL.build_frame(); ck(fm["1,1"][2] == "on" and fm["1,2"][2] == "idle", "side-chain actif : mside allume, mlfo attenue (" .. tostring(fm["1,1"][2]) .. "," .. tostring(fm["1,2"][2]) .. ")")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

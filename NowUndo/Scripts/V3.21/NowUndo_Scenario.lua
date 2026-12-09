@@ -3435,6 +3435,11 @@ H._probe_ok = function(m)
 end
 -- V3.27 : rushes toggle "miroir" (1re action = effet e1..e4 / fx n, ou "to g") : le pad suit l'etat reel (effet actif,
 -- looper membre), meme change ailleurs (Launchpad, web, FX Router), comme l'ancienne couche Effects / la matrice de groupes
+H._follow_txt = function(t)                        -- texte dont le pad (mode normal) doit suivre l'etat reel : xgrid <v>, mlfo..., mside... (une seule action)
+  t = t or ""
+  if t:find(",", 1, true) then return false end
+  return t:match("^%s*xgrid%s+%S+%s*$") ~= nil or t:match("^%s*mlfo%f[%A]") ~= nil or t:match("^%s*mside%f[%A]") ~= nil
+end
 H._mirror = function(m)
   if not m.toggle or m.err then return false end
   local a = trim((H._norm(m.text):lower():match("^[^,]*") or ""))
@@ -3477,7 +3482,7 @@ local function mac_poll()
     for c, id in pairs(layout) do
       local m0 = byid[id]
       if m0 and H._cmode(c, m0) == "t" then local m = H._as(m0, "t", c); lit(m, m.lid, m.lid)
-      elseif m0 and H._cmode(c, m0) == "n" and (m0.text or ""):match("^%s*xgrid%s+%S+%s*$") then   -- 9 dec. : pad xgrid normal = allume sur la grille active seulement
+      elseif m0 and H._cmode(c, m0) == "n" and H._follow_txt(m0.text) then   -- 9 dec. : pad xgrid / mlfo / mside en mode normal = allume seulement quand c'est vrai
         local m = H._as(m0, "t", c); if mac_active(m, tg) then ids[#ids + 1] = m.lid end
       end
     end

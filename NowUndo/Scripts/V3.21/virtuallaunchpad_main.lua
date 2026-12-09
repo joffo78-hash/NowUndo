@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-inhled"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-modled"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4920,7 +4920,8 @@ function VL.macro_cell_def(cell)
       end
       if md == "t" then return (VL.macros.on[mm.id .. "@" .. cell] or VL.macros.on[tostring(mm.id)] or (mm.pseudo and mm.pseudo.flip)) and "on" or "idle" end
       if md == "g" then return (VL.macros.gate_tg and VL.macros.gate_tg[cell]) and "on" or "idle" end   -- gate : allume tant qu'on tient
-      if (mm.text or ""):match("^%s*xgrid%s+%S+%s*$") then          -- 9 dec. : xgrid <valeur> = allume seulement sur la grille active
+      local mt = mm.text or ""
+      if mt:match("^%s*xgrid%s+%S+%s*$") or (not mt:find(",", 1, true) and (mt:match("^%s*mlfo%f[%A]") or mt:match("^%s*mside%f[%A]"))) then          -- 9 dec. : xgrid <valeur> / mlfo / mside = allume seulement quand c'est vrai (etat publie par le Scenario)
         return (VL.macros.on[mm.id .. "@" .. cell] or VL.macros.on[tostring(mm.id)]) and "on" or "idle"
       end
       return "on"

@@ -277,6 +277,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 27)** : pad `inhib` **allumé = inhibe réellement actif, quel que soit le mode du pad** (un pad en mode Normal restait toujours allumé : `macro_cell_def.state` lit `group_inhibit_ml`, build `9dec-inhled`). Au banc seulement.
 
+- **9 déc. (soir, 28)** : pads `mside` / `mlfo` / `xgrid` en **mode Normal** : allumés seulement quand c’est vrai (état publié par le Scenario, `H._follow_txt`) au lieu de toujours allumés ; build `9dec-modled`. Bancs `tmodled.lua`, `tsel_lp.lua`. Au banc seulement. Même défaut possible sur d’autres rushes en mode Normal (à signaler par l’utilisateur).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
