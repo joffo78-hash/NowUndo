@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1perso"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1menu"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4914,6 +4914,8 @@ function VL.menu_run(items)                          -- items : { text =, fn = }
       if it.sep then parts[#parts + 1] = ""
       elseif it.sub then
         parts[#parts + 1] = ">" .. it.text
+        local last = it.sub[#it.sub]
+        if last and last.sub then it.sub[#it.sub + 1] = { text = "(retour)", fn = function() end } end   -- un sous-menu dans un sous-menu : il faut un vrai dernier item pour fermer chaque niveau
         add(it.sub)
         parts[#parts] = "<" .. parts[#parts]
       else

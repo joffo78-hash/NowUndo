@@ -124,4 +124,18 @@ local sh3; gfx.showmenu = function(m) sh3 = m; return 0 end
 VL.p1o_menu(3, 3)
 ck(sh3 and sh3:find("Vider ce pad", 1, true) and sh3:find("Echanger avec la case", 1, true), "menu : Vider + Echanger")
 VL.p1o_clear_all(); VL.tick(CLOCK)
+-- 14) structure du menu : chaque ">" ferme avec un "<" ; les entrees du bas restent au niveau 1
+do
+  local mm; gfx.showmenu = function(m) mm = m; return 0 end
+  VL.p1o_menu(3, 3)
+  local depth, top = 0, {}
+  for it in (mm .. "|"):gmatch("([^|]*)|") do
+    local o = it:sub(1, 1) == ">"; local c = it:sub(1, 1) == "<"
+    if depth == 0 and not c then top[#top + 1] = it end
+    if o then depth = depth + 1 elseif c then depth = depth - 1 end
+  end
+  local joined = table.concat(top, "/")
+  ck(depth == 0, "menu equilibre (profondeur " .. depth .. ")")
+  ck(joined:find("Vider", 1, true) and joined:find("Echanger", 1, true) and joined:find("rush ecrit", 1, true), "entrees de niveau 1 visibles : " .. joined)
+end
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
