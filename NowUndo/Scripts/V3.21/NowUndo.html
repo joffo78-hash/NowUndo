@@ -318,7 +318,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.13 · 9/12 rush introuvable</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.14 · 9/12 aide du MIDI Learn</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -1501,13 +1501,15 @@ body.dash-wide #nav2 { display: none; }
   // MIDI = assignation creee dans le MIDI Learn (onglet Dashboard), ecrite sur l'objet. Retoucher l'objet en attente = annuler.
   // Pont : "L,cible,fonction,k|b,mode,nom" ; retour db_mmap = "1|<cle en attente>|cle=MIDI|..." (1er champ : MIDI Learn lance)
   let dbLearn = false, dbLearnO = null, dbLearnSeen = false, dbLearnT = 0, dbLearnMsg = "";
-  let dbMm = { on: false, wait: "", m: {} };
+  let dbMm = { on: false, raw: "", wait: "", m: {} };
   const dbMidiBtn = document.getElementById("db-midi"), dbLHint = document.getElementById("db-lhint");
   function dbLKey(o) { return o.s + "~" + o.f + "~" + (o.t === "btn" ? (o.m || "n") : "k"); }
   function dbLName(o) { return dbLabel(o) + ((!dbIsG(o) && !(parseInt(o.s, 10) >= 1) && o.s !== "a") ? " (sélection)" : ""); }
   function dbLearnHint() {
     if (!dbLHint) return;
-    if (!dbMm.on) dbLHint.textContent = "⚠ lance le script MIDI Learn dans REAPER";
+    // 9 dec. : dire QUEL script manque : rien recu = pont web ancien / arrete ; "0|..." = MIDI Learn arrete
+    if (!dbMm.raw) dbLHint.textContent = "⚠ pas de réponse du pont web : remplace et relance NowUndo_Twister_Web.lua (version du 9 déc., MIDI Learn)";
+    else if (!dbMm.on) dbLHint.textContent = "⚠ lance le script MIDI Learn dans REAPER (titre de sa fenêtre : 9dec-dblearn)";
     else if (dbLearnO) dbLHint.textContent = "« " + dbLName(dbLearnO) + " » : bouge un contrôle MIDI… (retouche l'objet = annuler)";
     else dbLHint.textContent = dbLearnMsg || "MIDI LEARN : touche un objet";
   }
@@ -1539,13 +1541,14 @@ body.dash-wide #nav2 { display: none; }
   }
   function dbMmapIn(val) {
     const p = (val || "").split("|");
-    dbMm = { on: p[0] === "1", wait: p[1] || "", m: {} };
+    dbMm = { on: p[0] === "1", raw: val || "", wait: p[1] || "", m: {} };
     for (let j = 2; j < p.length; j++) { const q = p[j].indexOf("="); if (q > 0) dbMm.m[p[j].slice(0, q)] = p[j].slice(q + 1); }
     if (dbLearnO) {
       const k = dbLKey(dbLearnO);
       if (dbMm.wait === k) dbLearnSeen = true;
       else if (dbLearnSeen || Date.now() - dbLearnT > 8000) {           // le MIDI Learn n'attend plus : appris (ou annule dans sa fenetre)
-        dbLearnMsg = dbMm.m[k] ? ("Appris : « " + dbLName(dbLearnO) + " » ← " + dbMm.m[k]) : "Learn annulé";
+        dbLearnMsg = dbMm.m[k] ? ("Appris : « " + dbLName(dbLearnO) + " » ← " + dbMm.m[k])
+          : (dbLearnSeen ? "Learn annulé" : "⚠ le MIDI Learn n'a pas répondu : remplace-le par la version 9dec-dblearn et relance-le");
         dbLearnO = null;
       }
     }

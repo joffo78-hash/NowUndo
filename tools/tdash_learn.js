@@ -50,7 +50,9 @@ function check(name, ok, info) { n++; if (!ok) fails++; console.log((ok ? 'OK   
   await pg.mouse.move(bt.x + 20, bt.y + 20); await pg.mouse.down(); await pg.waitForTimeout(60); await pg.mouse.up(); await pg.waitForTimeout(150);
   check('hors learn : le bouton joue', (await sent()).includes('B,3,rec,1,g'));
   await reply('EXTSTATE\tnowundo_tw\tdb_mmap\t0||\n'); await pg.click('#db-midi'); await pg.waitForTimeout(80);
-  check('MIDI Learn arrete : avertissement', (await pg.locator('#db-lhint').textContent()).includes('MIDI Learn'));
+  check('MIDI Learn arrete : avertissement', (await pg.locator('#db-lhint').textContent()).includes('lance le script MIDI Learn'));
+  await reply('EXTSTATE\tnowundo_tw\tdb_mmap\t\n'); await pg.waitForTimeout(50);
+  check('pont ancien : avertissement', (await pg.locator('#db-lhint').textContent()).includes('pont web'));
   await pg.screenshot({ path: path.join(__dirname, 'dash_learn.png') });
   check('aucune erreur JS', errs.length === 0, errs.join(' | '));
   console.log(fails === 0 ? 'TOUT OK (' + n + ')' : fails + ' ECHEC(S) sur ' + n);

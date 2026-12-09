@@ -391,6 +391,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **9 déc. (« ? » sur un knob du Dashboard)** : « ? » = fonction de l'objet absente du catalogue (rush supprimé ou recréé = nouveau
   numéro). Le knob dit maintenant « rush introuvable : rechoisis-le (Réglages) » (ou « fonction inconnue ») et passe en grisé. Web **v4.13**. Non testé dans REAPER.
 
+- **9 déc. (« ? » expliqué + aide du learn)** : le « ? » venait d'une page web antérieure à la v4.8 (pas de knob commande libre) ;
+  en v4.12 le knob affiche bien -80 dB. Bandeau du mode MIDI plus précis : rien reçu = pont web ancien / arrêté ; `0|` = MIDI Learn
+  arrêté ; demande sans réponse en 8 s = MIDI Learn trop ancien. Web **v4.14**. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
