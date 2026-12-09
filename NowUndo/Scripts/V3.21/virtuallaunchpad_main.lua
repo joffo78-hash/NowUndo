@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sel7"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sel8"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4858,7 +4858,7 @@ function VL.in_top_led(k)
   local base = (g > 0) and GROUP_COL[g] or 0x99FF66
   if VL.in_is_midi(k) then base = 0x1EC8FF end
   if VL.input_parent_cut and VL.input_parent_cut(k) then base = 0x2D5BFF end
-  if VL.sel_kind ~= "in" then return base, "idle" end                     -- exclusif avec les loopers : la rangee reste VISIBLE (attenuee), un seul pad allume parmi entrees + loopers
+  if (VL.sel_kind or (S.top_in and "in" or "l")) ~= "in" then return base, "idle" end                     -- exclusif avec les loopers : la rangee reste VISIBLE (attenuee), un seul pad allume parmi entrees + loopers
   local sel = VL.sel_in() == k and not S.kb_off
   if hg then return base, (g == hg) and "on" or "idle"
   elseif sg then
@@ -4898,7 +4898,7 @@ function VL.macro_cell_def(cell)
     state = function()
       if not VL.macro_at(cell) then return "off" end
       local ik = VL.in_rush(cell); if ik then local _, md = VL.in_top_led(ik); return md end
-      local lk = VL.l_rush(cell); if lk then return (VL.sel_kind ~= "in" and S.sel_looper == lk) and "on" or "idle" end   -- pad « lN » : allume seulement si c'est le dernier choix (exclusif avec les entrees)
+      local lk = VL.l_rush(cell); if lk then return ((VL.sel_kind or (S.top_in and "in" or "l")) ~= "in" and S.sel_looper == lk) and "on" or "idle" end   -- pad « lN » : allume seulement si c'est le dernier choix (exclusif avec les entrees)
       if (VL.macros.flash[cell] or 0) > now() then return "armed" end
       local mm = VL.macro_at(cell)
       if VL.macros.pend and VL.macros.pend[mm.id] then return "armed" end   -- action(s) en attente du point de synchro : clignote
