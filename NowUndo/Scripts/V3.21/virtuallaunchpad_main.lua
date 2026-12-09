@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-modled"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-modled3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4910,6 +4910,16 @@ function VL.macro_cell_def(cell)
       local lr = VL.popt_led(cell)
       if lr ~= nil then return lr and "on" or "idle" end        -- 9 dec. (soir) : regle d'allumage du pad (etat reel du looper)
       local md = VL.cell_mode(cell)
+      if md ~= "g" and not (mm.text or ""):find(",", 1, true) then       -- 9 dec. : pads mside / mlfo (tous modes) : etat lu DIRECTEMENT ici (publie par ce script), sans passer par le Scenario
+        local w1, w2 = (mm.text or ""):match("^%s*(%a+)%s*(%S*)")
+        if w1 == "mside" or w1 == "mlfo" then
+          local st = reaper.GetExtState("nowundo_vl", "mod_state")
+          local on
+          if w1 == "mside" then on = st == "side" or (w2 == "" and (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "")
+          else on = (st == "lfo" or st == "sh") end
+          return on and "on" or "idle"
+        end
+      end
       if md ~= "g" then                                                  -- 9 dec. : pad « inhib » (toutes modes) : allume = l'inhibe groupe est REELLEMENT actif
         local iv = (mm.text or ""):match("^%s*inhib%s*(%a*)%s*$")
         if iv ~= nil and (iv == "" or iv == "on" or iv == "off") then
@@ -5747,7 +5757,7 @@ do
     if not f then log("warn", "diagnostic modulation : impossible d'ecrire %s/Dripsody_mod_diag.txt", tostring(reaper.GetResourcePath())) end
     if f then
       f:write(os.date("%Y-%m-%d %H:%M:%S "), "DEMARRAGE Launchpad (modulation v3) depuis ", src, " | module : ",
-        VL.MOD and "charge" or ("ABSENT " .. tostring(VL.MOD_ERR)), " | REAPER ", tostring(reaper.GetAppVersion and reaper.GetAppVersion() or "?"), "\n")
+        VL.MOD and ("charge v" .. tostring(VL.MOD.VERSION) .. (VL.MOD.touch_probe and VL.MOD.side_pick and " (mside OK)" or " (TROP ANCIEN : mside impossible, recopie nowundo_mod.lua)")) or ("ABSENT " .. tostring(VL.MOD_ERR)), " | REAPER ", tostring(reaper.GetAppVersion and reaper.GetAppVersion() or "?"), "\n")
       f:close()
     end
   end)
@@ -5777,7 +5787,10 @@ function VL.mod_cmd(name)
     local md = name:match("^mod_sidemode_(%a+)$")
     local sm = VL._sm
     if md == "tog" then md = sm and "off" or "on" end
-    if md == "on" then
+    if md == "on" and not (M.touch_probe and M.side_pick) then
+      log("warn", "mside : nowundo_mod.lua trop ancien (recopie-le a cote de virtuallaunchpad_main.lua)")
+      pcall(function() local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a"); if f then f:write(os.date("%Y-%m-%d %H:%M:%S "), "mside impossible : nowundo_mod.lua trop ancien (touch_probe / side_pick absents), version ", tostring(M.VERSION), "\n"); f:close() end end)
+    elseif md == "on" then
       if not sm then
         local key, val = M.touch_probe()
         VL._sm = { src = "l" .. tostring(S.sel_looper), base = { key = key, val = val } }

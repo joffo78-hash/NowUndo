@@ -279,6 +279,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 28)** : pads `mside` / `mlfo` / `xgrid` en **mode Normal** : allumés seulement quand c’est vrai (état publié par le Scenario, `H._follow_txt`) au lieu de toujours allumés ; build `9dec-modled`. Bancs `tmodled.lua`, `tsel_lp.lua`. Au banc seulement. Même défaut possible sur d’autres rushes en mode Normal (à signaler par l’utilisateur).
 
+- **9 déc. (soir, 29)** : pads `mside` / `mlfo` : allumage lu **directement** dans le Launchpad (`mod_state`, `mside_armed`), sans passer par la liste du Scenario ; avertissement + ligne dans `Dripsody_mod_diag.txt` si `nowundo_mod.lua` est trop ancien (mside impossible) ; la ligne de démarrage du diag donne la version du module (build `9dec-modled3`). Au banc seulement ; retour utilisateur : « ça marchait, ça marche plus » (cause non confirmée).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
