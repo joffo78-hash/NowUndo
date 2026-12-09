@@ -91,7 +91,7 @@ ck(last == before, "rien a restaurer : aucune ecriture inutile")
 -- S&H en tempo sync : 1/8 = 2 pas par temps (a 120 bpm : un pas toutes les 0,25 s)
 do
   reaper.Master_GetTempo = function() return 120 end
-  local e8 = M.lfo_last({ speed = "1/8", shape = "sh" }, own)
+  local e8 = M.lfo_last({ speed = "1/8", shape = "sh", depth = 0.4 }, own)
   local n0 = 0
   local c0, t0 = os.clock(), os.clock()
   local steps, lastv = 0, nil

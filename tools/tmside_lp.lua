@@ -26,7 +26,7 @@ EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes"; EXT[M
 -- 9 dec. : mode mside cote Launchpad (VL.mod_cmd) avec un module de modulation simule
 local calls = {}
 local cur = { key = "A|1|0", val = 0.5 }
-VL.MOD = { touch_probe = function() return cur.key, cur.val end,
+VL.MOD = { load = function() return { 1 } end, touch_probe = function() return cur.key, cur.val end,
   side_pick = function(src, tk, own, base) calls[#calls + 1] = "pick:" .. src .. ":" .. tostring(base.key) .. ":" .. cur.key; if cur.key == base.key then return nil, "rien" end return { id = "E1", name = "x" } end,
   describe = function() return "d" end, readback = function() return "rb" end, side_last = function() return nil, "x" end }
 VL.select_looper(3)
@@ -37,6 +37,7 @@ VL.mod_cmd("mod_sidemode_tog")
 ck(VL._sm == nil and EXT["nowundo_vl/mside_armed"] == "", "2e appui : sorti")
 ck(calls[1] == "pick:l3:A|1|0:B|2|4", "validation avec la source gardee a l'armement (" .. tostring(calls[1]) .. ")")
 ck(EXT["nowundo_vl/mod_sel"] == "E1", "modulation posee retenue comme selection")
+ck(EXT["nowundo_vl/fighter_page"] == "10", "la page Modulation du Twister s ouvre (" .. tostring(EXT["nowundo_vl/fighter_page"]) .. ")")
 VL.mod_cmd("mod_sidemode_off")
 ck(#calls == 1, "off sans arme : rien")
 VL.mod_cmd("mod_sidemode_on"); VL.mod_cmd("mod_sidemode_on")

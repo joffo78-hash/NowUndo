@@ -13,7 +13,7 @@ M.VERSION = "9dec-byp"                                           -- verifie par 
 M.SEC = "Dripsody_Mod"
 M.SHAPES = { "sine", "square", "saw", "ramp", "tri", "random" }        -- 0..5 (lfo.shape)
 M.SHAPE_IDX = { sine = 0, sin = 0, square = 1, sq = 1, saw = 2, ramp = 3, tri = 4, triangle = 4, random = 5, rnd = 5, sh = 5, snh = 5, hold = 5 }
-M.DEF = { depth = 0.3, hz = 0.5, shape = 0, atk = 10, rel = 150, lo = -40, hi = -6, sidestrength = 0.5 }
+M.DEF = { start = 0, depth = 0.3, hz = 0.5, shape = 0, atk = 10, rel = 150, lo = -40, hi = -6, sidestrength = 0.5 }
 M.HZ_MAX = 20                                                    -- 5 dec. : vitesse max en Hz (rush mlfo, knob Vitesse du Twister) ; avant 8
 M.SIDE_CHAN = 2                                                       -- voies 3/4 de la piste modulee (index 0 = voies 1/2)
 
@@ -494,7 +494,7 @@ function M.lfo_last(opts, owner_of)
     if e.kind == "lfo" then M.set(e, "lfo.active", 0); M.set(e, "mod.active", 0) end
     local sp = opts.speed and M.parse_speed(opts.speed) or { sync = false, v = 2 }
     e.kind = "sh"
-    e.depth = opts.depth or e.depth or 0.4
+    e.depth = opts.depth or e.depth or M.DEF.start   -- 9 dec. : une modulation neuve part a 0
     e.spv, e.spsync, e.dir = sp.v, sp.sync and 1 or 0, e.dir or 0
     put(L, e); M.save(L)
     return e
@@ -507,7 +507,7 @@ function M.lfo_last(opts, owner_of)
   M.set(e, "lfo.dir", 0)
   M.set(e, "lfo.phase", 0)
   M.set(e, "lfo.shape", M.SHAPE_IDX[opts.shape or ""] or num(M.get(e, "lfo.shape"), M.DEF.shape))
-  M.set(e, "lfo.strength", opts.depth or (new and M.DEF.depth) or num(M.get(e, "lfo.strength"), M.DEF.depth))
+  M.set(e, "lfo.strength", opts.depth or (new and M.DEF.start) or num(M.get(e, "lfo.strength"), M.DEF.depth))
   local sp = opts.speed and M.parse_speed(opts.speed) or (new and { sync = false, v = M.DEF.hz })
   if sp then M.apply_speed(e, sp) end
   return e
@@ -591,7 +591,7 @@ function M.side_last(src, tracks, owner_of)
   M.set(e, "acs.dir", 1)
   if new then
     M.set(e, "acs.attack", M.DEF.atk); M.set(e, "acs.release", M.DEF.rel)
-    M.set(e, "acs.dblo", M.DEF.lo); M.set(e, "acs.dbhi", M.DEF.hi); M.set(e, "acs.strength", M.DEF.sidestrength)
+    M.set(e, "acs.dblo", M.DEF.lo); M.set(e, "acs.dbhi", M.DEF.hi); M.set(e, "acs.strength", M.DEF.start)
   end
   return e
 end

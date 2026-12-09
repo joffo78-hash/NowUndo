@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-silent"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-mpage"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5705,6 +5705,7 @@ function VL.mod_cmd(name)
     if l then M.clear("L" .. l) end
   end
   if e then reaper.SetExtState("nowundo_vl", "mod_sel", e.id, false)
+    if not VL.mirror_mode and S.fighter_page ~= 10 then VL.set_fighter_page(10) end   -- 9 dec. : la page Modulation du Twister s'ouvre (profondeur a 0 : on la monte au Twister)
     log("info", "modulation : %s -> %s", e.name or "?", M.describe(e))
     -- diagnostic : ce que REAPER a retenu (un "?" = REAPER ne connait pas ce reglage) ; aussi dans Dripsody_mod_diag.txt (dossier de REAPER)
     local rb = M.readback(e)
