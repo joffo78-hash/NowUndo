@@ -277,6 +277,18 @@ body.dash-wide #nav2 { display: none; }
 .db-obj.ed.pick .db-in { outline: 2px solid var(--accent); }
 .db-obj.ed.msel .db-in { outline: 3px solid #f1c40f; background-color: rgba(241,196,15,.12); }
 #db-edtools .btn:disabled { opacity: .35; }
+/* 9 dec. : MIDI Learn depuis le Dashboard (bouton MIDI) : objets en bleu, objet en attente qui pulse, assignation ecrite dessus */
+#db-midi svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 5px; }
+#db-midi.on { background: #2f6fe0; color: #fff; border-color: #6ea4ff; }
+#db-lhint { display: none; flex-basis: 100%; order: 99; height: 18px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 12px; font-weight: 700; color: #8fb8ff; }
+.db-learn #db-lhint { display: block; }
+.db-lo { display: none; position: absolute; inset: 3px; border-radius: 8px; background: rgba(40,110,255,.32); border: 2px solid #3b8bff;
+  pointer-events: none; align-items: flex-end; justify-content: center; padding: 2px; font-size: 10px; font-weight: 800; color: #fff;
+  text-shadow: 0 1px 2px #000; text-align: center; overflow: hidden; z-index: 3; }
+.db-learn .db-lo { display: flex; }
+.db-lo.wait { background: rgba(90,170,255,.65); border-color: #fff; animation: dblpulse .6s infinite alternate; }
+@keyframes dblpulse { from { opacity: 1; } to { opacity: .45; } }
 .db-rs { display: none; position: absolute; right: 2px; bottom: 2px; width: min(20px, 45%); height: min(20px, 45%); border-radius: 4px;
   background: var(--accent); cursor: nwse-resize; touch-action: none; }
 .db-obj.ed .db-rs { display: block; }
@@ -306,7 +318,7 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.11 · 9/12 erreurs de commande</span>
+    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.12 · 9/12 MIDI Learn du Dashboard</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -383,6 +395,8 @@ body.dash-wide #nav2 { display: none; }
         <select id="db-page" title="Page de cet appareil"></select>
         <div id="db-sel"></div>
         <span id="db-zoom" style="margin-left:auto" title="Taille des objets sur CET appareil"><button class="btn" id="db-zm">Zoom −</button><span id="db-zl" style="min-width:42px;text-align:center;font-size:12px;opacity:.8"></span><button class="btn" id="db-zp">Zoom +</button></span>
+        <button class="btn" id="db-midi" title="MIDI Learn : touche un objet, puis bouge un contrôle de ton contrôleur MIDI (l'assignation va dans le MIDI Learn, onglet Dashboard)"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6.5" cy="12" r="1.6"/><circle cx="8.1" cy="8.1" r="1.6"/><circle cx="12" cy="6.5" r="1.6"/><circle cx="15.9" cy="8.1" r="1.6"/><circle cx="17.5" cy="12" r="1.6"/><rect x="10.5" y="18.5" width="3" height="3.5"/></svg>MIDI</button>
+        <span id="db-lhint"></span>
         <button class="btn" id="db-mode">ÉDITION</button>
         <div id="db-edtools">
           <button class="btn" data-add="btn">+ Bouton</button>
@@ -1483,6 +1497,64 @@ body.dash-wide #nav2 { display: none; }
   }
 
   // catalogue (publie par le pont)
+  // 9 dec. : MIDI LEARN depuis le Dashboard. Bouton MIDI = objets en bleu ; toucher un objet = il attend (pulse) ; bouger un controle
+  // MIDI = assignation creee dans le MIDI Learn (onglet Dashboard), ecrite sur l'objet. Retoucher l'objet en attente = annuler.
+  // Pont : "L,cible,fonction,k|b,mode,nom" ; retour db_mmap = "1|<cle en attente>|cle=MIDI|..." (1er champ : MIDI Learn lance)
+  let dbLearn = false, dbLearnO = null, dbLearnSeen = false, dbLearnT = 0, dbLearnMsg = "";
+  let dbMm = { on: false, wait: "", m: {} };
+  const dbMidiBtn = document.getElementById("db-midi"), dbLHint = document.getElementById("db-lhint");
+  function dbLKey(o) { return o.s + "~" + o.f + "~" + (o.t === "btn" ? (o.m || "n") : "k"); }
+  function dbLName(o) { return dbLabel(o) + ((!dbIsG(o) && !(parseInt(o.s, 10) >= 1) && o.s !== "a") ? " (sélection)" : ""); }
+  function dbLearnHint() {
+    if (!dbLHint) return;
+    if (!dbMm.on) dbLHint.textContent = "⚠ lance le script MIDI Learn dans REAPER";
+    else if (dbLearnO) dbLHint.textContent = "« " + dbLName(dbLearnO) + " » : bouge un contrôle MIDI… (retouche l'objet = annuler)";
+    else dbLHint.textContent = dbLearnMsg || "MIDI LEARN : touche un objet";
+  }
+  function dbLearnPaint() {
+    const page = dbPages[dbPg]; if (!page) return;
+    page.objs.forEach(function (o) {
+      const e = dbEls[o.uid]; if (!e || !e.lo) return;
+      const w = dbLearnO === o;
+      e.lo.classList.toggle("wait", w);
+      e.lo.textContent = w ? "MIDI ?" : (dbMm.m[dbLKey(o)] || "");
+    });
+    dbLearnHint();
+  }
+  function dbLearnSet(on) {
+    dbLearn = on;
+    if (!on && dbLearnO) { dbLearnO = null; dbSend("L", "L,-"); }
+    dbLearnMsg = "";
+    dbView.classList.toggle("db-learn", on);
+    if (dbMidiBtn) dbMidiBtn.classList.toggle("on", on);
+    dbLearnPaint();
+  }
+  function dbLearnPick(o) {
+    if (dbLearnO === o) { dbLearnO = null; dbSend("L", "L,-"); dbLearnMsg = "Learn annulé"; }
+    else {
+      dbLearnO = o; dbLearnSeen = false; dbLearnT = Date.now(); dbLearnMsg = "";
+      dbSend("L", "L," + o.s + "," + o.f + "," + (o.t === "btn" ? "b" : "k") + "," + (o.t === "btn" ? (o.m || "n") : "") + "," + encodeURIComponent(dbLName(o)));
+    }
+    dbLearnPaint();
+  }
+  function dbMmapIn(val) {
+    const p = (val || "").split("|");
+    dbMm = { on: p[0] === "1", wait: p[1] || "", m: {} };
+    for (let j = 2; j < p.length; j++) { const q = p[j].indexOf("="); if (q > 0) dbMm.m[p[j].slice(0, q)] = p[j].slice(q + 1); }
+    if (dbLearnO) {
+      const k = dbLKey(dbLearnO);
+      if (dbMm.wait === k) dbLearnSeen = true;
+      else if (dbLearnSeen || Date.now() - dbLearnT > 8000) {           // le MIDI Learn n'attend plus : appris (ou annule dans sa fenetre)
+        dbLearnMsg = dbMm.m[k] ? ("Appris : « " + dbLName(dbLearnO) + " » ← " + dbMm.m[k]) : "Learn annulé";
+        dbLearnO = null;
+      }
+    }
+    dbLearnPaint();
+  }
+  if (dbMidiBtn) dbMidiBtn.addEventListener("click", function () {
+    if (!dbLearn && dbEdit) { dbEdit = false; dbPick = null; dbMsel.clear(); dbFlushSave(); dbRender(); }
+    dbLearnSet(!dbLearn);
+  });
   // 9 dec. : commande refusee par le Scenario (texte faux) : bandeau rouge 10 s en haut du Dashboard (l'ancienne erreur ignoree au chargement)
   let dbErrLast = null, dbErrT = null;
   function dbErrIn(val) {
@@ -1632,6 +1704,7 @@ body.dash-wide #nav2 { display: none; }
     const page = dbPages[dbPg]; if (!page) return;
     document.getElementById("db-empty").style.display = (!page.objs.length && !dbEdit) ? "" : "none";
     page.objs.forEach(function (o) { dbMake(o); });
+    dbLearnPaint();
     dbHeight();
     page.objs.forEach(dbPlace);
     if (document.getElementById("db-multi")) dbMselShow();
@@ -1652,10 +1725,10 @@ body.dash-wide #nav2 { display: none; }
     } else {
       inner = '<div class="db-l"></div>';
     }
-    el.innerHTML = '<div class="db-in">' + inner + '</div><div class="db-rs"></div>';
+    el.innerHTML = '<div class="db-in">' + inner + '</div><div class="db-lo"></div><div class="db-rs"></div>';
     dbSurf.appendChild(el);
     const e = { el: el, inn: el.querySelector(".db-in"), lab: el.querySelector(".db-l"), val: el.querySelector(".db-v"),
-                arc: el.querySelector(".arc"), ptr: el.querySelector(".ptr"), tr: el.querySelector(".db-tr"), fill: el.querySelector(".db-fill") };
+                lo: el.querySelector(".db-lo"), arc: el.querySelector(".arc"), ptr: el.querySelector(".ptr"), tr: el.querySelector(".db-tr"), fill: el.querySelector(".db-fill") };
     dbEls[o.uid] = e;
     e.lab.textContent = dbLabel(o);
     dbWire(o, e);
@@ -1712,6 +1785,7 @@ body.dash-wide #nav2 { display: none; }
     e.el.addEventListener("pointerdown", function (ev) {
       ev.preventDefault();
       try { e.el.setPointerCapture(ev.pointerId); } catch (x) {}
+      if (dbLearn && !dbEdit) { dbLearnPick(o); return; }   // 9 dec. : MIDI Learn : toucher = choisir l'objet
       const u = dbUnit();
       if (dbEdit) {
         const rs = ev.target.classList.contains("db-rs");
@@ -1776,13 +1850,13 @@ body.dash-wide #nav2 { display: none; }
     // meme bouton : relache quand le dernier se leve.
     e.el.addEventListener("contextmenu", function (ev) { if (!dbEdit) ev.preventDefault(); });
     e.el.addEventListener("touchstart", function (ev) {
-      if (dbEdit || o.t !== "btn") return;
+      if (dbEdit || dbLearn || o.t !== "btn") return;
       ev.preventDefault();
       o.tch = (o.tch || 0) + ev.changedTouches.length;
       if (!o.down) { o.down = true; dbSend(null, "B," + o.s + "," + o.f + ",1," + (o.m || "n")); dbUpdate(); }
     }, { passive: false });
     function tend(ev) {
-      if (dbEdit || o.t !== "btn") return;
+      if (dbEdit || dbLearn || o.t !== "btn") return;
       ev.preventDefault();
       o.tch = Math.max(0, (o.tch || 0) - ev.changedTouches.length);
       if (o.tch === 0 && o.down) { o.down = false; dbSend(null, "B," + o.s + "," + o.f + ",0," + (o.m || "n")); dbUpdate(); }
@@ -1822,7 +1896,7 @@ body.dash-wide #nav2 { display: none; }
   dbZoomLab();
   document.getElementById("db-zm").addEventListener("click", function () { dbZoom(1 / 1.15); });
   document.getElementById("db-zp").addEventListener("click", function () { dbZoom(1.15); });
-  dbModeBtn.addEventListener("click", function () { dbEdit = !dbEdit; dbPick = null; dbMsel.clear(); if (!dbEdit) dbFlushSave(); dbRender(); });
+  dbModeBtn.addEventListener("click", function () { if (!dbEdit && dbLearn) dbLearnSet(false); dbEdit = !dbEdit; dbPick = null; dbMsel.clear(); if (!dbEdit) dbFlushSave(); dbRender(); });
   // 30 nov. : selection multiple, copier / coller / supprimer (presse-papiers garde dans l'appareil : coller sur une autre page marche)
   const dbMultiBtn = document.getElementById("db-multi");
   function dbClipGet() {                                             // presse-papiers : { v: 2, o: [...] } ; ancien tableau = grille de 24 (x 2)
@@ -2065,6 +2139,7 @@ body.dash-wide #nav2 { display: none; }
       else if (key === "db_cat") dbParseCat(val);
       else if (key === "db_ver") dbBV = parseInt(val, 10) || 0;
       else if (key === "db_err") dbErrIn(val);
+      else if (key === "db_mmap") dbMmapIn(val);
       else if (key === "db_layout") { dbLayRaw = val; }
       else if (key === "db_rev") { if (val && val !== dbRev && dbLayoutIn(dbLayRaw)) dbRev = val; }
       else if (key === "tw_state") parseTwState(val);
@@ -2114,7 +2189,7 @@ body.dash-wide #nav2 { display: none; }
   wwr_req_recur("GET/EXTSTATE/" + SECTION + "/web_labels", 300);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/lv_wave", 500);
   wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_vals;GET/EXTSTATE/" + TW_SECTION + "/db_ack;GET/EXTSTATE/" + TW_SECTION + "/sl_vals", 70);
-  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev;GET/EXTSTATE/" + TW_SECTION + "/db_ver;GET/EXTSTATE/" + TW_SECTION + "/db_err", 600);
+  wwr_req_recur("GET/EXTSTATE/" + TW_SECTION + "/db_cat;GET/EXTSTATE/" + TW_SECTION + "/db_layout;GET/EXTSTATE/" + TW_SECTION + "/db_rev;GET/EXTSTATE/" + TW_SECTION + "/db_ver;GET/EXTSTATE/" + TW_SECTION + "/db_err;GET/EXTSTATE/" + TW_SECTION + "/db_mmap", 600);
 })();
 </script>
 </body>

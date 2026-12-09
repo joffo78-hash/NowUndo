@@ -182,6 +182,25 @@ EXT["nowundo_tw/db_cmd"] = "@abc;#303:V,s,t:l4%20pitch%200..12,0.3"; step()
 EXT["nowundo_vl/sel_looper"] = "6"; step()
 check("texte qui vise l4 : meme valeur partout", gval("t:l4%20pitch%200..12"), "0.300")
 EXT["nowundo_vl/sel_looper"] = "3"
+-- 9 dec. : MIDI Learn depuis le Dashboard
+EXT["nowundo_tw/db_cmd"] = "@abc;#400:L,s,out_vol,k,,Volume%20(s%C3%A9lection)"; step()
+check("L -> demande au MIDI Learn", (EXT["NowUndo_MIDILearn/db_learn"]:gsub("\t[%d%.]+$", "")), "s~out_vol~k\ts\tout_vol\tk\t\tVolume (sélection)")
+EXT["nowundo_tw/db_cmd"] = "@abc;#401:L,-"; step()
+check("L,- = annuler", EXT["NowUndo_MIDILearn/db_learn"], "")
+for k = 0, 7 do GM[1000 + k * 600 + 180] = 0 end
+EXT["nowundo_tw/db_midi"] = "N,3,out_vol,0.2\nN,3,out_vol,0.5\n"; step()
+check("knob joue par MIDI (dernier, plage 0..2)", GM[b3 + 180] .. "/" .. GM[b3 + 181], "22/1")
+check("file videe", EXT["nowundo_tw/db_midi"], "")
+EXT["NowUndo_Scn/mtx"] = ""
+EXT["nowundo_tw/db_midi"] = "N,s,t:pitch%200..12,0.25\n"; step()
+check("commande libre jouee par MIDI", (EXT["NowUndo_Scn/mtx"]:gsub("\t[%d%.]+\t", "|", 1)), "pitch 0..12|0.2500\tx\n")
+GM[b3 + 48] = 0
+EXT["nowundo_tw/db_midi"] = "B,3,rec,1,n\n"; step()
+check("bouton joue par MIDI", GM[b3 + 48], 1)
+EXT["NowUndo_MIDILearn/hb"] = tostring(CLOCK); EXT["NowUndo_MIDILearn/db_maps"] = "|3~rec~n=Note ch1 n60"; step()
+check("etat pour la page", EXT["nowundo_tw/db_mmap"], "1||3~rec~n=Note ch1 n60")
+CLOCK = CLOCK + 5; step()
+check("MIDI Learn arrete", EXT["nowundo_tw/db_mmap"]:sub(1, 1), "0")
 EXT["NowUndo_Scn/mtx_err"] = "blabla\t[blabla] mot inconnu : blabla\t123.456"; step()
 check("erreur publiee pour la page", EXT["nowundo_tw/db_err"], "123.456 « blabla » : [blabla] mot inconnu : blabla")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

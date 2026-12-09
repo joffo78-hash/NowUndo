@@ -590,6 +590,16 @@ function DB.gflush()
 end
 -- une commande de la page : V,cible,id,valeur | B,cible,id,1|0,mode (n|g) | M (enregistrer le modele)
 function DB.run(c)
+  if c:sub(1, 2) == "L," then                         -- 9 dec. : MIDI Learn d'un objet : L,cible,fonction,k|b,mode,nom (encode) ; L,- = annuler
+    local s, f, kind, mode, nm = c:match("^L,([^,]*),([^,]+),([kb]),([^,]*),?(.*)$")
+    local q = ""
+    if s then
+      local key = s .. "~" .. f .. "~" .. (kind == "k" and "k" or ((mode ~= "" and mode) or "n"))
+      q = table.concat({ key, s, f, kind, mode, (DB.udec(nm or ""):gsub("[\t\r\n]", " ")), string.format("%.3f", reaper.time_precise()) }, "\t")
+    end
+    reaper.SetExtState("NowUndo_MIDILearn", "db_learn", q, false)
+    return
+  end
   local op, sc, id, v, md = c:match("^(%a),?([^,]*),?([^,]*),?([^,]*),?([^,]*)$")
   local rk = op == "V" and tonumber(id:match("^rush_(%d+)$") or "")
   if rk then                                          -- 9 dec. : rush continu (0..1, lu par Scenario)
@@ -669,6 +679,36 @@ function DB.run(c)
   elseif op == "M" then
     local f = io.open(reaper.GetResourcePath() .. "/Data/NowUndo_Dashboard_model.txt", "w")
     if f then f:write(DB.lay); f:close() end
+  end
+end
+-- 9 dec. : objets du Dashboard joues par le MIDI Learn (nowundo_tw/db_midi) : knob = 0..1 (le dernier par objet), bouton = comme la page
+function DB.poll_midi()
+  local raw = reaper.GetExtState(SECTION, "db_midi")
+  if raw == "" then return end
+  reaper.SetExtState(SECTION, "db_midi", "", false)
+  local last, order = {}, {}
+  for line in raw:gmatch("[^\n]+") do
+    local s, f, x = line:match("^N,([^,]*),([^,]+),([%d%.]+)$")
+    if s then
+      local k = s .. "," .. f
+      if not last[k] then order[#order + 1] = k end
+      last[k] = tonumber(x)
+    elseif line:match("^B,") then DB.run(line) end
+  end
+  for _, k in ipairs(order) do
+    local s, f = k:match("^([^,]*),(.+)$")
+    local x = math.max(0, math.min(1, last[k] or 0))
+    if f:match("^rush_%d+$") or f:match("^t:") then
+      DB.run("V," .. s .. "," .. f .. "," .. string.format("%.4f", x))
+    else
+      local kk = DB.KI[f]
+      if kk then
+        local lo, hi = kk[5], kk[6]
+        local v = (kk[8] == "log") and lo * (hi / lo) ^ x or lo + x * (hi - lo)
+        if kk[12] then v = math.floor(v + 0.5) end
+        DB.run("V," .. s .. "," .. f .. "," .. string.format("%.6g", v))
+      end
+    end
   end
 end
 function DB.poll_cmd()
@@ -753,6 +793,7 @@ end
 function DB.tick(t)
   DB.poll_save()                                     -- avant les commandes : « enregistrer comme modele » prend la derniere disposition
   DB.poll_cmd()
+  DB.poll_midi()
   DB.gflush()
   DB.pflush()
   if t - DB.pt > 1 then                                -- projet change (onglet / ouverture) : disposition relue
@@ -779,6 +820,11 @@ function DB.tick(t)
     DB.lerr = me
     local tx, er, ts = me:match("^([^\t]*)\t([^\t]*)\t?([%d%.]*)")
     if tx then reaper.SetExtState(SECTION, "db_err", (ts ~= "" and ts or "0") .. " « " .. tx .. " » : " .. er, false) end
+  end
+  do                                                   -- 9 dec. : MIDI Learn du Dashboard : "1|<objet en attente>|cle=MIDI|..." (1er champ : MIDI Learn lance)
+    local hb = tonumber(reaper.GetExtState("NowUndo_MIDILearn", "hb")) or -99
+    local mm = ((reaper.time_precise() - hb) < 2.5 and "1" or "0") .. "|" .. reaper.GetExtState("NowUndo_MIDILearn", "db_maps")
+    if mm ~= DB.mm then DB.mm = mm; reaper.SetExtState(SECTION, "db_mmap", mm, false) end
   end
   local gv = { "G" }                                   -- 9 dec. : globaux : rushes continus (valeur) + pages affichees (1)
   for _, r in ipairs(DB.rushes()) do

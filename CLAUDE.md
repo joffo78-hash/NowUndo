@@ -380,6 +380,14 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   du looper sélectionné ; texte qui vise lui-même (`l3`, `g2`, `in1`, `all` en tête, `DB.tgt`) = une seule valeur. Looper jamais réglé =
   knob à sa position de départ. Mémoire perdue si le pont est relancé. Banc `tdash_bridge.lua`. Non testé dans REAPER.
 
+- **9 déc. (MIDI Learn depuis le Dashboard)** : bouton **MIDI** (icône DIN) dans la barre du Dashboard → objets en **bleu** ; toucher un
+  objet = il pulse et attend ; bouger un contrôle MIDI = assignation créée dans le MIDI Learn, **11e onglet « Dashboard »** (une ligne par
+  objet : cible + fonction + mode, id `db:<cible~fonction~mode|k>`), écrite sur l'objet ; retoucher = annuler. Web `L,cible,fonction,k|b,mode,nom`
+  → pont `NowUndo_MIDILearn/db_learn` → MIDI Learn (`DL.*`, liste `dash_targets`, aussi dans le modèle) ; état `db_maps` → pont `db_mmap`
+  (`1|attente|clé=MIDI|…`). Jeu : MIDI Learn → `nowundo_tw/db_midi` (`N,cible,fonction,0..1` / `B,…,1|0,mode`) → pont `DB.poll_midi`
+  → **le pont web doit tourner**. Clear dans le MIDI Learn = la ligne disparaît. Web **v4.12**, MIDI Learn `9dec-dblearn`.
+  Bancs `tdblearn.lua`, `tdash_bridge.lua`, `tdash_learn.js`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

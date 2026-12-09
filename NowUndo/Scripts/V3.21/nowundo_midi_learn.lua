@@ -479,7 +479,7 @@ end
 -- V3.27 : ONGLETS par categorie. Chaque fonction a une cible « selection » (looper ou groupe selectionne) et une
 -- cible par looper L1..L8 (id = <id>_L<n>) : un looper qui appartient a un groupe fait suivre tout le groupe.
 --------------------------------------------------------------------------
-local TABS = { "Pages", "Transport", "Playback", "Loop", "Slicer", "Cloud", "Output", "Twister", "Autres", "Modulation" }   -- 9 dec. : touche 10 = ':' (clic sur l'onglet)
+local TABS = { "Pages", "Transport", "Playback", "Loop", "Slicer", "Cloud", "Output", "Twister", "Autres", "Modulation", "Dashboard" }   -- 9 dec. : touche 10 = ':' (clic sur l'onglet)
 local TAB_SLOTS = { Transport = true, Playback = true, Loop = true, Slicer = true, Cloud = true, Output = true }
 local ACT_TAB = {
   rec_overdub = "Transport", stop_play = "Transport", replace = "Transport", auto_rep = "Transport", multiply = "Transport",
@@ -566,6 +566,48 @@ end
 
 local BY_ID = {}
 for _, t in ipairs(TARGETS) do BY_ID[t.id] = t end
+
+-- 9 dec. : LEARN DEPUIS LE DASHBOARD (page web, bouton MIDI). Une cible par objet appris (id "db:<cle>", onglet Dashboard),
+-- liste gardee dans NowUndo_MIDILearn/dash_targets (aussi dans le modele) : lignes "cle\tcible\tfonction\tk|b\tmode\tnom".
+-- Demande : NowUndo_MIDILearn/db_learn = "cle\tcible\tfonction\tk|b\tmode\tnom\ttemps" (ecrit par le pont web, "" = annuler).
+-- Jeu : joue par le pont web (NowUndo_Twister_Web.lua) via nowundo_tw/db_midi : "N,cible,fonction,0..1" / "B,cible,fonction,1|0,mode".
+-- Etat pour la page : NowUndo_MIDILearn/db_maps = "<cle en attente>|cle=MIDI|cle=MIDI..."
+local DL = { wait = nil, wts = nil, pub = nil, t = -1 }
+function DL.add(key, s, f, kind, mode, name)
+  local id = "db:" .. key
+  local t = BY_ID[id]
+  if not t then
+    t = { id = id, cat = "Dashboard", kind = "dash", tab = "Dashboard", fn = id, slot = 0 }
+    TARGETS[#TARGETS + 1] = t
+    BY_ID[id] = t
+  end
+  t.s, t.f, t.knob, t.mode, t.lab = s, f, kind == "k", mode, name
+  t.name = ((name ~= "" and name) or f) .. ((kind == "k") and "  (knob)" or ("  (bouton" .. (mode == "g" and " gate" or "") .. ")"))
+  return t
+end
+function DL.save()
+  local L = {}
+  for _, t in ipairs(TARGETS) do
+    if t.kind == "dash" then
+      L[#L + 1] = table.concat({ t.id:sub(4), t.s, t.f, t.knob and "k" or "b", t.mode or "", ((t.lab or ""):gsub("[\t\r\n]", " ")) }, "\t")
+    end
+  end
+  reaper.SetExtState(EXT, "dash_targets", table.concat(L, "\n"), true)
+end
+function DL.remove(id)
+  BY_ID[id] = nil
+  for k = #TARGETS, 1, -1 do if TARGETS[k].id == id then table.remove(TARGETS, k) end end
+  DL.save()
+end
+function DL.load()
+  for k = #TARGETS, 1, -1 do
+    if TARGETS[k].kind == "dash" then BY_ID[TARGETS[k].id] = nil; table.remove(TARGETS, k) end
+  end
+  for line in (reaper.GetExtState(EXT, "dash_targets") or ""):gmatch("[^\r\n]+") do
+    local key, s, f, kind, mode, name = line:match("^([^\t]+)\t([^\t]*)\t([^\t]+)\t([kb])\t([^\t]*)\t?(.*)$")
+    if key then DL.add(key, s, f, kind, mode, name or "") end
+  end
+end
 
 local CMD = {
   rec_overdub = 1, clear = 2, clear_part = 2, stop_play = 3,
@@ -667,6 +709,7 @@ end
 
 local function load_maps()
   maps = {}
+  DL.load()                                             -- 9 dec. : objets du Dashboard appris (avant de relire leurs maps)
   local raw = reaper.GetExtState(EXT, "maps") or ""
   for line in raw:gmatch("[^\n]+") do
     local id, st, ch, d1, d2, ret, gate = line:match("^([^|]+)|(%d+)|(%d+)|(%d+)|(%-?%d+)|(%d+)|(%d+)$")
@@ -1341,6 +1384,16 @@ local function recl_tick(now)
 end
 local function execute_target(tgt, m, velocity, is_on, is_off)
   recl_note(tgt, m, velocity, is_on, is_off)
+  if tgt.kind == "dash" then                         -- 9 dec. : objet du Dashboard, joue par le pont web
+    local c
+    if tgt.knob then
+      if m.status == 0xB0 then c = string.format("N,%s,%s,%.4f", tgt.s, tgt.f, velocity / 127) end
+    elseif is_on or is_off then
+      c = "B," .. tgt.s .. "," .. tgt.f .. "," .. (is_on and "1" or "0") .. "," .. ((tgt.mode ~= "" and tgt.mode) or "n")
+    end
+    if c then reaper.SetExtState("nowundo_tw", "db_midi", reaper.GetExtState("nowundo_tw", "db_midi") .. c .. "\n", false) end
+    return
+  end
   if tgt.kind == "param" then
     if m.status == 0xB0 then
       local n = velocity / 127
@@ -1585,6 +1638,43 @@ function RL.fire(ev, dn)
   end
 end
 
+-- 9 dec. : demande de learn venue du Dashboard + etat publie pour la page
+function DL.poll(now)
+  if now - DL.t < 0.15 then return end
+  DL.t = now
+  local rq = reaper.GetExtState(EXT, "db_learn")
+  local key, s, f, kind, mode, name, ts = rq:match("^([^\t]+)\t([^\t]*)\t([^\t]+)\t([kb])\t([^\t]*)\t([^\t]*)\t([%d%.]+)$")
+  if key and ts ~= DL.wts and now - tonumber(ts) < 120 then
+    DL.wts = ts
+    if DL.wait and DL.wait ~= "db:" .. key and not maps[DL.wait] and not KB.k[DL.wait] then DL.remove(DL.wait) end
+    local t = DL.add(key, s, f, kind, mode, name)
+    DL.save()
+    learn_id, learn_armed_t, learn_add, learn_block = t.id, now, false, nil
+    DL.wait = t.id
+    for k, nm in ipairs(TABS) do if nm == "Dashboard" then UIS.tab = k end end
+    want_scroll_id = t.id
+    notify("Dashboard : bouge un controle MIDI pour « " .. t.name .. " »")
+  elseif rq == "" and DL.wait and learn_id == DL.wait then
+    learn_id = nil
+    notify("Learn annule (Dashboard)")
+  end
+  if DL.wait and learn_id ~= DL.wait then            -- appris (ou annule) : la page n'attend plus
+    if not maps[DL.wait] and not KB.k[DL.wait] then DL.remove(DL.wait) end
+    DL.wait = nil
+    reaper.SetExtState(EXT, "db_learn", "", false)
+  end
+  local p = {}
+  for _, t in ipairs(TARGETS) do
+    if t.kind == "dash" then
+      local m = maps[t.id]
+      local tx = (m and (m.status or 0) > 0 and fmt_midi(m)) or (KB.k[t.id] and ("Touche " .. KB.name(KB.k[t.id]))) or nil
+      if tx then p[#p + 1] = t.id:sub(4) .. "=" .. (tx:gsub("[|=;,\t\r\n]", " ")) end
+    end
+  end
+  local pub = (DL.wait and DL.wait:sub(4) or "") .. "|" .. table.concat(p, "|")
+  if pub ~= DL.pub then DL.pub = pub; reaper.SetExtState(EXT, "db_maps", pub, false) end
+end
+
 local function handle_event(msg, dev, kev)
   local dn, ev
   if kev then dn, ev = "clavier", kev                -- v2.7 : evenement clavier (voir process_keys)
@@ -1685,7 +1775,7 @@ local function handle_event(msg, dev, kev)
         if ev.status == 0x90 or ev.status == KB.ST then
           if ev.note_off or ev.d2 == 0 then is_off = true else is_on = true end
         elseif ev.status == 0xB0 then
-          if m.gate or (tgt.kind == "ui" and tgt.ui.inhibit) then
+          if m.gate or (tgt.kind == "ui" and tgt.ui.inhibit) or (tgt.kind == "dash" and not tgt.knob) then
             if ev.d2 > 0 then is_on = true else is_off = true end
           else
             if ev.d2 > 0 then is_on = true end
@@ -1728,7 +1818,7 @@ end
 -- Boutons / touches : T sauver | L recharger | E exporter | I importer | M demarrer sur modele on/off
 --------------------------------------------------------------------------
 local TPL_KEYS = { "maps", "maps_aux", "maps_dev", "pickup", "midi_out", "midi_out_name", "custom", "custom2", "custom3", "custom4", "maps_kbd",
-                  "customg", "custom2g", "custom3g", "custom4g", "customs", "custom2s", "custom3s", "custom4s" }   -- + 2e parametre   -- 9 dec. : Push Custom en Gate
+                  "customg", "custom2g", "custom3g", "custom4g", "customs", "custom2s", "custom3s", "custom4s", "dash_targets" }   -- + 2e parametre   -- 9 dec. : Push Custom en Gate
 local model_blob = nil          -- contenu du modele tel que sauve/charge (pour detecter les modifications)
 local model_dirty_t, model_dirty = -10, false
 
@@ -1937,7 +2027,7 @@ local function draw()
   gfx.setfont(1, "Arial", font_title, "b")
   gfx.set(0.95, 0.45, 0.40)
   gfx.x, gfx.y = S(10), S(6)
-  gfx.drawstr("Dripsody MIDI Learn  (9dec-rcont)")   -- 9 dec. : version visible (onglet Modulation)
+  gfx.drawstr("Dripsody MIDI Learn  (9dec-dblearn)")   -- 9 dec. : version visible (onglet Modulation)
 
   local nmap = 0
   for _ in pairs(maps) do nmap = nmap + 1 end
@@ -2216,6 +2306,7 @@ local function draw()
         notify((pickup[t.id] and "Soft takeover ON : " or "Soft takeover OFF : ") .. t.name)
       elseif col == "clear" and (m or KB.k[t.id]) then
         maps[t.id] = nil; KB.k[t.id] = nil                -- efface MIDI et touche
+        if t.kind == "dash" then DL.remove(t.id) end    -- 9 dec. : objet du Dashboard : la ligne disparait aussi
         save_maps()
         notify("Cleared " .. t.name)
       end
@@ -2470,6 +2561,7 @@ local function main()
   PQ.flush()
   reaper.SetExtState(EXT, "hb", tostring(reaper.time_precise()), false)
   RL.poll(reaper.time_precise())
+  DL.poll(reaper.time_precise())
   process_midi()
   process_keys()
   recl_tick(reaper.time_precise())                     -- 9 dec. : appui long sur un REC appris
