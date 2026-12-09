@@ -424,6 +424,17 @@ H.exclu = function(v)
   if H._omode then md = (md == "off") and "on" or "off" end
   return { { glob = "mod", qname = "excl_" .. md } }
 end
+-- 9 dec. : « sexclu » = SUPER EXCLU (bascule) ; sexclu on = super exclu ; sexclu off = coupe le mode EXCLU. GATE : tant que tenu.
+H.sexclu = function(v)
+  local md = "supertog"
+  if v ~= nil then
+    local w = onoff(tostring(v):lower())
+    if w == nil then return nil, "on ou off attendu" end
+    md = w and "super" or "off"
+  end
+  if H._omode then md = (md == "off") and "super" or "off" end
+  return { { glob = "mod", qname = "excl_" .. md } }
+end
 H._inhib = function(q)
   local cur = reaper.GetExtState("nowundo_vl", "group_inhibit_ml") == "1"
   local want = (q == "inhib_on") or (q == "inhib_tog" and not cur)
@@ -625,7 +636,7 @@ end
 
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
-  tempo = "speed", ["1shot"] = "oneshot", excl = "exclu", exclusif = "exclu" }
+  tempo = "speed", ["1shot"] = "oneshot", excl = "exclu", exclusif = "exclu", superexclu = "sexclu", sexcl = "sexclu" }
 local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
@@ -1540,6 +1551,7 @@ local HELP = {
   { "undo  redo", "annuler / refaire" },
   { "restart", "relance la lecture au debut" },
   { "rerec", "efface la part et relance un REC" },
+  { "sexclu  sexclu off", "SUPER EXCLU (bascule : un 2e appui le coupe) ; sexclu on = super exclu ; sexclu off = coupe le mode EXCLU. GATE : tant que tenu" },
   { "exclu  exclu on  exclu off  exclu super", "mode EXCLU du Launchpad (pad C2 : les loopers d'un groupe partagent la meme reference de synchro) ; exclu = bascule, exclu super = SUPER EXCLU (loopers seuls = groupes). GATE : tant que tenu" },
   { "inhib  inhib on  inhib off", "INHIBE GROUPE (comme maintenir un pad GROUP) : les actions suivantes ne visent que le looper selectionne, sans le groupe. inhib = bascule ; GATE : tant que le pad est tenu ; TOGGLE : un appui on, un appui off" },
   { "overdub", "sortie du 1er REC directement en overdub (pendant le REC : ferme la boucle et enchaine l'overdub ; looper vide : lance le REC ; boucle qui joue : overdub)" },
@@ -2587,7 +2599,7 @@ ED.CATS = {
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
   { "Tempo",          { "xtpo", "/tpo" } },
   { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },
-  { "Groupes",        { "inhib", "inhib on", "inhib off", "exclu", "exclu on", "exclu off", "exclu super" } },
+  { "Groupes",        { "inhib", "inhib on", "inhib off", "exclu", "exclu on", "exclu off", "exclu super", "sexclu", "sexclu off" } },
   { "Sortie REC sync", { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16", "xgrid" } },   -- 9 dec. : grille de sortie (MSV3)   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
@@ -2668,7 +2680,7 @@ function ED.accept(i)
   local w = ED.sug[i or ED.si]
   if not w then return false end
   local k = ALIAS[w] or w
-  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib" or k == "exclu" or k == "silent" or k == "iso") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
+  local tail = (VALKEYS[k] or k == "part" or k == "qnotes" or k == "drum" or k == "inhib" or k == "exclu" or k == "sexclu" or k == "silent" or k == "iso") and " " or ""   -- 7 dec. : drum -> propose on / off / fill
   ED.text = ED.text:sub(1, ED.cur - #ED.pre) .. w .. tail .. ED.text:sub(ED.cur + 1)
   ED.cur = ED.cur - #ED.pre + #w + #tail
   ED.si = 1
@@ -3277,6 +3289,11 @@ local function mac_active(m, targets)
     if t[1] == "mside" and #t == 1 then return (reaper.GetExtState("nowundo_vl", "mside_armed") or "") ~= "" or st == "side" end   -- mside seul : allume = mode arme OU le reglage vise est deja en side-chain (appui, appui = arret)
     if t[1] == "mside" then return st == "side" end
     return st == "lfo" or st == "sh"
+  end
+  if t[1] == "sexclu" then                           -- 9 dec. : allume = SUPER EXCLU actif (« sexclu off » : allume quand il ne l'est pas)
+    local ex = reaper.GetExtState("nowundo_vl", "excl_state")
+    if t[2] == "off" then return ex ~= "2" end
+    return ex == "2"
   end
   if t[1] == "exclu" then                            -- 9 dec. : allume = EXCLU actif (« exclu super » : SUPER EXCLU seulement)
     local ex = reaper.GetExtState("nowundo_vl", "excl_state")

@@ -34,4 +34,7 @@ cmd("excl_super"); VL.excl_poll(os.clock()); ck(EXT["nowundo_vl/excl_state"] == 
 cmd("excl_off"); VL.excl_poll(os.clock()); ck(EXT["nowundo_vl/excl_state"] == "", "exclu off : etat vide")
 cmd("excl_tog"); VL.excl_poll(os.clock()); ck(EXT["nowundo_vl/excl_state"] == "1", "exclu bascule : on")
 cmd("excl_tog"); VL.excl_poll(os.clock()); ck(EXT["nowundo_vl/excl_state"] == "", "exclu bascule : off")
+cmd("excl_supertog"); VL.excl_poll(reaper.time_precise()); ck(EXT["nowundo_vl/excl_state"] == "2", "supertog : super")
+cmd("excl_supertog"); VL.excl_poll(reaper.time_precise()); ck(EXT["nowundo_vl/excl_state"] == "", "supertog 2e fois : tout coupe")
+cmd("excl_on"); cmd("excl_supertog"); VL.excl_poll(reaper.time_precise()); ck(EXT["nowundo_vl/excl_state"] == "2", "exclu simple -> supertog : super")
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

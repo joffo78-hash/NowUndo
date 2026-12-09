@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-excl"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sexcl"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4207,7 +4207,9 @@ function VL.ext_cmd_poll()
       local xm = name:match("^excl_(%a+)$")                               -- 9 dec. : rush "exclu" (EXCLU / SUPER EXCLU du pad C2)
       if xm and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
         local want = (xm == "on" or xm == "super") and true or (xm == "off" and false or nil)
-        if xm == "super" then
+        if xm == "supertog" then
+          if S.exclusive and S.super then VL.excl_toggle() else if not S.exclusive then VL.excl_toggle() end; S.super = true end
+        elseif xm == "super" then
           if not S.exclusive or not S.super then if not S.exclusive then VL.excl_toggle() end; S.super = true end
         elseif want == nil then VL.excl_toggle()
         elseif want ~= (S.exclusive == true) then VL.excl_toggle()
