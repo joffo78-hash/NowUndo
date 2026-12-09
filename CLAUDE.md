@@ -375,6 +375,11 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   `aux 2`. Et l'erreur restait invisible dans le Dashboard : Scenario `mtx_err` (+ heure) → pont `db_err` → **bandeau rouge** 10 s en haut
   du Dashboard (« Commande refusée « … » : … », ancienne erreur ignorée au chargement). Web **v4.11**. Non testé dans REAPER.
 
+- **9 déc. (Dashboard : valeur du knob par looper)** : un knob « commande libre » ou rush continu gardait une seule valeur pour tous
+  les loopers. Le pont garde maintenant **une valeur par looper sélectionné** (`DB.TXV[id][sel]`, `DB.RXV[rid][sel]`) et republie celle
+  du looper sélectionné ; texte qui vise lui-même (`l3`, `g2`, `in1`, `all` en tête, `DB.tgt`) = une seule valeur. Looper jamais réglé =
+  knob à sa position de départ. Mémoire perdue si le pont est relancé. Banc `tdash_bridge.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

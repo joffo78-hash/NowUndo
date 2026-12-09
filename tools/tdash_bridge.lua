@@ -160,12 +160,29 @@ check("rush continu -> cx_8", EXT["NowUndo_Scn/cx_8"], "0.7500")
 EXT["nowundo_vl/active_page"] = "3"; EXT["nowundo_vl/fighter_page"] = "9"; GM[6063] = 1
 step()
 local G = EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""
-check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,rush_9:0.000,g_inputs:1,g_lp3:1,g_tw9:1")
+check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,g_inputs:1,g_lp3:1,g_tw9:1")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 EXT["NowUndo_Scn/mtx"] = ""
 EXT["nowundo_tw/db_cmd"] = "@abc;#300:V,s,t:pitch%200..12,0.5"; step()
 check("knob commande libre -> mtx mode x", (EXT["NowUndo_Scn/mtx"]:gsub("\t[%d%.]+\t", "|", 1)), "pitch 0..12|0.5000\tx\n")
 step(); check("valeur republiee (G)", EXT["nowundo_tw/db_vals"]:find("t:pitch%200..12:0.500", 1, true) ~= nil, true)
+-- 9 dec. : valeur gardee par looper selectionne (sel = 3 ici)
+local function gval(id) return EXT["nowundo_tw/db_vals"]:match(";G[^;]*," .. id:gsub("%p", "%%%0") .. ":([%d%.]+)") end
+EXT["nowundo_tw/db_cmd"] = "@abc;#301:V,s,rush_9,0.25"; step()
+EXT["nowundo_vl/sel_looper"] = "5"; step()
+check("sel 5 : commande libre pas reglee ici", gval("t:pitch%200..12"), nil)
+check("sel 5 : rush 9 pas regle ici", gval("rush_9"), nil)
+check("sel 5 : rush 8 (vise l2) garde sa valeur", gval("rush_8"), "0.750")
+EXT["nowundo_tw/db_cmd"] = "@abc;#302:V,s,t:pitch%200..12,0.9"; step()
+check("sel 5 : nouvelle valeur", gval("t:pitch%200..12"), "0.900")
+EXT["nowundo_vl/sel_looper"] = "3"; step()
+check("retour sel 3 : commande libre retrouvee", gval("t:pitch%200..12"), "0.500")
+check("retour sel 3 : rush 9 retrouve", gval("rush_9"), "0.250")
+EXT["nowundo_tw/db_cmd"] = "@abc;#303:V,s,t:l4%20pitch%200..12,0.3"; step()
+EXT["nowundo_vl/sel_looper"] = "6"; step()
+check("texte qui vise l4 : meme valeur partout", gval("t:l4%20pitch%200..12"), "0.300")
+EXT["nowundo_vl/sel_looper"] = "3"
 EXT["NowUndo_Scn/mtx_err"] = "blabla\t[blabla] mot inconnu : blabla\t123.456"; step()
 check("erreur publiee pour la page", EXT["nowundo_tw/db_err"], "123.456 « blabla » : [blabla] mot inconnu : blabla")
+print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js
