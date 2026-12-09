@@ -1811,3 +1811,223 @@ owundosoft\pas touche\groove-v1.0.0-midionly`, `info.csv` = style / beat ou fill
   **(2)** « ça doit entrer dès que c'est enregistré, pas à la fin de la boucle » (et être joué avec les transformations en cours) :
   chaque case finie par la tête d'écriture est **collée tout de suite** dans la boucle (`dub_merge_cell` dans `dub_raw_tick`) →
   entendue dès que la lecture (transformée) y passe. Banc `trawfull.py` : impulsion dans la boucle 5 ms après (6 OK ; avant : 0.02).
+
+## Journal du 9 déc. (branche `dripsody-dev3` / `claude/elegant-ritchie-w1eber`)
+
+- **9 déc. (nouvelle base)** : branche **`dripsody-dev3`** créée depuis `claude/magical-carson-398z7u` ; journal du 6 au 9 déc.
+  déplacé dans `docs/HISTORIQUE.md` (« Journal du 6 au 9 déc. ») ; résumé ci-dessus (État, En attente).
+- **9 déc. (réinjection entre loopers)** : boucle 1 → 2 → 3 → 1 en Auto-Replace (mode D) : le son baissait à chaque génération et le
+  pitch cessait d'évoluer. Cause : le Launchpad baissait de **-6 dB chaque envoi d'une boucle L → L** (`feedback_policy = "attenuate"`) →
+  -18 dB par tour → sous Auto Thresh → l'Auto-Replace ne s'ouvrait plus. Corrigé (build **`9dec-fb0`**) : politique `"allow"` (0 dB),
+  et `LPF.set_send_open` n'écrit plus le volume qu'à l'ouverture (ou s'il vaut encore l'ancien -6 dB) : un volume d'envoi réglé à la main
+  n'est plus écrasé. Banc `tools/tfbring.lua` (l'ancienne version échoue). Non testé dans REAPER.
+- **9 déc. (All Notes Off)** : 1er essai (CC 123 automatique quand une entrée se tait) : **refusé** par l'utilisateur (pas la demande,
+  et chez lui un seul instrument recevait + une note continue, cause non trouvée) → annulé. Refait comme demandé : **synthé activé en page 2**
+  (`VL.set_route("in_l", a, b, true)`) → gmem `129970+a` += 1 → le tap de IN a envoie CC 64 = 0 + CC 123 sur les 16 canaux à son
+  instrument (compteur « all notes off » dans sa fenêtre). Build Launchpad **`9dec-ano`**. Bancs `tools/tano.lua`, `tools/tclavtap.py`. Non testé dans REAPER.
+
+- **9 déc. (couleurs des groupes)** : GROUP 1 rouge → **blanc** (`0xFFFFFF`, confondu avec REC), GROUP 2 bleu → **turquoise**
+  (`0x00FFC8`, confondu avec les entrées) ; 3 vert et 4 magenta inchangés. Launchpad `GROUP_COL` (build **`9dec-gcol`**) + 8Waves
+  `GROUP_RGB`. Puis, au choix de l'utilisateur : **1 orange (`0xFF7A00`), 2 bordeaux (`0xA0002A`)** (build **`9dec-gcol2`**).
+  Orange = aussi la couleur des routes en feedback (L → L en boucle) ; bordeaux sombre sur LED. Non testé sur le Launchpad.
+
+- **9 déc. (réinjection, suite)** : à 0 dB la boucle 1 → 2 → 3 → 1 disparaissait encore. Banc **`tools/tring.py`** (3 loopers en anneau,
+  Auto-Replace, mode D) : sans pitch le niveau tient ; avec pitch -0,3 à -1 dB par passage. Cause : lecture granulaire (pitch) =
+  somme des grains / somme des enveloppes, juste seulement si les grains qui se chevauchent sont identiques. Corrigé dans V3.27 :
+  **compensation de niveau lente** (`gr_agc` : puissance moyenne des grains × 0,98 / puissance sortie, lissées 40 ms, gain 0,7..2).
+  Banc : son continu stable (±0,2 dB sur 8 passages), son haché +1,4 dB en 8 passages (le soft clip borne) ; `tgrain.py` : même
+  modulation qu'avant. Non testé dans REAPER.
+
+- **9 déc. (Twister : couleur du looper)** : fenêtre du Twister, pages **4 Slicer, 5 Cloud, 6 Effets, 9 Looper** : fond teinté de la
+  couleur du looper sélectionné (slider « Panel Color », gmem `160+i`, Auto = une par looper, mêmes teintes que 8Waves) + pastille
+  « LOOPER n » à sa couleur dans la tête. Twister **`3.16-lcol`**. Pas fait : onglet Twister du web, encodeurs du vrai Twister.
+  Vérifié : compilation + `lualoc` / `luastr` ; pas de rendu au banc, non testé dans REAPER.
+
+- **9 déc. (Twister : pastilles de groupe)** : la pastille « paramètre pairé » des knobs (fenêtre du Twister) prend la couleur du
+  groupe du looper (`GROUP_RGB` : 1 orange, 2 bordeaux, 3 vert, 4 magenta, comme le Launchpad), cerclée de blanc. Twister **`3.17-gpast`**.
+  Compilation OK ; non testé dans REAPER. **Si on change les couleurs des groupes** : Launchpad `GROUP_COL`, 8Waves et Twister `GROUP_RGB`.
+
+- **9 déc. (Twister web)** : mêmes changements dans l'onglet Twister de `NowUndo.html` (**web-tw 4.1**) : pages 4 / 5 / 6 / 9 = fond
+  teinté + pastille « LOOPER n » à la couleur du looper ; pastilles de groupe (`GROUP_HEX`) ; **page 9 Looper** ajoutée au web (barre
+  de navigation, bridge `PAGE` jusqu'à 9). Protocole `tw_knobs` : en-tête `page,Ln,RRGGBB` (pages 4/5/6/9), drapeau `g1..g4` par knob.
+  Twister **`3.18-web`** (`LOOPER_RGB(l)`). Banc navigateur `tools/ttwlcol.js` (node + Playwright) : OK. Non testé dans REAPER.
+
+- **9 déc. (Custom : Dub A/D + Gate)** : push **« Dub A/D »** (cmd 39, arg 0 = bascule) ajouté à `CU_BTNS` (Twister + MIDI Learn,
+  famille Lecture), le push affiche **A** ou **D** (gmem +159). Case **Gate** des lignes « Custom P7 Push » du MIDI Learn : avant, le
+  clic était ignoré (seules les lignes MIDI l'acceptaient). Stockée dans `NowUndo_MIDILearn/custom<n>g` (numéros des push, aussi dans
+  les modèles) ; le Twister (**`3.19-gate`**) refait la fonction au **relâchement** du push matériel (page 7) → bascule tenue
+  (Beat Repeat, Dub A/D...). Pas de gate pour les knobs, ni au clic dans la fenêtre / web. Bancs `tools/tcugate.lua`, `tools/tlearn_gate.lua`. Non testé dans REAPER.
+
+- **9 déc. (Modulation dans le Learn et le Custom)** : famille **« mod »** dans `CU_KNOBS` / `CU_BTNS` (13 knobs = ceux de la page 10 +
+  « Paramètre modulé » ; push : page Twister (`twpage_10t`), suivante, Sync (bascule), arrêter la choisie, tout arrêter) + table
+  **`CU_MODPOS`** (position dans la page 10), identiques dans les 2 fichiers. Twister : une case Custom « mod » = le knob de la page 10
+  (`CU.mod_cell`, `CU.mod_btn`, une seule fois, pas par looper). MIDI Learn : **10e onglet « Modulation »** (touche `:`), cibles
+  `mod:<id>` jouées par le Twister via `nowundo_tw/tw_kcmd` (`K,10,knob,v` / `M,<id>`) → **le Twister doit tourner**.
+  Page 10, **knob 16 = paramètre modulé** : libellé = son nom, texte = sa valeur en direct ; anneau / rotation = sa Base
+  (un anneau qui suivrait le LFO ferait sauter l'encodeur). Twister **`3.20-mod`**. Bancs `tools/tmodcu.lua`, `tools/tmodlearn.lua`. Non testé dans REAPER.
+
+- **9 déc. (paramètre modulé : couleur + échelle)** : knob 16 de la page 10 = **couleur du paramètre** (famille du réglage si c'est
+  le looper Dripsody, via `M.ID2P` → `CU_KNOBS` ; sinon orange) ; **plage de modulation** dessinée sur son anneau (fenêtre) à
+  l'échelle du paramètre (base, profondeur, direction : `CU.mod_range`) + point blanc = valeur en direct ; **Profondeur** affichée
+  en unités du paramètre (« ±1500 Hz », `CU.mod_amp`, sinon %). Push « retour page d'avant » ajouté (toute la page 10 est dans
+  l'onglet Modulation du MIDI Learn). Twister **`3.21-mcol`**. Pas fait : plage sur le web et sur le vrai Twister (un seul anneau). Non testé dans REAPER.
+
+- **9 déc. (MIDI Learn : onglet Modulation visible)** : l'utilisateur ne trouvait pas Base / Profondeur / Vitesse / Forme… (au banc ils
+  sont bien dans l'onglet 10). Onglets resserrés si la fenêtre est étroite (le 10e restait peut-être hors écran) + version dans le titre
+  (`Dripsody MIDI Learn (9dec-mod)`) pour vérifier que la nouvelle copie est lancée. Non testé dans REAPER.
+
+- **9 déc. (In / Out perdus comme cible de mlfo → « Container : Bypass »)** : diag de l'utilisateur : In (id 90) bien retenu à 17:09,
+  puis cible = « Container : Bypass » du looper 8. Cause : les **miroirs** du Launchpad (`Virtual_Launchpad_routing.lua`, nouveau,
+  et `_secondary`) appellent `VL.tick` → ils faisaient tourner **leur propre** suivi de modulation (`poll_touched` / `restore_touched`
+  remettaient LEUR « dernier touché » dans REAPER, `sh_tick` doublait les pas du S&H, `mod_tick` doublait les clears) et
+  `VL.scan_fx_present` (exécuté aussi au chargement du miroir, `VL_TEST`) basculait le Bypass des containers selon le modèle.
+  Corrigé : `VL.tick` ne fait la modulation que hors miroir ; `scan_fx_present` n'écrit plus en miroir / test (build **`9dec-mirmod`**) ;
+  module **`9dec-byp`** : un paramètre **Bypass** n'est plus pris comme « dernier touché » (et REAPER est remis sur le réglage de
+  l'utilisateur) ; choisissable par son nom (`NowUndo_ModTarget`). Banc `tools/tmod_byp.lua`. À 17:55, le vrai Twister envoyait
+  BR Dry/Wet (id 60) : sans doute page 9 (rangée 3 : In, Out, **BR Mix**). Non testé dans REAPER.
+
+- **9 déc. (knob double, push tenu)** : case Custom (page 7) du **vrai Twister** : tourner = paramètre principal, **push tenu + tourner =
+  2e paramètre** (garde sa valeur au relâchement, anneau / couleur du 2e pendant l'appui), push tapé sans tourner = fonction du push
+  (au relâchement) ; pas de Gate sur un knob double. Choisi dans le MIDI Learn, rangées **« Knob N push tenu »** (onglet Twister,
+  `NowUndo_MIDILearn/custom<n>s` = `s<idx>=id;…`, aussi dans les modèles ; « (aucun) » = knob normal). Twister **`3.22-dual`**
+  (`CU.sec_cell`, `CU.dual_cell`, `CU.hold_press`, `CU.held`). Pas sur la fenêtre / le web. Bancs `tools/tdual.lua`, `tools/tlearn_dual.lua`. Non testé dans REAPER.
+
+- **9 déc. (noms de pages, textes en trop)** : pages désignées par leur **nom** au lieu du numéro. Twister (**`3.26-onglets`**) : tête =
+  nom seul (VOLUME / FEEDBACK, PITCH / SPEED, IN / OUT, SLICER, CLOUD, EFFETS, CUSTOM, AFFICHAGE, LOOPER, MODULATION, EDITION FX), version
+  dans le titre de la fenêtre, « SOLO », ligne MIDI OUT seulement en cas de problème, « verrou », Custom = sous-pages + loopers visés,
+  Modulation « aucune modulation ». Web (onglet Twister + barre) : noms sans numéros. Launchpad (**`9dec-noms`**, fenêtre + web + miroirs) :
+  pads TW VOLUME… TW AFFICHAGE, MAIN / ROUTING IN / ROUTING LOOPERS / RUSHES <sous-page>, LAUNCH / GO, PAS PREC. / SUIV., DROP,
+  « CIBLE MODULATION : aucune », Idle / Saturation. Les rushes (`go t9`…) et le MIDI Learn gardent les numéros. Bancs `tvl_routing.lua`,
+  `ttwlcol.js` mis à jour. Non testé dans REAPER.
+
+- **9 déc. (instruments sur le Twister + favoris)** : rush **`inst`** (entrée sélectionnée) / **`inst in3`** et **clic droit sur une
+  entrée de 8Waves** → fenêtre de l'instrument (1er VSTi / CLAPi… de la piste, jamais le tap, `LPF.fx_find_instr`) + Twister en
+  EDITION FX (même éditeur que FX SLOT / SEND : `VL.fx_editor("inst", …)`, file `inst_<k>`, 0 = sélection ; 2e fois = fermer).
+  L'appui long du pad d'entrée reste le mute. **Favoris** de la page EDITION FX (tous effets) : étoile de la fenêtre = mode APPRENDRE
+  (chaque paramètre bougé dans la fenêtre du plugin prend le knob suivant, 16 max ; push = retirer ; clic droit = tout effacer) ;
+  banque ★ en premier ; mémorisés **par plugin** (`NowUndo_FXFav/<fx_ident>`), favoris en or. Twister **`3.24-fav`**, Launchpad
+  **`9dec-inst`**. Bancs `tfxedit.lua`, `tfxedit_tw.lua` étendus. Pas fait : banques / APPRENDRE depuis le Twister matériel. Non testé dans REAPER.
+  Puis (l'utilisateur ne trouvait pas comment retirer) : **clic droit sur un knob** de la fenêtre = favori oui / non, à tout moment. Twister **`3.25-fav2`**.
+  Puis (« cauchemar », « si tu effaces tout il te dégage la page ») : **onglets écrits** en haut à droite de la fenêtre : `FAVORIS n` |
+  `TOUS` ; FAVORIS = boutons `APPRENDRE` (+ `EFFACER` pendant APPRENDRE) et aide sur la ligne 2 ; TOUS = `< n/N >`. L'onglet FAVORIS
+  existe **toujours** (banque 0, même vide) ; ouverture sur FAVORIS s'il y en a, sinon TOUS. Nom de page sur la ligne 2 (« EDITION FX · … »).
+  Twister **`3.26-onglets`**. Rendu de la fenêtre non vérifié (pas d'affichage au banc). **Leçon : fonctions visibles et nommées, pas de symbole ni de geste caché.**
+
+- **9 déc. (Dashboard : objets globaux)** : dans les réglages d'un objet, nouvelles familles (sans Cible) : **Tes rushes** (boutons
+  Normal / Bascule / Gate ; rush continu `a..b` = knob / slider, valeur `NowUndo_Scn/cx_<id>`), **Global** (CLEAR TOUS, CLEAR TOUS 3 PARTS,
+  SYNC / UNSYNC (3 PARTS), DROP, TEMPO x2 / 2, ALL NOTES OFF = action 40345, RANGÉE DU HAUT EN ENTRÉES, ÉDITER L'INSTRUMENT), **Batteur**
+  (marche / arrêt, fill), **Modulation** (arrêter la visée, tout arrêter, fenêtre), **Pages** (4 Launchpad + 10 Twister, allumée = page
+  affichée), et **Commande libre** = un texte écrit comme un rush (`t:<texte encodé>` dans la disposition). Pont : `DB.GC`, `DB.gbtn`,
+  catalogue (6e champ `g`, 7e = modes), valeurs `;G,id:v,...` ; lignes de rush exécutées par Scenario via **`NowUndo_Scn/mtx`**
+  (`texte\tts\tgst\tmode`, `H._mtx_poll`, erreur dans `mtx_err` + bandeau de Scenario). Web **v4.6**. Bancs `tdash_bridge.lua`
+  (écrit `/tmp/dbcat.txt`), `tdash_mtx.lua`, `tdash_glob.js`. Non testé dans REAPER (Scenario doit tourner pour les commandes / rushes).
+
+- **9 déc. (Dashboard : « je ne trouve pas mes rushes »)** : « Tes rushes » en **premier** dans la liste Fonction ; ligne grisée qui dit
+  pourquoi elle est vide (pont trop ancien → `db_ver` passe à **3** ; aucun rush ; knob = seulement les rushes continus) ; si `NowUndo_Macros/set`
+  est vide, le pont lit `Data/NowUndo_Macros/_autosave.txt`. Web **v4.7**. Cause réelle non confirmée. Non testé dans REAPER.
+
+- **9 déc. (éditeur de rush : « pitch -12..12 : valeur attendue »)** : la vérification en direct de l'éditeur du Scenario compilait le
+  texte brut ; un rush continu (plage `a..b`) est maintenant vérifié à la position 0 (comme `mac_check`), message « OK : rush continu ».
+  L'enregistrement marchait déjà. Non testé dans REAPER.
+
+- **9 déc. (rush aux en dB)** : `aux1 -80..0` refusé (nombre négatif sans `db` = niveau linéaire) ; message clair : écrire
+  `aux1 -80..0db` (l'unité de la 2e borne vaut pour les deux). Non testé dans REAPER.
+
+- **9 déc. (Dashboard : commande libre sur knob + liste rafraîchie)** : **knob / slider « Commande libre »** = texte avec plage `a..b`
+  (`pitch -12..12`, `aux1 -40..0db`) ; web `V,s,t:<texte>,x` → pont `DB.mtx(texte, x, "x")` (valeur gardée dans `DB.TXV`, republiée en `G`)
+  → Scenario `H._mtx_poll` mode `x` (dernière valeur seulement, rush fantôme `m.cont`, mises à jour = seules les actions à plage).
+  Liste Fonction des réglages **reconstruite** quand le catalogue change (rush créé pendant que les réglages sont ouverts). Web **v4.8**.
+  Rafraîchissement d'un rush créé : Scenario `mac_save` → pont (≤ 2 s) → page (0,6 s). Bancs `tdash_mtx.lua`, `tdash_bridge.lua`, `tdash_glob.js`. Non testé dans REAPER.
+
+- **9 déc. (rush continu avec unité : `aux1 -80db..0DB` introuvable)** : le pont web, le Twister et le MIDI Learn ne reconnaissaient
+  une plage que si le chiffre touchait les `..` ; motif aligné sur le Scenario (`%d%a*%%?%s*%.%.%s*%-?%.?%d`). Twister **`3.27-rcont`**,
+  MIDI Learn `9dec-rcont`. Banc `tdash_bridge.lua` (rush 9). Non testé dans REAPER.
+
+- **9 déc. (knob de rush continu en %)** : le knob affiche la **vraie valeur de la 1re plage** (`-20 dB`, `+12`, `0.75`) : pont `DB.rfmt`
+  → format `R:a_b_unité` dans le catalogue ; web `dbRfmt` (et `dbTxtFmt` pour la commande libre). La valeur envoyée reste 0..1. Web **v4.9**. Non testé dans REAPER.
+
+- **9 déc. (échelle des envois : courbe de fader + dB)** : une seule courbe partout = **position = racine cubique du niveau**
+  (mi-course d'une plage 0 dB..silence = -18 dB) : rushes continus en dB (`H._ctext` : `aux1 -80db..0db` à mi-course = -17 dB), knob du
+  Dashboard (`dbRfmt`, affiche « -17 dB »), envois de **8Waves** (pastilles en **dB** au lieu de %, barre et glisser sur la même courbe :
+  `VIS.fpos` / `VIS.famp` / `VIS.dbtxt`). Web **v4.10**. Bancs `tdash_mtx.lua`, `tdash_glob.js`, `t8waves_aux.lua`. Non testé dans REAPER.
+
+- **9 déc. (rush `overdub`)** : REC>DUB pour **une seule prise** d'un looper : vide → REC (sa fermeture enchaîne l'overdub) ; pendant le
+  1er REC → ferme la boucle et passe en overdub ; boucle qui joue → overdub ; en overdub → sortie. Scenario `H.overdub` (file `recdub_l<i>`,
+  `op.qfmt`), Launchpad `VL.rec_dub_once` + `VL._rd.once` dans `VL.rec_dub_tick` (oublié si la prise est annulée / clear). Build **`9dec-odub`**.
+  Bancs `tools/toverdub.lua`, `t9dec.lua`. Non testé dans REAPER.
+
+- **9 déc. (pad AUTO + REPLACE gate)** : pad **AUTO** (page 1, D4, `VL.auto_pad`) : allumer = looper vide → Auto + REC qui **attend le
+  signal** (état 7) ; boucle → Auto + **Auto-Replace tout de suite** ; éteindre = Auto-Replace coupé, REC encore en attente annulé (clear),
+  Auto coupé (un REC déjà parti continue). Commandes enchaînées par `VL.queue_op`. MIDI Learn / Twister / rushes `auto` : inchangés.
+  Pad **REPLACE** : mode **BASCULE / GATE** comme les sends (PAGE 1 maintenue + REPLACE = change le mode, `VirtualLaunchpad_FX_Mirror/repmode`),
+  gate = Replace (Auto-Replace si Auto) tant qu'on appuie (`VL.rep_gate`), libellé « REPLACE GATE / BASCULE ». Build **`9dec-auto`**.
+  Banc `tools/tauto.lua`. Non testé dans REAPER.
+
+- **9 déc. (commande libre « aux 2 -80db..0db » sans effet)** : le Scenario ne connaissait que `aux2` (collé) → `H._norm` accepte
+  `aux 2`. Et l'erreur restait invisible dans le Dashboard : Scenario `mtx_err` (+ heure) → pont `db_err` → **bandeau rouge** 10 s en haut
+  du Dashboard (« Commande refusée « … » : … », ancienne erreur ignorée au chargement). Web **v4.11**. Non testé dans REAPER.
+
+- **9 déc. (Dashboard : valeur du knob par looper)** : un knob « commande libre » ou rush continu gardait une seule valeur pour tous
+  les loopers. Le pont garde maintenant **une valeur par looper sélectionné** (`DB.TXV[id][sel]`, `DB.RXV[rid][sel]`) et republie celle
+  du looper sélectionné ; texte qui vise lui-même (`l3`, `g2`, `in1`, `all` en tête, `DB.tgt`) = une seule valeur. Looper jamais réglé =
+  knob à sa position de départ. Mémoire perdue si le pont est relancé. Banc `tdash_bridge.lua`. Non testé dans REAPER.
+
+- **9 déc. (MIDI Learn depuis le Dashboard)** : bouton **MIDI** (icône DIN) dans la barre du Dashboard → objets en **bleu** ; toucher un
+  objet = il pulse et attend ; bouger un contrôle MIDI = assignation créée dans le MIDI Learn, **11e onglet « Dashboard »** (une ligne par
+  objet : cible + fonction + mode, id `db:<cible~fonction~mode|k>`), écrite sur l'objet ; retoucher = annuler. Web `L,cible,fonction,k|b,mode,nom`
+  → pont `NowUndo_MIDILearn/db_learn` → MIDI Learn (`DL.*`, liste `dash_targets`, aussi dans le modèle) ; état `db_maps` → pont `db_mmap`
+  (`1|attente|clé=MIDI|…`). Jeu : MIDI Learn → `nowundo_tw/db_midi` (`N,cible,fonction,0..1` / `B,…,1|0,mode`) → pont `DB.poll_midi`
+  → **le pont web doit tourner**. Clear dans le MIDI Learn = la ligne disparaît. Web **v4.12**, MIDI Learn `9dec-dblearn`.
+  Bancs `tdblearn.lua`, `tdash_bridge.lua`, `tdash_learn.js`. Non testé dans REAPER.
+
+- **9 déc. (« ? » sur un knob du Dashboard)** : « ? » = fonction de l'objet absente du catalogue (rush supprimé ou recréé = nouveau
+  numéro). Le knob dit maintenant « rush introuvable : rechoisis-le (Réglages) » (ou « fonction inconnue ») et passe en grisé. Web **v4.13**. Non testé dans REAPER.
+
+- **9 déc. (« ? » expliqué + aide du learn)** : le « ? » venait d'une page web antérieure à la v4.8 (pas de knob commande libre) ;
+  en v4.12 le knob affiche bien -80 dB. Bandeau du mode MIDI plus précis : rien reçu = pont web ancien / arrêté ; `0|` = MIDI Learn
+  arrêté ; demande sans réponse en 8 s = MIDI Learn trop ancien. Web **v4.14**. Non testé dans REAPER.
+
+- **9 déc. (retour MIDI des objets du Dashboard)** : case **Return** cochée sur une ligne de l'onglet Dashboard du MIDI Learn = vrai
+  retour vers le contrôleur (sortie MIDI du MIDI Learn) : bouton = note / CC à 127 allumé, 0 éteint (REC, PLAY, Reverse, pages…, état
+  réel `DB.blit` / `DB.bon` / `DB.glit`) ; knob = valeur 0..127 (réglage du looper visé, commande libre / rush continu du looper
+  sélectionné). Pont `DB.fb_tick` → `NowUndo_MIDILearn/db_fb` (`clé=0..127|…`, seulement les objets appris) → MIDI Learn `DL.poll`
+  (envoi quand ça change ; pas d'écho de la valeur qu'on vient de tourner). Pas d'état connu (commande libre / rush en bouton) = rien.
+  Learns classiques : Return reste l'écho de l'appui (proposé, pas fait). MIDI Learn **`9dec-retour`**, web **v4.15**. Bancs
+  `tdblearn.lua`, `tdash_bridge.lua`. Non testé dans REAPER.
+
+- **9 déc. (knob d'envoi aux qui ne suivait pas « all aux cut »)** : un knob « commande libre » ou rush continu de forme
+  `[l3|in2] aux N a..b[db]` affiche maintenant le **vrai niveau** publié par le Launchpad (gmem `6100+` loopers / `6164+` entrées ;
+  fermé = en bas), même jamais tourné ; aussi pour le retour MIDI. Pont `DB.realx`, liste des knobs `t:` de la disposition `DB.txk`.
+  Autres formes (pitch, `g2`, `all`…) : valeur gardée comme avant. Banc `tdash_bridge.lua`. Non testé dans REAPER.
+
+- **9 déc. (« ça remarche pas plus », knobs d'envoi aux)** : `DB.realx` ne lisait pas `aux 2 …` (avec espace) → corrigé. Cause réelle
+  chez l'utilisateur non confirmée : diagnostic **`Dripsody_dash_diag.txt`** (dossier de REAPER, pont `9dec-auxdiag`) = chaque knob
+  commande libre / rush continu, la forme lue, la case gmem et sa valeur, nb d'aux publié (6099). Banc `tdash_bridge.lua`. Non testé dans REAPER.
+
+- **9 déc. (8Waves : quantisation, dub D, pitch / vitesse)** : sous le M / S / F, même hauteur : **« Q 1/8 »** = quantisation In / Out
+  (gmem +25, rien si Free, vert des poignées, `VIS.QFRAC`) ; **dub D** (+159) = fond de la forme d'onde **hachuré en diagonale**, très
+  léger ; **pitch / vitesse** = jauges roses (`VIS.pgauge`) au lieu de « SP x / PS » écrits en petit : pitch = barre verticale bord gauche
+  (pleine = ±24, traits à ±12), vitesse = barre horizontale bord bas (bout = x4 / x0.25, traits à x2 / x0.5) ; l'étiquette se décale si
+  la jauge de pitch est là. Rendu NON vérifié (pas d'affichage au banc). `t8waves_inputs` : échec déjà là avant (attente d'avant la courbe de fader).
+
+- **9 déc. (« je ne vois pas frac »)** : le « Q 1/8 » était caché quand la ligne du looper est basse (pas la place sous le M / S / F) ;
+  il s'écrit maintenant **à gauche du M / S / F** dans ce cas. Banc `tools/t8waves_quant.lua` (l'ancienne version échoue à 360 px). Non testé dans REAPER.
+
+- **9 déc. (jauges pitch / vitesse illisibles + couleur perdue en bougeant In / Out)** : jauges retirées (le voile gris hors In / Out
+  passait dessus). Remplacées par des **pastilles écrites à la taille du M / S / F**, en haut à droite : `x1.50` et `+7 st` en rose,
+  `Q 1/8` en vert ; dessous si la ligne est haute, sinon à gauche du M / S / F ; dessinées après le voile. Banc `t8waves_quant.lua`. Non testé dans REAPER.
+
+- **9 déc. (« je vois toujours pas frac »)** : le « Q 1/8 » de 8Waves ne lisait que gmem +25 (publié par le looper). 2e source :
+  le réglage **« Loop Quantize »** lu directement dans le looper de REAPER (`VIS.qscan` toutes les 3 s, `VIS.qval`, par « Looper ID »).
+  Diagnostic **`Dripsody_8waves_diag.txt`** (dossier de REAPER, `9dec-q2`) : par looper, valeur gmem / valeur du réglage (-1 = looper
+  introuvable). Banc `t8waves_quant.lua` étendu. Non testé dans REAPER.
+
+- **9 déc. (pitch remis à gauche)** : l'utilisateur n'avait pas demandé de déplacer vitesse / pitch à droite → pastilles roses
+  `x1.50` / `+7 st` **à gauche, juste après l'étiquette du looper** (là où étaient « SP / PS »), taille du M / S / F ; seul « Q » reste
+  à droite. Banc `t8waves_quant.lua`. Non testé dans REAPER.
+
+- **9 déc. (dub D : métal brossé)** : hachures refusées → fond **métal brossé gris** (`VIS.metal` : une ligne par pixel, 2 reflets,
+  grain fixe tiré du numéro de ligne `VIS.hash`, traits de brossage clairs). Aperçu PIL envoyé. Non testé dans REAPER.
+
+- **9 déc. (pitch / vitesse en Link)** : pastilles `x1.50` / `+7 st` de 8Waves en **magenta qui ondule** quand le looper est en
+  Link P/S (gmem +9), même couleur et même rythme que le Twister ; rose fixe sinon. Non testé dans REAPER.
