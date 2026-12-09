@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1free4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1alt"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4644,7 +4644,7 @@ function LPF.macro_label(m)
   return n
 end
 
--- Ctrl + clic sur un pad : retire la macro de ce pad (elle reste dans le chutier du script Scenario, qui recharge la disposition)
+-- Alt + clic sur un pad : retire la macro de ce pad (elle reste dans le chutier du script Scenario, qui recharge la disposition)
 function VL.macro_unplace(cell)
   local lines = {}
   for line in (reaper.GetExtState(MACRO_EXT, "set") or ""):gmatch("[^\r\n]+") do
@@ -4767,7 +4767,7 @@ end
 function VL.macro_press(cell)
   local m = VL.macro_at(cell)
   if not m then return end
-  if VL.ctrl_held and VL.ctrl_held() then                                      -- Ctrl + clic : retire du Launchpad (page 1 : retour au pad d'usine)
+  if VL.alt_held and VL.alt_held() then                                        -- Alt + clic : retire du Launchpad (page 1 : retour au pad d'usine) ; Ctrl + clic = HOLD du groupe, trop risque pour effacer
     if cell > 2000 then VL.p1o_remove(VL.p1o_key(cell)) else VL.macro_unplace(cell) end
     return
   end
@@ -4929,7 +4929,7 @@ for k = 1, 26 do                                     -- 9 dec. (soir) : long / d
     local st = spec.bind
     local lg = fn(function() VL.popt_long_run(cell) end)
     local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
-    local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.ctrl_held and VL.ctrl_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end)   -- Ctrl + clic = retirer, comme tous les pads de rush
+    local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.alt_held and VL.alt_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end)   -- Alt + clic = retirer, comme tous les pads de rush
     spec.bind = setmetatable({}, { __index = function(_, f)
       if f == "short" and VL.in_rush(cell) then return ipress end
       if f == "long" or f == "double" then
@@ -5101,7 +5101,7 @@ function VL.p1o_install(key, cell, d)                -- pose le pad de rush : me
   local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
   local lg = fn(function() VL.popt_long_run(cell) end)
   local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
-  local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.ctrl_held and VL.ctrl_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end, function() return d.state() end)   -- Ctrl + clic = retirer, comme tous les pads de rush
+  local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.alt_held and VL.alt_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end, function() return d.state() end)   -- Alt + clic = retirer, comme tous les pads de rush
   BIND[1][key] = setmetatable({}, { __index = function(_, f)
     if f == "short" then return (VL.in_rush(cell) and ipress) or sh elseif f == "release" then return d.release elseif f == "instant" then return true end
     if f == "long" or f == "double" then
@@ -5342,6 +5342,8 @@ function LPF.check_edit_end() if not (vhold or ctrl_hold) then edit_group = nil;
 function VL.set_virtual_hold(on) vhold = on and true or false; LPF.check_edit_end() end
 function VL.set_ctrl_hold(on) ctrl_hold = on and true or false; LPF.check_edit_end() end
 function VL.ctrl_held() return ctrl_hold end
+VL.alt_down = false
+function VL.alt_held() return VL.alt_down end        -- Alt maintenu (souris de la fenetre) : retire un pad de rush
 -- Tap sur GROUP n : avec HOLD / Ctrl = choisit le groupe a editer (re-tap = retour au groupe actif) ; sinon = selection
 function VL.group_pad_tap(g)
   if vhold or ctrl_hold then
@@ -7888,6 +7890,7 @@ local HOLD = {
 
     VL.tick(t)
     local cap = math.floor(gfx.mouse_cap)
+    VL.alt_down = (cap & 16) ~= 0                      -- 16 = Alt
     VL.set_ctrl_hold((cap & CTRL_MASK) ~= 0)          -- Ctrl (Cmd sur Mac) maintenu = HOLD du groupe actif
     local pressed = (cap & 1) == 1
     local edge_down = pressed and not was_pressed

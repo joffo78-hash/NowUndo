@@ -261,6 +261,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 19)** : **page 1 : tous les pads se manipulent pareil** (`VL.p1o_unlay`, build `9dec-p1free`) : un pad piloté par la page « Launchpad 1 » du Scenario est converti en pad perso (même rush, mode, allumage / long / double) dès qu’on l’échange (glisser à la souris), ou ouvre son menu clic droit ; ensuite échange / remplacement / vider / retirer marchent pour tous (rush, rush écrit, usine, vide). Le rush quitte alors la page « Launchpad 1 » du Scenario. Banc `tp1free.lua`. Au banc seulement.
 
+- **9 déc. (soir, 20)** : **retirer un pad de rush = Alt + clic** (au lieu de Ctrl + clic, trop risqué : Ctrl = HOLD du groupe) : `VL.alt_held` (page 1 et page 4, aussi pads `inN`). Pads `inN` : 1er appui = choisit l’entrée (même si c’est la « choisie » par défaut), allumage transmis à la page 1 (build `9dec-p1alt`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

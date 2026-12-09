@@ -1636,7 +1636,7 @@ local HELP = {
   { "G  (case gate)", "entre T et A (ou touche G) : APPUI sur le pad = le rush tel qu'ecrit (tout ON), RELACHEMENT = tout OFF (on/off coupes, valeurs par defaut, In/Out en plein ; undo/clear... ne se defont pas). Ideal pour beat repeat" },
   { "Ctrl+C / X / V / D", "copier / couper / coller (juste apres la selection) / dupliquer les rushes selectionnes ; clic droit sur une ligne = menu" },
   { "libelle du pad", "le nom ; s'il est vide, l'action elle-meme (NOM vide = retour a l'action)" },
-  { "Ctrl+clic sur un pad LP", "page 4 du Launchpad : retire le rush de ce pad (il reste dans le chutier)" },
+  { "Alt+clic sur un pad LP", "page 1 ou 4 du Launchpad : retire le rush de ce pad (il reste dans le chutier)" },
   { "pastille / COULEUR", "clic sur la pastille = couleur suivante ; COULEUR = choisir librement (toute la selection)" },
   { "DEL  (Suppr)", "supprime la selection (retire aussi les pads du Launchpad)" },
   { "selection", "clic ; Ctrl/Cmd+clic = ajouter / retirer ; Maj+clic = plage ; Ctrl+A = tout" },
