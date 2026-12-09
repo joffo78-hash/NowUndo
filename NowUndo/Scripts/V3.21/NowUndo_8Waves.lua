@@ -609,11 +609,13 @@ local function draw_row(i, x, y, w, h, now_t, s)
     -- 9 dec. : quantisation de In / Out (gmem +25, Free = rien), dessous, meme hauteur, couleur des poignees In / Out
     local qv = math.floor(read(gb, 25) + .5)
     local ql = VIS.QFRAC[qv]
-    if qv >= 1 and ql and wh > 2 * bf + 16 then
+    if qv >= 1 and ql then
       ql = "Q " .. ql
       local qw = gfx.measurestr(ql)
-      rect(wx + ww - qw - 12, wy + bf + 10, qw + 10, bf + 6, 0, 0, 0, .55, 1)
-      text(wx + ww - qw - 7, wy + bf + 12, ql, bf, .55, 1, .68, true)
+      local qx, qy = wx + ww - qw - 12, wy + bf + 10                 -- dessous ; ligne trop basse : a gauche du M / S / F
+      if wh < 2 * bf + 16 then qx, qy = wx + ww - tgw - 12 - qw - 14, wy + 2 end
+      rect(qx, qy, qw + 10, bf + 6, 0, 0, 0, .55, 1)
+      text(qx + 5, qy + 2, ql, bf, .55, 1, .68, true)
     end
   end
 

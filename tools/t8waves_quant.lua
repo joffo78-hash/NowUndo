@@ -1,0 +1,25 @@
+-- 9 dec. : 8Waves ecrit « Q 1/8 » (quantisation In / Out, gmem +25) pres du M / S / F ; rien en Free. arg_path = NowUndo_8Waves.lua
+G = {}; EXT = {}; M = {}; DRAWN = {}
+local function mk(h)
+  gfx = setmetatable({ w = 1400, h = h, x = 0, y = 0, mouse_x = 0, mouse_y = 0, mouse_cap = 0 }, { __index = function() return function() return 0 end end })
+  gfx.measurestr = function(s) return 7 * #tostring(s), 12 end
+  gfx.dock = function() return 0, 0, 0, 1400, h end
+  gfx.getchar = function() return 0 end
+  gfx.drawstr = function(s) DRAWN[#DRAWN + 1] = { s = tostring(s), x = gfx.x, y = gfx.y } end
+end
+CLOCK = 100
+reaper = { gmem_attach = function() end, time_precise = function() return CLOCK end,
+  GetExtState = function(a, k) return EXT[a .. "/" .. k] or "" end, SetExtState = function(a, k, v) EXT[a .. "/" .. k] = v end,
+  defer = function(f) G.f = f end, gmem_read = function(a) return M[a] or 0 end, gmem_write = function(a, v) M[a] = v end }
+for i = 0, 7 do local b = 1000 + i * 600; M[b] = 1; M[b + 42] = 1; M[130 + i] = 99; M[b + 2] = 2; M[b + 46] = 48000; M[b + 45] = 48000; M[b + 22] = 1 end
+M[1000 + 2 * 600 + 25] = 5                                       -- L3 : 1/8
+local fails = 0
+local function chk(l, got, want) local ok = got == want; if not ok then fails = fails + 1 end; print(ok and "OK  " or "FAUX", l, tostring(got), ok and "" or ("(attendu " .. tostring(want) .. ")")) end
+local function count(s) local n = 0; for _, d in ipairs(DRAWN) do if d.s == s then n = n + 1 end end; return n end
+for _, h in ipairs({ 820, 360 }) do
+  mk(h); W8_TEST = {}; dofile(arg_path)
+  DRAWN = {}; CLOCK = CLOCK + .05; G.f()
+  chk("fenetre " .. h .. " px : « Q 1/8 » une fois (L3)", count("Q 1/8"), 1)
+  chk("fenetre " .. h .. " px : pas de « Q Free »", count("Q Free"), 0)
+end
+print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))
