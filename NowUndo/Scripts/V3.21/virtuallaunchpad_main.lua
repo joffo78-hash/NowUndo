@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-sel2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-sel3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4836,6 +4836,14 @@ function VL.popt_eff(cell, f)                         -- 9 dec. : champ long / d
   end
   return ""
 end
+function VL.popt_long_run(cell)                        -- appui long : le rush libre du pad ; sinon, pad « inN » = BASCULE le mute de l'entree (direct, sans passer par Scenario)
+  local o = VL.popt_get(cell)
+  if not (o and o.long ~= "") then
+    local n = VL.popt_eff(cell, "long"):match("^in(%d+) mute$")
+    if n then VL.set_input_mute(tonumber(n), "tog"); return end
+  end
+  VL.popt_run(VL.popt_eff(cell, "long"))
+end
 function VL.popt_run(text)                           -- rush libre : meme file que les objets « commande libre » du Dashboard
   if not text or text == "" then return end
   local q = reaper.GetExtState("NowUndo_Scn", "mtx")
@@ -4885,7 +4893,7 @@ for k = 1, 26 do                                     -- 9 dec. (soir) : long / d
     local row, col = key:match("^(%d+),(%d+)$")
     local cell = (k - 1) * 64 + (tonumber(row) - 1) * 8 + tonumber(col)
     local st = spec.bind
-    local lg = fn(function() VL.popt_run(VL.popt_eff(cell, "long")) end)
+    local lg = fn(function() VL.popt_long_run(cell) end)
     local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
     spec.bind = setmetatable({}, { __index = function(_, f)
       if f == "long" or f == "double" then
@@ -5033,7 +5041,7 @@ function VL.p1o_gateable(b)                          -- pad d'usine simple (une 
 end
 function VL.p1o_install(key, cell, d)                -- pose le pad de rush : meme fonctionnement que la page 4 (mode, allumage, long / double)
   local sh = fn(function() VL.macro_press(cell) end, function() return d.state() end)
-  local lg = fn(function() VL.popt_run(VL.popt_eff(cell, "long")) end)
+  local lg = fn(function() VL.popt_long_run(cell) end)
   local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
   BIND[1][key] = setmetatable({}, { __index = function(_, f)
     if f == "short" then return sh elseif f == "release" then return d.release elseif f == "instant" then return true end

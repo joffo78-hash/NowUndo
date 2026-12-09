@@ -34,5 +34,8 @@ local om = VL.macro_at; VL.macro_at = function() return { text = "in3" } end
 ck(VL.popt_eff(9999, "long") == "in3 mute", "pad in3 : appui long = in3 mute (" .. VL.popt_eff(9999, "long") .. ")")
 VL.macro_at = function() return { text = "l3" } end
 ck(VL.popt_eff(9999, "long") == "", "pad l3 : pas de long par defaut")
+local got; VL.set_input_mute = function(k, m) got = k .. m end
+VL.macro_at = function() return { text = "in3" } end
+VL.popt_long_run(9999); ck(got == "3tog", "long du pad in3 : bascule le mute en direct (" .. tostring(got) .. ")")
 VL.macro_at = om
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

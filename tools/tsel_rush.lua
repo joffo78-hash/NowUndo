@@ -26,7 +26,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "in3", "l5", "in2 sel", "sel", "in1 rec" }
+local R = { "in3", "l5", "in2 sel", "sel", "in1 mute" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -41,4 +41,5 @@ local function fire(n) EXT["NowUndo_VLcmd/q"] = ""; EXT["NowUndo_Scn/mcr"] = (EX
 ck(fire(1) == "sel_in_3 ", "in3 seul : selectionne l'entree 3 (" .. Q() .. ")")
 ck(fire(2) == "sel_l_5 ", "l5 seul : selectionne le looper 5 (" .. Q() .. ")")
 ck(fire(3) == "sel_in_2 ", "in2 sel (" .. Q() .. ")")
+ck(fire(5) == "inmute_1_on ", "in1 mute = on (le long du Launchpad bascule en direct) : " .. Q())
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))
