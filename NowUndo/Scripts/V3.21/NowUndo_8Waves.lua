@@ -628,12 +628,6 @@ local function draw_row(i, x, y, w, h, now_t, s)
     -- 9 dec. : PASTILLES a la meme hauteur que M / S / F, seulement quand pas neutres : vitesse (x1.50), pitch (+7 st) en rose,
     -- quantisation In / Out (Q 1/8, gmem +25) en vert. Dessous si la ligne est assez haute, sinon a gauche du M / S / F.
     local pills = {}
-    local spd, pch = read(gb, 3), read(gb, 4)
-    if spd > 0 and math.abs(spd - 1) > .005 then pills[#pills + 1] = { string.format("x%.2f", spd), .95, .55, .82 } end
-    if math.abs(pch) > .05 then
-      local ps = (math.abs(pch - math.floor(pch + .5)) < .05) and string.format("%+d st", math.floor(pch + .5)) or string.format("%+.1f st", pch)
-      pills[#pills + 1] = { ps, .95, .55, .82 }
-    end
     local qv = VIS.qval(i, gb, now_t)
     if qv >= 1 and VIS.QFRAC[qv] then pills[#pills + 1] = { "Q " .. VIS.QFRAC[qv], .55, 1, .68 } end
     if #pills > 0 then
@@ -648,6 +642,20 @@ local function draw_row(i, x, y, w, h, now_t, s)
         text(qx + 5, qy + 2, pl[1], bf, pl[2], pl[3], pl[4], true)
         qx = qx - 4
       end
+    end
+    -- 9 dec. (2) : vitesse / pitch A GAUCHE, juste apres l'etiquette du looper (la ou etaient « SP / PS »), en plus gros (taille du M / S / F)
+    local lp = {}
+    local spd, pch = read(gb, 3), read(gb, 4)
+    if spd > 0 and math.abs(spd - 1) > .005 then lp[#lp + 1] = string.format("x%.2f", spd) end
+    if math.abs(pch) > .05 then
+      lp[#lp + 1] = (math.abs(pch - math.floor(pch + .5)) < .05) and string.format("%+d st", math.floor(pch + .5)) or string.format("%+.1f st", pch)
+    end
+    local lx = wx + 2 + (VIS.R[i].tag or 0) + 4
+    for _, t in ipairs(lp) do
+      local pw = gfx.measurestr(t)
+      rect(lx, wy + 2, pw + 10, bf + 6, 0, 0, 0, .62, 1)
+      text(lx + 5, wy + 4, t, bf, .95, .55, .82, true)
+      lx = lx + pw + 14
     end
   end
 

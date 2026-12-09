@@ -430,6 +430,10 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
   Diagnostic **`Dripsody_8waves_diag.txt`** (dossier de REAPER, `9dec-q2`) : par looper, valeur gmem / valeur du réglage (-1 = looper
   introuvable). Banc `t8waves_quant.lua` étendu. Non testé dans REAPER.
 
+- **9 déc. (pitch remis à gauche)** : l'utilisateur n'avait pas demandé de déplacer vitesse / pitch à droite → pastilles roses
+  `x1.50` / `+7 st` **à gauche, juste après l'étiquette du looper** (là où étaient « SP / PS »), taille du M / S / F ; seul « Q » reste
+  à droite. Banc `t8waves_quant.lua`. Non testé dans REAPER.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

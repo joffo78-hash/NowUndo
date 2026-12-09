@@ -23,6 +23,7 @@ M[1000 + 4 * 600 + 3] = 1.5; M[1000 + 4 * 600 + 4] = 7             -- L5 : x1.50
 local fails = 0
 local function chk(l, got, want) local ok = got == want; if not ok then fails = fails + 1 end; print(ok and "OK  " or "FAUX", l, tostring(got), ok and "" or ("(attendu " .. tostring(want) .. ")")) end
 local function count(s) local n = 0; for _, d in ipairs(DRAWN) do if d.s == s then n = n + 1 end end; return n end
+local function xof(s) for _, d in ipairs(DRAWN) do if d.s == s then return d.x end end; return -1 end
 for _, h in ipairs({ 820, 360 }) do
   mk(h); W8_TEST = {}; dofile(arg_path)
   DRAWN = {}; CLOCK = CLOCK + .05; G.f()
@@ -31,5 +32,6 @@ for _, h in ipairs({ 820, 360 }) do
   chk("fenetre " .. h .. " px : pas de « Q Free »", count("Q Free"), 0)
   chk("fenetre " .. h .. " px : vitesse x1.50 (L5)", count("x1.50"), 1)
   chk("fenetre " .. h .. " px : pitch +7 st (L5)", count("+7 st"), 1)
+  chk("fenetre " .. h .. " px : vitesse / pitch a gauche", xof("x1.50") < 400 and xof("+7 st") < 400, true)
 end
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))
