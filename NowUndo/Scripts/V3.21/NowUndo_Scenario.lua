@@ -3792,7 +3792,7 @@ local function mac_draw(W, Hh, down)
     local twk = reaper.GetExtState(MAC_EXT, "drop_tw_ok")
     if twk ~= "" then msg = "Rush pose sur le Twister : " .. twk .. "."; msg_err = false
     elseif ok then msg = "Rush pose sur le Launchpad" .. (nb > 1 and (" (" .. nb .. " pads)") or "") .. "."; msg_err = false
-    else msg = "Le Launchpad n'a pas pris le rush : relache-le sur sa fenetre (page 4, sous-page non pleine)."; msg_err = true end
+    else msg = "Le Launchpad n'a pas pris le rush : relache-le sur sa fenetre (page 4 : sous-page non pleine ; page 1 : un pad des lignes 2 a 8)."; msg_err = true end
   end
   local list_h = Hh - LY - (capturing and 162 or 140)
   local rows = math.max(1, math.min(MPC, math.floor(list_h / RH)))

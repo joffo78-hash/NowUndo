@@ -198,4 +198,15 @@ do
   local n = 0; for _ in mm:gmatch("R%d+") do n = n + 1 end
   ck(n == 100 and mm:find("1 - 30", 1, true) and mm:find("91 - 100", 1, true), "menu : 100 rushes proposes (" .. n .. ")")
 end
+-- 19) glisser-deposer depuis le Scenario sur la page 1 -> case de la page « Launchpad 1 »
+do
+  EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1"; EXT[MX .. "rev"] = "30"
+  for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+  gfx.clienttoscreen = function(x, y) return x, y end; gfx.w, gfx.h = 800, 800
+  EXT["NowUndo_Macros/drop"] = "5\t100\t100\t" .. string.format("%.3f", CLOCK)
+  VL.drop_poll(function() return 3, 4 end, 1, 0, 0)
+  local got = EXT[MX .. "set"]
+  CLOCK = CLOCK + 0.1; VL.tick(CLOCK)
+  ck(got and got:match("\nL\t(%d+)\t5") and tonumber(got:match("\nL\t(%d+)\t5")) > 64, "depot page 1 : rush range dans la page Launchpad 1 (" .. tostring(got and got:match("\nL\t[^\n]*")) .. ")")
+end
 print(fails == 0 and "TOUT OK" or (fails .. " echec(s)"))

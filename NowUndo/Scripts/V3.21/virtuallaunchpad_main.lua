@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-p1all"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-p1drop"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4855,6 +4855,46 @@ function VL.p1o_remove(key) VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() 
 function VL.p1o_clear_all() VL.p1o.by = {}; VL.p1o_save() end
 -- pose / retire les binds : le pad d'usine est garde dans VL.p1o.fact et remis quand le pad perso disparait
 VL.P1PAGE = "Launchpad 1"                            -- page du Scenario qui pilote la page 1 du Launchpad (cases lignes 2-8 : glisser un rush = pad)
+function VL.drop_poll(pad_at, CELL, OX, OY)
+    local dq = reaper.GetExtState("NowUndo_Macros", "drop")
+    if dq ~= "" then
+      reaper.SetExtState("NowUndo_Macros", "drop", "", false)
+      local ids_s, X, Y, ts = dq:match("^([%d,]+)\t(-?%d+)\t(-?%d+)\t([%d%.]+)")
+      if ids_s and reaper.time_precise() - tonumber(ts) < 3 then
+        local ox, oy = gfx.clienttoscreen(0, 0)
+        local _, oy2 = gfx.clienttoscreen(0, gfx.h)
+        local cx = tonumber(X) - ox
+        local cy = (oy2 < oy) and (oy - tonumber(Y)) or (tonumber(Y) - oy)       -- Mac : axe Y des coordonnees ecran inverse
+        if cx >= 0 and cy >= 0 and cx <= gfx.w and cy <= gfx.h then              -- le curseur est bien sur cette fenetre
+          local ids = {}
+          for n in ids_s:gmatch("%d+") do ids[#ids + 1] = tonumber(n) end
+          local r, c = pad_at(cx, cy, CELL, OX, OY)
+          local cell
+          local moff = VL.p4_moff()
+          if S.page == 1 then                                                       -- 9 dec. : page 1 = page « Launchpad 1 » du Scenario
+            local kp = VL.p1o_pageidx()
+            if kp and r and r >= 2 and c and c <= 8 then cell = (kp - 1) * 64 + (r - 1) * 8 + c
+            elseif not kp then log("warn", "rush non pose : relance NowUndo_Scenario (page « Launchpad 1 » absente)")
+            else log("warn", "rush non pose : relache-le sur un pad des lignes 2 a 8") end
+          elseif S.page == 4 and moff and r and r >= 1 and c <= 8 then cell = moff + (r - 1) * 8 + c
+          else                                                                      -- pas sur une case : a la suite,
+            local p0 = (S.page == 4 and moff) or 0                                  -- dans la sous-page affichee (sinon a)
+            cell = p0 + 1
+            while cell <= p0 + 64 and VL.macros.layout[cell] do cell = cell + 1 end
+            if cell > p0 + 64 then cell = nil; log("warn", "rush non pose : sous-page pleine (64 pads)") end
+          end
+          -- V3.27 : 26 sous-pages de 64 (avant : limite 64 = seule la sous-page a acceptait un depot)
+          if cell and cell <= 26 * 64 and #ids > 0 then VL.macro_drop(ids, cell) end
+        end
+      end
+    end
+end
+function VL.p1o_pageidx()                           -- numero de la page « Launchpad 1 » dans le Scenario (nil si elle n'existe pas)
+  local pg = VL.macros and VL.macros.pages or {}
+  for k = 1, #pg do
+    if (pg[k] or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower() == VL.P1PAGE:lower() then return k end
+  end
+end
 function VL.p1o_lay()                                -- cle "ligne,col" -> case de la disposition des rushes (page « Launchpad 1 » du Scenario)
   local lay = {}
   local pg = VL.macros and VL.macros.pages or {}
@@ -7713,33 +7753,7 @@ local HOLD = {
     VL._rwas = rpress
 
     -- Macros deposees depuis NowUndo_Scenario (glisser-deposer) : ExtState NowUndo_Macros/drop = ids <TAB> x ecran <TAB> y ecran <TAB> temps
-    local dq = reaper.GetExtState("NowUndo_Macros", "drop")
-    if dq ~= "" then
-      reaper.SetExtState("NowUndo_Macros", "drop", "", false)
-      local ids_s, X, Y, ts = dq:match("^([%d,]+)\t(-?%d+)\t(-?%d+)\t([%d%.]+)")
-      if ids_s and reaper.time_precise() - tonumber(ts) < 3 then
-        local ox, oy = gfx.clienttoscreen(0, 0)
-        local _, oy2 = gfx.clienttoscreen(0, gfx.h)
-        local cx = tonumber(X) - ox
-        local cy = (oy2 < oy) and (oy - tonumber(Y)) or (tonumber(Y) - oy)       -- Mac : axe Y des coordonnees ecran inverse
-        if cx >= 0 and cy >= 0 and cx <= gfx.w and cy <= gfx.h then              -- le curseur est bien sur cette fenetre
-          local ids = {}
-          for n in ids_s:gmatch("%d+") do ids[#ids + 1] = tonumber(n) end
-          local r, c = pad_at(cx, cy, CELL, OX, OY)
-          local cell
-          local moff = VL.p4_moff()
-          if S.page == 4 and moff and r and r >= 1 and c <= 8 then cell = moff + (r - 1) * 8 + c
-          else                                                                      -- pas sur une case : a la suite,
-            local p0 = (S.page == 4 and moff) or 0                                  -- dans la sous-page affichee (sinon a)
-            cell = p0 + 1
-            while cell <= p0 + 64 and VL.macros.layout[cell] do cell = cell + 1 end
-            if cell > p0 + 64 then cell = nil; log("warn", "rush non pose : sous-page pleine (64 pads)") end
-          end
-          -- V3.27 : 26 sous-pages de 64 (avant : limite 64 = seule la sous-page a acceptait un depot)
-          if cell and cell <= 26 * 64 and #ids > 0 then VL.macro_drop(ids, cell) end
-        end
-      end
-    end
+    VL.drop_poll(pad_at, CELL, OX, OY)
 
     if edge_down then
       local mx, my = gfx.mouse_x, gfx.mouse_y
