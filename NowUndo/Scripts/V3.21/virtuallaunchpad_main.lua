@@ -3010,7 +3010,7 @@ function LPF.excl_cancel_armed()
   for i = 1, NLOOP do if LPF.excl_alive(i) then gmem_write_cmd(i, 27) end end
 end
 -- arme le basculement differe : le groupe actif s'arrete a son synchro point, le groupe selectionne passe en REC a cet instant
-function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync)
+function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync, play)
   reaper.gmem_attach(GMEM_NAME)
   for _, j in ipairs(running) do gmem_write_cmd(j, 25) end
   if #fresh > 0 then
@@ -3023,8 +3023,8 @@ function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync)
     end
     elog("info", "EXCLU : groupe %d (vide) en REC au prochain synchro point du groupe actif", g)
   else
-    for _, t in ipairs(loops) do gmem_write_cmd(t, 29) end
-    EXCL.job = { group = g, members = loops, p = p, phase = "switch", t0 = now(), keep = solo_sync }
+    for _, t in ipairs(loops) do gmem_write_cmd(t, play and 26 or 29) end      -- 26 = depart en LECTURE au point de synchro, 29 = depart en OVERDUB
+    EXCL.job = { group = g, members = loops, p = p, phase = "switch", t0 = now(), keep = solo_sync, play = play }
     elog("info", "EXCLU : groupe %d en REC au prochain synchro point du groupe actif", g)
   end
 end
@@ -3032,12 +3032,12 @@ function VL.excl_diag(msg)                               -- 10 dec. : journal EX
   local ok, f = pcall(io.open, reaper.GetResourcePath() .. "/Dripsody_excl_diag.txt", "a")
   if ok and f then f:write(string.format("%.2f %s\n", now(), msg)); f:close() end
 end
-function VL.excl_before_rec(targets)
+function VL.excl_before_rec(targets, play)    -- play = vrai : bouton PLAY/STOP (meme bascule que REC, mais le looper vise se met en LECTURE au lieu d'overdub)
   if not S.exclusive then return false end
   do
     local sts = {}
     for j = 1, NLOOP do local Lj = S.loopers[j]; sts[#sts + 1] = string.format("L%d:e%d/l%d/g%d", j, Lj.state or 0, (Lj.length or 0) > 0 and 1 or 0, S.group_of[j] or 0) end
-    VL.excl_diag("REC cibles=" .. table.concat(targets or {}, ",") .. (S.super and " SUPER " or " EXCLU ") .. table.concat(sts, " ") .. " job=" .. tostring(EXCL.job and EXCL.job.phase))
+    VL.excl_diag((play and "PLAY" or "REC") .. " cibles=" .. table.concat(targets or {}, ",") .. (S.super and " SUPER " or " EXCLU ") .. table.concat(sts, " ") .. " job=" .. tostring(EXCL.job and EXCL.job.phase))
   end
   local job = EXCL.job
   if job and (job.phase == "switch" or job.phase == "wait_exit" or (job.phase == "rec" and job.deferred and not job.seen)) then   -- 2e appui pendant l'attente : annule
@@ -3049,8 +3049,10 @@ function VL.excl_before_rec(targets)
   for _, t in ipairs(targets or {}) do
     local L = S.loopers[t]; local st = L.state or 0
     if LPF.excl_rec_state(st) or st == 3 then recording = true end
+    if play and st ~= 0 then recording = true end                    -- PLAY/STOP : seul un looper ARRETE est bascule ; sinon STOP / PLAY normal
     if (L.length or 0) <= 0 then fresh[#fresh + 1] = t else loops[#loops + 1] = t end
   end
+  if play and #fresh > 0 then recording = true end                   -- rien a lire sur un looper vide
   if recording or #targets == 0 then EXCL.note = "NORMAL (fin de REC / overdub)"; return false end          -- fin de REC / overdub en cours : comportement normal
   table.sort(fresh); table.sort(loops)
   local first = (#fresh > 0) and fresh[1] or loops[1]
@@ -3112,7 +3114,7 @@ function VL.excl_before_rec(targets)
     -- un groupe joue mais la synchro n'est plus verrouillee : on la remet sur son premier looper, puis on arme (au bloc suivant)
     if LPF.sync_lock_looper(running[1], p) then
       elog("warn", "EXCLU : synchro absente -> reverrouillee sur le looper %d, basculement dans un instant", running[1])
-      EXCL.job = { phase = "arm_later", t0 = now(), g = g, p = p, running = running, fresh = fresh, loops = loops, solo_sync = false }
+      EXCL.job = { phase = "arm_later", t0 = now(), g = g, p = p, running = running, fresh = fresh, loops = loops, solo_sync = false, play = play }
       EXCL.note = "ATTENTE (synchro reverrouillee)"
       return true
     end
@@ -3122,7 +3124,7 @@ function VL.excl_before_rec(targets)
     if #fresh > 0 then start_free_job(false) end
     return false
   end
-  LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync)
+  LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync, play)
   EXCL.note = "ATTENTE du synchro point"
   return true
 end
@@ -3172,11 +3174,11 @@ function VL.excl_job_tick(t)
   elseif job.phase == "arm_later" then
     if t - job.t0 >= 0.25 then
       EXCL.job = nil
-      LPF.excl_arm_switch(job.g, job.p, job.running, job.fresh, job.loops, job.solo_sync)
+      LPF.excl_arm_switch(job.g, job.p, job.running, job.fresh, job.loops, job.solo_sync, job.play)
     end
   elseif job.phase == "switch" then
     local all_dub = true
-    for _, m in ipairs(job.members) do if (S.loopers[m].state or 0) ~= 3 then all_dub = false end end
+    for _, m in ipairs(job.members) do if (S.loopers[m].state or 0) ~= (job.play and 2 or 3) then all_dub = false end end
     if all_dub then
       if not job.keep then                         -- plus de solo : la synchro suit le groupe qui joue (premier looper)
         if LPF.sync_lock_looper(job.members[1], job.p) then
@@ -3202,6 +3204,7 @@ local exec
 function VL.excl_replay(tg) exec("rec_overdub", nil, tg) end
 function exec(action, args, targets)
   if action == "rec_overdub" and S.exclusive and VL.excl_before_rec(targets) then return end   -- REC differe au synchro point
+  if action == "stop_play" and S.exclusive and VL.excl_before_rec(targets, true) then return end   -- PLAY differe au synchro point (meme regle que REC)
   local def = ACTIONS[action]
   if not def then log("error", "action inconnue : %s", tostring(action)) return end
   -- RESET : une operation par parametre, cadencee (un seul slot gmem par type de commande et par looper)
@@ -4331,6 +4334,17 @@ function VL.ext_cmd_poll()
           if g > 0 and not (VL.group_inhibit and VL.group_inhibit()) then local m = VL.group_members(g); if #m > 0 then tg = m end end
         else tg = VL.targets() end
         exec("rec_overdub", nil, tg)
+      end
+      local dpn = name:match("^dashplay_(%d+)$")                           -- 10 dec. : PLAY du Dashboard en mode EXCLU = meme chemin que le pad PLAY/STOP
+      if dpn and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
+        dpn = tonumber(dpn)
+        local tg
+        if dpn >= 1 and dpn <= NLOOP then
+          tg = { dpn }
+          local g = S.group_of[dpn] or 0
+          if g > 0 and not (VL.group_inhibit and VL.group_inhibit()) then local m = VL.group_members(g); if #m > 0 then tg = m end end
+        else tg = VL.targets() end
+        exec("stop_play", nil, tg)
       end
       if (name == "looper_next" or name == "looper_prev") and t - tonumber(ts) < 2 and not VL.mirror_mode then   -- 10 dec. (51) : rush « sel next / prev », MIDI Learn, Dashboard
         VL.select_looper(((S.sel_looper - 1 + (name == "looper_next" and 1 or -1)) % NLOOP) + 1)
@@ -6998,10 +7012,11 @@ main_state = function(b)
   local sh, mode = b.short, "idle"
   if sh.kind == "action" then
     local def = ACTIONS[sh.action]
+    if sh.action == "stop_play" and ref and (math.floor((ref.qa or 0) / 32) % 2) == 1 then return "armed" end   -- 10 dec. : depart / arret arme (bascule EXCLU) en attente du point de synchro = clignote
     -- REC : rouge en enregistrement, orange en overdub, clignote en Wait Sync
     if sh.action == "rec_overdub" then
       local function rec_mode_for(L)
-        if L.wait_sync then return "armed" end   -- clignote : sorti du rec, sync pas encore atteinte
+        if L.wait_sync or (math.floor((L.qa or 0) / 16) % 2) == 1 then return "armed" end   -- clignote : sorti du rec, sync pas encore atteinte / depart arme en attente du point de synchro
         if L.overdub then return "warn" end      -- orange : overdub
         if L.rec_led then return "on" end        -- rouge (couleur famille du pad) : rec
         return "idle"

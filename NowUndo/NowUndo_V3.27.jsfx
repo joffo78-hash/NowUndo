@@ -2163,6 +2163,9 @@ function qa_mask() local(i, o, mk, c) (
   while (i < qa_n) ( o = qa_m + i * 6; c = o[2];
     mk |= o[0] == 1 ? 8 : (o[0] == 2 ? (c == 3 ? 4 : 2) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : ((c == 20 || c == 55) ? 4 : qa_obit(c)))));
     i += 1; );
+  // depart / arret ARME en attente du point de synchro (bascule EXCLU) : le bouton REC (16) ou PLAY/STOP (32) clignote
+  (xarm == 3 || xarm == 4) ? mk |= 16;
+  (xarm == 1 || xarm == 2) ? mk |= 32;
   mk;
 );
 function qa_tick(w) local(sg) (
@@ -4267,7 +4270,10 @@ xarm != 0 ? (
       x_free ? rec_force_free = 1;        // REC libre : sans reference (le groupe cree la sienne)
       state_target = auto_on ? 7 : 1; last_state_target = -1;
     ) : (
-      part_sp[xi_s] >= 0 ? ( trigger_pos_jump(part_sp[xi_s]); master_pos = max(0, min(length - 1, part_sp[xi_s])); );
+      // 10 dec. : bascule EXCLU / SUPER EXCLU : le looper repart de son DEBUT et son horloge interne est REINITIALISEE (point de synchro = debut de boucle,
+      // compteur de cycles a 0) : il ne se cale plus sur une ancienne phase ailleurs que sur son debut
+      part_sp[xi_s] = 0; clk_cyc = 0; master_pos = 0;
+      trigger_pos_jump(rev_on ? (eff_end - 0.0001) : eff_start);
       state_target = (xarm == 3) ? 3 : 2;
     );
     xarm = 0;

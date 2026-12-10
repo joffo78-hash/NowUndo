@@ -166,4 +166,16 @@ par(73, 3); r0 = m.v_rev_on; cmd(4)
 n = till(lambda: m.v_rev_on != r0 or GM[127100 + int(m.v_inst_idx)] == 0.0, int(3.0 * L / BLK))
 chk('One-Shot arrete : l action ne reste pas coincee (file vide)', GM[127100 + int(m.v_inst_idx)], 0.0)
 par(73, 0); cmd(45) if False else None
+# 10. Bascule EXCLU (cmd 26 : depart arme en lecture) : le looper repart de son DEBUT, horloge reinitialisee
+par(73, 0); cmd(2); step(4); cmd(1); step(int(2.0 * SR / BLK)); cmd(1); step(4); L = m.v_length
+cmd(3); step(4); chk('arrete', m.v_state, 0.0)
+m.v_pos = L * 0.6; m.v_clk_cyc = 5.0
+M[int(m.v_part_sp) + int(m.v_active_part) - 1] = -1.0   # aucun repere de synchro : l armement part tout de suite
+GM[0] = 0.0; GM[1] = 0.0
+M[int(m.v_part_sp) + int(m.v_active_part) - 1] = -1.0
+cmd(26); step(4)
+chk('depart arme : en lecture', m.v_state, 2.0)
+print('   pos apres depart', round(m.v_pos), 'clk_cyc', m.v_clk_cyc)
+chk('repart du DEBUT (pas de la phase 60 %)', 1.0 if m.v_pos < L * 0.2 else 0.0, 1.0)
+chk('compteur de cycles remis a 0', 1.0 if m.v_clk_cyc <= 1.0 else 0.0, 1.0)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

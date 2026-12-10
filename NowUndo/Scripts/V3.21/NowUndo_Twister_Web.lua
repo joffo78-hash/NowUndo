@@ -741,6 +741,14 @@ function DB.run(c)
       reaper.SetExtState("NowUndo_VLcmd", "q", q .. "dashrec_" .. (tonumber(sc) or 0) .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\n", false)
       return
     end
+    if down and b[1] == "stop_play" and sc ~= "a" and (reaper.GetExtState("nowundo_vl", "excl_state") or "") ~= "" then   -- 10 dec. : mode EXCLU, looper ARRETE : PLAY passe par le Launchpad (meme bascule que REC, mais en lecture)
+      local i1 = DB.targets(sc)[1]
+      if i1 and math.floor((reaper.gmem_read(DB.gb(i1) + 2) or 0) + 0.5) == 0 and (reaper.gmem_read(DB.gb(i1) + 46) or 0) > 0 then
+        local q = reaper.GetExtState("NowUndo_VLcmd", "q")
+        reaper.SetExtState("NowUndo_VLcmd", "q", q .. "dashplay_" .. (tonumber(sc) or 0) .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\n", false)
+        return
+      end
+    end
     local ch = DB.CHORD[b[1]]
     if ch then   -- 10 dec. : Pitch -1 + Pitch +1 (ou -12 / +12) tenus ensemble = remise a zero du pitch ; Speed -1 oct + +1 oct = vitesse x1
       local mine, other = ch[1] .. ":" .. ch[2], ch[1] .. ":" .. -ch[2]
