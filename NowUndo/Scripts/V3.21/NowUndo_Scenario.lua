@@ -3477,13 +3477,15 @@ H._mac_active = mac_active
 --   Rush SANS cible (agit sur la selection) : le pad reprend l'etat REEL de la fonction sur le looper selectionne (donc au changement de
 --   selection) ; ensuite un appui l'inverse.  Effets / sends / groupes (miroirs) : etat reel, comme avant.
 H._pad_lit = function(m, targets, e)
-  if H._mirror and H._mirror(m) then return mac_active(m, targets) end
   local s = H._norm(m.text):lower():gsub("à", " "):gsub("[=:]", " ")
   local act = s:match("^[^,]*") or ""
   local w = {}
   for x in act:gmatch("%S+") do w[#w + 1] = (x:gsub("%*[%d%./]*$", "")) end
   local explicit = (w[1] ~= nil and is_tgt(w[1]) and #w > 1) or m.all
-  if not explicit and H._probe_ok and H._probe_ok(m) then return mac_active(m, targets) end
+  local probe = H._probe_ok and H._probe_ok(m)
+  if explicit and probe then return e ~= nil end                 -- cible ecrite (all d, l3 rev...) : etat PROPRE du pad (10 dec. : « all d » etait classe miroir : le pad s'eteignait des qu'un looper n'etait pas passe en D)
+  if H._mirror and H._mirror(m) then return mac_active(m, targets) end   -- effets / sends / groupes : etat reel
+  if not explicit and probe then return mac_active(m, targets) end
   return e ~= nil
 end
 H._probe_ok = function(m)
