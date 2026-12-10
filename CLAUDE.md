@@ -371,6 +371,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (44)** : **LAUNCH / GO en rush + bouton global** : rush `launch` (= comme le pad : hors Launch il mémorise, en Launch il fait GO), `launch on` (entre en Launch), `launch go` (GO seulement si Launch actif ; alias `fire` / `exec`), `launch off` (alias `cancel`, annule sans exécuter) ; GATE : tenu = Launch, relâché = GO ; commandes `lnch_go|on|fire|off` (Launchpad, build `10dec-launchrush`), pad allumé = mode Launch (ExtState `launch`) ; Dashboard / miroir : bouton global **LAUNCH / GO** (`g_launch`) ; aide + assistant. Bancs `tlaunch_rush.lua` (10, Launchpad), `tlaunch_rush_scn.lua` (5, Scenario). Au banc seulement.
 
+- **10 déc. (45)** : page 1 du Launchpad : **tenir un pad LOOPER (rangée du haut ou pad `lN`) + appuyer sur un pad ENTREE (`inN`) = route / dé-route IN → ce looper** (même bascule que la page 2, `VL.toggle_route`, `VL.held_looper_pad`) ; sans looper tenu, `inN` = sélection comme avant ; le chord looper + looper (groupe) est inchangé. Build `10dec-holdroute`. Banc `tools/thold_route.lua` (4). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

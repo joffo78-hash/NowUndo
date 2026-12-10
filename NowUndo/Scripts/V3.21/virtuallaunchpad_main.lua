@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-launchrush"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-holdroute"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5772,6 +5772,12 @@ function VL.with_page(p, f)
 end
 -- 27 nov. : rangee du haut en mode ENTREES. Pad GROUP maintenu = l'entree entre / sort de ce groupe ; Ctrl / HOLD = geste
 -- de groupe (1re entree libre -> nouveau groupe) ; entree maintenue + autre entree = chord ; sinon selection de l'entree.
+function VL.held_looper_pad()                        -- looper de la rangee du haut actuellement tenu (pas une entree)
+  if S.top_in then return nil end
+  for i = 1, NLOOP do
+    if down["0," .. i] and not VL._held_in[i] then return i end
+  end
+end
 function VL.in_top_press(k, t, key, b)
   local gkey
   for g = 1, NGROUP do if down[g .. ",9"] then gkey = g break end end
@@ -5789,6 +5795,14 @@ function VL.in_top_press(k, t, key, b)
       VL.select_input(k)
     elseif ses.g > 0 then VL.in_assign(k, (S.in_group_of[k] == ses.g) and 0 or ses.g) end
   else
+    local hl = VL.held_looper_pad()                  -- 10 dec. (45) : looper tenu + appui sur une entree = routage IN k -> looper (comme la page 2)
+    if hl then
+      local dl = down["0," .. hl]
+      if dl then dl.consumed = true; dl.long_fired = true; dl.routed = true end
+      pcall(VL.toggle_route, "in_l", k, hl)
+      VL.sync_out()
+      return
+    end
     local anchor, at
     for j, tj in pairs(VL._held_in) do
       if j ~= k and down["0," .. j] and (not at or tj < at) then anchor, at = j, tj end
