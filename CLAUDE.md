@@ -283,7 +283,7 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **9 déc. (soir, 30)** : pads `mside` / `mlfo` restent allumés tant que la modulation **sélectionnée** (dernière posée / « Choix » du Twister) est de ce type, même si le dernier réglage touché n’en a pas (`mod_selkind`, build `9dec-modled4`). Cause probable de « le pad ne reste pas allumé » : l’allumage ne suivait que le dernier réglage touché. Au banc seulement.
 
-- **10 déc.** : **mode Launch agit sur le Twister** (n'existait pas avant) : Launchpad publie `nowundo_vl/launch` ("1" tant que Launch est actif, si `lp_hb` vivant) et `launch_go` (heure du GO, dans `VL.fire`) ; Twister (`LAUNCH.*`, `write_param` / `write_edit` retenus, un réglage par looper et par cycle au GO, tout jeté à l'annulation, anneau = valeur retenue via `read_fb` quand id = offset gmem ; In/Out retenus mais anneau non surchargé). Build Launchpad `10dec-launchtw`. Banc `tools/tlaunch_tw.lua`. Au banc seulement.
+- **10 déc.** : **mode Launch agit sur le Twister** (n'existait pas avant) : Launchpad publie `nowundo_vl/launch` ("1" tant que Launch est actif, si `lp_hb` vivant) et `launch_go` (heure du GO, dans `VL.fire`) ; Twister (`LAUNCH.*`, `write_param` / `write_edit` retenus, un réglage par looper et par cycle au GO, tout jeté à l'annulation, anneau = valeur retenue via `read_fb` quand id = offset gmem ; In/Out : fenêtre virtuelle In + largeur retenue, anneau surchargé, envoyée au GO en cmd 5 puis 3). Build Launchpad `10dec-launchtw`. Banc `tools/tlaunch_tw.lua`. Au banc seulement.
 
 ## Outils de test (`tools/`)
 

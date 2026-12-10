@@ -132,7 +132,7 @@ function NU_IO(b, off)
 end
 -- 10 dec. : MODE LAUNCH du Launchpad (ExtState nowundo_vl/launch = "1", Launchpad vivant) : bouger un knob ne change PAS le looper,
 -- la derniere valeur de chaque reglage est retenue (anneau = valeur retenue) ; au GO (launch_go change) tout part, a l'annulation tout est jete.
-LAUNCH = { pend = {}, q = {}, go = nil, e = {} }
+LAUNCH = { pend = {}, q = {}, go = nil, view = {} }
 function LAUNCH.active()
   if reaper.GetExtState("nowundo_vl", "launch") ~= "1" then return false end
   return reaper.time_precise() - (tonumber(reaper.GetExtState("nowundo_vl", "lp_hb")) or 0) < 2   -- Launchpad mort : plus de retenue
@@ -142,16 +142,23 @@ function LAUNCH.hold_param(b, id, value)
   if p[id] == nil then LAUNCH.q[#LAUNCH.q + 1] = { k = "p", b = b, id = id } end
   p[id] = value
 end
-function LAUNCH.hold_edit(b, cmd, v1, v2)
-  local e = LAUNCH.e[b]; if not e then e = {}; LAUNCH.e[b] = e end
-  if e[cmd] == nil then LAUNCH.q[#LAUNCH.q + 1] = { k = "e", b = b, cmd = cmd } end
-  e[cmd] = { v1, v2 }
+function LAUNCH.hold_edit(b, cmd, v1, v2)          -- In / Out / Width : on garde une fenetre VIRTUELLE (In, Largeur) par looper ; envoyee au GO (cmd 5 puis 3)
+  local v = LAUNCH.view[b]
+  if not v then
+    local i0, w0 = NU_IO(b, 44), NU_IO(b, 45)
+    v = { i = i0, w = w0, i0 = i0, w0 = w0 }; LAUNCH.view[b] = v
+    LAUNCH.q[#LAUNCH.q + 1] = { k = "e", b = b, stage = 1 }
+  end
+  if cmd == 5 then v.i = v1
+  elseif cmd == 1 then local out = v.i + v.w; v.i = v1; v.w = math.max(0, out - v1)
+  elseif cmd == 2 then v.w = math.max(0, v2 - v.i)
+  elseif cmd == 3 then v.w = v2 end
 end
 function LAUNCH.poll()
   local go = reaper.GetExtState("nowundo_vl", "launch_go")
   if LAUNCH.go == nil then LAUNCH.go = go
   elseif go ~= LAUNCH.go then LAUNCH.go = go; LAUNCH.releasing = true end        -- GO : on envoie tout, un reglage par looper et par cycle (un seul slot gmem)
-  if not LAUNCH.releasing and #LAUNCH.q > 0 and not LAUNCH.active() then LAUNCH.pend, LAUNCH.e, LAUNCH.q = {}, {}, {} end   -- annule : tout est jete
+  if not LAUNCH.releasing and #LAUNCH.q > 0 and not LAUNCH.active() then LAUNCH.pend, LAUNCH.view, LAUNCH.q = {}, {}, {} end   -- annule : tout est jete
   if not LAUNCH.releasing then return end
   local used, left = {}, {}
   for _, it in ipairs(LAUNCH.q) do
@@ -164,12 +171,15 @@ function LAUNCH.poll()
         if LAUNCH.pend[it.b] then LAUNCH.pend[it.b][it.id] = nil end
         if v ~= nil then reaper.gmem_write(it.b + 181, v); reaper.gmem_write(it.b + 180, it.id) end
       else
-        local e = LAUNCH.e[it.b] and LAUNCH.e[it.b][it.cmd]
-        if LAUNCH.e[it.b] then LAUNCH.e[it.b][it.cmd] = nil end
-        if e then
-          if e[1] ~= nil then reaper.gmem_write(it.b + 161, e[1]) end
-          if e[2] ~= nil then reaper.gmem_write(it.b + 162, e[2]) end
-          reaper.gmem_write(it.b + 160, it.cmd)
+        local v = LAUNCH.view[it.b]
+        if v then
+          if it.stage == 1 then
+            if math.abs(v.i - v.i0) > 1e-6 then reaper.gmem_write(it.b + 161, v.i); reaper.gmem_write(it.b + 160, 5) end
+            left[#left + 1] = { k = "e", b = it.b, stage = 2 }
+          else
+            if math.abs(v.w - v.w0) > 1e-6 then reaper.gmem_write(it.b + 162, v.w); reaper.gmem_write(it.b + 160, 3) end
+            LAUNCH.view[it.b] = nil
+          end
         end
       end
     end
@@ -179,7 +189,10 @@ function LAUNCH.poll()
 end
 local function read_fb(i, off)
   local b = gbase(i, active_part(i))
-  local hp = LAUNCH.pend[b]; if hp and hp[off] ~= nil and (LAUNCH.active() or LAUNCH.releasing) then return hp[off] end   -- anneau = valeur retenue
+  if LAUNCH.active() or LAUNCH.releasing then
+    local hp = LAUNCH.pend[b]; if hp and hp[off] ~= nil then return hp[off] end                -- anneau = valeur retenue
+    local vw = LAUNCH.view[b]; if vw and off == 44 then return vw.i elseif vw and off == 45 then return vw.w end
+  end
   if off == 44 or off == 45 or off == 46 then return NU_IO(b, off) end   -- 27 nov. : looper vide = fenetre fictive
   return reaper.gmem_read(b + off) or 0
 end
