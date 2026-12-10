@@ -852,6 +852,7 @@ CU_KNOBS = {
   { "rec_dens",  "Rec Density %",      "play",  29, 29,  0,     100,  100 },
   { "dens_len",  "Rec Density Length", "play",  30, 30,  0,     6,    2,    nil, 1 },
   { "io_frac",   "In/Out Fraction",    "inout",  59, 25,  0,     9,    0,    nil, 1 },
+  { "act_q",     "Action Quantize",    "inout",  73, "z0", 0,     6,    0,    nil, 1 },
   { "sl_decay",  "Slice Decay",        "slicer", 16, 16,  4,     2000, 150,  "log" },
   { "sl_attack", "Slice Attack",       "slicer", 55, 174, 0,     100,  0,    nil, 1 },
   { "sl_steps",  "Slicer Steps",       "slicer", 47, 167, 1,     32,   8,    nil, 1 },
@@ -970,6 +971,7 @@ end
 function CU.rd(k, s)
   local x = type(k[5]) == "string" and tonumber(k[5]:match("^x(%d+)$"))
   if x then return reaper.gmem_read(112000 + ((s - 1) * 3 + active_part(s) - 1) * 20 + x) or 0 end
+  if k[5] == "z0" then return reaper.gmem_read(127000 + s - 1) or 0 end   -- 10 dec. (53) : Action Quantize (par looper)
   return read_fb(s, k[5])
 end
 CU.SCALE = { [0] = "Free", "1/2 ton", "Par ton", "Penta", "Majeure", "Min harm", "Min mel", "Dimin.", "Augm.", "Octave" }
@@ -1032,6 +1034,7 @@ function CU.disp(k, s)
   if k[1] == "speed" then return string.format("%.2fx", v) end
   if k[1] == "pitch" then return string.format("%+.1fst", v) end
   if k[1] == "io_frac" then return CU.FRAC[math.floor(v + 0.5)] or "?" end
+  if k[1] == "act_q" then return ({ [0] = "Instant", "1/16", "1/8", "1/4", "1 cycle", "2 cycles", "4 cycles" })[math.floor(v + 0.5)] or "?" end
   if k[1] == "dens_len" then return "1/" .. math.floor(2 ^ math.floor(v + 0.5) + 0.5) end
   if k[10] then return string.format("%.0f", v) end
   if k[7] - k[6] >= 10 then return string.format("%.0f", v) end

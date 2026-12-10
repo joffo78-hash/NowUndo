@@ -3824,6 +3824,7 @@ loop(3,
     gmem[gmem_base + 5]  = mix;
     gmem[gmem_base + 6]  = grain_ms;
     gmem[gmem_base + 7]  = fade_ms;
+    gmem[127000 + inst_idx] = act_q;   // 10 dec. (53) : Action Quantize lu par Twister / MIDI Learn / web
     gmem[gmem_base + 8]  = play_mode == 1 ? 1 : (os_on ? 2 : 0);   // 30 nov. : 2 = One-Shot (en Slicer : voir 112000..+7)
     gmem[gmem_base + 9]  = link_on;
     gmem[gmem_base + 10] = loop_pos_pct;

@@ -272,6 +272,7 @@ CU_KNOBS = {
   { "rec_dens",  "Rec Density %",      "play",  29, 29,  0,     100,  100 },
   { "dens_len",  "Rec Density Length", "play",  30, 30,  0,     6,    2,    nil, 1 },
   { "io_frac",   "In/Out Fraction",    "inout",  59, 25,  0,     9,    0,    nil, 1 },
+  { "act_q",     "Action Quantize",    "inout",  73, "z0", 0,     6,    0,    nil, 1 },
   { "sl_decay",  "Slice Decay",        "slicer", 16, 16,  4,     2000, 150,  "log" },
   { "sl_attack", "Slice Attack",       "slicer", 55, 174, 0,     100,  0,    nil, 1 },
   { "sl_steps",  "Slicer Steps",       "slicer", 47, 167, 1,     32,   8,    nil, 1 },

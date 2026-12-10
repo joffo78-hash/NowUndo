@@ -295,6 +295,7 @@ DB.K = {
   { "out", "Out", 0, 0, 0, 1, 1, nil, "pct", "out", "inout" },
   { "width", "Width", 0, 0, 0, 1, 1, nil, "pct", "width", "inout" },
   { "io_frac", "Quantize In/Out", 59, 25, 0, 9, 0, nil, "L:Free_1/2_1/3_1/4_1/6_1/8_1/12_1/16_1/32_1/64", nil, "inout", 1 },
+  { "act_q", "Action Quantize", 73, "z0", 0, 6, 0, nil, "L:Instant_1/16_1/8_1/4_1 cycle_2 cycles_4 cycles", nil, "inout", 1 },
   { "fade", "Fade", 7, 7, 0, 500, 10, nil, "ms", nil, "inout" },
   { "br_mix", "BR Dry/Wet", 60, 194, 0, 1, 1, nil, "pct", nil, "inout" },
   { "warp_grid", "Warp Grille", 65, 157, 0, 5, 3, nil, "L:1/4_1/8_1/12_1/16_1/24_1/32", nil, "inout", 1 },
@@ -622,6 +623,7 @@ function DB.rd(i, off)
   local z, n = tostring(off):match("^(%a?)(%d+)$"); n = tonumber(n) or 0
   local slot = (i - 1) * 3 + (part or 1) - 1
   if z == "x" then return reaper.gmem_read(112000 + slot * 20 + n) or 0 end
+  if z == "z" then return reaper.gmem_read(127000 + i - 1) or 0 end
   if z == "p" then return reaper.gmem_read(110000 + slot * 60 + n) or 0 end
   return reaper.gmem_read(b + n) or 0
 end
