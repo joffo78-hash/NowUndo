@@ -3471,6 +3471,29 @@ loop(3,
       pitch = sc_step(pitch, st); slider2 = pitch;   // V3.27 : suit la gamme du Scaler
       gmem[112000 + inst_idx * 60 + 15] = slider2; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
+    // 10 dec. : PITCH pas SUIVANT (arg > 0) / PRECEDENT (arg < 0) = degre suivant de la gamme du Scaler ; en Free = l'octave (+-12).
+    cmd == 54 ? (
+      pst_d = cmd_arg < 0 ? -1 : 1;
+      pitch_scale < 0.5 ? (
+        pst_c = max(-48, min(48, pitch + 12 * pst_d));
+      ) : (
+        pst_c0 = sc_snap(pitch); pst_c = pst_c0 + pst_d;
+        loop(13, !sc_in(pst_c) ? pst_c += pst_d; );
+        (pst_c > 48 || pst_c < -48 || !sc_in(pst_c)) ? pst_c = pst_c0;
+      );
+      pitch = pst_c; slider2 = pitch;
+      gmem[112000 + inst_idx * 60 + 15] = slider2; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
+    ) :
+    // 10 dec. : SPEED pas SUIVANT / PRECEDENT sur l'echelle de pas x0,25  x0,5  x1  x2  x4 (le palier juste au-dessus / en dessous ; ne sort pas de l'echelle).
+    cmd == 55 ? (
+      cmd_arg < 0 ? (
+        speed = speed > 4.001 ? 4 : (speed > 2.001 ? 2 : (speed > 1.001 ? 1 : (speed > 0.501 ? 0.5 : (speed > 0.251 ? 0.25 : speed))));
+      ) : (
+        speed = speed < 0.2498 ? 0.25 : (speed < 0.4995 ? 0.5 : (speed < 0.999 ? 1 : (speed < 1.999 ? 2 : (speed < 3.999 ? 4 : speed))));
+      );
+      slider1 = speed;
+      gmem[112000 + inst_idx * 60 + 15] = slider1; gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
+    ) :
     cmd == 22 ? ( // Full Loop
       length > 0 ? ( loop_start = 0; loop_width = length; sync_hard_resync = 1; ) : ( pre_s = 0; pre_e = 1; );
     ) :

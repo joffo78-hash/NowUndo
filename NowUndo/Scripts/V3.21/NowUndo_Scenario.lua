@@ -597,6 +597,26 @@ end
 H.vol   = param_h(22, 1, 0, 2,    function(n, k) return k == "db" and 10 ^ (n / 20) or n end, "vol")
 H.speed = param_h(3,  1, 0.01, 100, function(n, k) return n end, "speed")
 H.pitch = param_h(69, 0, -48, 48,   function(n, k) return n end, "pitch")   -- V3.27 : 69 = pitch ABSOLU (ignore la gamme du Scaler)
+-- 10 dec. : « pitch next / prev » = degre SUIVANT / PRECEDENT de la gamme du Scaler (Free = l'octave) ; « speed next / prev » = palier
+-- suivant / precedent de l'echelle de pas x0,25  x0,5  x1  x2  x4. Aussi : up / down, suiv / prec. (commandes JSFX 54 / 55)
+H._stepdir = function(v)
+  local w = v and tostring(v):lower() or ""
+  if w == "next" or w == "up" or w == "suiv" or w == "suivant" then return 1 end
+  if w == "prev" or w == "down" or w == "prec" or w == "precedent" or w == "previous" then return -1 end
+end
+H._pitch_abs, H._speed_abs = H.pitch, H.speed
+H.pitch = function(v)
+  local d = H._stepdir(v)
+  if not d then return H._pitch_abs(v) end
+  if H._omode then return {} end
+  return { { ch = "cmd", f = function(i) return fb(i).b, 54, d end } }
+end
+H.speed = function(v)
+  local d = H._stepdir(v)
+  if not d then return H._speed_abs(v) end
+  if H._omode then return {} end
+  return { { ch = "cmd", f = function(i) return fb(i).b, 55, d end } }
+end
 -- V3.27 : Scaler (gamme du Pitch / clavier / Pitch Spread) : scale 0..9 ou free demi ton penta maj mharm mmel dim aug oct
 H._scnames = { free = 0, demi = 1, ton = 2, penta = 3, maj = 4, mharm = 5, mmel = 6, dim = 7, aug = 8, oct = 9 }
 H._scale_p = param_h(70, 0, 0, 9, function(n, k) return math.floor(n + 0.5) end, "scale")
@@ -966,7 +986,7 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if VALKEYS[k] then acceptsreset = true end end
             local isbrf = false
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
-            if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn])
+            if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn]) or ((keys[1] == "pitch" or keys[1] == "speed") and H._stepdir(tn))
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
                or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "exclu" and tn == "super") or (keys[1] == "xgrid" and H._xg[tn])
                or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
