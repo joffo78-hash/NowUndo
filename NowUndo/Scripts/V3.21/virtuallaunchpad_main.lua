@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-p1dirty"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-p1reset"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5057,6 +5057,21 @@ function VL.p1o_set(key, kind, value, mode, name, color)
 end
 function VL.p1o_remove(key) VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
 function VL.p1o_clear_all() VL.p1o.by = {}; VL.p1o_save() end
+function VL.p1o_reset_all()                          -- 10 dec. : remise a zero complete de la page 1 (perso + page « Launchpad 1 » du Scenario + options des pads)
+  pcall(function()
+    VL.p1o_parse()
+    local lay = VL.p1o_lay()
+    for _, cell in pairs(lay) do pcall(VL.macro_unplace, cell) end
+  end)
+  VL.p1o.by = {}; VL.p1o_save()
+  pcall(function() for r = 2, 8 do for c = 1, 8 do
+    local pc = 2000 + (r - 1) * 8 + c
+    for _, f in ipairs({ "led", "long", "double" }) do VL.popt_set(pc, f, "") end
+  end end end)
+  VL.p1o.dirty = true
+  VL.p1o_apply()
+  VL.p1o_swaplog("REMISE A ZERO de la page 1", "-", "-")
+end
 -- pose / retire les binds : le pad d'usine est garde dans VL.p1o.fact et remis quand le pad perso disparait
 VL.P1PAGE = "Launchpad 1"                            -- page du Scenario qui pilote la page 1 du Launchpad (cases lignes 2-8 : glisser un rush = pad)
 function VL.drop_poll(pad_at, CELL, OX, OY)
@@ -5423,10 +5438,10 @@ function VL.p1o_menu(row, col)
     sw[#sw + 1] = { text = "Ligne " .. r, sub = sub }
   end
   items[#items + 1] = { text = "Echanger avec la case...", sub = sw }
-  local any = next(VL.p1o.by) ~= nil
-  if any then items[#items + 1] = { text = "Restaurer TOUTE la page 1 d'usine", fn = function()
-    if reaper.MB("Retirer tous les pads perso de la page 1 ?", "Dripsody", 4) == 6 then VL.p1o_clear_all() end
-  end } end
+  items[#items + 1] = { text = "REMETTRE A ZERO la page 1 (page d'usine)", fn = function()
+    if reaper.MB("Remettre TOUTE la page 1 comme a l'origine ?\n(pads perso, copies, cases vides et rushes poses par la page \"Launchpad 1\" du Scenario sont retires ; tes rushes restent dans le Scenario)", "Dripsody", 4) ~= 6 then return end
+    VL.p1o_reset_all()
+  end }
   VL._menu_diag = true
   local okm, em = pcall(VL.menu_run, items)
   VL._menu_diag = false
