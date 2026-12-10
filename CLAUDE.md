@@ -430,6 +430,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (75)** : rush **`pan`** = panoramique de la piste du looper (11-18) / de l entrée (2-9) : `pan -0.5` ou `pan -50%` (-1 gauche .. 0 centre .. 1 droite), cible `l3` / `g2` / `in1` / `all` / `all in` ou la sélection (looper OU entrée selon le dernier choix, `H._autgt`), plage `pan -1..1` = knob continu (Dashboard : commande libre). Scenario `H.pan` → commande `pan_l_N_v` / `pan_in_N_v` (v = (pan+1)*1000) → Launchpad `VL.pan_cmd` (`D_PAN` de la piste). Bancs `tpan_rush.lua` (7), `tpan_lp.lua` (5). Au banc seulement.
 
+- **10 déc. (76)** : `pan` : le Launchpad rafraîchit l interface après `D_PAN` (`TrackList_AdjustWindows`) et écrit `Dripsody_pan_diag.txt` (`[10dec-pan2]` : commande, piste, pan avant / voulu / relu). Retour utilisateur « pan ne bouge pas dans REAPER » : cause non confirmée (Launchpad pas rechargé ? rafraîchissement ?). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

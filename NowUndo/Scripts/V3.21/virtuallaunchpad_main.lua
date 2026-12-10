@@ -1803,14 +1803,30 @@ function VL.fxwet_cmd(name)
 end
 -- 10 dec. : panoramique de la piste : pan_l_<i>_<v> (looper i) / pan_in_<k>_<v> (entree k), v = (pan + 1) * 1000 (0 = gauche, 1000 = centre, 2000 = droite)
 function VL.pan_cmd(name)
+  local function dg(txt)                                            -- diagnostic sans message : Dripsody_pan_diag.txt (dossier de REAPER, 60 lignes)
+    pcall(function()
+      local p = reaper.GetResourcePath() .. "/Dripsody_pan_diag.txt"
+      local f = io.open(p, "r"); local t = f and f:read("*a") or ""; if f then f:close() end
+      local lines = {}; for ln in t:gmatch("[^\n]+") do lines[#lines + 1] = ln end
+      lines[#lines + 1] = os.date("%H:%M:%S") .. " [10dec-pan2] " .. name .. " : " .. txt
+      while #lines > 60 do table.remove(lines, 1) end
+      f = io.open(p, "w"); if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+    end)
+  end
   if VL.mirror_mode or not (reaper and reaper.CountTracks) then return false end
   local kind, n, v = name:match("^pan_(%a+)_(%d+)_(%d+)$")
   n, v = tonumber(n), tonumber(v)
-  if not (kind and n and v) then return false end
+  if not (kind and n and v) then dg("nom illisible"); return false end
   local tracks = VL.resolve_tracks(false)
   local tr = (kind == "in") and tracks.inputs[n] or tracks.loopers[n]
-  if not tr then return false end
-  reaper.SetMediaTrackInfo_Value(tr, "D_PAN", math.max(-1, math.min(1, v / 1000 - 1)))
+  if not tr then dg("piste introuvable"); return false end
+  local old = reaper.GetMediaTrackInfo_Value and reaper.GetMediaTrackInfo_Value(tr, "D_PAN")
+  local want = math.max(-1, math.min(1, v / 1000 - 1))
+  reaper.SetMediaTrackInfo_Value(tr, "D_PAN", want)
+  if reaper.TrackList_AdjustWindows then reaper.TrackList_AdjustWindows(false) end   -- rafraichit le bouton de pan des pistes
+  if reaper.UpdateArrange then reaper.UpdateArrange() end
+  local now = reaper.GetMediaTrackInfo_Value and reaper.GetMediaTrackInfo_Value(tr, "D_PAN")
+  dg(string.format("%s %d : %s -> voulu %.3f, relu %s", kind, n, tostring(old), want, tostring(now)))
   return true
 end
 function VL.aux_cmd(name)
