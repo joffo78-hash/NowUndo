@@ -3030,7 +3030,7 @@ end
 function VL.excl_before_rec(targets)
   if not S.exclusive then return false end
   local job = EXCL.job
-  if job and (job.phase == "switch" or (job.phase == "rec" and job.deferred and not job.seen)) then   -- 2e appui pendant l'attente : annule
+  if job and (job.phase == "switch" or job.phase == "wait_exit" or (job.phase == "rec" and job.deferred and not job.seen)) then   -- 2e appui pendant l'attente : annule
     LPF.excl_cancel_armed(); EXCL.job = nil
     elog("info", "EXCLU : basculement annule")
     return true
@@ -3063,6 +3063,13 @@ function VL.excl_before_rec(targets)
     for j = 1, NLOOP do
       local gj = S.group_of[j] or 0
       if not tset[j] and not (g > 0 and gj == g) and (gj > 0 or super) and LPF.excl_alive(j) and LPF.excl_rec_state(S.loopers[j].state or 0) then prev[#prev + 1] = j end
+    end
+    if #prev > 0 and #fresh == 0 and #loops > 0 then
+      -- 10 dec. : retour sur un looper DEJA ecrit pendant qu'une autre unite enregistre : on attend que l'utilisateur sorte de ce REC
+      EXCL.job = { phase = "wait_exit", t0 = now(), prev = prev, targets = targets }
+      EXCL.note = "ATTENTE sortie du REC en cours"
+      elog("info", "EXCLU : retour sur un looper ecrit differe jusqu'a la sortie du REC de L%d", prev[1])
+      return true
     end
     if #prev > 0 then LPF.excl_exit_and_stop(prev) end
   end
@@ -3140,6 +3147,15 @@ function VL.excl_job_tick(t)
     elseif not any_rec then
       EXCL.job = nil                              -- REC annule (looper vide apres arret)
     end
+  elseif job.phase == "wait_exit" then
+    local still = false
+    for _, j in ipairs(job.prev) do if LPF.excl_alive(j) and LPF.excl_rec_state(S.loopers[j].state or 0) then still = true end end
+    if not still then
+      EXCL.job = nil
+      VL.excl_replay(job.targets)                  -- l'autre unite a quitte le REC : on revient maintenant (bascule normale)
+    elseif t - job.t0 > 300 then
+      EXCL.job = nil
+    end
   elseif job.phase == "arm_later" then
     if t - job.t0 >= 0.25 then
       EXCL.job = nil
@@ -3169,7 +3185,9 @@ function VL.excl_job_tick(t)
   end
 end
 
-local function exec(action, args, targets)
+local exec
+function VL.excl_replay(tg) exec("rec_overdub", nil, tg) end
+function exec(action, args, targets)
   if action == "rec_overdub" and S.exclusive and VL.excl_before_rec(targets) then return end   -- REC differe au synchro point
   local def = ACTIONS[action]
   if not def then log("error", "action inconnue : %s", tostring(action)) return end
@@ -4930,8 +4948,9 @@ function VL.qa_kind(t)
   if w == "pitch" then return 2 end
   if w == "speed" then return 4 end
   if w == "in" or w == "out" or w == "width" then return 8 end
-  if w == "rec" or w == "overdub" or w == "play" or w == "stop" or w == "replace" or w == "multiply" or w == "oneshot" or w == "auto" or w == "mute"
-    or w == "slicer" or w == "cloud" or w == "br" or w == "link" or w == "warp" or w == "a" or w == "d" or w == "fullloop" then return 16 end
+  local ob = { rec = 16, overdub = 16, play = 32, stop = 32, replace = 64, multiply = 256, oneshot = 512, auto = 1024, mute = 2048,
+    a = 4096, d = 4096, link = 8192, warp = 16384, slicer = 32768, cloud = 65536, br = 131072, fullloop = 262144 }
+  if ob[w] then return ob[w] end
   return nil
 end
 -- Texte execute par le script Scenario (file « mtx »), sur la selection / le groupe actif. Pas de long / double sur un pad GATE.

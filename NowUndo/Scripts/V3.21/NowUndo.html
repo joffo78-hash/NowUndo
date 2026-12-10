@@ -1636,7 +1636,7 @@ body.dash-wide #nav2 { display: none; }
     if (k.fmt && k.fmt.slice(0, 2) === "L:") { const L = k.fmt.slice(2).split("_"); return L[Math.max(0, Math.min(L.length - 1, Math.round(v)))] || String(Math.round(v)); }
     return String(Math.round(v));
   }
-  const DB_QAB = { rec: 16, stop_play: 16, replace: 16, auto_rep: 16, multiply: 16, one_shot: 16, auto: 16, mute: 16, dub_ad: 16, link: 16, warp: 16, slicer: 16, cloud: 16, beat_rep: 16, full_loop: 16, reverse: 1, pingpong: 1, pitch_m1: 2, pitch_p1: 2, pitch_m12: 2, pitch_p12: 2, speed_m: 4, speed_p: 4 };
+  const DB_QAB = { rec: 16, stop_play: 32, replace: 64, auto_rep: 128, multiply: 256, one_shot: 512, auto: 1024, mute: 2048, dub_ad: 4096, link: 8192, warp: 16384, slicer: 32768, cloud: 65536, beat_rep: 131072, full_loop: 262144, reverse: 1, pingpong: 1, pitch_m1: 2, pitch_p1: 2, pitch_m12: 2, pitch_p12: 2, speed_m: 4, speed_p: 4 };
   function dbTgt(o) { const n = parseInt(o.s, 10); return (n >= 1 && n <= 8) ? n : dbVals.sel; }
   function dbLabel(o) {
     const c = o.t === "btn" ? dbCat.B[o.f] : dbCat.K[o.f];

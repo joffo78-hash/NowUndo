@@ -2150,10 +2150,18 @@ function qa_pop(pp, base) local(i, o, j, hit) (
   hit;
 );
 // 10 dec. (56) : masque des actions EN ATTENTE publie pour les voyants : 1 = reverse / ping-pong, 2 = pitch, 4 = vitesse, 8 = In / Out
+// 10 dec. : un bit par action « autre » (pour que SEUL le bouton concerne clignote)
+function qa_obit(c) local(b) (
+  b = 16;
+  c == 3 ? b = 32; c == 9 ? b = 64; c == 10 ? b = 128; c == 13 ? b = 256; c == 18 ? b = 512; c == 49 ? b = 1024;
+  c == 37 ? b = 2048; c == 39 ? b = 4096; c == 8 ? b = 8192; c == 38 ? b = 16384; c == 6 ? b = 32768;
+  c == 7 ? b = 65536; c == 33 ? b = 131072; c == 22 ? b = 262144;
+  b;
+);
 function qa_mask() local(i, o, mk, c) (
   mk = 0; i = 0;
   while (i < qa_n) ( o = qa_m + i * 6; c = o[2];
-    mk |= o[0] == 1 ? 8 : (o[0] == 2 ? (c == 3 ? 4 : 2) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : ((c == 20 || c == 55) ? 4 : 16))));
+    mk |= o[0] == 1 ? 8 : (o[0] == 2 ? (c == 3 ? 4 : 2) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : ((c == 20 || c == 55) ? 4 : qa_obit(c)))));
     i += 1; );
   mk;
 );

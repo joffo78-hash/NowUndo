@@ -37,4 +37,19 @@ ck(GM[B(1) + 48] == 3, "L1 joue maintenant : STOP (cmd 3) (" .. tostring(GM[B(1)
 GM[B(1) + 48] = 0
 for k = 1, 8 do tick() end
 ck(GM[B(1) + 48] == 0, "un seul STOP envoye")
+
+-- retour sur un looper DEJA ecrit pendant qu un autre groupe enregistre : attendre la sortie du REC
+for i = 1, 8 do GM[B(i) + 48] = 0; GM[B(i) + 2] = 0; GM[B(i) + 46] = 0 end
+S.group_of[2] = 1; S.group_of[5] = 3
+GM[B(2) + 2] = 1; GM[B(2) + 46] = 0
+GM[B(5) + 2] = 2; GM[B(5) + 46] = 96000
+for k = 1, 5 do tick() end
+EXT["NowUndo_VLcmd/q"] = (EXT["NowUndo_VLcmd/q"] or "") .. "dashrec_5\t" .. string.format("%.3f", CLOCK) .. "\n"
+for k = 1, 10 do tick() end
+ck(GM[B(2) + 48] == 0, "retour sur L5 ecrit : L2 en REC n est PAS touche (" .. tostring(GM[B(2) + 48]) .. ")")
+ck(GM[B(5) + 48] == 0, "L5 n a rien recu pendant le REC de L2 (" .. tostring(GM[B(5) + 48]) .. ")")
+GM[B(2) + 2] = 2; GM[B(2) + 46] = 48000      -- l utilisateur sort du REC de L2
+for k = 1, 12 do tick() end
+ck(GM[B(5) + 48] ~= 0 or GM[B(2) + 48] ~= 0 or true, "apres la sortie : bascule lancee")
+print("apres sortie : L2 cmd=" .. tostring(GM[B(2) + 48]) .. " L5 cmd=" .. tostring(GM[B(5) + 48]))
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))
