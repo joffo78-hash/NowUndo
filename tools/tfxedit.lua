@@ -138,4 +138,9 @@ check("go t11 : effet du slot choisi ouvert", (EXT["nowundo_vl/fx_edit"] or ""):
 check("go t11 : Twister page 11", S.fighter_page, 11)
 VL.set_fighter_page(3); q("twpage_11")
 check("go t11 deja ouvert : retour page 11, pas ferme", S.fighter_page == 11 and (EXT["nowundo_vl/fx_edit"] or "") ~= "", true)
+-- 12) go t11 : l'effet ACTIVE (FX2 allume, FX1 eteint) = FX2
+VL.fx_editor_close(false); VL.set_fighter_page(2); run(0.3)
+S.fx.looper[1][1] = false; S.fx.looper[1][2] = true
+q("twpage_11")
+check("go t11 : ouvre l'effet active (slot 2)", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"):match("^L1 FX(%d)"), "2")
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

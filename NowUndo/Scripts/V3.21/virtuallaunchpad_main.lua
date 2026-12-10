@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-t11b"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-t11c"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -6602,6 +6602,8 @@ function VL.fx_editor_focus()
   if E.guid then VL.set_fighter_page(VL.FX_EDIT_PAGE) return true end
   local slot = VL.fx_slot()
   local on_in = (VL.sel_kind == "in") or (VL.sel_kind == nil and S.top_in)
+  local row = on_in and S.fx.input[VL.sel_in()] or S.fx.looper[S.sel_looper]   -- 10 dec. : l'effet ACTIVE (allume) de la source ; plusieurs : le slot choisi s'il est allume, sinon le 1er allume
+  if row and not row[slot] then for sl = 1, NSLOT do if row[sl] then slot = sl break end end end
   local ok = on_in and VL.fx_editor("slot", "input", VL.sel_in(), slot, S.fighter_page)
              or (not on_in and VL.fx_editor("slot", "looper", S.sel_looper, slot, S.fighter_page))
   if not ok then log("warn", "go t11 : pas d'effet dans le slot %d de la source choisie", slot) end
