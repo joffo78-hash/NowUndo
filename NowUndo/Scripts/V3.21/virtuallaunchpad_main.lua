@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-allin2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-allin3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4277,10 +4277,10 @@ function VL.ext_cmd_poll()
       local ie = tonumber(name:match("^inst_(%d+)$") or "")                -- 9 dec. : rush inst [in3] / 8Waves = editer l'instrument
       if ie and not VL.mirror_mode then VL.fx_editor("inst", "input", (ie >= 1 and ie <= NIN) and ie or VL.sel_in(), nil, S.fighter_page) end
       if not VL.mirror_mode then                                           -- 30 nov. (soir) : instruments dans les entrees
-        local mk, mh = name:match("^inmode_([%d%.]+)_(%a+)$")
+        local mk, mh = name:match("^inmode_([%dx]+)_(%a+)$")
         if mk and tonumber(mk) == 99 then for kk = 1, NIN do VL.set_in_mode(kk, mh) end    -- 10 dec. : toutes les entrees (all in midi / all in audio)
-        elseif mk then for kk in mk:gmatch("%d+") do VL.set_in_mode(tonumber(kk), mh) end end   -- liste « 1.4.7 » (in1/4/7 midi)
-        local ck, cc = name:match("^inch_([%d%.]+)_(%d+)$")
+        elseif mk then for kk in mk:gmatch("%d+") do VL.set_in_mode(tonumber(kk), mh) end end   -- liste « 1x4x7 » (in1/4/7 midi)
+        local ck, cc = name:match("^inch_([%dx]+)_(%d+)$")
         if ck then for kk in ck:gmatch("%d+") do VL.set_in_ch(tonumber(kk), cc) end end
         local kn, kt = name:match("^clav_(%d+)_(%d+)$")
         if kn then VL.clav_target(tonumber(kn), kt) end

@@ -187,7 +187,7 @@ function H._inm(a, tm)
       if not a1 or a1 < 1 or b1 > 8 or a1 > b1 then return nil, "entrees 1..8 attendues (in1/4, in1-4)" end
       for n = a1, b1 do if not seen[n] then seen[n] = true; set[#set + 1] = n end end
     end
-    return string.format("inch_%s_%d", table.concat(set, "."), tonumber(ccl))
+    return string.format("inch_%s_%d", table.concat(set, "x"), tonumber(ccl))
   end
   local k, w, x = a:match("^in([%d/%-]*)%s+(%a+)%s*(%a*)$")
   if k and k:match("[/%-]") then                       -- 10 dec. : liste / plage d'entrees : in1/4 midi, in1-4 audio
@@ -198,7 +198,7 @@ function H._inm(a, tm)
       if not a1 or a1 < 1 or b1 > 8 or a1 > b1 then return nil, "entrees 1..8 attendues (in1/4, in1-4)" end
       for n = a1, b1 do if not seen[n] then seen[n] = true; set[#set + 1] = n end end
     end
-    k = table.concat(set, ".")
+    k = table.concat(set, "x")
     if w == "midi" or w == "audio" then
       local on = (w == "midi")
       if x ~= "" then if onoff(x) == nil then return nil, "in1/4 midi, in1/4 midi off, in1/4 audio attendu" end on = (onoff(x) == on) end
