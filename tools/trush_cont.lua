@@ -17,7 +17,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "l1 fb 0.2..0.9, l2 pitch 0..12", "l3 cloud, cdens 1..0.3", "l1 out 0.5..1" }
+local R = { "l1 fb 0.2..0.9, l2 pitch 0..12", "l3 cloud, cdens 1..0.3", "l1 out 0.5..1", "smix 0..1, cmix 0..1, brmix 0..1" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -63,4 +63,8 @@ chk("rotation rapide -> derniere valeur fdbk 0.9 : " .. tostring(last), last and
 -- 5) rush 3 : out sur une plage (edit 2)
 LOG = {}; EXT["NowUndo_Scn/cx_3"] = "0"; run(3); LOG = {}; EXT["NowUndo_Scn/cx_3"] = "0.5"; run(4)
 local _, s5 = has("x"); chk("out 0.5..1 a 50 % -> edit2 : " .. s5, s5:find("L1:edit2") ~= nil)
+-- 6) rush 4 : dry/wet slicer + cloud + beat repeat ensemble (selection = L2)
+LOG = {}; EXT["NowUndo_Scn/cx_4"] = "0"; run(3); LOG = {}; EXT["NowUndo_Scn/cx_4"] = "0.5"; run(4)
+local ok61 = has("L2:par61=0.500"); local ok36 = has("L2:par36=0.500"); local ok60, s6 = has("L2:par60=0.500")
+chk("smix + cmix + brmix a 50 % -> 61 / 36 / 60 = 0.5 : " .. s6, ok61 and ok36 and ok60)
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

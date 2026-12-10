@@ -335,6 +335,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (26)** : Dashboard L1..L8 : **Ctrl / Cmd + clic = HOLD** (ops `H,1` puis `LP,i` / `LR,i` puis `H,0` : grouper / dégrouper comme Ctrl sur le Launchpad) et **clignotement** du looper sélectionné dans le groupe actif (web : classe `blink` ; miroir : voile qui clignote). Au banc seulement (Ctrl non testé dans REAPER).
 
+- **10 déc. (27)** : Rec Density / Rec Density Length en famille **rouge** (`play`) partout (Twister, web, MIDI Learn). Nouveau mot de rush **`cmix`** (alias `cwet`) = Cloud dry/wet (param 36). Rush continu des 3 dry/wet : `smix 0..1, cmix 0..1, brmix 0..1`. Banc `trush_cont.lua` (6). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

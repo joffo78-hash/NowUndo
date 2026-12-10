@@ -659,6 +659,8 @@ H.sdens    = param_h(71, 100, 0, 100, c100, "sdens")   -- 30 nov. : Slice Densit
 H.rdens    = param_h(29, 100, 0, 100, c100, "rdens")   -- 30 nov. : Rec Density (% enregistre : en Slicer, slices enregistrees)
 H.smix     = param_h(61, 1, 0, 1, idc, "smix")        -- slicer dry/wet : 0 = boucle d'origine, 1 = slicer
 H.brmix    = param_h(60, 1, 0, 1, idc, "brmix")      -- beat repeat dry/wet : 0 = boucle d'origine, 1 = beat repeat
+H.cmix     = param_h(36, 1, 0, 1, idc, "cmix")        -- 10 dec. : Cloud dry/wet (0 = boucle d origine, 1 = cloud) ; alias cwet
+H.cwet     = H.cmix
 
 do
 -- brf : fraction de quantification du beat repeat (= bouton Quant). Index JSFX : 0=Free 1=1/2 2=1/3 3=1/4 4=1/6 5=1/8 6=1/12 7=1/16 8=1/32 9=1/64
