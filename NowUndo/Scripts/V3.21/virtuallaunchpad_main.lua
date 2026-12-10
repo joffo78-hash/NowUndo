@@ -4241,7 +4241,11 @@ function VL.ext_cmd_poll()
       local sk, sn = name:match("^sel_(%a+)_(%d+)$")                       -- 9 dec. : rush « sel » / « in1 » seul = selection looper / entree
       if sk and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
         sn = tonumber(sn)
-        if sk == "l" and sn >= 1 and sn <= NLOOP then
+        if sk == "lp" and sn >= 1 and sn <= NLOOP then
+          VL.top_looper_press(sn)                          -- 10 dec. : rush « lN » en GATE / TOGGLE = pad looper du haut tenu (chord de groupe)
+        elseif sk == "lr" and sn >= 1 and sn <= NLOOP then
+          VL.top_looper_release(sn)
+        elseif sk == "l" and sn >= 1 and sn <= NLOOP then
           VL.select_looper(sn)
         elseif sk == "in" and sn >= 1 and sn <= NIN then
           VL.select_input(sn)
@@ -5755,6 +5759,14 @@ function VL.l_rush_press(i, key, cell)
   if d0 and cell and VL.popt_eff(cell, "long") ~= "" then d0.long_fired = true end   -- un appui long defini par l'utilisateur garde la priorite
   down[key] = { t = t, b = BIND[S.page][key], short_done = true, long_fired = true, consumed = true, l_rel = i }
 end
+function VL.top_looper_press(i)                      -- appui sur le pad looper i de la rangee du haut (meme code que le vrai pad)
+  local keep = S.top_in
+  S.top_in = false
+  local ok = pcall(VL.on_pad_pressed, 0, i, now())
+  S.top_in = keep
+  if ok then VL.sel_kind = "l" end
+end
+function VL.top_looper_release(i) pcall(VL.on_pad_released, 0, i, now()) end
 function VL.l_top_led(i)
   local hg = held_group()
   local ag = (S.sel_group > 0 and #VL.group_members(S.sel_group) > 0) and S.sel_group or nil
@@ -7343,6 +7355,11 @@ function VL.web_poll_cmd()
       if VL.set_layer then VL.set_layer(a) end
     elseif op == "PAGE" and tonumber(a) then
       if VL.set_page then VL.set_page(tonumber(a)) end
+    elseif (op == "LP" or op == "LR") and tonumber(a) then   -- 10 dec. : bouton L1..L8 du Dashboard = vrai pad LOOPER du haut (chord de groupe, GROUP tenu, HOLD)
+      local i = math.floor(tonumber(a))
+      if i >= 1 and i <= NLOOP then
+        if op == "LP" then VL.top_looper_press(i) else VL.top_looper_release(i) end
+      end
     elseif op == "SEL" and tonumber(a) then         -- web v4.0 : appeler un looper (onglet Loopers) le selectionne ici
       local i = math.floor(tonumber(a))
       if i >= 1 and i <= NLOOP and S.sel_looper ~= i then VL.select_looper(i) end

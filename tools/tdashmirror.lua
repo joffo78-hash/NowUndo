@@ -113,9 +113,9 @@ for x = 5, 600, 3 do
   EXT["nowundo_vl/web_cmd"] = ""
   mouse(x, 15, 1); step(0.05); mouse(x, 15, 0); step(0.05); step(0.2)
   local c = EXT["nowundo_vl/web_cmd"] or ""
-  if c:find("SEL,5", 1, true) then found = c; break end
+  if c:find("LP,5", 1, true) then found = c; break end
 end
-check("clic L5 : web_cmd SEL,5 dans nowundo_vl", found ~= nil and found:match("^@w%x+;") ~= nil and found:find("SEL,5", 1, true) ~= nil, true)
+check("clic L5 : web_cmd LP,5 (appui) puis LR,5 (relachement)", found ~= nil and found:match("^@w%x+;") ~= nil and found:find("LP,5", 1, true) ~= nil, true)
 local sid, nn = (found or ""):match("^@(w%x+);"), S.wseq
 EXT["nowundo_vl/web_cmd"] = ""; step(0.3); step(0.3)
 check("renvoye tant que pas d'accuse", (EXT["nowundo_vl/web_cmd"] or "") ~= "", true)

@@ -282,6 +282,13 @@ local function select_looper(i)
   while #S.wq > 20 do table.remove(S.wq, 1) end
   S.wsent = 0
 end
+local function wcmd(c)                                   -- 10 dec. : commande brute vers le Launchpad (LP / LR = pad looper du haut tenu / relache)
+  S.wseq = (S.wseq or 0) + 1
+  S.wq = S.wq or {}
+  S.wq[#S.wq + 1] = { S.wseq, c }
+  while #S.wq > 20 do table.remove(S.wq, 1) end
+  S.wsent = 0
+end
 local function wflush(t)
   if not S.wq or #S.wq == 0 then return end
   local n = tonumber((("," .. reaper.GetExtState("nowundo_vl", "web_ack")):match("," .. S.sid .. ":(%d+)")))
@@ -783,6 +790,8 @@ local function draw_top()
     local sx = x
     setc(LCOL[i], S.vals.L[i].alive and 1 or 0.3)
     gfx.rect(sx, 4, 26, TB - 8, 1)
+    local gg = S.vals.L[i].g or 0                                   -- 10 dec. : groupe du looper (couleurs du Launchpad)
+    if gg >= 1 and gg <= 4 then setc(({"FF7A00", "A0002A", "30E060", "E040FF"})[gg], 1); gfx.rect(sx, TB - 9, 26, 5, 1) end
     if on then setc("ffffff", 1); gfx.rect(sx, 4, 26, TB - 8, 0); gfx.rect(sx + 1, 5, 24, TB - 10, 0) end
     setc("111111", 1); font(12, true); local tw = gfx.measurestr("L" .. i); text_at("L" .. i, sx + (26 - tw) * 0.5, 8)
     if S.learn then
@@ -854,10 +863,14 @@ local function top_click(id)
   elseif id == "menu" then main_menu()
   elseif id:match("^L%d$") then
     local n = tonumber(id:sub(2))
-    if S.learn then learn_pick(lobj(n)) else select_looper(n) end
+    if S.learn then learn_pick(lobj(n)) else S.vals.sel = n; S.ldown = n; wcmd("LP," .. n) end
   end
 end
+local function release_L()
+  if S.ldown then wcmd("LR," .. S.ldown); S.ldown = nil end
+end
 local function release_all()
+  release_L()
   for _, p in ipairs(S.pages) do for _, o in ipairs(p.objs) do
     if o.down then o.down = false; send(nil, "B," .. o.s .. "," .. o.f .. ",0," .. (o.m ~= "" and o.m or "n")) end
   end end
@@ -924,6 +937,7 @@ local function on_move(mx, my)
   elseif o.t ~= "btn" then slide(o, mx, my) end
 end
 local function on_release(mx, my, t)
+  release_L()
   local d = S.drag; S.drag = nil
   if not d then return end
   local o = d.o

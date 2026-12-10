@@ -446,7 +446,12 @@ end
 H.iso = H.silent
 -- 9 dec. : « sel » = SELECTIONNE le looper (l3) / l'entree (in1) / le groupe : comme un appui sur la rangee du haut du Launchpad.
 -- Une cible ecrite seule (« in1 », « l3 ») fait pareil. Execute par le Launchpad (sel_l_N / sel_in_N).
-H.sel = function() return { { glob = "mod", qfmt = "sel_l_%d", qin = "sel_in_%d" } } end
+H.sel = function()
+  -- 10 dec. : en GATE / TOGGLE, un looper seul (« l3 ») = pad looper du haut TENU (chord de groupe) : appui = lp, relachement = lr
+  if H._omode then return { { glob = "mod", qfmt = "sel_lr_%d", qin = "sel_in_%d" } } end
+  if H._lv then return { { glob = "mod", qfmt = "sel_lp_%d", qin = "sel_in_%d" } } end
+  return { { glob = "mod", qfmt = "sel_l_%d", qin = "sel_in_%d" } }
+end
 -- 9 dec. : « exclu » = mode EXCLU du Launchpad (pad C2) : exclu bascule, exclu on / off, « exclu super » = SUPER EXCLU. GATE : tant que tenu.
 H.exclu = function(v)
   local md = "tog"
@@ -3165,7 +3170,11 @@ H._rush_live = function(m, targets, on)
   if n then table.remove(H._live, n) end
   if on then
     H._live[#H._live + 1] = { mid = m.id, lid = m.lid, targets = targets }
-    return compile(m.text, targets, false, false)
+    H._lv = true
+    local ok, r1, r2 = pcall(compile, m.text, targets, false, false)
+    H._lv = false
+    if not ok then error(r1, 0) end
+    return r1, r2
   end
   local out = {}
   for _, it in ipairs(compile(m.text, targets, false, true)) do

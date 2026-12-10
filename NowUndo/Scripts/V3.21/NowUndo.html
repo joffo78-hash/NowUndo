@@ -441,6 +441,7 @@ body.dash-wide #nav2 { display: none; }
   "use strict";
 
   // Couleurs loopers (dashboard photo, haut-gauche → bas-droite)
+  const DB_GRPCOL = ["#FF7A00", "#A0002A", "#30E060", "#E040FF"];   // groupes 1..4 (comme le Launchpad)
   const LOOPER_COL = [
     "#8B1A1A", // L1 rouge
     "#8B4513", // L2 brun
@@ -1749,6 +1750,9 @@ body.dash-wide #nav2 { display: none; }
     const now = Date.now();
     dbSelEl.querySelectorAll("button").forEach(function (b, i) {
       b.classList.toggle("sel", i + 1 === dbVals.sel); b.classList.toggle("dead", !dbVals.L[i].alive);
+      const g = dbVals.L[i].g | 0;                                   // 10 dec. : groupe du looper (couleurs du Launchpad)
+      b.style.boxShadow = g ? "inset 0 -5px 0 " + DB_GRPCOL[g - 1] : "";
+      b.title = g ? "Groupe " + g : "";
     });
     page.objs.forEach(function (o) {
       const e = dbEls[o.uid]; if (!e) return;
@@ -2095,7 +2099,11 @@ body.dash-wide #nav2 { display: none; }
   for (let i = 0; i < 8; i++) {
     const b = document.createElement("button");
     b.textContent = "L" + (i + 1); b.style.background = LOOPER_COL[i];
-    b.addEventListener("click", function () { queueCmd("SEL," + (i + 1)); dbVals.sel = i + 1; dbUpdate(); });
+    // 10 dec. : appui / relachement = vrai pad looper du haut (tenir un looper + appuyer un autre = groupe)
+    b.addEventListener("pointerdown", function (ev) { ev.preventDefault(); queueCmd("LP," + (i + 1)); dbVals.sel = i + 1; dbUpdate(); });
+    const rel = function () { if (b._dn) { b._dn = false; queueCmd("LR," + (i + 1)); } };
+    b.addEventListener("pointerdown", function () { b._dn = true; });
+    b.addEventListener("pointerup", rel); b.addEventListener("pointerleave", rel); b.addEventListener("pointercancel", rel);
     dbSelEl.appendChild(b);
   }
   // disposition recue du pont
