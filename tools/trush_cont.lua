@@ -20,7 +20,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "l1 fb 0.2..0.9, l2 pitch 0..12", "l3 cloud, cdens 1..0.3", "l1 out 0.5..1", "smix 0..1, cmix 0..1, brmix 0..1", "par36 0..1, cloudmix 0..1", "rev", "pitch next", "pitch prev", "speed next", "speed prev" }
+local R = { "l1 fb 0.2..0.9, l2 pitch 0..12", "l3 cloud, cdens 1..0.3", "l1 out 0.5..1", "smix 0..1, cmix 0..1, brmix 0..1", "par36 0..1, cloudmix 0..1", "rev", "pitch next", "pitch prev", "speed next", "speed prev", "sync", "sync off", "unsync", "syncall on", "syncall" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -89,6 +89,12 @@ chk("lit retire : " .. tostring(EXT["NowUndo_Macros/lit"]), (("," .. (EXT["NowUn
 for k, want in ipairs({ "L2:cmd54", "L2:cmd54", "L2:cmd55", "L2:cmd55" }) do
   LOG = {}; EXT["NowUndo_Scn/mcr"] = string.format("%d\t\t%.3f\t\n", 6 + k, CLOCK); run(8)
   local ok, sl = has(want); chk("rush " .. (6 + k) .. " -> " .. want .. " : " .. sl, ok)
+end
+-- 7d) sync : bascule / on / off (rushes 11..15)
+for k, want in ipairs({ "sync_tog", "sync_off", "sync_off", "sync_all_on", "sync_all_tog" }) do
+  EXT["NowUndo_VLcmd/q"] = ""; EXT["NowUndo_Scn/mcr"] = string.format("%d\t\t%.3f\t\n", 10 + k, CLOCK); run(8)
+  local q = EXT["NowUndo_VLcmd/q"] or ""
+  chk("rush " .. (10 + k) .. " -> " .. want .. " : " .. q:gsub("\n", " "), q:find(want .. "\t", 1, true) ~= nil)
 end
 -- 8) mode AUTO : bascule seulement si la fonction a un etat
 local Hh = SCN_TEST.H

@@ -4207,6 +4207,10 @@ function VL.ext_cmd_poll()
       VL._scn_quiet = true
       VL.sync_set(name:find("_on", 1, true) ~= nil, name:find("_all_", 1, true) ~= nil)
       VL._scn_quiet = false
+    elseif (name == "sync_tog" or name == "sync_all_tog") and ts and t - tonumber(ts) < 2 then   -- 10 dec. : rush « sync » seul = bascule
+      VL._scn_quiet = true
+      VL.sync_toggle(name == "sync_all_tog")
+      VL._scn_quiet = false
     end
     -- e<n> du script Scenario : effet n du looper i (page Effects), comme un appui sur son pad : on / off / tog
     local fi, fs, fa = (name or ""):match("^fx_(%d+)_(%d+)_(%a+)$")

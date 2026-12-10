@@ -844,7 +844,10 @@ H._go = function(a)
   return "lppage_" .. lp
 end
 -- sync / unsync : synchro Master Sync de la part en cours (comme le pad SYNC/UNSYNC) ; syncall / unsyncall : les 3 parts
-local SYNC_WORDS = { sync = { true, false }, unsync = { false, false }, syncall = { true, true }, unsyncall = { false, true } }
+-- 10 dec. : « sync » SEUL = BASCULE (engage / libere la part en cours, comme le pad SYNC / UNSYNC) ; « sync on » / « sync off » explicites ;
+-- « unsync » = « sync off » (garde). Pareil pour syncall (les 3 parts) : syncall = bascule, syncall on / off, unsyncall = off.
+local SYNC_WORDS = { sync = { "t", false }, syncon = { true, false }, syncoff = { false, false }, unsync = { false, false },
+  syncall = { "t", true }, syncallon = { true, true }, syncalloff = { false, true }, unsyncall = { false, true } }
 
 -- Compile un pas -> liste d'items {i, ch, f} (ou {glob, n} pour R(n) / G(n)), liste d'erreurs
 local function compile(text, forced, toggle, gate_off)
@@ -930,7 +933,9 @@ local function compile(text, forced, toggle, gate_off)
     elseif (sc or pk) and H._omode then
       -- GATE, relachement : pas de rappel de preset ni de synchro
     elseif sc then
-      items[#items + 1] = { glob = "sync", on = sc[1], parts_all = sc[2] }
+      local won = sc[1]
+      if H._omode and won ~= "t" then won = not won end      -- toggle off / gate relache : l'inverse (une bascule se rebascule)
+      items[#items + 1] = { glob = "sync", on = won, parts_all = sc[2] }
     elseif pk then
       -- R(n) / G(n) : preset de routing / de groupe du Launchpad (global : ni cible, ni file par looper)
       pn = tonumber(pn)
@@ -1368,7 +1373,7 @@ local function fire_glob(it)
   if it.glob == "fx" then
     name = string.format(it.i >= 100 and "fxin_%d_%d_%s" or "fx_%d_%d_%s", it.i >= 100 and it.i - 100 or it.i, it.slot, it.want == nil and "tog" or (it.want and "on" or "off"))
   elseif it.glob == "sync" then
-    name = "sync_" .. (it.parts_all and "all_" or "") .. (it.on and "on" or "off")
+    name = "sync_" .. (it.parts_all and "all_" or "") .. (it.on == "t" and "tog" or (it.on and "on" or "off"))
   elseif it.qname then
     name = it.qname                       -- V3.27 : grp_<l>_<g>, grpoff_<l>_<g>, lppage_<n>, p4page_<k>, twpage_<n>
   else

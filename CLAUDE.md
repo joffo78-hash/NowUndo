@@ -345,6 +345,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (31)** : rushes **`pitch next` / `pitch prev`** (aussi `up` / `down`, `suiv` / `prec`) = degré SUIVANT / PRÉCÉDENT de la gamme du Scaler (**Free = l octave ±12**, Octave = octave, Majeure 0→2→4→5…) : JSFX **cmd 54** (arg ±1, `sc_snap` + `sc_in`, borné ±48) ; **`speed next` / `speed prev`** = palier suivant / précédent de l échelle de pas **x0,25  x0,5  x1  x2  x4** (reste aux bouts, une vitesse hors échelle va au palier voisin) : **cmd 55**. Remplacent `pitch 12` / `pitch -12` pour avancer sans calculer. Bancs `tools/tpstep.py` (17, JSFX) et `trush_cont.lua` (7c). JSFX : rouvrir le projet. Au banc seulement. Pas fait : échelle de pas réglable (menu) pour la vitesse, mot pour Launchpad / MIDI Learn / Twister (les boutons `pitch_step` / `speed_step` gardent ±12 demi-tons).
 
+- **10 déc. (32)** : rushes **`sync` seul = BASCULE** (engage / libère la part en cours comme le pad SYNC / UNSYNC) ; `sync on` / `sync off` explicites, `unsync` = `sync off` ; **`syncall`** = bascule des 3 parts, `syncall on` / `off`, `unsyncall` = off. Commandes `sync_tog` / `sync_all_tog` (Launchpad : `VL.sync_toggle`, en silence pour la capture) ; en toggle / gate le 2e appui défait (`sync on` ↔ `sync off`, une bascule se rebascule). **Change** : `sync` seul forçait ON avant. Banc `trush_cont.lua` (7d, côté Scenario seulement ; côté Launchpad non benché). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
