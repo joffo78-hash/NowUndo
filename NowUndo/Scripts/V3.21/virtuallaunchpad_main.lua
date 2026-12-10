@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-modled5"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "9dec-modled6"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5825,6 +5825,10 @@ function VL.mod_cmd(name)
     log("info", "modulation (relu dans REAPER) : %s", rb)
     local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
     if f then f:write(os.date("%H:%M:%S "), name, "  ", e.name or "?", "\n    ", rb, "\n"); f:close() end end
+  if name:match("^mod_sidemode_") then                    -- diagnostic : chaque pas de mside (commande recue, mode arme, resultat / erreur)
+    pcall(function() local f = io.open((reaper.GetResourcePath() or "") .. "/Dripsody_mod_diag.txt", "a")
+      if f then f:write(os.date("%H:%M:%S "), "MSIDE ", name, " -> arme = '", tostring(reaper.GetExtState("nowundo_vl", "mside_armed")), "' | resultat = ", e and tostring(e.name or e.id) or "rien", " | erreur = ", tostring(err), " | build ", tostring(VL.BUILD), "\n"); f:close() end end)
+  end
   if err then log("warn", "modulation : %s", tostring(err)) end
 end
 function VL.mod_tick(t)
