@@ -727,6 +727,20 @@ function DB.run(c)
     local b, down = DB.BI[id], v == "1"
     if not b then return end
     local now = reaper.time_precise()
+    if down and (b[1] == "clear" or b[1] == "clear_full") and sc ~= "a" then   -- 10 dec. : DOUBLE appui sur CLEAR = clear des 8 loopers (le 1er appui a deja vide la cible)
+      local k = "clr:" .. b[1]
+      if DB.XT2 and DB.XT2[k] and now - DB.XT2[k] < 0.4 then
+        DB.XT2[k] = nil
+        DB.mtx(b[1] == "clear" and "clearall" or "clearallfull", "", "n")
+        return
+      end
+      DB.XT2 = DB.XT2 or {}; DB.XT2[k] = now
+    end
+    if down and b[1] == "rec" and sc ~= "a" and (reaper.GetExtState("nowundo_vl", "excl_state") or "") ~= "" then   -- 10 dec. : mode EXCLU : le REC passe par le Launchpad (differe au point de synchro, groupes qui jouent stoppes)
+      local q = reaper.GetExtState("NowUndo_VLcmd", "q")
+      reaper.SetExtState("NowUndo_VLcmd", "q", q .. "dashrec_" .. (tonumber(sc) or 0) .. "\t" .. string.format("%.3f", reaper.time_precise()) .. "\n", false)
+      return
+    end
     local ch = DB.CHORD[b[1]]
     if ch then   -- 10 dec. : Pitch -1 + Pitch +1 (ou -12 / +12) tenus ensemble = remise a zero du pitch ; Speed -1 oct + +1 oct = vitesse x1
       local mine, other = ch[1] .. ":" .. ch[2], ch[1] .. ":" .. -ch[2]

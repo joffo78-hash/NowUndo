@@ -264,5 +264,20 @@ check("g_exclu 2e appui rapide = sexclu", (EXT["NowUndo_Scn/mtx"] or ""):match("
 EXT["NowUndo_Scn/mtx"] = ""
 step(0.6); EXT["nowundo_tw/db_cmd"] = "@abc;#603:B,s,g_exclu,0,n"; step(0.05); EXT["nowundo_tw/db_cmd"] = "@abc;#604:B,s,g_exclu,1,n"; step(0.05)
 check("g_exclu : appui isole apres une pause = exclu", (EXT["NowUndo_Scn/mtx"] or ""):match("^[^\t]+"), "exclu")
+-- 10 dec. : double CLEAR = clear de tous ; REC en mode EXCLU passe par le Launchpad
+EXT["NowUndo_Scn/mtx"] = ""; step(0.6)
+EXT["nowundo_tw/db_cmd"] = "@abc;#700:B,s,clear,1,n"; step(0.05)
+check("clear 1 appui : rien d'autre que le clear de la cible", EXT["NowUndo_Scn/mtx"] or "", "")
+EXT["nowundo_tw/db_cmd"] = "@abc;#701:B,s,clear,0,n"; step(0.05)
+EXT["nowundo_tw/db_cmd"] = "@abc;#702:B,s,clear,1,n"; step(0.05)
+check("double clear = clearall", (EXT["NowUndo_Scn/mtx"] or ""):match("^[^\t]+"), "clearall")
+EXT["nowundo_tw/db_cmd"] = "@abc;#703:B,s,clear,0,n"; step(0.6)
+EXT["nowundo_vl/excl_state"] = "1"; EXT["NowUndo_VLcmd/q"] = ""
+for i = 0, 7 do GM[1000 + i * 600 + 48] = 0 end
+EXT["nowundo_tw/db_cmd"] = "@abc;#704:B,s,rec,1,n"; step(0.05)
+check("REC en mode EXCLU : commande dashrec envoyee au Launchpad", (EXT["NowUndo_VLcmd/q"] or ""):match("dashrec_%d+") or "", "dashrec_0")
+local anycmd = 0; for i = 0, 7 do anycmd = anycmd + (GM[1000 + i * 600 + 48] or 0) end
+check("REC en mode EXCLU : pas d'ecriture directe sur le looper", anycmd, 0)
+EXT["nowundo_vl/excl_state"] = ""
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

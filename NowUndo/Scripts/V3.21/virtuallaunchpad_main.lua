@@ -4261,6 +4261,17 @@ function VL.ext_cmd_poll()
       local asa, asm = name:match("^auxsel_(%d+)_(%a+)$")                 -- 27 nov. : send aux a de la selection (pad C5-C8)
       if asa then VL.aux_sel_cmd(tonumber(asa), asm)
       elseif name:match("^aux") then VL.aux_cmd(name) end                   -- 26 nov. : sends aux (rushes)
+      local drn = name:match("^dashrec_(%d+)$")                            -- 10 dec. : REC du Dashboard en mode EXCLU = meme chemin que le pad REC (synchro, groupes)
+      if drn and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
+        drn = tonumber(drn)
+        local tg
+        if drn >= 1 and drn <= NLOOP then
+          tg = { drn }
+          local g = S.group_of[drn] or 0
+          if g > 0 and not (VL.group_inhibit and VL.group_inhibit()) then local m = VL.group_members(g); if #m > 0 then tg = m end end
+        else tg = VL.targets() end
+        exec("rec_overdub", nil, tg)
+      end
       if (name == "looper_next" or name == "looper_prev") and t - tonumber(ts) < 2 and not VL.mirror_mode then   -- 10 dec. (51) : rush « sel next / prev », MIDI Learn, Dashboard
         VL.select_looper(((S.sel_looper - 1 + (name == "looper_next" and 1 or -1)) % NLOOP) + 1)
         VL.sel_kind = "l"
