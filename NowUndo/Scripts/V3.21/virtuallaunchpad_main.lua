@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-allin3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-ingrp"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2297,6 +2297,13 @@ function VL.in_members(g)
   for k = 1, NIN do if g > 0 and S.in_group_of[k] == g then m[#m + 1] = k end end
   return m
 end
+function VL.in_group_list(k)                    -- 10 dec. : l'entree k, ou tous les membres de son groupe (sauf inhibe groupe)
+  local g = S.in_group_of[k] or 0
+  if g ~= 0 and not (VL.group_inhibit and VL.group_inhibit()) then
+    local m = VL.in_members(g); if #m > 0 then return m end
+  end
+  return { k }
+end
 function VL.in_first_empty() for g = 1, NGROUP do if #VL.in_members(g) == 0 then VL._in_chord[g] = nil return g end end end
 VL._in_chord = {}
 function VL.in_assign(k, g, via_chord)
@@ -4254,7 +4261,11 @@ function VL.ext_cmd_poll()
       if ik then VL.set_looper_iso(tonumber(ik), im) end
       local mk, mm = name:match("^inmute_(%d+)_(%a+)$")                    -- V3.27 : rush "in1 mute" / "in1 mute off"
       mk = tonumber(mk); if mk == 0 then mk = VL.sel_in() end
-      if mk and mk >= 1 and mk <= NIN then VL.set_input_mute(mk, mm) end
+      if mk and mk >= 1 and mk <= NIN then
+        local list, mmode = VL.in_group_list(mk), mm                        -- 10 dec. : une entree groupee fait suivre son groupe (sauf inhibe)
+        if mm == "tog" and #list > 1 then mmode = VL.input_parent_cut(mk) and "off" or "on" end
+        for _, kk in ipairs(list) do VL.set_input_mute(kk, mmode) end
+      end
       if name and name:match("^mod_") and ts and t - tonumber(ts) < 2 then VL.mod_cmd(name) end
     if name == "twpage_10t" or name == "twpage_back" then                -- 3 dec. : go tmod en TOGGLE / relache : retour a la page d'avant
       if S.fighter_page == 10 then VL.set_fighter_page(tonumber(reaper.GetExtState("nowundo_vl", "mod_prev")) or 9)
@@ -4309,9 +4320,9 @@ function VL.ext_cmd_poll()
     if ii and ts and t - tonumber(ts) < 2 then
       ii, is_ = tonumber(ii), tonumber(is_); if ii == 0 then ii = VL.sel_in() end
       if ii >= 1 and ii <= NIN and is_ >= 1 and is_ <= NSLOT then
-        if ia == "on" then VL.set_fx_launch("input", ii, is_, true)
-        elseif ia == "off" then VL.set_fx_launch("input", ii, is_, false)
-        elseif ia == "tog" then VL.toggle_fx("input", ii, is_) end
+        local fv                                                           -- (pas de « a and false or b » : false retombait sur b)
+        if ia == "on" then fv = true elseif ia == "off" then fv = false elseif ia == "tog" then fv = not VL.fx_cur("input", ii, is_) end
+        if fv ~= nil then for _, kk in ipairs(VL.in_group_list(ii)) do VL.set_fx_launch("input", kk, is_, fv) end end   -- 10 dec. : le groupe d'entrees suit
         VL.fx_nav_on("input", ii, is_)
       end
     end

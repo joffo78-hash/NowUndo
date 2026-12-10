@@ -305,6 +305,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (11)** : rushes **`midi` / `audio` seuls** (aussi `midi off`) = l'entrée sélectionnée (`inmode_0_*`, `H._inm`). Banc `tinm_rush.lua`. Au banc seulement.
 
+- **10 déc. (12)** : **entrées groupées : le groupe suit** pour les effets (`fxin_*`) et le mute (`inmute_*`) des rushes / web / Twister : `VL.in_group_list(k)` (membres du groupe d'entrées, sauf inhibe groupe) ; `tog` sur un groupe = même état pour tous (celui de l'entrée visée). Build `10dec-ingrp`. Banc `tools/tin_group.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
