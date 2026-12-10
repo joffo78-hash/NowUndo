@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-t11e"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-t11f"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -6551,6 +6551,30 @@ function LPF.fx_find_instr(tr, list, depth)
   end
 end
 -- what = "slot" (kind, id, slot) | "send" (a = numero d'aux) | "inst" (id = entree) ; tw0 = page Twister avant l'appui
+-- 10 dec. : « un seul effet edite » : ferme toutes les fenetres flottantes d'effet des pistes Dripsody (entrees, loopers, aux ; effets dans les containers
+-- compris) sauf l'effet cible (tr_keep, addr_keep). Rien d'autre dans le projet n'est touche.
+function VL.fx_close_floats(tr_keep, addr_keep)
+  local tk = VL.resolve_tracks(false)
+  local list = {}
+  for _, t in pairs(tk.inputs or {}) do list[#list + 1] = t end
+  for _, t in pairs(tk.loopers or {}) do list[#list + 1] = t end
+  for sl = 1, NSLOT do local t = LPF.aux_track(sl); if t then list[#list + 1] = t end end
+  local n = 0
+  local function walk(tr, fxs)
+    for _, fx in ipairs(fxs) do
+      if not (tr == tr_keep and fx == addr_keep) and LPF.fx_float_open(tr, fx) then reaper.TrackFX_Show(tr, fx, 2); n = n + 1 end
+      local kids = LPF.fx_kids(tr, fx)
+      if kids then walk(tr, kids) end
+    end
+  end
+  for _, tr in ipairs(list) do
+    local top = {}
+    for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do top[#top + 1] = fx end
+    walk(tr, top)
+  end
+  pcall(VL.close_looper_windows)
+  if n > 0 then log("info", "editeur d'effet : %d fenetre(s) d'effet fermee(s)", n) end
+end
 function VL.fx_editor(what, kind, id, slot, tw0, keep)
   if not (reaper and reaper.CountTracks) then return false end
   local tr, top, label
@@ -6587,6 +6611,7 @@ function VL.fx_editor(what, kind, id, slot, tw0, keep)
     prev = tw0 or S.fighter_page
     if prev == VL.FX_EDIT_PAGE then prev = 6 end
   end
+  if keep then pcall(VL.fx_close_floats, tr, fx) end                          -- go t11 : un seul effet edite, les autres fenetres sont fermees
   if not LPF.fx_float_open(tr, fx) then reaper.TrackFX_Show(tr, fx, 3) end   -- 3 = fenetre flottante
   local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
   nm = (nm or ""):gsub("^%w+:%s*", "")

@@ -160,4 +160,10 @@ check("editeur ouvert sur FX2, fx1 + go t11 : passe a FX1", (EXT["nowundo_vl/fx_
 check("page 11 gardee", S.fighter_page, 11)
 q("twpage_11")
 check("go t11 deux fois : reste ouvert", (EXT["nowundo_vl/fx_edit"] or "") ~= "", true)
+-- 16) go t11 ferme les autres fenetres d'effet (un seul effet edite)
+VL.fx_editor_close(false); VL.set_fighter_page(2); run(0.3)
+FLOAT["{DL}"] = "hwnd"; FLOAT["{RV}"] = "hwnd"; FLOAT["{SY}"] = "hwnd"; FLOAT["{EQ}"] = nil
+q("fx_1_1_on"); q("twpage_11")
+check("un seul effet edite : EQ ouvert", FLOAT["{EQ}"], "hwnd")
+check("un seul effet edite : les autres fermees", tostring(FLOAT["{DL}"]) .. "/" .. tostring(FLOAT["{RV}"]) .. "/" .. tostring(FLOAT["{SY}"]), "nil/nil/nil")
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))
