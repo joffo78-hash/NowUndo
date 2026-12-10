@@ -424,6 +424,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (72)** : **knobs d envoi aux de l ENTRÉE** (Dashboard, commande libre `aux2 0..1` / `in aux2 0..1`) : le pont (`DB.realx`) lisait toujours le looper sélectionné (ou rien pour `in aux…`) → le knob gardait la valeur du looper. Maintenant sans cible + dernier choix = entrée (`sel_kind` / `sel_in`), ou `in aux…`, lisent l envoi de l entrée (gmem 6164). Launchpad : `VL.aux_publish` publie aussi la valeur **mémorisée** de l envoi propre d une entrée (`LPF.aux_own`) quand il n y a pas d envoi REAPER réel (avant : 0). Banc `tinsend_read.lua` (11). Au banc seulement (publication Launchpad non benchée).
 
+- **10 déc. (73)** : **page 1 du Launchpad : permutations de cases « toutes seules »** : cause = l échange à la souris (relâcher sur un autre pad des lignes 2-8 = échange, boucle gfx du Launchpad) se déclenchait sur un simple clic qui glisse d un pad à l autre. Maintenant l échange exige **appui tenu ≥ 0,4 s ET relâchement au MILIEU du pad cible** (pas sur le bord) ; sinon rien ne bouge et une ligne « glisser IGNORE (tenu x s, point fx/fy) » est écrite dans `Dripsody_swap_diag.txt`. Page 4 (déplacer un rush) inchangée. Au banc seulement (boucle gfx non benchée : relue + luabal / luastr / lualoc).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

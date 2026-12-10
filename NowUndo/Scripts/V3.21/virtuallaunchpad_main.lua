@@ -8636,7 +8636,7 @@ local HOLD = {
           VL.on_pad_released(r, c, t)
           sticky_pad = nil
         elseif r then
-          down_pad = { r, c }
+          down_pad = { r, c, t }
           last_pad = { r, c }
           VL.on_pad_pressed(r, c, t)
         end
@@ -8663,10 +8663,19 @@ local HOLD = {
       if S.page == 1 and r >= 2 and c <= 8 then   -- 9 dec. : page 1, relache sur un autre pad (lignes 2-8) = on ECHANGE les 2 pads
         local r2, c2 = pad_at(gfx.mouse_x, gfx.mouse_y, CELL, OX, OY)
         if r2 and r2 >= 2 and c2 and c2 <= 8 and (r2 ~= r or c2 ~= c) then
-          local dd = down[r .. "," .. c]
-          if dd then dd.consumed = true end
-          VL.p1o_swap(r .. "," .. c, r2 .. "," .. c2)
-          VL.sync_out()
+          -- 10 dec. : l echange doit etre VOULU (un clic qui glisse d un pad a l autre permutait les cases tout seul) :
+          -- appui tenu au moins 0,4 s ET relache bien AU MILIEU du pad cible (pas sur son bord)
+          local fx = ((gfx.mouse_x - OX) / CELL) % 1
+          local fy = ((gfx.mouse_y - OY) / CELL) % 1
+          local held = t - (down_pad[3] or t)
+          if held >= 0.4 and fx >= 0.2 and fx <= 0.8 and fy >= 0.2 and fy <= 0.8 then
+            local dd = down[r .. "," .. c]
+            if dd then dd.consumed = true end
+            VL.p1o_swap(r .. "," .. c, r2 .. "," .. c2)
+            VL.sync_out()
+          else
+            VL.p1o_swaplog(string.format("glisser IGNORE (tenu %.2f s, point %.2f/%.2f) : pas d'echange", held, fx, fy), r .. "," .. c, r2 .. "," .. c2)
+          end
         end
       end
       if sticky_on and not sticky_pad and VL.is_holdable(r, c)
