@@ -391,6 +391,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (54)** : rush **`a/d`** (ou `ad`) = BASCULE A <-> D (`all a/d` = les 8) : tous les loopers visés vont dans le MÊME mode (l'inverse de celui du 1er traité), même s'ils étaient mélangés ; pad allumé = tous en D. Avant : `a/d` était lu comme une liste « a puis d » (annulait tout). `all a` / `all d` inchangés (pad `a` en toggle = `d`, règle du 10 dec. (39)). Banc `tools/trush_adtog.lua`. Au banc seulement ; cause exacte du « ne fait pas ce qu'on attend » non confirmée.
 
+- **10 déc. (55)** : **Dashboard + miroir** : (1) **reset par accord** dans le pont (`DB.CHORD` / `DB.HELD`, op `B`) : Pitch -1 + Pitch +1 (ou -12 + +12) tenus ensemble = pitch à 0 (param 4), Speed -1 oct + +1 oct = vitesse x1 (param 3) ; le 2e appui ne fait pas son pas, relâcher réarme ; marche pareil pour la page web et le miroir (même pont). Limite : le 1er appui a déjà fait son pas, et avec Action Quantize actif ce pas en attente part encore après le reset. (2) **miroir** (build `10dec-dm2`) : charge `nowundo_persist.lua`, sauve sa place toutes les 0,4 s (avant 1 s) et ignore une taille invalide en fermeture. Banc `tdash_bridge.lua` (73). Au banc seulement ; cause exacte du « ne mémorise pas » non confirmée.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

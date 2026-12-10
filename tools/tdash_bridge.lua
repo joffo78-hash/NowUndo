@@ -231,5 +231,23 @@ check("regle rec : REC en cours = 127, auto = 0, sans regle = rien", EXT["NowUnd
 GM[b3 + 2] = 2; GM[b3 + 43] = 1; step()
 check("regle rec : fini = 0 ; regle auto : allume = 127", EXT["NowUndo_MIDILearn/db_fb"], "3~t:l3%20rec~n=0|3~rush_7~n=127")
 EXT["nowundo_vl/sel_looper"] = "3"
+-- 10 dec. : Pitch -1 + Pitch +1 tenus ensemble = pitch a 0 ; Speed -1 oct + +1 oct = vitesse a 1
+EXT["nowundo_vl/sel_looper"] = "3"; GM[b3 + 48] = 0; GM[b3 + 180] = 0
+EXT["nowundo_tw/db_cmd"] = "@abc;#500:B,s,pitch_m1,1,n"; step()
+check("pitch -1 seul : cmd 21", GM[b3 + 48] .. "/" .. GM[b3 + 49], "21/-1")
+GM[b3 + 48] = 0
+EXT["nowundo_tw/db_cmd"] = "@abc;#501:B,s,pitch_p1,1,n"; step()
+check("pitch -1 + +1 : reset (param 4 = 0, pas de cmd)", GM[b3 + 180] .. "/" .. GM[b3 + 181] .. "/" .. GM[b3 + 48], "4/0/0")
+EXT["nowundo_tw/db_cmd"] = "@abc;#502:B,s,pitch_m1,0,n"; step()
+EXT["nowundo_tw/db_cmd"] = "@abc;#503:B,s,pitch_p1,0,n"; step()
+GM[b3 + 180] = 0
+EXT["nowundo_tw/db_cmd"] = "@abc;#504:B,s,pitch_p1,1,n"; step()
+check("apres relachement : +1 seul = cmd 21", GM[b3 + 48] .. "/" .. GM[b3 + 49], "21/1")
+EXT["nowundo_tw/db_cmd"] = "@abc;#505:B,s,pitch_p1,0,n"; step()
+EXT["nowundo_tw/db_cmd"] = "@abc;#506:B,s,speed_m,1,n"; step()
+EXT["nowundo_tw/db_cmd"] = "@abc;#507:B,s,speed_p,1,n"; step()
+check("speed -1 oct + +1 oct : reset (param 3 = 1)", GM[b3 + 180] .. "/" .. GM[b3 + 181], "3/1")
+EXT["nowundo_tw/db_cmd"] = "@abc;#508:B,s,speed_m,0,n"; step()
+EXT["nowundo_tw/db_cmd"] = "@abc;#509:B,s,speed_p,0,n"; step()
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

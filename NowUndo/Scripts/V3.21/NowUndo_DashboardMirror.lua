@@ -12,7 +12,8 @@
   Molette = defilement (Maj + molette = horizontal). Zoom : boutons Z- / Z+, + / -, Ctrl + molette (0 = 100 %).
   Ctrl+L (ou Cmd+L) = bascule JOUER / EDITION, seulement quand la souris est au-dessus de la fenetre.
 ]]
-local VERSION = "10dec-dm1"
+pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowundo_persist.lua")   -- 10 dec. : position sauvee meme apres un plantage
+local VERSION = "10dec-dm2"
 local SECTION = "nowundo_tw"
 local EXT = "NowUndo_DashWin"
 local DM = {}
@@ -1075,10 +1076,11 @@ function DM.frame()
 end
 local win_t, win_sig = 0, ""
 local function win_save(t)
-  if t - win_t < 1 then return end
+  if t - win_t < 0.4 then return end
   win_t = t
   local d, x, y, w, h = gfx.dock(-1, 0, 0, 0, 0)
   d = math.floor(d or 0)
+  if (w or 0) < 200 or (h or 0) < 100 then return end   -- fenetre en cours de fermeture / reduite : on garde la derniere bonne place
   local sig = d .. "," .. x .. "," .. y .. "," .. w .. "," .. h
   if sig == win_sig then return end
   win_sig = sig

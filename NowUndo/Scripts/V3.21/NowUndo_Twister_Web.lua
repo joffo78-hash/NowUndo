@@ -640,6 +640,9 @@ function DB.bon(i, b)
   return DB.rd(i, b[7]) > 0.5
 end
 -- action d'un bouton sur le looper i : want = etat voulu (gate) ou nil (bascule / action) ; on = etat actuel
+DB.HELD = {}   -- boutons de pas tenus (remise a zero par accord)
+DB.CHORD = { pitch_m1 = { "pitch", -1 }, pitch_p1 = { "pitch", 1 }, pitch_m12 = { "pitch", -1 }, pitch_p12 = { "pitch", 1 },
+             speed_m = { "speed", -1 }, speed_p = { "speed", 1 } }
 DB.GR, DB.GT = {}, {}                                  -- 5 dec. : relachements GATE differes, heure du dernier appui GATE
 function DB.bact(i, b, want, on)
   local pk = b[1]:match("^sl_pre(%d)$")
@@ -718,6 +721,19 @@ function DB.run(c)
     local b, down = DB.BI[id], v == "1"
     if not b then return end
     local now = reaper.time_precise()
+    local ch = DB.CHORD[b[1]]
+    if ch then   -- 10 dec. : Pitch -1 + Pitch +1 (ou -12 / +12) tenus ensemble = remise a zero du pitch ; Speed -1 oct + +1 oct = vitesse x1
+      local mine, other = ch[1] .. ":" .. ch[2], ch[1] .. ":" .. -ch[2]
+      if not down then DB.HELD[mine] = nil
+      else
+        local to = DB.HELD[other]
+        DB.HELD[mine] = now
+        if to and now - to < 6 then
+          for _, i in ipairs(DB.targets(sc)) do DB.param(i, ch[1] == "pitch" and 4 or 3, ch[1] == "pitch" and 0 or 1) end
+          return
+        end
+      end
+    end
     for _, i in ipairs(DB.targets(sc)) do
       local on = DB.bon(i, b)
       local key = i .. ":" .. b[1]
