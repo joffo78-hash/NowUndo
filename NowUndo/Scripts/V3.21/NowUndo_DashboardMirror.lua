@@ -9,7 +9,8 @@
             clic droit sur une case vide = ajouter (dont TES RUSHES en un clic), Ctrl/Maj + clic = selection multiple,
             Ctrl+C / V / A / Z, Suppr.
   MIDI : bouton MIDI = clic sur un objet puis bouge un controle (comme sur la page web) ; clic droit sur un objet > MIDI Learn.
-  Molette = defilement. + / - = zoom (0 = ajuste a la largeur).
+  Molette = defilement (Maj + molette = horizontal). Zoom : boutons Z- / Z+, + / -, Ctrl + molette (0 = 100 %).
+  Ctrl+L (ou Cmd+L) = bascule JOUER / EDITION, seulement quand la souris est au-dessus de la fenetre.
 ]]
 local VERSION = "10dec-dm1"
 local SECTION = "nowundo_tw"
@@ -54,7 +55,7 @@ local function rgb(h) return tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 
 local S = { cat = { K = {}, B = {}, kl = {}, bl = {}, kg = {}, bg = {} }, catRaw = "", vals = { sel = 1, grp = 0, L = {}, G = {} },
   pages = { { name = "Page 1", objs = {} } }, pg = 1, edit = false, learn = false, learnO = nil, learnSeen = false, learnT = 0, learnMsg = "",
   mm = { on = false, raw = "", wait = "", m = {} }, msel = {}, rev = "", lastSer = nil, hist = {}, saveAt = 0, savePend = nil,
-  uid = 0, bv = 0, scroll = 0, zoom = ld("zoom", 0), unit = 20, clip = {}, err = "", errT = 0, errLast = nil,
+  uid = 0, bv = 0, scroll = 0, zoom = math.max(6, ld("zoom", 20)), sx = 0, unit = 20, clip = {}, err = "", errT = 0, errLast = nil,
   sid = "w" .. string.format("%x", math.floor(now() * 1000) % 1048576), seq = 0, q = {}, sentAt = 0, dirty = false,
   pdown = false, prdown = false, skip = false, drag = nil, taps = {}, edtap = {}, lastLay = "", msg = "", msgT = 0 }
 for i = 1, 8 do S.vals.L[i] = { alive = false, st = 0, fl = 0, g = 0, v = {}, bm = -1 } end
@@ -614,6 +615,9 @@ local function add_menu(cx, cy)
   items[#items + 1] = { t = "Tout sélectionner", f = function() for _, o in ipairs(cur().objs) do S.msel[o.uid] = true end end }
   show_menu(items)
 end
+function DM.zoom_by(f)
+  S.zoom = clamp(S.zoom * f, 6, 90); sv("zoom", S.zoom)
+end
 local function main_menu()
   local items = {}
   items[#items + 1] = { t = "Nouvelle page…", f = function()
@@ -637,9 +641,10 @@ local function main_menu()
       S.savePend = now(); send(nil, "M"); toast("modèle enregistré")
     end
     S.skip = true end }
-  items[#items + 1] = { t = "Zoom : ajusté à la largeur", chk = (S.zoom == 0), f = function() S.zoom = 0; sv("zoom", 0) end }
-  items[#items + 1] = { t = "Zoom +", f = function() S.zoom = clamp((S.zoom > 0 and S.zoom or S.unit) * 1.15, 8, 90); sv("zoom", S.zoom) end }
-  items[#items + 1] = { t = "Zoom −", f = function() S.zoom = clamp((S.zoom > 0 and S.zoom or S.unit) / 1.15, 8, 90); sv("zoom", S.zoom) end }
+  items[#items + 1] = { t = "Zoom +  (+ ou Ctrl + molette)", f = function() DM.zoom_by(1.15) end }
+  items[#items + 1] = { t = "Zoom -  (- ou Ctrl + molette)", f = function() DM.zoom_by(1 / 1.15) end }
+  items[#items + 1] = { t = "Zoom 100 %  (touche 0)", f = function() S.zoom = 20; sv("zoom", 20) end }
+  items[#items + 1] = { t = "Bascule JOUER / EDITION : Ctrl+L (ou Cmd+L) sur la fenêtre", dis = true }
   show_menu(items)
 end
 local function page_menu()
@@ -793,6 +798,8 @@ local function draw_top()
   x = tbtn("mode", S.edit and "JOUER" or "EDITION", x, S.edit, "FFB020")
   x = tbtn("midi", "MIDI", x, S.learn, "4aa3ff")
   if S.edit then x = tbtn("add", "+ Ajouter", x, false) end
+  x = tbtn("zm", "Z-", x, false)
+  x = tbtn("zp", "Z+", x, false)
   x = tbtn("menu", "MENU", x, false)
 end
 local function draw_foot()
@@ -842,6 +849,8 @@ local function top_click(id)
     learn_set(not S.learn)
   elseif id == "add" then
     local x, y = free_spot(6, 4); add_menu(x, y)
+  elseif id == "zm" then DM.zoom_by(1 / 1.15)
+  elseif id == "zp" then DM.zoom_by(1.15)
   elseif id == "menu" then main_menu()
   elseif id:match("^L%d$") then
     local n = tonumber(id:sub(2))
@@ -951,16 +960,20 @@ local function on_rpress(mx, my)
     add_menu(cx, cy)
   end
 end
+local function over_window() return gfx.mouse_x >= 0 and gfx.mouse_y >= 0 and gfx.mouse_x < gfx.w and gfx.mouse_y < gfx.h end
 local function on_key(c)
   if c == 0 then return end
+  if over_window() and (c == 12 or ((c == 108 or c == 76) and (gfx.mouse_cap & (4 | 32)) ~= 0)) then    -- Ctrl+L / Cmd+L : JOUER <-> EDITION, seulement souris au-dessus de la fenetre
+    top_click("mode"); return
+  end
   if S.edit then
     if c == 3 then copy_sel() elseif c == 22 then paste() elseif c == 1 then for _, o in ipairs(cur().objs) do S.msel[o.uid] = true end
     elseif c == 26 then undo() elseif c == 24 then copy_sel(); del_sel()
     elseif c == 6579564 or c == 8 then del_sel() elseif c == 27 then S.msel = {} end
   end
-  if c == 43 or c == 61 then S.zoom = clamp((S.zoom > 0 and S.zoom or S.unit) * 1.15, 8, 90); sv("zoom", S.zoom)
-  elseif c == 45 then S.zoom = clamp((S.zoom > 0 and S.zoom or S.unit) / 1.15, 8, 90); sv("zoom", S.zoom)
-  elseif c == 48 then S.zoom = 0; sv("zoom", 0) end
+  if c == 43 or c == 61 then DM.zoom_by(1.15)
+  elseif c == 45 then DM.zoom_by(1 / 1.15)
+  elseif c == 48 then S.zoom = 20; sv("zoom", 20) end
 end
 
 -- ═══════════ lecture du pont ═══════════
@@ -992,24 +1005,27 @@ end
 function DM.frame()
   local t = now()
   poll(t)
-  S.unit = S.zoom > 0 and S.zoom or 20
-  local mx_x = 48                                    -- 48 colonnes minimum (comme la page) : deplacer l'objet le plus a droite ne change plus l'echelle
-  for _, o in ipairs(cur().objs) do mx_x = math.max(mx_x, o.x + o.w) end
-  if S.zoom == 0 then
-    if S.drag and S.drag.ed and S.unit_lock then S.unit = S.unit_lock       -- echelle gelee pendant un deplacement / redimensionnement
-    else S.unit = clamp(math.floor((gfx.w - 8) / mx_x), 8, 60) end
-  end
-  S.unit_lock = S.unit
+  S.unit = S.zoom
   DM.cols = math.max(48, math.floor((gfx.w - 8) / S.unit))
-  DM.ox, DM.oy = 4, TB + 4
+  local mx_x = DM.cols
+  for _, o in ipairs(cur().objs) do mx_x = math.max(mx_x, o.x + o.w) end
+  local maxx = math.max(0, mx_x * S.unit - (gfx.w - 8))
+  S.sx = clamp(S.sx, 0, maxx)
+  DM.ox, DM.oy = 4 - S.sx, TB + 4
   local bot = 0
   for _, o in ipairs(cur().objs) do bot = math.max(bot, o.y + o.h) end
   local content = (bot + (S.edit and 6 or 1)) * S.unit
   local maxs = math.max(0, content - (gfx.h - TB - FOOT - 8))
+  local cap0 = gfx.mouse_cap
   if gfx.mouse_wheel ~= 0 then
-    S.scroll = clamp(S.scroll - gfx.mouse_wheel / 120 * S.unit * 3, 0, maxs); gfx.mouse_wheel = 0
+    if (cap0 & 4) ~= 0 or (cap0 & 32) ~= 0 then DM.zoom_by(gfx.mouse_wheel > 0 and 1.1 or 1 / 1.1)
+    elseif (cap0 & 8) ~= 0 then S.sx = clamp(S.sx - gfx.mouse_wheel / 120 * S.unit * 3, 0, maxx)
+    else S.scroll = clamp(S.scroll - gfx.mouse_wheel / 120 * S.unit * 3, 0, maxs) end
+    gfx.mouse_wheel = 0
   end
+  if gfx.mouse_hwheel and gfx.mouse_hwheel ~= 0 then S.sx = clamp(S.sx + gfx.mouse_hwheel / 120 * S.unit * 3, 0, maxx); gfx.mouse_hwheel = 0 end
   S.scroll = clamp(S.scroll, 0, maxs)
+  DM.ox = 4 - S.sx
   -- souris
   local mx, my, cap = gfx.mouse_x, gfx.mouse_y, gfx.mouse_cap
   local down, rdown = (cap & 1) ~= 0, (cap & 2) ~= 0

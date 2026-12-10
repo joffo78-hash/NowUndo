@@ -131,7 +131,7 @@ end
 S.learn = false
 click(0, 0)
 -- echelle stable : deplacer l'objet le plus a droite ne change pas la taille des cases
-S.edit = true; S.zoom = 0; S.msel = {}
+S.edit = true; S.zoom = 20; S.msel = {}
 step(0.1)
 local u0 = S.unit
 local ob = S.pages[1].objs[#S.pages[1].objs]
@@ -140,4 +140,19 @@ mouse(rx2, ry2, 1); step(0.05); mouse(rx2 + 3 * S.unit, ry2, 1); step(0.05); mou
 check("echelle gelee pendant le deplacement", S.unit, u0)
 mouse(rx2 + 40 * S.unit, ry2, 0); step(0.05); step(0.05)
 check("echelle identique apres le deplacement", S.unit, u0)
+-- zoom manuel + Ctrl+L
+local z0 = S.zoom
+DM.zoom_by(1.15); step(0.1)
+check("zoom manuel +", S.unit > z0, true)
+S.zoom = 20; step(0.1)
+S.edit = false; gfx.mouse_x, gfx.mouse_y = 100, 100; gfx.mouse_cap = 4
+DM.key = 12; DM.frame(); DM.key = 0
+check("Ctrl+L : edition", S.edit, true)
+gfx.mouse_x, gfx.mouse_y = -5, 100
+DM.key = 12; DM.frame(); DM.key = 0
+check("Ctrl+L hors fenetre : rien", S.edit, true)
+gfx.mouse_x, gfx.mouse_y = 100, 100
+DM.key = 12; DM.frame(); DM.key = 0
+check("Ctrl+L : retour jeu", S.edit, false)
+gfx.mouse_cap = 0
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

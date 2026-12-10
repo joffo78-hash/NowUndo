@@ -317,6 +317,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (17)** : miroir du Dashboard : **échelle stable** (déplacer l'objet le plus à droite redimensionnait tout : le zoom auto suivait l'étendue des objets) : minimum 48 colonnes comme la page + échelle gelée pendant un déplacement / redimensionnement. Banc `tools/tdashmirror.lua` (21). Au banc seulement.
 
+- **10 déc. (18)** : miroir du Dashboard : **zoom manuel à la place de l'ajustement auto** (défaut 20 px / case, boutons Z- / Z+, `+` / `-` / `0`, Ctrl + molette ; défilement horizontal Maj + molette / molette latérale) ; **Ctrl+L (ou Cmd+L) = bascule JOUER / EDITION seulement quand la souris est au-dessus de la fenêtre**. Banc `tools/tdashmirror.lua` (25). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
