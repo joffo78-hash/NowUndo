@@ -285,6 +285,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc.** : **mode Launch agit sur le Twister** (n'existait pas avant) : Launchpad publie `nowundo_vl/launch` ("1" tant que Launch est actif, si `lp_hb` vivant) et `launch_go` (heure du GO, dans `VL.fire`) ; Twister (`LAUNCH.*`, `write_param` / `write_edit` retenus, un réglage par looper et par cycle au GO, tout jeté à l'annulation, anneau = valeur retenue via `read_fb` quand id = offset gmem ; In/Out : fenêtre virtuelle In + largeur retenue, anneau surchargé, envoyée au GO en cmd 5 puis 3). Build Launchpad `10dec-launchtw`. Banc `tools/tlaunch_tw.lua`. Au banc seulement.
 
+- **10 déc. (2)** : mode Launch : **activation des effets retenue** (pads FX SLOT, boutons web / Twister `fxg_` / `fxin_`) : `VL.set_fx_launch` / `VL.fx_cur`, entrée armée `{fn}` (une par effet, la dernière valeur gagne, GO = `fire_pump` exécute `fn`) ; gate : le relâchement n'annule pas. Rushes (`e1 on`) non retenus. Build `10dec-launchfx`. Banc `tools/tlaunch_fx.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

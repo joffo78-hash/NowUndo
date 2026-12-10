@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-launchtw"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-launchfx"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3247,7 +3247,7 @@ function VL.fire_pump(t)
     for _, l in ipairs(lanes) do used[l] = true end     -- meme saute : les suivantes du meme looper ne passent pas devant
     if free then
       table.remove(fire_queue, i)
-      exec(a.action, a.args, a.targets)
+      if a.fn then pcall(a.fn) else exec(a.action, a.args, a.targets) end
     else
       i = i + 1
     end
@@ -3371,7 +3371,25 @@ function VL.set_fx(kind, id, slot, value)
   if kind == "looper" and not VL._scn_quiet then VL.scn_op("fx" .. slot, id, tostring(value)) end   -- [SCN] capture : e<slot> on/off
   return true
 end
-function VL.toggle_fx(kind, id, slot) return VL.set_fx(kind, id, slot, not S.fx[kind][id][slot]) end
+-- 10 dec. : mode Launch = l'activation d'un effet est MEMORISEE (une entree par effet, la derniere valeur gagne) et part au GO
+function VL.fx_cur(kind, id, slot)
+  local pre = "fx:" .. kind .. ":" .. id .. ":" .. slot .. ":"
+  if S.launch then for _, a in ipairs(S.armed) do if a.key:sub(1, #pre) == pre then return a.fxval end end end
+  return S.fx[kind][id][slot]
+end
+function VL.set_fx_launch(kind, id, slot, value)
+  if not S.launch then return VL.set_fx(kind, id, slot, value) end
+  if not S.fx_present[kind][id][slot] then return false end
+  local pre = "fx:" .. kind .. ":" .. id .. ":" .. slot .. ":"
+  for i = #S.armed, 1, -1 do if S.armed[i].key:sub(1, #pre) == pre then table.remove(S.armed, i) end end
+  if value ~= S.fx[kind][id][slot] then               -- identique a l'etat reel : rien a faire au GO
+    S.armed[#S.armed + 1] = { action = "fx", args = value and 1 or 0, targets = {}, key = pre .. tostring(value), fxval = value,
+                              fn = function() VL.set_fx(kind, id, slot, value) end }
+    log("info", "arme effet %s %d slot %d : %s", kind, id, slot, value and "actif" or "bypass")
+  end
+  return true
+end
+function VL.toggle_fx(kind, id, slot) return VL.set_fx_launch(kind, id, slot, not VL.fx_cur(kind, id, slot)) end
 -- NAVIGATION AUTO (geste utilisateur sur un pad d'effet) : effet active -> Twister page Effets sur CET effet
 -- (source + slot du FX Router). Effet desactive : si un autre effet reste actif sur la MEME source (looper / entree),
 -- on reste sur la page Effets, positionne sur un effet encore actif ; plus aucun effet actif -> page Volume.
@@ -4151,13 +4169,13 @@ function VL.ext_cmd_poll()
       local gi, gs = name:match("^fxg_(%d+)_(%d+)_tog$")
       gi, gs = tonumber(gi), tonumber(gs)
       if gi and gs and gi >= 1 and gi <= NLOOP and gs >= 1 and gs <= NSLOT then
-        local value = not S.fx.looper[gi][gs]
+        local value = not VL.fx_cur("looper", gi, gs)
         local list, g = { gi }, S.group_of[gi] or 0
         if g ~= 0 then
           local m = VL.group_members(g)
           if #m > 0 then list = m end
         end
-        for _, li in ipairs(list) do VL.set_fx("looper", li, gs, value) end
+        for _, li in ipairs(list) do VL.set_fx_launch("looper", li, gs, value) end
         VL.fx_nav_on("looper", gi, gs)
       end
     end
@@ -4285,8 +4303,8 @@ function VL.ext_cmd_poll()
     if ii and ts and t - tonumber(ts) < 2 then
       ii, is_ = tonumber(ii), tonumber(is_); if ii == 0 then ii = VL.sel_in() end
       if ii >= 1 and ii <= NIN and is_ >= 1 and is_ <= NSLOT then
-        if ia == "on" then VL.set_fx("input", ii, is_, true)
-        elseif ia == "off" then VL.set_fx("input", ii, is_, false)
+        if ia == "on" then VL.set_fx_launch("input", ii, is_, true)
+        elseif ia == "off" then VL.set_fx_launch("input", ii, is_, false)
         elseif ia == "tog" then VL.toggle_fx("input", ii, is_) end
         VL.fx_nav_on("input", ii, is_)
       end
@@ -4336,8 +4354,8 @@ do
     local function fx_targets() local _, _, list = VL.src_targets() return list end   -- 27 nov. : groupe de loopers OU d'entrees
     local function fx_pad_action()
       local kind, id = fx_target()
-      local value = not S.fx[kind][id][slot]
-      for _, tg in ipairs(fx_targets()) do VL.set_fx(tg[1], tg[2], slot, value) end
+      local value = not VL.fx_cur(kind, id, slot)
+      for _, tg in ipairs(fx_targets()) do VL.set_fx_launch(tg[1], tg[2], slot, value) end
       VL.fx_nav(kind, id, slot)
     end
     local function fx_pad_state()
@@ -5658,9 +5676,9 @@ function VL.on_pad_pressed(row, col, t)
       down[key] = { t = tt, b = b, short_done = true, fx_mirror = true, fx_slot = slot,
                     fx_source = source, fx_kind = kind, fx_id = id, fx_mode = mode, fx_targets = targets,
                     tw0 = S.fighter_page }   -- 8 dec. : page Twister d'avant l'appui (fx_nav peut la changer juste apres)
-      local newval = (mode == "gate") and true or (not S.fx[kind][id][slot])
+      local newval = (mode == "gate") and true or (not VL.fx_cur(kind, id, slot))
       for _, tg in ipairs(targets) do
-        if S.fx_present[tg[1]][tg[2]][slot] then VL.set_fx(tg[1], tg[2], slot, newval) end
+        if S.fx_present[tg[1]][tg[2]][slot] then VL.set_fx_launch(tg[1], tg[2], slot, newval) end
       end
       VL.fx_nav(kind, id, slot)
       VL.sync_out()
@@ -5714,7 +5732,7 @@ function VL.on_pad_released(row, col, t)
   if d.fx_mirror then
     -- En Gate, le relachement coupe exactement la source capturee a l'appui,
     -- meme si la selection FX a change entre-temps.
-    if d.fx_mode == "gate" then
+    if d.fx_mode == "gate" and not S.launch then          -- (mode Launch : l'appui est memorise, le relachement ne l'annule pas)
       for _, tg in ipairs(d.fx_targets or { { d.fx_kind, d.fx_id } }) do
         if S.fx_present[tg[1]][tg[2]][d.fx_slot] then VL.set_fx(tg[1], tg[2], d.fx_slot, false) end
       end
