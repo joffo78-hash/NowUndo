@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-p1safe"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-p1dirty"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5018,6 +5018,7 @@ function VL.p1o_parse()
   local raw = reaper.GetExtState(MACRO_EXT, "p1o")
   if raw == VL.p1o.raw then return false end
   VL.p1o.raw = raw
+  VL.p1o.dirty = true                                -- 10 dec. : « a reappliquer » memorise (un autre appel de parse() ne doit pas le consommer)
   local old = VL.p1o.by
   VL.p1o.by = {}
   for line in raw:gmatch("[^\n]+") do
@@ -5182,7 +5183,7 @@ function VL.p1o_err(key, err)                       -- un pad qui plante n'empec
   if not VL.p1o._errs[m] then VL.p1o._errs[m] = true; VL.p1o_swaplog("ERREUR pad " .. key .. " : " .. tostring(err), key, key) end
 end
 function VL.p1o_apply()
-  VL.p1o_parse()
+  VL.p1o_parse(); VL.p1o.dirty = false
   VL.p1o.lay = VL.p1o_lay()
   for key, fb in pairs(VL.p1o.fact) do
     if not VL.p1o.by[key] and not VL.p1o.lay[key] then BIND[1][key] = fb or nil; VL.p1o.fact[key] = nil; VL.p1o.defs[key] = nil end
@@ -5231,7 +5232,8 @@ function VL.p1o_apply()
   end
 end
 function VL.p1o_tick()
-  if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end
+  local chg = VL.p1o_parse()
+  if chg or VL.p1o.dirty or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o.dirty = false; VL.p1o_apply() end
   local sc = VL._swapchk
   if sc and now() >= sc.t then                       -- 1 s apres un deplacement : ce qui est REELLEMENT affiche / branche sur les 2 pads
     VL._swapchk = nil
