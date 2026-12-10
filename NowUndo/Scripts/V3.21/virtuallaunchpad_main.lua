@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-mbak"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-swlog"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5241,8 +5241,20 @@ end
 function VL.p1o_def(row, col) return VL.p1o.defs[row .. "," .. col] end
 function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
 function VL.p1o_eff(key) VL.p1o_parse(); return VL.p1o.by[key] or { k = "f", v = key, mode = "n", name = "", color = "" } end
+function VL.p1o_swaplog(tag, k1, k2)                 -- journal des deplacements (diagnostic : Dripsody_swap_diag.txt, 200 lignes max)
+  pcall(function()
+    local function d(k) local e = VL.p1o.by[k]; local l = VL.p1o.lay and VL.p1o.lay[k]; return k .. "=" .. (e and (e.k .. ":" .. tostring(e.v) .. "/" .. tostring(e.mode)) or "-") .. (l and ("(page Scenario " .. l .. ")") or "") end
+    local p = reaper.GetResourcePath() .. "/Dripsody_swap_diag.txt"
+    local f = io.open(p, "r"); local t = f and f:read("*a") or ""; if f then f:close() end
+    local lines = {}; for ln in t:gmatch("[^\n]+") do lines[#lines + 1] = ln end
+    lines[#lines + 1] = os.date("%H:%M:%S") .. " " .. tag .. " " .. d(k1) .. " <-> " .. d(k2)
+    while #lines > 200 do table.remove(lines, 1) end
+    f = io.open(p, "w"); if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+  end)
+end
 function VL.p1o_swap(k1, k2)                        -- echange le contenu de 2 cases (pad, mode, allumage, appui long / double)
   if k1 == k2 then return end
+  VL.p1o_parse(); VL.p1o.lay = VL.p1o_lay(); VL.p1o_swaplog("avant", k1, k2)
   VL.p1o_unlay(k1); VL.p1o_unlay(k2)
   local a, b = VL.p1o_eff(k1), VL.p1o_eff(k2)
   local c1, c2 = p1cell(k1), p1cell(k2)
@@ -5251,6 +5263,7 @@ function VL.p1o_swap(k1, k2)                        -- echange le contenu de 2 c
   local function put(k, e) if e.k == "f" and e.v == k and (e.mode or "n") == "n" then VL.p1o.by[k] = nil else VL.p1o.by[k] = { k = e.k, v = e.v, mode = e.mode or "n", name = e.name or "", color = e.color or "" } end end
   put(k1, b); put(k2, a)
   VL.p1o_save()
+  VL.p1o_swaplog("apres", k1, k2)
   for _, f in ipairs({ { "led", l2, l1 }, { "long", g2, g1 }, { "double", d2, d1 } }) do VL.popt_set(c1, f[1], f[2] or ""); VL.popt_set(c2, f[1], f[3] or "") end
 end
 function VL.menu_run(items)                          -- items : { text =, fn = } | { text =, sub = { ... } } | { sep = true } ; renvoie rien, lance fn
