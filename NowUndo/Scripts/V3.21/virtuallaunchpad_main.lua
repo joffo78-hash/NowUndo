@@ -1,3 +1,4 @@
+pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowundo_persist.lua")   -- 10 dec. : blindage des reglages (copie fichier de tout ce qui est persistant)
 --[[
   Virtual_Launchpad.lua  -  nowundo
   Phase 0 + 1 : coeur logiciel du Virtual Launchpad.
@@ -44,7 +45,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-lrush"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-mbak"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -6397,14 +6398,42 @@ function LPF.model_table()
   return { _m = 1, routing = S.routing, fx = S.fx, group_of = S.group_of, presets = S.presets }
 end
 
+-- 10 dec. : COPIES DE SECOURS du modele (nowundo_vl_model.bak1.txt .. bak5.txt, les plus recentes en premier) : une a chaque demarrage, puis toutes les 30 min
+-- si le contenu a change. Une copie identique a la precedente n'est pas refaite (l'historique ne se remplit pas d'un meme etat).
+function LPF.model_backup()
+  local f = io.open(MODEL.file, "r")
+  if not f then return end
+  local txt = f:read("*a"); f:close()
+  if not txt or txt == "" then return end
+  local base = MODEL.file:gsub("%.txt$", "")
+  local b1 = io.open(base .. ".bak1.txt", "r")
+  if b1 then local o = b1:read("*a"); b1:close(); if o == txt then return end end
+  for n = 5, 2, -1 do
+    local src = io.open(base .. ".bak" .. (n - 1) .. ".txt", "r")
+    if src then
+      local d = src:read("*a"); src:close()
+      local dst = io.open(base .. ".bak" .. n .. ".txt", "w")
+      if dst then dst:write(d); dst:close() end
+    end
+  end
+  local w = io.open(base .. ".bak1.txt", "w")
+  if w then w:write(txt); w:close() end
+end
+
 function VL.model_load()
   local f = io.open(MODEL.file, "r")
   if not f then return false end
   local txt = f:read("*a"); f:close()
+  pcall(LPF.model_backup)
+  MODEL.bak_t = now()
   local chunk = load("return " .. txt, "vl_model", "t", {})
-  if not chunk then return false end
-  local ok, t = pcall(chunk)
-  if not ok or type(t) ~= "table" or t._m ~= 1 then return false end
+  local ok, t = false, nil
+  if chunk then ok, t = pcall(chunk) end
+  if not ok or type(t) ~= "table" or t._m ~= 1 then       -- fichier ILLISIBLE : on ne l'ecrase JAMAIS (avant : le 1er autosave le remplacait par l'etat vide)
+    MODEL.protect = true
+    log("warn", "modele illisible : %s (non ecrase ; copies de secours bak1..bak5)", MODEL.file)
+    return false
+  end
   if LPF.model_routing_ok(t.routing) then S.routing = { in_l = t.routing.in_l, l_l = t.routing.l_l } end
   if LPF.model_fx_ok(t.fx) then S.fx = { input = t.fx.input, looper = t.fx.looper } end
   if LPF.model_groups_ok(t.group_of) then
@@ -6435,7 +6464,7 @@ end
 
 -- Appelee a chaque frame par le CONTROLEUR (jamais par le miroir) : ecrit quand l'etat est stable depuis 1 s.
 function VL.model_autosave(t)
-  if VL.mirror_mode then return end
+  if VL.mirror_mode or MODEL.protect then return end
   t = t or now()
   if t - MODEL.t < 0.5 then return end
   MODEL.t = t
@@ -6443,6 +6472,7 @@ function VL.model_autosave(t)
   if txt == MODEL.last then MODEL.pending = nil; return end
   if txt ~= MODEL.pending then MODEL.pending = txt; MODEL.pending_t = t; return end
   if t - MODEL.pending_t < 1.0 then return end
+  if MODEL.bak_t and t - MODEL.bak_t > 1800 then MODEL.bak_t = t; pcall(LPF.model_backup) end
   local f = io.open(MODEL.file, "w")
   if f then
     f:write(txt); f:close()

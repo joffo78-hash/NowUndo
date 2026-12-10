@@ -1,3 +1,4 @@
+pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowundo_persist.lua")   -- 10 dec. : blindage des reglages (copie fichier de tout ce qui est persistant)
 --[==[
   NowUndo_Scenario.lua  -  sequenceur de scenarios pas a pas pour les 8 loopers NowUndo
   Script REAPER autonome (gfx) : parle directement aux loopers via la gmem "nowundo_sync",

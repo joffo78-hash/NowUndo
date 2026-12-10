@@ -1,3 +1,4 @@
+pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowundo_persist.lua")   -- 10 dec. : blindage des reglages (copie fichier de tout ce qui est persistant)
 --[[
   NowUndo_Twister_Web.lua
   Bridge gmem nowundo_sync ↔ ExtState pour la page web (NowUndo.html) : onglet Twister (In/Out)

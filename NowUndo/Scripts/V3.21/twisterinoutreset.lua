@@ -1,3 +1,4 @@
+pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowundo_persist.lua")   -- 10 dec. : blindage des reglages (copie fichier de tout ce qui est persistant)
 -- @description NowUndo Twister Control - Multi pages virtuelles
 -- @version 3.7
 -- @about
