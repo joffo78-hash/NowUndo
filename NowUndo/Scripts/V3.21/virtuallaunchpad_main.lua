@@ -3074,8 +3074,19 @@ function VL.excl_before_rec(targets)
       local gj = S.group_of[j] or 0
       if not tset[j] and not (g > 0 and gj == g) and (gj > 0 or super) and LPF.excl_alive(j) and LPF.excl_rec_state(S.loopers[j].state or 0) then prev[#prev + 1] = j end
     end
-    -- 10 dec. : meme regle pour un looper vide ou deja ecrit : l'unite qui enregistre sort du REC puis passe en STOP, la nouvelle action part normalement
-    if #prev > 0 then LPF.excl_exit_and_stop(prev) end
+    -- 10 dec. : une autre unite est encore en REC (1er REC / attente de REC) : elle SORT du REC (synchro de la part liberee : chaque looper a la sienne),
+    -- puis, des qu'elle joue, la bascule se fait par la voie normale : on attend la FIN DE SA BOUCLE, elle s'arrete et le looper vise repart de son DEBUT
+    if #prev > 0 then
+      for _, j in ipairs(prev) do
+        local st = S.loopers[j].state or 0
+        if st ~= 7 then LPF.sync_release(S.loopers[j].part or VL.current_part()) end
+        gmem_write_cmd(j, st == 7 and 2 or 1)          -- 7 = attente de REC : annulee ; 1 / 8 = sortie du REC
+      end
+      EXCL.job = { phase = "wait_exit", t0 = now(), prev = prev, targets = targets }
+      EXCL.note = "ATTENTE sortie du REC en cours"
+      VL.excl_diag("  -> sortie du REC de L" .. prev[1] .. " demandee, bascule a la fin de sa boucle")
+      return true
+    end
   end
   local function stop_now()
     for _, j in ipairs(running) do gmem_write_cmd(j, 3); S.loopers[j].playing = false end
@@ -3158,9 +3169,9 @@ function VL.excl_job_tick(t)
       EXCL.job = nil
       VL.excl_diag("  -> l'autre a quitte le REC : le retour est relance")
       VL.excl_replay(job.targets)                  -- l'autre unite a quitte le REC : on revient maintenant (bascule normale)
-    elseif t - job.t0 > 300 then
+    elseif t - job.t0 > 20 then
       EXCL.job = nil
-      VL.excl_diag("  -> retour abandonne (300 s)")
+      VL.excl_diag("  -> bascule abandonnee (20 s)")
     end
   elseif job.phase == "arm_later" then
     if t - job.t0 >= 0.25 then
