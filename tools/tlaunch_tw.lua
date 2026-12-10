@@ -24,9 +24,9 @@ ck(LAUNCH.view[1000].i == 20 and LAUNCH.view[1000].w == 70, "fenetre virtuelle I
 LAUNCH.hold_edit(1000, 1, 30)                                            -- In seul -> 30, Out reste 90 : largeur 60
 ck(LAUNCH.view[1000].i == 30 and LAUNCH.view[1000].w == 60, "In autonome : Out reste")
 es.launch = ""; es.launch_go = "x"; LAUNCH.poll()
-ck(#gm == 4 and gm[1] == "1181=4" and gm[2] == "1180=3" and gm[3] == "1161=30" and gm[4] == "1160=5", "GO cycle 1 : un reglage + In")
+ck(#gm == 4 and gm[1] == "1181=4" and gm[2] == "1180=3" and gm[3] == "1161=30" and gm[4] == "1160=1", "GO cycle 1 : un reglage + In")
 LAUNCH.poll()
-ck(gm[5] == "1181=7" and gm[6] == "1180=4" and gm[7] == "1162=60" and gm[8] == "1160=3", "GO cycle 2 : reglage suivant + largeur")
+ck(gm[5] == "1181=7" and gm[6] == "1180=4" and gm[7] == "1162=90" and gm[8] == "1160=2", "GO cycle 2 : reglage suivant + largeur")
 LAUNCH.poll(); ck(#gm == 8 and not LAUNCH.releasing and #LAUNCH.q == 0 and not LAUNCH.view[1000], "fini, plus rien")
 es.launch = "1"; t = 110; ck(not LAUNCH.active(), "Launchpad mort (heartbeat vieux) : plus de retenue")
 print(fails == 0 and "TOUT OK" or "ECHECS " .. fails)

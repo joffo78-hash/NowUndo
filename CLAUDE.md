@@ -291,6 +291,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (4)** : Launch : le pad d'effet **clignote** (état « armed ») quand un changement est mémorisé (`VL.fx_armed`, build `10dec-launchfx2`). Au banc seulement.
 
+- **10 déc. (5)** : Launch / In : au GO la fenêtre virtuelle part en **cmd 1 (In) puis cmd 2 (Out absolu)** (avant cmd 5 puis 3 : la cmd 5 gardait la largeur et bloquait In à 0 quand la fenêtre couvrait toute la boucle). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

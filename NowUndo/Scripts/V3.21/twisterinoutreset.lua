@@ -185,10 +185,11 @@ function LAUNCH.poll()
         local v = LAUNCH.view[it.b]
         if v then
           if it.stage == 1 then
-            if math.abs(v.i - v.i0) > 1e-6 then reaper.gmem_write(it.b + 161, v.i); reaper.gmem_write(it.b + 160, 5) end
+            -- In (cmd 1 : Out reste) puis Out ABSOLU (cmd 2) : la cmd 5 (largeur gardee) bloquait In a 0 quand la fenetre couvrait toute la boucle
+            if math.abs(v.i - v.i0) > 1e-6 then reaper.gmem_write(it.b + 161, v.i); reaper.gmem_write(it.b + 160, 1) end
             left[#left + 1] = { k = "e", b = it.b, stage = 2 }
           else
-            if math.abs(v.w - v.w0) > 1e-6 then reaper.gmem_write(it.b + 162, v.w); reaper.gmem_write(it.b + 160, 3) end
+            if math.abs(v.w - v.w0) > 1e-6 or math.abs(v.i - v.i0) > 1e-6 then reaper.gmem_write(it.b + 162, v.i + v.w); reaper.gmem_write(it.b + 160, 2) end
             LAUNCH.view[it.b] = nil
           end
         end
