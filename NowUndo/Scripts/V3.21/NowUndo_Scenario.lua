@@ -737,6 +737,31 @@ local function brf_parse(v)
   den = den and tonumber(den)
   return den and BRF_IDX[den] or nil
 end
+-- 10 dec. (52) : ACTION QUANTIZE (JSFX, param 73) : « aq 1/4 » = reverse / ping-pong / pas de pitch et de vitesse / In-Out prennent effet sur la prochaine
+-- fraction du cycle du looper. Valeurs : off (instantane, comportement normal) | 1/16 | 1/8 | 1/4 | 1 (chaque cycle) | 2 | 4 (cycles). TOGGLE : valeur <-> off.
+-- « aqn 0..6 » = meme reglage en continu (knob : 0 instantane, 1 = 1/16 ... 6 = 4 cycles).
+H._aqparse = function(v)
+  v = tostring(v or ""):lower()
+  if v == "off" or v == "0" or v == "inst" or v == "instant" or v == "now" or v == "libre" or v == "free" then return 0 end
+  if v == "1/16" or v == "16" then return 1 elseif v == "1/8" or v == "8" then return 2 elseif v == "1/4" or v == "4th" then return 3 end
+  if v == "1" or v == "1c" or v == "cycle" or v == "1/1" then return 4 elseif v == "2" or v == "2c" then return 5 elseif v == "4" or v == "4c" then return 6 end
+  return nil
+end
+H._aqs = {}
+H.aq = function(v)
+  local idx = H._aqparse(v)
+  if not idx then return nil, "off | 1/16 | 1/8 | 1/4 | 1 | 2 | 4 attendu (1 / 2 / 4 = cycles)" end
+  local tg, om = tmode, H._omode
+  return { { ch = "param", f = function(i)
+    local F = fb(i)
+    local val = idx
+    if tg and H._aqs[i] == idx then val = 0 end            -- TOGGLE : valeur <-> instantane
+    if om then val = 0 end                                  -- GATE, relachement : instantane
+    H._aqs[i] = val
+    return F.b, 73, val
+  end } }
+end
+H.aqn = param_h(73, 0, 0, 6, idc, "aqn")
 H.brf = function(v)
   if not v then return nil, "fraction attendue (1/2 1/3 1/4 1/6 1/8 1/12 1/16 1/32 1/64 ou free)" end
   local idx = brf_parse(v)
@@ -754,11 +779,11 @@ end
 
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
-  tempo = "speed", cloudmix = "cmix", slmix = "smix", slicermix = "smix", brwet = "brmix", smixwet = "smix", ["1shot"] = "oneshot", excl = "exclu", exclusif = "exclu", superexclu = "sexclu", sexcl = "sexclu" }
+  tempo = "speed", cloudmix = "cmix", slmix = "smix", slicermix = "smix", brwet = "brmix", smixwet = "smix", ["1shot"] = "oneshot", aquant = "aq", actq = "aq", qaction = "aq", excl = "exclu", exclusif = "exclu", superexclu = "sexclu", sexcl = "sexclu" }
 local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
-  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1 }
+  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1, aq = 1, aqn = 1 }
 
 -- "recoff" -> rec + off
 local function split_key(piece)
@@ -1039,7 +1064,7 @@ local function compile(text, forced, toggle, gate_off)
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn]) or ((keys[1] == "pitch" or keys[1] == "speed" or keys[1] == "sel") and H._stepdir(tn))
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
                or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "exclu" and tn == "super") or (keys[1] == "xgrid" and H._xg[tn])
-               or (keys[1] == "launch" and (tn == "go" or tn == "fire" or tn == "exec" or tn == "cancel" or tn == "annule" or tn == "annuler"))
+               or (keys[1] == "aq" and H._aqparse(tn) ~= nil) or (keys[1] == "launch" and (tn == "go" or tn == "fire" or tn == "exec" or tn == "cancel" or tn == "annule" or tn == "annuler"))
                or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
             if keys[1] == "mlfo" and val then            -- 3 dec. : vitesse ET forme (mlfo 2hz tri)
               while t[idx] and H._modval("mlfo", t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
@@ -1701,6 +1726,7 @@ local HELP = {
   { "xtpo", "tempo de REAPER x2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi la moitie" },
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
+  { "aq off|1/16|1/8|1/4|1|2|4", "ACTION QUANTIZE : reverse, ping-pong, pas de pitch / vitesse et In / Out ne partent plus tout de suite mais sur la prochaine fraction du cycle du looper (1 / 2 / 4 = cycles). off = instantane (normal). Toggle : valeur <-> off. Knob : aqn 0..6" },
   { "sel next  sel prev", "LOOPER SUIVANT / PRECEDENT : selectionne le looper d'apres / d'avant (fait le tour L1..L8, le groupe suit) ; aussi suiv / prec" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
   { "launch  launch on/go/off", "LAUNCH / GO comme le pad : launch = memorise puis GO ; on = entre en Launch ; go = execute tout ce qui est arme ; off = annule. Allume = Launch actif. GATE : tenu = Launch, relache = GO" },
@@ -2806,7 +2832,7 @@ ED.CATS = {
   { "Entrees",        { "in1", "in2", "in3", "in4", "in5", "in6", "in7", "in8" } },   -- cible = entree : in1 mute, in1 fx 2
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
-  { "Boucle",         { "in...", "out...", "quant", "undo", "redo", "clear", "clearfull", "reset" } },
+  { "Boucle",         { "in...", "out...", "quant", "aq...", "undo", "redo", "clear", "clearfull", "reset" } },
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth...", "clfoshape..." } },
   { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "smode...", "sdetect...", "sdhold...", "sroot...", "srelease...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },

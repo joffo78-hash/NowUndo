@@ -1,0 +1,109 @@
+"""Action Quantize (10 dec. 52). cd tools && cp ../NowUndo/NowUndo_V3.27.jsfx v327.jsfx && python3 tactq.py . v327.jsfx"""
+import sys, math, re, importlib.util
+sys.path.insert(0, sys.argv[1])
+import bench, eel2py
+from bench import SR, BLK
+path = sys.argv[2]
+# midirecv simule : file d'evenements en 13 900 000 (status / d1 / d2)
+MQ = 13900000
+pat = [("qa_m = 127900000;", "qa_m = 13950000;"), ("mem_budget = 120000000;", "mem_budget = 12000000;"), ("cl_mem = 120000500;", "cl_mem = 11700000;"),
+       ("frz_l = 120100000; frz_max = 3600000;", "frz_l = 11800000; frz_max = 1000000;"),
+       ("while (midirecv(mo_off, mo_m1, mo_m2, mo_m3)) (",
+        "while (mq_i < mq_n ? ( mo_off = 0; mo_m1 = %d[mq_i * 3]; mo_m2 = %d[mq_i * 3 + 1]; mo_m3 = %d[mq_i * 3 + 2]; mq_i += 1; 1; ) : 0) (" % (MQ, MQ, MQ))]
+code, al = eel2py.translate(path, patches=pat)
+fn = '%s/_gen_tactq.py' % sys.argv[1]; open(fn, 'w').write(code)
+spec = importlib.util.spec_from_file_location('gen_tactq', fn); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+A = m; GM = m.GM; M = m.M
+m.v_srate = float(SR); m.v_samplesblock = float(BLK); m.v_tempo = 120.0; m.v_ts_num = 4.0; m.v_play_state = 0.0
+for mm in re.finditer(r'^slider\d+:([A-Za-z_][A-Za-z_0-9]*)=([-\d.]+)', open(path, encoding='utf-8').read(), re.M):
+    setattr(m, 'v_' + mm.group(1).lower(), float(mm.group(2)))
+T0 = 100.0; m._clock[0] = T0
+m.v_manual_id = 1.0; m.sec_init(); m.sec_slider()
+N = [0]
+def step(k=1, ev=()):
+    for j in range(k):
+        n0 = N[0]; m._clock[0] = T0 + n0 / SR
+        if j == 0 and ev:
+            for q, (a, b, c) in enumerate(ev): M[MQ + q * 3] = a; M[MQ + q * 3 + 1] = b; M[MQ + q * 3 + 2] = c
+            m.v_mq_n = float(len(ev)); m.v_mq_i = 0.0
+        else: m.v_mq_n = 0.0; m.v_mq_i = 0.0
+        m.sec_block()
+        for i in range(BLK):
+            n = n0 + i; m._clock[0] = T0 + n / SR
+            x = 0.3 * math.sin(2 * math.pi * 220 * n / SR); m.v_spl0 = x; m.v_spl1 = x; m.sec_sample()
+        N[0] = n0 + BLK
+def cmd(c):
+    b = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200; GM[b + 48] = c; step(2)
+def par(i, v):
+    b = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200; GM[b + 181] = v; GM[b + 180] = i; step(2)
+def on(n): return (144, n, 100)
+def off(n): return (128, n, 0)
+
+def cmda(c, a):
+    b = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200; GM[b + 49] = a; GM[b + 48] = c; step(2)
+fails = 0
+def chk(l, got, want):
+    global fails
+    ok = abs(got - want) < 1e-6
+    if not ok: fails += 1
+    print('OK  ' if ok else 'FAUX', l, got, '(attendu %s)' % want)
+cmd(1); step(int(2.0 * SR / BLK)); cmd(1); step(4)
+L = m.v_length
+print('longueur boucle', L, 'etat', m.v_state)
+def frac():
+    return ((m.v_pos - m.v_eff_start) / m.v_eff_len) if m.v_eff_len > 0 else 0
+def till(pred, maxblk):
+    for k in range(maxblk):
+        step(1)
+        if pred(): return k + 1
+    return -1
+# 1. Instant = comportement normal
+par(73, 0)
+r0 = m.v_rev_on; cmd(4); chk('Instant : reverse bascule tout de suite', m.v_rev_on, 1.0 - r0)
+cmd(4); chk('Instant : re-bascule', m.v_rev_on, r0)
+# 2. 1/4 de cycle : le reverse attend la prochaine frontiere
+par(73, 3); chk('act_q = 3 (1/4)', m.v_act_q, 3.0)
+r0 = m.v_rev_on; cmd(4)
+chk('1/4 : pas encore applique juste apres l appui', m.v_rev_on, r0)
+n = till(lambda: m.v_rev_on != r0, int(2.5 * L / BLK))
+f = frac()
+print('   frontiere atteinte apres', n, 'blocs, fraction du cycle', round(f, 4))
+ok = n > 0 and (min(abs(f * 4 - round(f * 4)), 1) < 0.08)
+chk('1/4 : applique sur une frontiere de quart de cycle', 1.0 if ok else 0.0, 1.0)
+cmd(4)  # annule (instant restant ?) : on remet l etat de depart avec une bascule differee
+till(lambda: m.v_rev_on == r0, int(2.5 * L / BLK))
+chk('1/4 : retour a l etat de depart', m.v_rev_on, r0)
+# 3. 1 cycle : au prochain tour
+par(73, 4); r0 = m.v_rev_on; cmd(4); chk('1 cycle : pas applique tout de suite', m.v_rev_on, r0)
+till(lambda: m.v_rev_on != r0, int(2.5 * L / BLK)); f = frac()
+chk('1 cycle : applique au debut du cycle (fraction ~0)', 1.0 if (f < 0.05 or f > 0.95) else 0.0, 1.0)
+cmd(4); till(lambda: m.v_rev_on == r0, int(2.5 * L / BLK))
+# 4. 2 cycles : jamais avant un tour complet, au plus 2 tours
+par(73, 5); r0 = m.v_rev_on; cmd(4)
+n = till(lambda: m.v_rev_on != r0, int(3.5 * L / BLK))
+chk('2 cycles : applique (au plus 2 tours)', 1.0 if 0 < n <= int(2.2 * L / BLK) else 0.0, 1.0)
+cmd(4); till(lambda: m.v_rev_on == r0, int(3.5 * L / BLK))
+# 5. pas de pitch en attente
+par(73, 3); m.v_pitch_scale = 0.0; m.v_pitch = 0.0
+cmda(21, 12); chk('pitch +12 en attente (pitch inchange)', m.v_pitch, 0.0)
+till(lambda: m.v_pitch != 0.0, int(2.5 * L / BLK)); chk('pitch +12 applique sur la frontiere', m.v_pitch, 12.0)
+cmda(21, -12); till(lambda: m.v_pitch == 0.0, int(2.5 * L / BLK))
+# 6. In externe en attente
+par(73, 3); s0 = m.v_loop_start
+b = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+GM[b + 161] = L * 0.25; GM[b + 160] = 1; step(2)
+chk('In externe en attente : loop_start inchange', m.v_loop_start, s0)
+n = till(lambda: m.v_loop_start != s0, int(2.5 * L / BLK))
+chk('In externe applique a la frontiere', 1.0 if n > 0 else 0.0, 1.0)
+GM[b + 161] = 0; GM[b + 160] = 4; step(3)   # pleine boucle (instant : on repasse a 0 d abord)
+par(73, 0); GM[b + 160] = 4; step(3)
+# 7. repasser en Instant libere les actions en attente
+par(73, 5); r0 = m.v_rev_on; cmd(4); chk('en attente (2 cycles)', m.v_rev_on, r0)
+par(73, 0); step(2); chk('repasse en Instant : part tout de suite', m.v_rev_on, 1.0 - r0)
+cmd(4); chk('retour etat de depart', m.v_rev_on, r0)
+# 8. Clear avec une action en attente : abandonnee
+par(73, 5); cmd(4); cmd(2); step(3)
+r1 = m.v_rev_on; step(int(3.5 * L / BLK))
+chk('Clear : l action en attente est abandonnee (reverse inchange)', m.v_rev_on, r1)
+par(73, 0)
+print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

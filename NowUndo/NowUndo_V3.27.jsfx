@@ -79,6 +79,7 @@ slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (obsolete : remplace par le mode MIDI d
 slider76:io_in_pct=0<0,100,0.01>-In (% de la boucle)
 slider77:io_out_pct=100<0,100,0.01>-Out (% de la boucle)
 slider78:br_sl=0<0,1,1{Off,On}>-Beat Repeat (On / Off)
+slider79:act_q=0<0,6,1{Instant,1/16,1/8,1/4,1 cycle,2 cycles,4 cycles}>-Action Quantize (reverse / pitch / speed / In-Out : prend effet sur la fraction du cycle)
 
 @init
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
@@ -494,6 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
+act_q = 0; qa_n = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -2094,6 +2096,40 @@ function slicer_rate_name(m) ( m == 0 ? "1/4" : (m == 1 ? "1/8" : (m == 2 ? "1/1
 function lfo_shape_name(s) ( s == 0 ? "Sine" : (s == 1 ? "Saw" : (s == 2 ? "Inv Saw" : "Random")); );
 function quant_name(q) ( q == 0 ? "Free" : q == 1 ? "1/2" : q == 2 ? "1/3" : q == 3 ? "1/4" : q == 4 ? "1/6" : q == 5 ? "1/8" : q == 6 ? "1/12" : q == 7 ? "1/16" : q == 8 ? "1/32" : "1/64"; );
 function quant_val(q) ( q == 0 ? 0 : q == 1 ? 2 : q == 2 ? 3 : q == 3 ? 4 : q == 4 ? 6 : q == 5 ? 8 : q == 6 ? 12 : q == 7 ? 16 : q == 8 ? 32 : 64; );
+// 10 dec. (52) : ACTION QUANTIZE. Reverse / ping-pong / pas de pitch et de vitesse / In-Out recus par gmem sont MIS EN ATTENTE et rejoues sur la
+// prochaine fraction du cycle de lecture (1/16, 1/8, 1/4, chaque cycle, tous les 2 ou 4 cycles). Instant (0) = comportement normal.
+// File de 8 entrees (6 cases : type 0 = commande / 1 = edition In-Out, part, a, b, c) ; l'entree est rejouee en la reecrivant dans gmem (+48 / +160)
+// au debut du bloc suivant : toutes les voies (Launchpad, Twister, MIDI Learn, rushes, web) obeissent sans rien changer de leur cote.
+function qa_div() ( act_q == 1 ? 16 : (act_q == 2 ? 8 : (act_q == 3 ? 4 : 1)); );
+function qa_cn() ( act_q == 5 ? 2 : (act_q == 6 ? 4 : 1); );
+function qa_seg_now() local(rl) ( rl = eff_len > 0 ? (pos - eff_start) / eff_len : 0; floor(max(0, min(0.99999, rl)) * qa_div()); );
+function qa_ok() ( act_q > 0 && length > 0 && state >= 2 && state <= 6 && !qa_replay; );
+function qa_push(kind, pp, a, b, c) local(o, i, hit) (
+  hit = 0; i = 0;
+  kind == 1 ? ( while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == 1 && o[1] == pp && o[2] == a) ? ( o[3] = b; o[4] = c; hit = 1; ) : ( i += 1; ); ); );   // edition : la derniere valeur gagne
+  hit ? 1 : (qa_n < 8 ? (
+    o = qa_m + qa_n * 6; o[0] = kind; o[1] = pp; o[2] = a; o[3] = b; o[4] = c;
+    qa_n == 0 ? ( qa_seg = qa_seg_now(); qa_due = 0; );
+    qa_n += 1; 1;
+  ) : 0);
+);
+function qa_pop(pp, base) local(i, o, j, hit) (
+  hit = 0; i = 0;
+  while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[1] == pp) ? ( hit = 1; ) : ( i += 1; ); );
+  hit ? (
+    o = qa_m + i * 6;
+    o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; );
+    qa_replay = 1;
+    j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
+    qa_n -= 1;
+    qa_n == 0 ? qa_due = 0;
+  );
+  hit;
+);
+function qa_tick(w) local(sg) (
+  act_q <= 3 ? ( sg = qa_seg_now(); sg != qa_seg ? ( qa_seg = sg; qa_due = 1; ); )
+             : ( w ? ( (act_q == 4 || (qa_cyc % qa_cn()) == 0) ? ( qa_due = 1; ); ); );
+);
 function loop_max_len() ( length > 0 ? length : (state == 1 ? pos : buf_len); );
 function quant_grid() local(ml, qv) ( ml = loop_max_len(); qv = quant_val(loop_quant); (qv > 0 && ml > 0) ? ml / qv : 0; );
 function min_width() local(g) ( g = quant_grid(); g > 0 ? g : srate * 0.05; );
@@ -3360,7 +3396,13 @@ p = 0;
 loop(3,
   gmem_base = 1000 + (inst_idx * 600) + p * 200;
   
+  qa_replay = 0;   // 10 dec. (52) : Action Quantize : rejoue une entree arrivee a l'echeance (gmem +48 / +160 reecrits)
+  (qa_n > 0 && (length <= 0 || state == 0)) ? ( qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
+  (qa_n > 0 && qa_due && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0) ? qa_pop(p, gmem_base);
   cmd = gmem[gmem_base + 48];
+  (cmd > 0 && (cmd == 4 || cmd == 5 || cmd == 50 || cmd == 20 || cmd == 21 || cmd == 54 || cmd == 55) && qa_ok()) ? (
+    qa_push(0, p, cmd, gmem[gmem_base + 49], 0) ? ( gmem[gmem_base + 48] = 0; gmem[gmem_base + 49] = 0; gmem[951] == gmem_base + 48 ? gmem[951] = 0; cmd = 0; );
+  );
   cmd > 0 ? (
     // Remote transport / mode commands (Launchpad / Virtual Launchpad)
     // +48 = cmd, +49 = optional numeric arg (speed/pitch step, etc.)
@@ -3572,6 +3614,9 @@ loop(3,
     );
   );
   edit_cmd = gmem[gmem_base + 160];
+  (edit_cmd > 0 && !io_did_in && !io_did_out && qa_ok()) ? (   // 10 dec. (52) : In / Out venus de l'exterieur (pas ceux que le JSFX genere lui-meme depuis les sliders)
+    qa_push(1, p, edit_cmd, gmem[gmem_base + 161], gmem[gmem_base + 162]) ? ( gmem[gmem_base + 160] = 0; edit_cmd = 0; );
+  );
   edit_cmd > 0 ? (
     p != (active_part - 1) ? switch_part(p + 1);
     length <= 0 ? (
@@ -3686,6 +3731,7 @@ loop(3,
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :
     wr_id == 4  ? ( pitch = sc_snap(wr_v); wr_pubv = slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)
     wr_id == 69 ? ( pitch = max(-48, min(48, wr_v)); wr_pubv = slider2 = pitch; ) :   // V3.27 : pitch ABSOLU (rushes), ignore la gamme
+    wr_id == 73 ? ( act_q = max(0, min(6, floor(wr_v + 0.5))); wr_pubv = slider79 = act_q; act_q == 0 && qa_n > 0 ? qa_due = 1; ) :   // 10 dec. (52) : Action Quantize
     wr_id == 72 ? ( loop_beats = max(0, min(2048, floor(wr_v + 0.5))); wr_pubv = slider30 = loop_beats; ) :   // 1er dec. : Loop Beats (0 = Auto)
     wr_id == 71 ? ( slc_dens = max(0, min(100, wr_v)); wr_pubv = slider74 = slc_dens; ) :   // 30 nov. : Slice Density
     wr_id == 70 ? ( pitch_scale = max(0, min(9, floor(wr_v + 0.5))); wr_pubv = slider73 = pitch_scale; ) :   // V3.27 : gamme du Scaler
@@ -3984,7 +4030,7 @@ abs(slice_decay_pos - decay_ms_to_pos(slice_decay_ms)) > 0.06 ? ( slice_decay_ms
 loop_pos_pct != last_slider9 ? ( length > 0 ? ( req_p = (loop_pos_pct * 0.01) * length; abs(req_p - pos) > 10 ? trigger_pos_jump(req_p); ); last_slider9 = loop_pos_pct; );
 (det_thresh != last_det_t || det_hold_ms != last_det_h) ? ( last_det_t = det_thresh; last_det_h = det_hold_ms; det_chg = 1; ) : slicer_mode != last_slicer_mode ? ( step_len = get_slicer_len(); generate_slicer_sequence(step_len); last_slicer_mode = slicer_mode; slicer_current_step = 0; );
 slicer_pitch_spread != last_pitch_spread ? ( last_pitch_spread = slicer_pitch_spread; update_slicer_pitches(get_slicer_len()); );
-cloud_on = slider23; loop_quant = slider24;
+cloud_on = slider23; loop_quant = slider24; act_q = slider79; (act_q == 0 && qa_n > 0) ? qa_due = 1;   // 10 dec. (52) : repasse en Instant = tout part tout de suite
   (last_loop_quant >= 0 && loop_quant != last_loop_quant && br_on) ? br_refresh();
   last_loop_quant = loop_quant; cloud_density = slider25; cloud_chaos = slider26; cloud_spread = slider27; cloud_pitch_spread = slider34; cloud_mix = slider35; cloud_pos_mode = slider36; cloud_pos_pct = slider37; cloud_lfo_shape = slider38; cloud_lfo_rate = slider39; cloud_lfo_depth = slider40; grid_sub = slider32; looper_hue = slider41;
 loop_start != prev_loop_start || loop_width != prev_loop_width ? sync_hard_resync = 1;
@@ -4593,6 +4639,8 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     );
      wrapped ? dens_force = 1; 
     (wrapped && state >= 3 && state <= 6) ? an_wrap_pending = 1;
+    wrapped ? qa_cyc += 1;   // 10 dec. (52) : compteur de cycles (Action Quantize)
+    (qa_n > 0 && !qa_due) ? qa_tick(wrapped);
     
     (play_mode == 1 && trans_count > 0 && sl_hi > sl_lo) ? ( 
       sl_rd = pos + delay_len * (effective_rev ? -1 : 1);   // V3.20 : fin de slice mesuree sur la tete de LECTURE (sinon debord de 32 samples sur le coup suivant)
