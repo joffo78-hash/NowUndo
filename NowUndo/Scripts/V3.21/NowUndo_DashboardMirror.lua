@@ -792,6 +792,7 @@ local function draw_top()
     gfx.rect(sx, 4, 26, TB - 8, 1)
     local gg = S.vals.L[i].g or 0                                   -- 10 dec. : groupe du looper (couleurs du Launchpad)
     if gg >= 1 and gg <= 4 then setc(({"FF7A00", "A0002A", "30E060", "E040FF"})[gg], 1); gfx.rect(sx, TB - 9, 26, 5, 1) end
+    if on and gg > 0 and gg == (S.vals.grp or 0) and (now() * 4) % 2 < 1 then setc("000000", 0.45); gfx.rect(sx, 4, 26, TB - 8, 1) end   -- clignote : selectionne dans le groupe actif
     if on then setc("ffffff", 1); gfx.rect(sx, 4, 26, TB - 8, 0); gfx.rect(sx + 1, 5, 24, TB - 10, 0) end
     setc("111111", 1); font(12, true); local tw = gfx.measurestr("L" .. i); text_at("L" .. i, sx + (26 - tw) * 0.5, 8)
     if S.learn then
@@ -863,11 +864,19 @@ local function top_click(id)
   elseif id == "menu" then main_menu()
   elseif id:match("^L%d$") then
     local n = tonumber(id:sub(2))
-    if S.learn then learn_pick(lobj(n)) else S.vals.sel = n; S.ldown = n; wcmd("LP," .. n) end
+    if S.learn then learn_pick(lobj(n)) else
+      S.vals.sel = n; S.ldown = n
+      S.lctl = (gfx.mouse_cap & (4 | 32)) ~= 0                    -- Ctrl / Cmd = HOLD : grouper / degrouper
+      if S.lctl then wcmd("H,1") end
+      wcmd("LP," .. n)
+    end
   end
 end
 local function release_L()
-  if S.ldown then wcmd("LR," .. S.ldown); S.ldown = nil end
+  if S.ldown then
+    wcmd("LR," .. S.ldown); S.ldown = nil
+    if S.lctl then S.lctl = false; wcmd("H,0") end
+  end
 end
 local function release_all()
   release_L()

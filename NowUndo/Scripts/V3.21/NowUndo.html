@@ -246,6 +246,8 @@ body.dash-wide #nav2 { display: none; }
 #db-sel { display: flex; gap: 3px; }
 #db-sel button { width: 34px; padding: 6px 0; border: 2px solid transparent; border-radius: 6px; font-size: 11px; font-weight: 800; color: #fff; opacity: .45; cursor: pointer; }
 #db-sel button.sel { opacity: 1; border-color: #fff; }
+@keyframes dbblink { from { opacity: 1; } to { opacity: .45; } }
+#db-sel button.blink { animation: dbblink .25s infinite alternate; }
 #db-sel button.dead { opacity: .15; }
 #db-mode.on { background: #f39c12; color: #111; }
 #db-edtools { display: none; gap: 6px; flex-wrap: wrap; width: 100%; }
@@ -1753,6 +1755,7 @@ body.dash-wide #nav2 { display: none; }
       const g = dbVals.L[i].g | 0;                                   // 10 dec. : groupe du looper (couleurs du Launchpad)
       b.style.boxShadow = g ? "inset 0 -5px 0 " + DB_GRPCOL[g - 1] : "";
       b.title = g ? "Groupe " + g : "";
+      b.classList.toggle("blink", g > 0 && i + 1 === dbVals.sel && g === dbVals.grp);   // clignote comme le pad du Launchpad : selectionne dans le groupe actif
     });
     page.objs.forEach(function (o) {
       const e = dbEls[o.uid]; if (!e) return;
@@ -2100,8 +2103,13 @@ body.dash-wide #nav2 { display: none; }
     const b = document.createElement("button");
     b.textContent = "L" + (i + 1); b.style.background = LOOPER_COL[i];
     // 10 dec. : appui / relachement = vrai pad looper du haut (tenir un looper + appuyer un autre = groupe)
-    b.addEventListener("pointerdown", function (ev) { ev.preventDefault(); queueCmd("LP," + (i + 1)); dbVals.sel = i + 1; dbUpdate(); });
-    const rel = function () { if (b._dn) { b._dn = false; queueCmd("LR," + (i + 1)); } };
+    b.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault();
+      b._ctl = !!(ev.ctrlKey || ev.metaKey);                                  // Ctrl = HOLD : grouper / degrouper (comme Ctrl sur le Launchpad)
+      if (b._ctl) queueCmd("H,1");
+      queueCmd("LP," + (i + 1)); dbVals.sel = i + 1; dbUpdate();
+    });
+    const rel = function () { if (b._dn) { b._dn = false; queueCmd("LR," + (i + 1)); if (b._ctl) { b._ctl = false; queueCmd("H,0"); } } };
     b.addEventListener("pointerdown", function () { b._dn = true; });
     b.addEventListener("pointerup", rel); b.addEventListener("pointerleave", rel); b.addEventListener("pointercancel", rel);
     dbSelEl.appendChild(b);

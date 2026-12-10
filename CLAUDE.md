@@ -333,6 +333,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (25)** : Dashboard : **groupes signalés** sur les boutons L1..L8 (liseré aux couleurs du Launchpad, web + miroir gfx) et **appui / relâchement = vrai pad looper du haut** (ops `LP,i` / `LR,i` du pont `web_cmd` → `VL.top_looper_press` / `_release` : chord de groupe, GROUP tenu, HOLD). MIDI : rush `lN` seul en **GATE** = looper tenu (`sel_lp_N` / `sel_lr_N`, `H._lv` posé par `H._rush_live`), en TOGGLE = tenu jusqu au 2e appui, en Normal = sélection seule comme avant. Banc `tdashmirror.lua` adapté (LP,5). Au banc seulement.
 
+- **10 déc. (26)** : Dashboard L1..L8 : **Ctrl / Cmd + clic = HOLD** (ops `H,1` puis `LP,i` / `LR,i` puis `H,0` : grouper / dégrouper comme Ctrl sur le Launchpad) et **clignotement** du looper sélectionné dans le groupe actif (web : classe `blink` ; miroir : voile qui clignote). Au banc seulement (Ctrl non testé dans REAPER).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
