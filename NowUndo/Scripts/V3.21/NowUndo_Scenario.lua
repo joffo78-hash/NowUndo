@@ -689,15 +689,22 @@ end
 
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
-  tempo = "speed", ["1shot"] = "oneshot", excl = "exclu", exclusif = "exclu", superexclu = "sexclu", sexcl = "sexclu" }
+  tempo = "speed", cloudmix = "cmix", slmix = "smix", slicermix = "smix", brwet = "brmix", smixwet = "smix", ["1shot"] = "oneshot", excl = "exclu", exclusif = "exclu", superexclu = "sexclu", sexcl = "sexclu" }
 local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
-  sroot = 1, srelease = 1, spitch = 1, scale = 1 }
+  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1 }
 
 -- "recoff" -> rec + off
 local function split_key(piece)
   local k = ALIAS[piece] or piece
+  -- 10 dec. : REGLAGE LIBRE « par36 » = parametre JSFX n (meme numero que les boites +180), valeur brute (ex : par36 0..1, par61 50%)
+  -- permet de piloter n'importe quel reglage du looper sans mot dedie ; valeurs bornees a -100000..100000
+  local pn = k:match("^par(%d+)$")
+  if pn and type(H[k]) ~= "function" and tonumber(pn) >= 1 and tonumber(pn) <= 255 then
+    H[k] = param_h(tonumber(pn), 0, -100000, 100000, function(n, kk) return kk == "pct" and n / 100 or n end, nil)
+    VALKEYS[k] = 1
+  end
   if type(H[k]) == "function" then return k end
   local p0, sfx = piece:match("^(.-)(off)$")
   if not p0 then p0, sfx = piece:match("^(.-)(on)$") end

@@ -339,6 +339,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (28)** : Scenario, fenêtre d écriture d un rush : **Ctrl+V colle** (SWS `CF_GetClipboard` ; retours à la ligne → virgules ; message si SWS absent) et **Ctrl+C copie** tout le texte (`CF_SetClipboard`). Banc `trush_cont.lua` (7, hook `SCN_TEST`). Au banc seulement (presse-papiers réel non testé).
 
+- **10 déc. (29)** : rushes **flexibles** : réglage libre **`parN`** (N = numéro de paramètre JSFX des boîtes +180, ex. `par36 0..1`, valeur brute ou %, plage 1..255) pour piloter n importe quel réglage sans mot dédié ; alias `cloudmix`, `slmix`, `slicermix`, `brwet` ; `cmix` / `cwet` ajoutés à VALKEYS. (`p36` seul ne marche pas : conflit avec un autre mot.) Banc `trush_cont.lua` (6b). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
