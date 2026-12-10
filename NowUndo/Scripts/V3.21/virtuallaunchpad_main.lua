@@ -3027,8 +3027,17 @@ function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync)
     elog("info", "EXCLU : groupe %d en REC au prochain synchro point du groupe actif", g)
   end
 end
+function VL.excl_diag(msg)                               -- 10 dec. : journal EXCLU (Dripsody_excl_diag.txt, dossier de REAPER), sans message a l'ecran
+  local ok, f = pcall(io.open, reaper.GetResourcePath() .. "/Dripsody_excl_diag.txt", "a")
+  if ok and f then f:write(string.format("%.2f %s\n", now(), msg)); f:close() end
+end
 function VL.excl_before_rec(targets)
   if not S.exclusive then return false end
+  do
+    local sts = {}
+    for j = 1, NLOOP do local Lj = S.loopers[j]; sts[#sts + 1] = string.format("L%d:e%d/l%d/g%d", j, Lj.state or 0, (Lj.length or 0) > 0 and 1 or 0, S.group_of[j] or 0) end
+    VL.excl_diag("REC cibles=" .. table.concat(targets or {}, ",") .. (S.super and " SUPER " or " EXCLU ") .. table.concat(sts, " ") .. " job=" .. tostring(EXCL.job and EXCL.job.phase))
+  end
   local job = EXCL.job
   if job and (job.phase == "switch" or job.phase == "wait_exit" or (job.phase == "rec" and job.deferred and not job.seen)) then   -- 2e appui pendant l'attente : annule
     LPF.excl_cancel_armed(); EXCL.job = nil
@@ -3068,6 +3077,7 @@ function VL.excl_before_rec(targets)
       -- 10 dec. : retour sur un looper DEJA ecrit pendant qu'une autre unite enregistre : on attend que l'utilisateur sorte de ce REC
       for _, j in ipairs(prev) do gmem_write_cmd(j, (S.loopers[j].state or 0) == 7 and 2 or 1) end   -- l'appui fait sortir l'autre du REC (sans le stopper)
       EXCL.job = { phase = "wait_exit", t0 = now(), prev = prev, targets = targets }
+      VL.excl_diag("  -> retour differe : sortie du REC de L" .. prev[1] .. " demandee")
       EXCL.note = "ATTENTE sortie du REC en cours"
       elog("info", "EXCLU : retour sur un looper ecrit differe jusqu'a la sortie du REC de L%d", prev[1])
       return true
@@ -3153,9 +3163,11 @@ function VL.excl_job_tick(t)
     for _, j in ipairs(job.prev) do if LPF.excl_alive(j) and LPF.excl_rec_state(S.loopers[j].state or 0) then still = true end end
     if not still then
       EXCL.job = nil
+      VL.excl_diag("  -> l'autre a quitte le REC : le retour est relance")
       VL.excl_replay(job.targets)                  -- l'autre unite a quitte le REC : on revient maintenant (bascule normale)
     elseif t - job.t0 > 300 then
       EXCL.job = nil
+      VL.excl_diag("  -> retour abandonne (300 s)")
     end
   elseif job.phase == "arm_later" then
     if t - job.t0 >= 0.25 then

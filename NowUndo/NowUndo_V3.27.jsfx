@@ -495,7 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -2126,7 +2126,7 @@ function qa_push(kind, pp, a, b, c) local(o, i, hit, j) (
   kind > 0 ? ( while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == kind && o[1] == pp && o[2] == a) ? ( o[3] = b; o[4] = c; hit = 1; ) : ( i += 1; ); ); );   // edition In / Out, pitch / vitesse absolus : la derniere valeur gagne
   hit ? 1 : (qa_n < 8 ? (
     o = qa_m + qa_n * 6; o[0] = kind; o[1] = pp; o[2] = a; o[3] = b; o[4] = c;
-    qa_n == 0 ? ( qa_seg = qa_seg_now(); qa_due = 0; );
+    qa_n == 0 ? ( qa_seg = qa_seg_now(); qa_due = 0; qa_t0 = time_precise(); );
     qa_n += 1; 1;
   ) : 0);
   );
@@ -2142,7 +2142,7 @@ function qa_pop(pp, base) local(i, o, j, hit) (
   hit ? (
     o = qa_m + i * 6;
     o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : (o[0] == 1 ? ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; ) : ( gmem[base + 180] = o[2]; gmem[base + 181] = o[3]; ));
-    qa_replay = 1;
+    qa_replay = 1; qa_t0 = time_precise();
     j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
     qa_n -= 1;
     qa_n == 0 ? qa_due = 0;
@@ -3436,7 +3436,10 @@ loop(3,
   gmem_base = 1000 + (inst_idx * 600) + p * 200;
   
   qa_replay = 0;   // 10 dec. (52) : Action Quantize : rejoue une entree arrivee a l'echeance (gmem +48 / +160 reecrits)
-  (qa_n > 0 && (length <= 0 || state == 0)) ? ( qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
+  (qa_n > 0 && (length <= 0 || state == 0)) ? ( qa_n = 0; qa_due = 0; );
+  // 10 dec. : chien de garde : une file qui ne se vide pas (entree d'une autre part, commande bloquee...) est abandonnee au bout de 6 cycles (au moins 8 s)
+  // sinon elle reste pleine : le voyant clignote pour toujours et les nouvelles actions partent en instantane
+  (qa_n > 0 && time_precise() - qa_t0 > max(8, 6 * eff_len / max(1, srate))) ? ( qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
   (qa_n > 0 && qa_due && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0 && gmem[gmem_base + 180] == 0) ? qa_pop(p, gmem_base);
   cmd = gmem[gmem_base + 48];
   (cmd > 0 && qa_cmd(cmd) && qa_ok()) ? (
