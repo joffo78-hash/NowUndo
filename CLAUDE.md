@@ -363,6 +363,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (40)** : Scenario : à chaque lancement, si un MODÈLE est choisi (`NowUndo_Macros/model` = `macros.txt` chez l'utilisateur) le fichier modèle est lu À LA PLACE de `_autosave.txt` : les rushes / pages faits depuis sont perdus à chaque relance (cause du « ça m'a niqué ma config »). Filet ajouté : `_avant_demarrage_hHH.txt` (copie de la dernière séance avant chargement) et `_backup_hHH.txt` (une copie par heure) dans `Data/NowUndo_Macros/`. Sémantique du modèle inchangée. Au banc seulement.
 
+- **10 déc. (41)** : **UNE SEULE SOURCE** : (1) Scenario : au démarrage la dernière séance (`_autosave.txt`) passe TOUJOURS avant le modèle (le modèle ne sert qu'au tout 1er démarrage ou à « Recharger le modèle ») ; (2) page 1 : tout geste sur un pad (`p1o_set` / `p1o_remove`) retire la case cachée de la page « Launchpad 1 » du Scenario sur ce pad (`VL.p1o_dropcell`) : le dernier geste gagne. Bancs : `tpage1.lua` (3 contrôles ajoutés), toute la suite LP + Scenario identique à avant (seuls 3 échecs anciens : `tauto`, `tckv`, `tlp_slfile`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

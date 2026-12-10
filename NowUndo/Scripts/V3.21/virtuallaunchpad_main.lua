@@ -5088,14 +5088,20 @@ function VL.p1_pre()                                  -- 10 dec. : etat d'AVANT 
   VL._p1_pre_t = t
   pcall(function() VL.p1_write("avant_derniere_modif.txt", VL.p1_snapshot_text()) end)
 end
+function VL.p1o_dropcell(key)                       -- 10 dec. : ton dernier geste gagne : la case cachee de la page « Launchpad 1 » du Scenario sur ce pad est retiree
+  local ok, lay = pcall(VL.p1o_lay)
+  local lc = ok and lay and lay[key]
+  if lc then pcall(VL.macro_unplace, lc) end
+end
 function VL.p1o_set(key, kind, value, mode, name, color)
   VL.p1_pre()
+  VL.p1o_dropcell(key)
   VL.p1o_parse()
   local old = VL.p1o.by[key]
   VL.p1o.by[key] = { k = kind, v = tostring(value), mode = mode or (old and old.mode) or "n", name = name or (old and old.name) or "", color = color or (old and old.color) or "" }
   VL.p1o_save()
 end
-function VL.p1o_remove(key) VL.p1_pre(); VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
+function VL.p1o_remove(key) VL.p1_pre(); VL.p1o_dropcell(key); VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
 function VL.p1o_clear_all() VL.p1_pre(); VL.p1o.by = {}; VL.p1o_save() end
 -- 10 dec. : SAUVEGARDES DE LA PAGE 1 (agencement complet : pads perso, options, rushes de la page « Launchpad 1 ») en fichiers.
 -- Auto : une copie 3 s apres chaque modification (Data/NowUndo_Layouts/auto_*.txt, les 40 dernieres) + auto_last.txt ;

@@ -2595,7 +2595,10 @@ do                                                  -- chargement au demarrage
     end
   end)
   local model = reaper.GetExtState(MAC_EXT, "model")
-  local txt = (model ~= "" and H._read(model)) or H._read("_autosave.txt") or ""
+  -- 10 dec. : UNE SEULE SOURCE = ta derniere seance (_autosave.txt). Le modele ne sert qu'au tout 1er demarrage (pas de seance) ou au
+  -- bouton « Recharger le modele maintenant » : il ne passe plus JAMAIS devant ce que tu as fait.
+  local last = H._read("_autosave.txt")
+  local txt = ((last and last:match("%S")) and last) or (model ~= "" and H._read(model)) or ""
   if txt == "" then txt = reaper.GetExtState(MAC_EXT, "set") end
   local list, lay, pages, had_p, lm = mac_deserialize(txt)
   if not had_p then

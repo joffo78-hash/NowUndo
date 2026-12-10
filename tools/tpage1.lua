@@ -148,6 +148,18 @@ ck(VL.cell_mode(84) == "t", "mode de la case (toggle) vient du Scenario")
 EXT["NowUndo_Scn/mcr"] = ""
 VL.on_pad_pressed(3, 4, CLOCK); VL.tick(CLOCK); VL.on_pad_released(3, 4, CLOCK); VL.tick(CLOCK)
 ck(mcr():find("^5\t") ~= nil, "appui = rush 5 lance : " .. mcr():gsub("\n", "|"))
+-- 10 dec. : TON DERNIER GESTE GAGNE : vider / remplacer un pad qui a aussi une case cachee dans la page Launchpad 1 -> la case est retiree, le pad reste vide
+VL.p1o_set("3,4", "x", "-"); for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+ck(VL.pad_label(1, 3, 4) == nil, "vider un pad a case cachee : reste vide (" .. tostring(VL.pad_label(1, 3, 4)) .. ")")
+ck(not (EXT[MX .. "set"] or ""):find("\nL\t84\t", 1, true), "la case cachee 84 est retiree du Scenario")
+EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1\nL\t84\t5\tt"; EXT[MX .. "rev"] = "7b"
+for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+VL.p1o_set("3,4", "t", "clear", "n", "MON CLEAR"); for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+ck(VL.pad_label(1, 3, 4) == "MON CLEAR", "remplacer un pad a case cachee : ton choix gagne (" .. tostring(VL.pad_label(1, 3, 4)) .. ")")
+EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1\nL\t84\t5\tt"; EXT[MX .. "rev"] = "7c"
+VL.p1o_remove("3,4"); VL.p1o_clear_all(); for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
+EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1\nL\t84\t5\tt"; EXT[MX .. "rev"] = "7d"
+for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
 -- rush retire de la case : le pad d'usine revient
 EXT[MX .. "set"] = "M\t5\t16711680\tMON RUSH\trec\t0\t0\t0\nP\t1\tRushes\nP\t2\tLaunchpad 1"; EXT[MX .. "rev"] = "8"
 for k = 1, 5 do CLOCK = CLOCK + 0.5; VL.tick(CLOCK) end
