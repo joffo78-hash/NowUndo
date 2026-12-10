@@ -295,6 +295,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (6)** : Launch : **8Waves affiche en fantôme gris** (zone + traits pointillés) la fenêtre In / Out retenue par le Twister (`LAUNCH.publish` → gmem `126000 + (i*3+part)*4`). Les poignées de 8Waves elles-mêmes ne sont pas retenues par Launch (pas demandé). Au banc seulement.
 
+- **10 déc. (7)** : rush **`all in midi` / `all in audio`** (aussi `all midi`, `all audio`, `in all midi`) = TOUTES les entrées en MIDI / AUDIO (`inmode_99_*` → boucle sur les entrées, Launchpad build `10dec-allin`). Banc `tools/tinm_rush.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

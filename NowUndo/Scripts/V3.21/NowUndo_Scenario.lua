@@ -176,10 +176,11 @@ function H._inm(a, tm)
     if not k or k < 1 or k > 8 then return nil, "inst, inst in3 attendu (entree 1..8)" end
     return "inst_" .. k
   end
+  a = a:gsub("^all%s*in%s+", "in99 "):gsub("^in%s+all%s+", "in99 "):gsub("^all%s+(midi)%f[%A]", "in99 %1"):gsub("^all%s+(audio)%f[%A]", "in99 %1")   -- 10 dec. : all in midi / all midi / in all audio = TOUTES les entrees
   local k, w, x = a:match("^in(%d*)%s+(%a+)%s*(%a*)$")
   if k and (w == "midi" or w == "audio") then
     k = tonumber(k) or 0
-    if k > 8 then return nil, "entree " .. k .. " inexistante (in1..in8)" end
+    if k > 8 and k ~= 99 then return nil, "entree " .. k .. " inexistante (in1..in8)" end
     local on = (w == "midi")
     if x ~= "" then if onoff(x) == nil then return nil, "in3 midi, in3 midi off, in3 audio attendu" end on = (onoff(x) == on) end
     local md = tm and "tog" or (on and "midi" or "audio")

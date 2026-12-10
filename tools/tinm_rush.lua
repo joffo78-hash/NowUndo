@@ -17,7 +17,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "in3 midi", "in midi", "in3 audio", "in2 midi off", "in3 ch 5", "in ch 0", "clav2 in4", "clav1 sel", "clavier", "clavier loop", "in3 midi", "in9 midi", "l1 midi", "instru 2" }
+local R = { "in3 midi", "in midi", "in3 audio", "in2 midi off", "in3 ch 5", "in ch 0", "clav2 in4", "clav1 sel", "clavier", "clavier loop", "in3 midi", "in9 midi", "l1 midi", "instru 2", "all in midi", "all midi", "all audio", "in all audio" }
 local TG = { [11] = "t", [2] = "g" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, TG[n] == "t" and 1 or 0, 0, TG[n] == "g" and 1 or 0 }, "\t") end
