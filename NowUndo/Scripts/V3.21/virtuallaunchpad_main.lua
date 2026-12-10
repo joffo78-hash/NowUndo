@@ -2559,6 +2559,7 @@ function LPF.excl_exit_and_stop(list)
   reaper.gmem_attach(GMEM_NAME)
   for _, j in ipairs(list) do
     local st = (S.loopers[j].state or 0)
+    if st ~= 7 then LPF.sync_release(S.loopers[j].part or VL.current_part()) end   -- chaque looper a SA propre synchro : pas d'attente d'un point de synchro d'un autre looper
     gmem_write_cmd(j, st == 7 and 2 or 1)          -- 7 = REC en attente : annule (clear) ; 1 / 8 = sortie du REC
     EXCL.stops[j] = { t0 = now(), empty = (st == 7) }
     elog("info", "EXCLU : L%d sort du REC puis passe en STOP (nouveau groupe en REC)", j)

@@ -408,6 +408,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (64)** : EXCLU / SUPER EXCLU : **retour sur un looper déjà écrit pendant qu un autre enregistre = comme pour un looper vide** : l autre sort du REC puis passe en STOP (`excl_exit_and_stop`), et l action du looper touché (overdub) part normalement tout de suite. **Remplace la phase `wait_exit` du (62)** (supprimée du flux). Banc `texcl_prevstop.lua`. Au banc seulement.
 
+- **10 déc. (65)** : (1) **Action Quantize coincé après un One-Shot** (cause trouvée au banc `tactq.py` n° 9) : One-Shot arrêté = la tête ne bouge plus, donc `qa_tick` n était jamais appelé et la file restait pleine (voyant qui clignote, nouvelles actions instantanées) ; maintenant une file part tout de suite tant que le One-Shot est arrêté. Le chien de garde du (63) reste en filet. (2) EXCLU / SUPER EXCLU : `excl_exit_and_stop` **libère la synchro de la part avant de sortir du REC** (sinon l autre looper attendait un point de synchro du maître = « continue d enregistrer » ; chaque looper a sa propre synchro). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -3440,7 +3440,7 @@ loop(3,
   // 10 dec. : chien de garde : une file qui ne se vide pas (entree d'une autre part, commande bloquee...) est abandonnee au bout de 6 cycles (au moins 8 s)
   // sinon elle reste pleine : le voyant clignote pour toujours et les nouvelles actions partent en instantane
   (qa_n > 0 && time_precise() - qa_t0 > max(8, 6 * eff_len / max(1, srate))) ? ( qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
-  (qa_n > 0 && qa_due && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0 && gmem[gmem_base + 180] == 0) ? qa_pop(p, gmem_base);
+  (qa_n > 0 && (qa_due || (is_one_shot_mode && !one_shot_playing)) && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0 && gmem[gmem_base + 180] == 0) ? qa_pop(p, gmem_base);
   cmd = gmem[gmem_base + 48];
   (cmd > 0 && qa_cmd(cmd) && qa_ok()) ? (
     qa_push(0, p, cmd, gmem[gmem_base + 49], 0) ? ( gmem[gmem_base + 48] = 0; gmem[gmem_base + 49] = 0; gmem[951] == gmem_base + 48 ? gmem[951] = 0; cmd = 0; );
