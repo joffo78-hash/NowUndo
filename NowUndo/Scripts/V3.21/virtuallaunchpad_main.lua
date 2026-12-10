@@ -5082,14 +5082,21 @@ function VL.p1o_save()
   VL.p1o.raw = nil                                   -- relu (pm / defs reconstruits) au prochain tick
   VL._p1_snap_t = now() + 3                          -- copie de secours de la page 1, 3 s plus tard
 end
+function VL.p1_pre()                                  -- 10 dec. : etat d'AVANT la modif (une copie par geste, > 2 s d'ecart) -> menu « ANNULER la derniere modif »
+  local t = reaper.time_precise()
+  if VL._p1_pre_t and t - VL._p1_pre_t < 2 then return end
+  VL._p1_pre_t = t
+  pcall(function() VL.p1_write("avant_derniere_modif.txt", VL.p1_snapshot_text()) end)
+end
 function VL.p1o_set(key, kind, value, mode, name, color)
+  VL.p1_pre()
   VL.p1o_parse()
   local old = VL.p1o.by[key]
   VL.p1o.by[key] = { k = kind, v = tostring(value), mode = mode or (old and old.mode) or "n", name = name or (old and old.name) or "", color = color or (old and old.color) or "" }
   VL.p1o_save()
 end
-function VL.p1o_remove(key) VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
-function VL.p1o_clear_all() VL.p1o.by = {}; VL.p1o_save() end
+function VL.p1o_remove(key) VL.p1_pre(); VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
+function VL.p1o_clear_all() VL.p1_pre(); VL.p1o.by = {}; VL.p1o_save() end
 -- 10 dec. : SAUVEGARDES DE LA PAGE 1 (agencement complet : pads perso, options, rushes de la page « Launchpad 1 ») en fichiers.
 -- Auto : une copie 3 s apres chaque modification (Data/NowUndo_Layouts/auto_*.txt, les 40 dernieres) + auto_last.txt ;
 -- Nommees : Data/NowUndo_Layouts/page1__<nom>.txt (jamais effacees). Chaque fichier est ecrit AUSSI a cote du script (NowUndo_Layouts/).
@@ -5587,6 +5594,10 @@ function VL.p1o_menu(row, col)
   end
   items[#items + 1] = { text = "Echanger avec la case...", sub = sw }
   items[#items + 1] = { sep = true }
+  items[#items + 1] = { text = "ANNULER la derniere modification de la page 1", fn = function()
+    local d = VL.p1_dirs()[1]
+    if not (d and VL.p1_restore("avant_derniere_modif.txt", d)) then reaper.MB("Rien a annuler (pas de copie d'avant).", "Dripsody", 0) end
+  end }
   items[#items + 1] = { text = "SAUVEGARDER cette page 1 sous un nom...", fn = function()
     local ok, v = reaper.GetUserInputs("Sauvegarder la page 1", 1, "Nom,extrawidth=240", "Ma page 1 " .. os.date("%d-%m"))
     if not ok then return end
