@@ -383,6 +383,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (50)** : `go t11` ferme **toutes les autres fenêtres d effet** des pistes Dripsody (entrées, loopers, aux, effets dans les containers, fenêtre looper) pour n en garder qu un d édité (`VL.fx_close_floats`) ; l appui long FX SLOT / SEND garde son comportement (inchangé). Build `10dec-t11f`. Banc `tfxedit.lua` (16). Au banc seulement.
 
+- **10 déc. (51)** : **looper SUIVANT / PRÉCÉDENT partout** : rush `sel next` / `sel prev` (aussi `suiv` / `prec`, `H.sel(v)`, qname `looper_next` / `looper_prev`) ; Launchpad : `looper_next` / `looper_prev` dans la file (fait le tour L1..L8, groupe suivi, `sel_kind` = looper, build `10dec-lstep`) ; Dashboard / miroir : boutons globaux **LOOPER SUIVANT / PRECEDENT** (`g_lnext` / `g_lprev`) ; MIDI Learn : cibles `act:looper_next` / `act:looper_prev` (onglet Pages, file `NowUndo_VLcmd`) ; assistant + aide du Scenario. Existait déjà : pédalier, SL25. Bancs `tlstep_lp.lua` (5), `tlstep_rush_scn.lua` (4). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

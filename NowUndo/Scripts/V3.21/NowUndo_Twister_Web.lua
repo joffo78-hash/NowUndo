@@ -359,6 +359,8 @@ DB.GC = {
   { "g_startsync", "START SYNC (MSV3)", "global", "startsync", "gm94" },
   { "g_autosync", "AUTO-SYNC (MSV3)", "global", "autosync", "gm95" },
   { "g_launch", "LAUNCH / GO", "global", "launch" },
+  { "g_lnext", "LOOPER SUIVANT", "global", "sel next" },
+  { "g_lprev", "LOOPER PRECEDENT", "global", "sel prev" },
   { "g_sync", "SYNC (bascule)", "global", "sync", "sy1" }, { "g_unsync", "UNSYNC (ancien : utilise SYNC)", "global", "unsync" },
   { "g_syncall", "SYNC 3 PARTS (bascule)", "global", "syncall", "sy1" }, { "g_unsyncall", "UNSYNC 3 PARTS (ancien)", "global", "unsyncall" },
   { "g_drop", "DROP", "global", "drop" }, { "g_xtpo", "TEMPO x2", "global", "xtpo" }, { "g_dtpo", "TEMPO / 2", "global", "/tpo" },

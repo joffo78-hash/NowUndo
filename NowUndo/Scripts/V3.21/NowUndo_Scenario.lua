@@ -486,7 +486,12 @@ end
 H.iso = H.silent
 -- 9 dec. : « sel » = SELECTIONNE le looper (l3) / l'entree (in1) / le groupe : comme un appui sur la rangee du haut du Launchpad.
 -- Une cible ecrite seule (« in1 », « l3 ») fait pareil. Execute par le Launchpad (sel_l_N / sel_in_N).
-H.sel = function()
+H.sel = function(v)
+  if v ~= nil then                                    -- 10 dec. (51) : « sel next » / « sel prev » (aussi suiv / prec) = looper suivant / precedent (fait le tour)
+    local d = H._stepdir(v)
+    if not d then return nil, "next ou prev attendu" end
+    return { { glob = "mod", qname = d > 0 and "looper_next" or "looper_prev" } }
+  end
   -- 10 dec. : en GATE / TOGGLE, un looper seul (« l3 ») = pad looper du haut TENU (chord de groupe) : appui = lp, relachement = lr
   if H._omode then return { { glob = "mod", qfmt = "sel_lr_%d", qin = "sel_in_%d" } } end
   if H._lv then return { { glob = "mod", qfmt = "sel_lp_%d", qin = "sel_in_%d" } } end
@@ -1031,7 +1036,7 @@ local function compile(text, forced, toggle, gate_off)
             for _, k in ipairs(keys) do if VALKEYS[k] then acceptsreset = true end end
             local isbrf = false
             for _, k in ipairs(keys) do if k == "brf" then isbrf = true end end
-            if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn]) or ((keys[1] == "pitch" or keys[1] == "speed") and H._stepdir(tn))
+            if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn]) or ((keys[1] == "pitch" or keys[1] == "speed" or keys[1] == "sel") and H._stepdir(tn))
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
                or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "exclu" and tn == "super") or (keys[1] == "xgrid" and H._xg[tn])
                or (keys[1] == "launch" and (tn == "go" or tn == "fire" or tn == "exec" or tn == "cancel" or tn == "annule" or tn == "annuler"))
@@ -1696,6 +1701,7 @@ local HELP = {
   { "xtpo", "tempo de REAPER x2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi la moitie" },
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
+  { "sel next  sel prev", "LOOPER SUIVANT / PRECEDENT : selectionne le looper d'apres / d'avant (fait le tour L1..L8, le groupe suit) ; aussi suiv / prec" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
   { "launch  launch on/go/off", "LAUNCH / GO comme le pad : launch = memorise puis GO ; on = entre en Launch ; go = execute tout ce qui est arme ; off = annule. Allume = Launch actif. GATE : tenu = Launch, relache = GO" },
   { "autosync  autosync on/off", "AUTO-SYNC du module Master Sync (Auto-Tempo) : bascule, ou force on / off. Allume = actif" },
@@ -2804,7 +2810,7 @@ ED.CATS = {
   { "Cloud",          { "cdens...", "cchaos...", "cspread...", "cpitch...", "cpos...", "clfo...", "clfodepth...", "clfoshape..." } },
   { "Slicer",         { "ssteps...", "srate...", "sgrid...", "sdecay...", "sattack...", "spitch...", "smax...", "spreset...", "sdens...", "rdens...", "smode...", "sdetect...", "sdhold...", "sroot...", "srelease...", "slclear" } },
   { "Global",         { "clearall", "clearallfull", "sync", "unsync", "syncall", "unsyncall", "r(n)...", "g(n)..." } },
-  { "Groupes / pages", { "to...", "go...", "inputs", "instru...", "inst..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
+  { "Groupes / pages", { "to...", "go...", "inputs", "sel next", "sel prev", "instru...", "inst..." } },     -- V3.27 (+ 27 nov. : inputs = rangee du haut en entrees) : l3 to g2 | go lp 1, go 4c, go t1
   { "Sends aux",      { "aux1...", "aux2...", "aux3...", "aux4...", "from..." } },
   { "Modulation",     { "mlfo...", "mside...", "moff", "mclear", "mwin", "mp" } },
   { "Tempo",          { "xtpo", "/tpo" } },

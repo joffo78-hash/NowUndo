@@ -159,6 +159,8 @@ local acts = {
   A("act:drop_group", "Drop ON / OFF (1er = capture, 2e = fin au tour en cours, tout est garde ; groupe ou looper seul)", "Transport", "drop_group"),
   A("act:warp", "Warp ON/OFF (attaques calees sur la grille)", "Modes", "warp", nil, true),   -- V3.26
   A("act:dub_raw", "Dub A / D (bascule : A compense / D brut)", "Modes", "dub_raw", nil, true),   -- V3.27
+  A("act:looper_next", "Looper suivant (selection, fait le tour L1..L8)", "Pages", "looper_next"),   -- 10 dec. (51)
+  A("act:looper_prev", "Looper precedent (selection, fait le tour L1..L8)", "Pages", "looper_prev"),
   A("act:top_in", "IN / LOOPER : rangee du haut du Launchpad = entrees ou loopers (bascule)", "Pages", "top_in"),   -- 27 nov.
   A("act:auxsel_1", "Send aux 1 de la selection (entree ou looper + groupe, bascule)", "Output", "auxsel", 1),
   A("act:auxsel_2", "Send aux 2 de la selection (entree ou looper + groupe, bascule)", "Output", "auxsel", 2),
@@ -492,7 +494,7 @@ local ACT_TAB = {
   reverse = "Playback", auto_rev = "Playback", one_shot = "Playback", link = "Playback", warp = "Playback",
   speed_step = "Playback", pitch_step = "Playback", reset = "Playback",
   beat_repeat = "Loop", full_loop = "Loop", quantise_inout = "Loop",
-  slicer = "Slicer", cloud = "Cloud", mute = "Output", top_in = "Pages", auxsel = "Output",
+  slicer = "Slicer", cloud = "Cloud", mute = "Output", top_in = "Pages", auxsel = "Output", looper_next = "Pages", looper_prev = "Pages",
 }
 local PAR_TAB = { density = "Transport", dens_len = "Transport", io_frac = "Loop", fade = "Loop", mix = "Output", degrad = "Output",
   stereo = "Output", fdbk = "Output", out_vol = "Output", sl_mix = "Slicer", cl_mix = "Cloud", br_mix = "Loop",
@@ -1057,7 +1059,7 @@ local function fire_action(action, args, looper, follow)
     local s = sel_looper(); if alive(s) then write_cmd(s, 53, 0) end
     return
   end
-  if action == "drop_group" then   -- drop : file de commandes lue par le Launchpad
+  if action == "drop_group" or action == "looper_next" or action == "looper_prev" then   -- drop / looper suivant-precedent : file de commandes lue par le Launchpad
     local cur = reaper.GetExtState("NowUndo_VLcmd", "q")
     reaper.SetExtState("NowUndo_VLcmd", "q", cur .. string.format("%s\t%.3f\n", action, reaper.time_precise()), false)
     return
