@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-swlog2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-swlog3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5219,7 +5219,20 @@ function VL.p1o_apply()
     end
   end
 end
-function VL.p1o_tick() if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end end
+function VL.p1o_tick()
+  if VL.p1o_parse() or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o_apply() end
+  local sc = VL._swapchk
+  if sc and now() >= sc.t then                       -- 1 s apres un deplacement : ce qui est REELLEMENT affiche / branche sur les 2 pads
+    VL._swapchk = nil
+    pcall(function()
+      local function st(k) local r, c = k:match("^(%d+),(%d+)$"); r, c = tonumber(r), tonumber(c)
+        local okl, lab = pcall(VL.pad_label, 1, r, c)
+        local okh, hx = pcall(function() local d = VL.p1o.defs[k]; return d and d.hex and d.hex() end)
+        return k .. " : etiquette=" .. tostring(okl and lab or "?") .. " bind=" .. tostring(BIND[1][k] ~= nil) .. " def=" .. tostring(VL.p1o.defs[k] ~= nil) .. " couleur=" .. tostring(okh and hx or "-") end
+      VL.p1o_swaplog("1s apres : " .. st(sc.k1) .. " | " .. st(sc.k2), sc.k1, sc.k2)
+    end)
+  end
+end
 function VL.bind1(key) return BIND[1][key] end                -- (bancs)
 function VL.p1o_hold_mode(key)                      -- vrai si le pad a change de mode (Replace / sends aux gardent leur propre bascule, plus bas)
   local r = tonumber(key:match("^(%d+),")); local c = tonumber(key:match(",(%d+)$"))
@@ -5264,6 +5277,7 @@ function VL.p1o_swap(k1, k2)                        -- echange le contenu de 2 c
   put(k1, b); put(k2, a)
   VL.p1o_save()
   VL.p1o_swaplog("apres", k1, k2)
+  VL._swapchk = { t = now() + 1, k1 = k1, k2 = k2 }
   for _, f in ipairs({ { "led", l2, l1 }, { "long", g2, g1 }, { "double", d2, d1 } }) do VL.popt_set(c1, f[1], f[2] or ""); VL.popt_set(c2, f[1], f[3] or "") end
 end
 function VL.menu_run(items)                          -- items : { text =, fn = } | { text =, sub = { ... } } | { sep = true } ; renvoie rien, lance fn
