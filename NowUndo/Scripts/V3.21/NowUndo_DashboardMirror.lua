@@ -272,14 +272,29 @@ local function ack(val)
   for _, e in ipairs(S.q) do if e[1] > n then q[#q + 1] = e end end
   S.q = q
 end
+-- selection d'un looper : meme canal que la page web (web_cmd du Launchpad, section nowundo_vl), renvoye jusqu'a l'accuse web_ack
 local function select_looper(i)
   S.vals.sel = i
-  local raw = reaper.GetExtState(SECTION, "web_cmd")
   S.wseq = (S.wseq or 0) + 1
-  local item = "#" .. S.wseq .. ":SEL," .. i
-  if raw ~= "" and raw:sub(1, #S.sid + 2) == "@" .. S.sid .. ";" then item = raw .. ";" .. item
-  else item = "@" .. S.sid .. ";" .. item end
-  reaper.SetExtState(SECTION, "web_cmd", item, false)
+  S.wq = S.wq or {}
+  S.wq[#S.wq + 1] = { S.wseq, "SEL," .. i }
+  while #S.wq > 20 do table.remove(S.wq, 1) end
+  S.wsent = 0
+end
+local function wflush(t)
+  if not S.wq or #S.wq == 0 then return end
+  local n = tonumber((("," .. reaper.GetExtState("nowundo_vl", "web_ack")):match("," .. S.sid .. ":(%d+)")))
+  if n then
+    local q = {}
+    for _, e in ipairs(S.wq) do if e[1] > n then q[#q + 1] = e end end
+    S.wq = q
+    if #q == 0 then return end
+  end
+  if t - (S.wsent or 0) < 0.15 then return end
+  S.wsent = t
+  local out = {}
+  for _, e in ipairs(S.wq) do out[#out + 1] = "#" .. e[1] .. ":" .. e[2] end
+  reaper.SetExtState("nowundo_vl", "web_cmd", "@" .. S.sid .. ";" .. table.concat(out, ";"), false)
 end
 
 -- ═══════════ edition de la disposition ═══════════
@@ -407,6 +422,11 @@ local function learn_pick(o)
     S.learnO = o; S.learnSeen = false; S.learnT = now(); S.learnMsg = ""
     send("L", "L," .. o.s .. "," .. o.f .. "," .. (o.t == "btn" and "b" or "k") .. "," .. (o.t == "btn" and o.m or "") .. "," .. urlenc(lname(o)))
   end
+end
+local function lobj(i)
+  S.lobj = S.lobj or {}
+  if not S.lobj[i] then S.lobj[i] = { uid = -i, t = "btn", f = txt_id("l" .. i), s = "s", m = "", lab = "L" .. i, led = "" } end
+  return S.lobj[i]
 end
 local function learn_set(on)
   S.learn = on
@@ -760,6 +780,12 @@ local function draw_top()
     gfx.rect(sx, 4, 26, TB - 8, 1)
     if on then setc("ffffff", 1); gfx.rect(sx, 4, 26, TB - 8, 0); gfx.rect(sx + 1, 5, 24, TB - 10, 0) end
     setc("111111", 1); font(12, true); local tw = gfx.measurestr("L" .. i); text_at("L" .. i, sx + (26 - tw) * 0.5, 8)
+    if S.learn then
+      local lo = lobj(i)
+      setc("4aa3ff", S.learnO == lo and (0.5 + 0.4 * math.sin(now() * 8)) or 0.9); gfx.rect(sx, 4, 26, TB - 8, 0); gfx.rect(sx + 1, 5, 24, TB - 10, 0)
+      local m = S.learnO == lo and "?" or (S.mm.m[lkey(lo)] or "")
+      if m ~= "" then font(9); setc("ffffff", 1); text_at(m, sx + 1, TB - 12) end
+    end
     TBX[#TBX + 1] = { id = "L" .. i, x = sx, w = 26 }
     x = x + 28
   end
@@ -817,7 +843,9 @@ local function top_click(id)
   elseif id == "add" then
     local x, y = free_spot(6, 4); add_menu(x, y)
   elseif id == "menu" then main_menu()
-  elseif id:match("^L%d$") then select_looper(tonumber(id:sub(2)))
+  elseif id:match("^L%d$") then
+    local n = tonumber(id:sub(2))
+    if S.learn then learn_pick(lobj(n)) else select_looper(n) end
   end
 end
 local function release_all()
@@ -903,7 +931,16 @@ local function on_release(mx, my, t)
   if o.t == "btn" and o.down then o.down = false; send(nil, "B," .. o.s .. "," .. o.f .. ",0," .. (o.m ~= "" and o.m or "n")) end
 end
 local function on_rpress(mx, my)
-  if my < TB or my > gfx.h - FOOT then return end
+  if my < TB then
+    for _, b in ipairs(TBX) do
+      if mx >= b.x and mx < b.x + b.w and b.id:match("^L%d$") then
+        if not S.learn then S.edit = false; learn_set(true) end
+        learn_pick(lobj(tonumber(b.id:sub(2)))); return
+      end
+    end
+    return
+  end
+  if my > gfx.h - FOOT then return end
   local o = obj_at(mx, my)
   if o then
     if S.edit and not S.msel[o.uid] then S.msel = { [o.uid] = true } end
@@ -991,7 +1028,7 @@ function DM.frame()
   end
   for _, o in ipairs(page.objs) do draw_obj(o, t) end
   draw_top(); draw_foot()
-  flush(t); flush_save(t)
+  flush(t); flush_save(t); wflush(t)
 end
 local win_t, win_sig = 0, ""
 local function win_save(t)

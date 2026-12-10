@@ -97,6 +97,37 @@ S.learn = true
 mouse(DM.ox + 5, DM.oy + 5, 1); step(0.05); mouse(DM.ox + 5, DM.oy + 5, 0); step(0.2)
 check("learn : demande ecrite", (EXT["NowUndo_MIDILearn/db_learn"] or ""):match("^s~rec~n") ~= nil, true)
 S.learn = false
--- selection L5
+-- selection d'un looper : web_cmd de nowundo_vl, renvoye jusqu'a l'accuse
+local lx
+step(0.3)
+for _, e in ipairs({}) do end
+mouse(0, 0, 0)
+local function topL(i) return 4 + 20 end
+S.pdown = false
+DM.frame()
+click(1, 1)  -- (page)
+MENUR = 0
+-- les boutons L : on retrouve leur x par le dessin (TBX n'est pas expose) : 1er bouton page ~ largeur variable -> on clique sur toute la barre
+local found
+for x = 5, 600, 3 do
+  EXT["nowundo_vl/web_cmd"] = ""
+  mouse(x, 15, 1); step(0.05); mouse(x, 15, 0); step(0.05); step(0.2)
+  local c = EXT["nowundo_vl/web_cmd"] or ""
+  if c:find("SEL,5", 1, true) then found = c; break end
+end
+check("clic L5 : web_cmd SEL,5 dans nowundo_vl", found ~= nil and found:match("^@w%x+;") ~= nil and found:find("SEL,5", 1, true) ~= nil, true)
+local sid, nn = (found or ""):match("^@(w%x+);"), S.wseq
+EXT["nowundo_vl/web_cmd"] = ""; step(0.3); step(0.3)
+check("renvoye tant que pas d'accuse", (EXT["nowundo_vl/web_cmd"] or "") ~= "", true)
+EXT["nowundo_vl/web_ack"] = sid .. ":" .. nn; EXT["nowundo_vl/web_cmd"] = ""; step(0.3); step(0.3)
+check("plus renvoye apres l'accuse", EXT["nowundo_vl/web_cmd"] or "", "")
+-- learn d'un bouton L (clic droit sur la barre)
+for x = 5, 600, 3 do
+  EXT["NowUndo_MIDILearn/db_learn"] = ""
+  mouse(x, 15, 2); step(0.05); mouse(x, 15, 0); step(0.1)
+  local q = EXT["NowUndo_MIDILearn/db_learn"] or ""
+  if q:find("t:l", 1, true) then check("learn bouton L : cle t:lN", q:match("^s~t:l%d~n") ~= nil, true); break end
+end
+S.learn = false
 click(0, 0)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))

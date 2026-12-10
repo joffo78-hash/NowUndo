@@ -313,6 +313,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (15)** : pad de rush **`lN` seul = exactement le pad LOOPER N de la rangée du haut** (comme `inN` pour les entrées) : l'appui appelle le vrai code du pad du haut (`VL.l_rush_press` → `on_pad_pressed(0, N)` avec la rangée physique forcée hors mode ENTREES le temps de l'appel ; relâchement par `d.l_rel` dans `on_pad_released`) = sélection / re-tap, **GROUP tenu**, **chord (tenir un looper + appuyer un autre = groupe)**, HOLD / Ctrl, appui long du pad ; allumage `VL.l_top_led` = **couleur du groupe**, curseur / membre, **exclusif avec les entrées** (`VL.sel_kind`). Plus de passage par le Scenario pour ce pad. Un appui long défini par l'utilisateur reste prioritaire ; Alt + clic = retirer. Build `10dec-lrush`. Banc `tools/tl_rush_pad.lua` (14). Au banc seulement.
 
+- **10 déc. (16)** : miroir du Dashboard : **sélection L1..L8 corrigée** (la commande `SEL` était écrite dans la mauvaise section : `web_cmd` est dans `nowundo_vl`, pas `nowundo_tw` ; maintenant renvoyée jusqu'à l'accusé `web_ack`) ; **MIDI Learn des boutons L1..L8** (en mode MIDI : clic sur le bouton ; ou clic droit sur le bouton) = commande écrite `lN` (sélection comme la rangée du haut) apprise par le MIDI Learn (onglet Dashboard) ; nécessite Scenario lancé (le rush `lN` fait la sélection). Banc `tools/tdashmirror.lua` (19). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
