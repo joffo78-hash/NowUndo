@@ -2446,7 +2446,7 @@ end
 --  * deux solos de synchros differentes : la synchro active s'applique ; pour changer, desactiver la synchro puis la reverrouiller
 --    sur le looper voulu (pad SYNC : se verrouille sur le looper selectionne)
 -- Regle d'appartenance : meme reference de synchro (uid exporte par le looper, gmem +183 ; survit a la suppression du maitre).
-local EXCL = { job = nil }
+local EXCL = { job = nil, stops = {} }
 -- messages EXCLU : journal du Launchpad uniquement (pas de console)
 local function elog(level, fmt, ...) log(level, fmt, ...) end
 function LPF.excl_alive(i)
@@ -2549,8 +2549,29 @@ function VL.excl_poll(t)
     for p = 1, 3 do if VL.sync_is_on(p) then ss = ss .. p end end
     if ss ~= VL._sync_pub then VL._sync_pub = ss; reaper.SetExtState("nowundo_vl", "sync_state", ss, false) end
   end
+  if not VL.mirror_mode and next(EXCL.stops) then VL.excl_stops_tick() end
   if VL.mirror_mode or not S.exclusive then return end
   if VL.excl_job_tick then VL.excl_job_tick(t) end
+end
+-- 10 dec. : un REC lance sur un NOUVEAU groupe : l'unite precedente encore en REC (1er REC, attente de REC) sort du REC PUIS passe en STOP
+-- (avant : elle sortait du REC et continuait de jouer). Le STOP part des qu'elle joue (la sortie du REC peut etre calee sur la synchro).
+function LPF.excl_exit_and_stop(list)
+  reaper.gmem_attach(GMEM_NAME)
+  for _, j in ipairs(list) do
+    local st = (S.loopers[j].state or 0)
+    gmem_write_cmd(j, st == 7 and 2 or 1)          -- 7 = REC en attente : annule (clear) ; 1 / 8 = sortie du REC
+    EXCL.stops[j] = { t0 = now(), empty = (st == 7) }
+    elog("info", "EXCLU : L%d sort du REC puis passe en STOP (nouveau groupe en REC)", j)
+  end
+end
+function VL.excl_stops_tick()
+  for j, e in pairs(EXCL.stops) do
+    local L = S.loopers[j]
+    local st, len = L.state or 0, L.length or 0
+    if e.empty or now() - e.t0 > 15 then EXCL.stops[j] = nil
+    elseif st >= 2 and st <= 6 and len > 0 then gmem_write_cmd(j, 3); EXCL.stops[j] = nil
+    elseif st == 0 and now() - e.t0 > 1 then EXCL.stops[j] = nil end
+  end
 end
 function VL.excl_led()
   -- libelle court + couleur selon le mode : EXCLU = jaune, SUPER EXCLU = violet
@@ -3036,6 +3057,14 @@ function VL.excl_before_rec(targets)
       local st = S.loopers[j].state or 0
       if st >= 2 and st <= 6 then running[#running + 1] = j end
     end
+  end
+  do   -- 10 dec. : unites precedentes encore en REC (1er REC / attente) : sortie du REC puis STOP
+    local prev = {}
+    for j = 1, NLOOP do
+      local gj = S.group_of[j] or 0
+      if not tset[j] and not (g > 0 and gj == g) and (gj > 0 or super) and LPF.excl_alive(j) and LPF.excl_rec_state(S.loopers[j].state or 0) then prev[#prev + 1] = j end
+    end
+    if #prev > 0 then LPF.excl_exit_and_stop(prev) end
   end
   local function stop_now()
     for _, j in ipairs(running) do gmem_write_cmd(j, 3); S.loopers[j].playing = false end

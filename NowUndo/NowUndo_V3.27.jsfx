@@ -2131,6 +2131,11 @@ function qa_push(kind, pp, a, b, c) local(o, i, hit, j) (
   ) : 0);
   );
 );
+// valeur EN ATTENTE d'un pitch / d'une vitesse (par part) : publiee a la place de la valeur reelle, pour que les controleurs (Twister...) qui relisent
+// le retour ne reecrivent pas l'ancienne valeur (boucle de rejeu) et que l'anneau montre la cible
+function qa_find(pp, id) local(i, o, r) ( r = -1; i = 0; while (i < qa_n && r < 0) ( o = qa_m + i * 6; (o[0] == 2 && o[1] == pp && o[2] == id) ? ( r = i; ); i += 1; ); r; );
+function qa_pub_speed(pp) local(i) ( i = qa_find(pp, 3); i >= 0 ? (qa_m + i * 6)[3] : speed; );
+function qa_pub_pitch(pp) local(i) ( i = qa_find(pp, 4); i >= 0 ? sc_snap((qa_m + i * 6)[3]) : ( i = qa_find(pp, 69); i >= 0 ? max(-48, min(48, (qa_m + i * 6)[3])) : pitch ); );
 function qa_pop(pp, base) local(i, o, j, hit) (
   hit = 0; i = 0;
   while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[1] == pp) ? ( hit = 1; ) : ( i += 1; ); );
@@ -3756,10 +3761,10 @@ loop(3,
     wr_pubv = -999999;   // 3 dec. : valeur reelle du slider apres l'ecriture (publiee ci-dessous, sert de base a la modulation)
     // 10 dec. (57-58) : pitch / vitesse a valeur FIXE (ids 74 / 75 = rush, bouton) : mis en file par Action Quantize puis rejoues en 69 / 3 (derniere valeur gagne) ;
     // Action Quantize a Instant, looper vide / arrete : tout part tout de suite. Les reglages (scale, quantize, mix...) restent instantanes.
-    (wr_id == 74 || wr_id == 75) ? (   // 10 dec. (58) : pitch / vitesse a valeur FIXE (rush, bouton) quantises ; les KNOBS (ids 3 / 4 / 69) restent instantanes :
-      // un controleur reecrit sa valeur en continu (anneau, echo) : mis en file, il rejouait l'ancienne valeur a chaque frontiere (boucle sans fin)
-      wr_qid = wr_id == 74 ? 69 : 3;
-      wr_qsame = wr_qid == 3 ? abs(wr_v - speed) < 0.0001 : abs(wr_v - pitch) < 0.0001;
+    (wr_id == 3 || wr_id == 4 || wr_id == 69 || wr_id == 74 || wr_id == 75) ? (   // 10 dec. (58) : pitch / vitesse (knob, rush, bouton) : on GARDE la derniere valeur reglee et on l'envoie a la frontiere
+      // (la valeur en attente est aussi celle que le JSFX publie en retour : un controleur qui relit n'ecrase pas la cible avec l'ancienne valeur)
+      wr_qid = wr_id == 74 ? 69 : (wr_id == 75 ? 3 : wr_id);
+      wr_qsame = qa_find(p, wr_qid) < 0 && (wr_qid == 3 ? abs(wr_v - speed) < 0.0001 : abs(wr_v - pitch) < 0.0001);
       (!wr_qsame && qa_ok() && qa_push(2, p, wr_qid, wr_v, 0)) ? ( wr_id = 0; wr_nopub = 1; ) : ( wr_id = wr_qid; );
     );
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :
@@ -3853,8 +3858,8 @@ loop(3,
   is_active = (p == (active_part - 1));
   is_active ? (
     gmem[gmem_base + 2]  = state;
-    gmem[gmem_base + 3]  = speed;
-    gmem[gmem_base + 4]  = pitch;
+    gmem[gmem_base + 3]  = qa_pub_speed(p);
+    gmem[gmem_base + 4]  = qa_pub_pitch(p);
     gmem[gmem_base + 5]  = mix;
     gmem[gmem_base + 6]  = grain_ms;
     gmem[gmem_base + 7]  = fade_ms;
@@ -3947,8 +3952,8 @@ loop(3,
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 4] = length > 0 ? 0 : pre_L;              // 27 nov. : longueur fictive d'un looper vide (In / Out pre-reglables)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 5] = length > 0 ? 0 : pre_s * pre_L;      //   In pre-regle (unites fictives)
     gmem[112000 + ((inst_idx * 3) + p) * 20 + 6] = length > 0 ? 0 : (pre_e - pre_s) * pre_L;   //   Width pre-regle   // V3.27 : gamme du Scaler (+1 / +2 de la part 1 = mesure CPU)
-    gmem[param_gmem_base + 0] = speed;
-    gmem[param_gmem_base + 1] = pitch;
+    gmem[param_gmem_base + 0] = qa_pub_speed(p);
+    gmem[param_gmem_base + 1] = qa_pub_pitch(p);
     gmem[param_gmem_base + 2] = mix;
     gmem[param_gmem_base + 3] = grain_ms;
     gmem[param_gmem_base + 4] = fade_ms;
