@@ -30,7 +30,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "startsync", "startsync on", "startsync off" }
+local R = { "startsync", "startsync on", "startsync off", "autosync", "autosync on", "autosync off" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "", t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -66,4 +66,11 @@ press(1); chk("startsync (bascule) -> OFF", PARAMS[6] == 0)
 press(2); chk("startsync on -> ON", PARAMS[6] == 1)
 press(2); chk("startsync on (deja ON) -> reste ON", PARAMS[6] == 1)
 press(3); chk("startsync off -> OFF", PARAMS[6] == 0)
+chk("autosync depart : OFF", (GM[95] or 0) == 0)
+press(4); chk("autosync (bascule) -> ON", GM[95] == 1)
+press(4); chk("autosync (bascule) -> OFF", GM[95] == 0)
+press(5); chk("autosync on -> ON", GM[95] == 1)
+press(5); chk("autosync on (deja ON) -> reste ON", GM[95] == 1)
+press(6); chk("autosync off -> OFF", GM[95] == 0)
+GM[95] = 1; press(4); chk("bascule depuis le bouton du module (gmem 95 = 1) -> OFF", GM[95] == 0)
 print(fails == 0 and "TOUT OK" or (fails.." echec(s)"))

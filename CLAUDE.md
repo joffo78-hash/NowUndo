@@ -367,6 +367,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (42)** : **Start Sync du MSV3 en action globale** : rush `startsync` (alias `syncstart`) = bascule, `startsync on` / `off`, GATE = actif tant que tenu ; exécuté par le Scenario (`H._ssync`, règle le paramètre « Start Sync » du MSV3, repli sur le 7e), pad allumé = gmem 94 (état réel) ; Dashboard / miroir : bouton global **START SYNC (MSV3)** (`g_startsync`, allumé = gmem 94) ; aide + assistant du Scenario. Banc `tstartsync.lua` (6) ; suite LP + Scenario identique. Au banc seulement.
 
+- **10 déc. (43)** : **AUTO-SYNC du MSV3** (bouton « AUTO-SYNC : ON / OFF » = Auto-Tempo, gmem 95) : rush `autosync` (bascule, `on` / `off`, GATE), pad allumé = gmem 95, bouton global Dashboard / miroir **AUTO-SYNC (MSV3)** (`g_autosync`, `gm95`), aide + assistant ; écrit gmem 95 directement (`H._asyn`). Banc `tstartsync.lua` (13). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
