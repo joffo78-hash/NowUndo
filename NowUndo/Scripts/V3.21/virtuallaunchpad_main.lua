@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-holdroute"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-t11"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4305,7 +4305,7 @@ function VL.ext_cmd_poll()
     end
     local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
-      if tw and tw >= 1 and tw <= 10 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
+      if tw and tw >= 1 and tw <= 11 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
       -- V3.27 (8 Waves interactif) : sel_<i> = selectionne L i ; stap_<i> = tap du pad de la 2e rangee (statut) de L i ;
       -- ctrlgrp_<i>_1 = 1er Ctrl+clic (L i libre -> nouveau groupe, groupe -> on edite le sien) ; ctrlgrp_<i>_0 = clics
       -- suivants, Ctrl toujours tenu : L i entre / sort de ce groupe (meme geste que Ctrl + clic sur la rangee du haut)

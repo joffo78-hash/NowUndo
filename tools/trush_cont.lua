@@ -102,6 +102,8 @@ chk("mtx sync -> sync_tog : " .. (EXT["NowUndo_VLcmd/q"] or ""):gsub("\n", " "),
 -- 8) mode AUTO : bascule seulement si la fonction a un etat
 local Hh = SCN_TEST.H
 local function am(t) return Hh._auto_mode({ text = t }) end
+chk("go t11 = twpage_11", Hh._go("go t11") == "twpage_11")
+chk("go t12 refuse", Hh._go("go t12") == nil)
 chk("auto : clear = n", am("clear") == "n")
 chk("auto : l2 clear = n", am("l2 clear") == "n")
 chk("auto : e1 = t", am("e1") == "t")

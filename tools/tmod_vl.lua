@@ -127,3 +127,4 @@ S.fighter_page = 7
 q("twpage_10t"); print((S.fighter_page == 10 and "OK   " or "ECHEC") .. " toggle 1 : page 10 (" .. S.fighter_page .. ")")
 q("twpage_10t"); print((S.fighter_page == 7 and "OK   " or "ECHEC") .. " toggle 2 : retour a la page 7 (" .. S.fighter_page .. ")")
 q("twpage_10t"); q("twpage_back"); print((S.fighter_page == 7 and "OK   " or "ECHEC") .. " gate relache : retour a la page 7 (" .. S.fighter_page .. ")")
+q("twpage_11"); print((S.fighter_page == 11 and "OK   " or "ECHEC") .. " go t11 : page 11 (" .. S.fighter_page .. ")")

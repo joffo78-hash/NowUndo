@@ -373,6 +373,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (45)** : page 1 du Launchpad : **tenir un pad LOOPER (rangée du haut ou pad `lN`) + appuyer sur un pad ENTREE (`inN`) = route / dé-route IN → ce looper** (même bascule que la page 2, `VL.toggle_route`, `VL.held_looper_pad`) ; sans looper tenu, `inN` = sélection comme avant ; le chord looper + looper (groupe) est inchangé. Build `10dec-holdroute`. Banc `tools/thold_route.lua` (4). Au banc seulement.
 
+- **10 déc. (46)** : rush **`go t11`** = page 11 du Twister (édition d effet ; sans effet ouvert le Twister retombe sur la page 6 Effets) ; `go t10` ajouté à la liste de l assistant. Build `10dec-t11`. Bancs `tmod_vl.lua`, `trush_cont.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

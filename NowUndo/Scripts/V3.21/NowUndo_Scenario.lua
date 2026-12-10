@@ -865,7 +865,7 @@ H._go = function(a)
   local tw, tws = r:match("^t(%d+)([a-d]?)$")
   if tw then
     tw = tonumber(tw)
-    if tw < 1 or tw > 10 then return nil, "page du Twister 1-10 (tmod = modulation)" end
+    if tw < 1 or tw > 11 then return nil, "page du Twister 1-11 (tmod = modulation, t11 = edition d'effet)" end
     if tws ~= "" then
       if tw ~= 7 then return nil, "sous-pages a-d : seulement t7 (Custom)" end
       return "twpage_7_" .. (tws:byte() - 96)
@@ -2837,7 +2837,7 @@ ED.VALS = {
   qnotes = { "1/16", "1/8", "1/8t", "1/16t", "1/32", "1/4", "100%", "80%", "50%", "fins" },   -- 1er dec. : quantize des notes
   aux1 = { "1", "0.5", "-6db", "-12db", "off" }, aux2 = { "1", "0.5", "-6db", "-12db", "off" }, aux3 = { "1", "0.5", "-6db", "-12db", "off" },
   aux4 = { "1", "0.5", "-6db", "-12db", "off" }, from = { "aux1", "aux2", "aux3", "aux4" },
-  ["go"] = { "lp 1", "lp 2", "lp 3", "4a", "4b", "4c", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t7b", "t7c", "t7d", "t8", "t9", "tmod" },
+  ["go"] = { "lp 1", "lp 2", "lp 3", "4a", "4b", "4c", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t7b", "t7c", "t7d", "t8", "t9", "t10", "t11", "tmod" },
   ["r(n)"] = { "1", "2", "3", "4", "5", "6", "7", "8" }, ["g(n)"] = { "1", "2", "3", "4", "5", "6", "7", "8" },
 }
 function ED.add(tok)                       -- ajoute une action (apres une virgule) a l'emplacement du curseur
