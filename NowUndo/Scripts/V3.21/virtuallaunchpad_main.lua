@@ -1801,6 +1801,18 @@ function VL.fxwet_cmd(name)
   end
   return done > 0
 end
+-- 10 dec. : panoramique de la piste : pan_l_<i>_<v> (looper i) / pan_in_<k>_<v> (entree k), v = (pan + 1) * 1000 (0 = gauche, 1000 = centre, 2000 = droite)
+function VL.pan_cmd(name)
+  if VL.mirror_mode or not (reaper and reaper.CountTracks) then return false end
+  local kind, n, v = name:match("^pan_(%a+)_(%d+)_(%d+)$")
+  n, v = tonumber(n), tonumber(v)
+  if not (kind and n and v) then return false end
+  local tracks = VL.resolve_tracks(false)
+  local tr = (kind == "in") and tracks.inputs[n] or tracks.loopers[n]
+  if not tr then return false end
+  reaper.SetMediaTrackInfo_Value(tr, "D_PAN", math.max(-1, math.min(1, v / 1000 - 1)))
+  return true
+end
 function VL.aux_cmd(name)
   if not (reaper and reaper.CountTracks) then return false end
   local tracks = VL.resolve_tracks(false)
@@ -4348,6 +4360,7 @@ function VL.ext_cmd_poll()
       local asa, asm = name:match("^auxsel_(%d+)_(%a+)$")                 -- 27 nov. : send aux a de la selection (pad C5-C8)
       if asa then VL.aux_sel_cmd(tonumber(asa), asm)
       elseif name:match("^aux") then VL.aux_cmd(name) end                   -- 26 nov. : sends aux (rushes)
+      if name:match("^pan_") then VL.pan_cmd(name) end                      -- 10 dec. : panoramique de la piste
       if name:match("^fxwet_") then VL.fxwet_cmd(name) end                  -- 10 dec. : dry/wet commun des 4 slots
       local drn = name:match("^dashrec_(%d+)$")                            -- 10 dec. : REC du Dashboard en mode EXCLU = meme chemin que le pad REC (synchro, groupes)
       if drn and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then

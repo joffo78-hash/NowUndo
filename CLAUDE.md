@@ -428,6 +428,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (74)** : **rushes écrits dans les ITEMS VIDES de REAPER** (Scenario, `H._it_poll` / `H._it_scan` / `H._it_run` / `H._curve`) : un item sans prise dont les notes ne sont pas vides = un rush (lignes jointes par des virgules, cible = sélection, pas de préfixe) exécuté quand la LECTURE franchit son début (pas sur un saut de curseur). **Item continu** (plage `a..b`, ex. `l1 fb 0.2..0.9`) : x va de 0 à 1 sur la longueur de l item, remappé par une ligne `courbe lin|exp|log|s|tri|inv|pts 0,0.5,1`. Ligne `gate` = tenu pendant la durée de l item (relâché à la fin / à l arrêt). Précision ~30 ms. Banc `tools/titem_rush.lua` (13). Scenario doit tourner ; au banc seulement (vrais items REAPER non testés).
 
+- **10 déc. (75)** : rush **`pan`** = panoramique de la piste du looper (11-18) / de l entrée (2-9) : `pan -0.5` ou `pan -50%` (-1 gauche .. 0 centre .. 1 droite), cible `l3` / `g2` / `in1` / `all` / `all in` ou la sélection (looper OU entrée selon le dernier choix, `H._autgt`), plage `pan -1..1` = knob continu (Dashboard : commande libre). Scenario `H.pan` → commande `pan_l_N_v` / `pan_in_N_v` (v = (pan+1)*1000) → Launchpad `VL.pan_cmd` (`D_PAN` de la piste). Bancs `tpan_rush.lua` (7), `tpan_lp.lua` (5). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

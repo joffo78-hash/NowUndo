@@ -503,6 +503,16 @@ H.fxwet = function(v)
   local m = tostring(math.floor(n * 1000 + 0.5))
   return { { glob = "mod", fxwet = true, qfmt = "fxwet_l_%d_" .. m, qin = "fxwet_in_%d_" .. m } }
 end
+-- 10 dec. : « pan -0.5 » = PANORAMIQUE de la piste du looper (11-18) / de l'entree (2-9) : -1 (gauche) .. 0 (centre) .. 1 (droite), ou -50% / 50%.
+-- Cible = l3, g2, in1, all, all in, ou le looper / l'entree choisi ; plage « pan -1..1 » = knob continu. Execute par le Launchpad (pan_l_N_v / pan_in_N_v).
+H.pan = function(v)
+  if v == nil then return nil, "valeur -1..1 (ou -50%) attendue" end
+  local n, suf = num(tostring(v))
+  if not n or suf == "db" then return nil, "valeur -1..1 (ou -50%) attendue" end
+  n = math.max(-1, math.min(1, n))
+  local m = tostring(math.floor((n + 1) * 1000 + 0.5))                  -- 0..2000 (pas de signe dans le nom de commande)
+  return { { glob = "mod", pan = true, qfmt = "pan_l_%d_" .. m, qin = "pan_in_%d_" .. m } }
+end
 -- 9 dec. : « sel » = SELECTIONNE le looper (l3) / l'entree (in1) / le groupe : comme un appui sur la rangee du haut du Launchpad.
 -- Une cible ecrite seule (« in1 », « l3 ») fait pareil. Execute par le Launchpad (sel_l_N / sel_in_N).
 H.sel = function(v)
@@ -804,7 +814,7 @@ local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", 
 local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
-  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1, aq = 1, aqn = 1, fxwet = 1 }
+  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1, aq = 1, aqn = 1, fxwet = 1, pan = 1 }
 
 -- "recoff" -> rec + off
 local function split_key(piece)
@@ -944,7 +954,7 @@ local SYNC_WORDS = { sync = { "t", false }, syncon = { true, false }, syncoff = 
 -- Compile un pas -> liste d'items {i, ch, f} (ou {glob, n} pour R(n) / G(n)), liste d'erreurs
 -- 10 dec. : send aux SANS cible ecrite + l entree est le dernier choix du Launchpad (ExtState sel_kind) = la cible est l entree choisie
 H._autgt = function(targets, forced, ops)
-  if targets ~= forced or not forced or not ops or not ops[1] or not (ops[1].glob == "aux" or ops[1].fxwet) then return targets end
+  if targets ~= forced or not forced or not ops or not ops[1] or not (ops[1].glob == "aux" or ops[1].fxwet or ops[1].pan) then return targets end
   if reaper.GetExtState("nowundo_vl", "sel_kind") ~= "in" then return targets end
   local k = tonumber(reaper.GetExtState("nowundo_vl", "sel_in"))
   if not k or k < 1 or k > 8 then return targets end
