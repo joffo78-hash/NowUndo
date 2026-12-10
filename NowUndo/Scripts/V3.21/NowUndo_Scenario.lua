@@ -411,6 +411,24 @@ H.startsync = function(v)
   return { { glob = "mod", qname = want == nil and "ssync_tog" or (want and "ssync_on" or "ssync_off") } }
 end
 H.syncstart = H.startsync
+-- 10 dec. : LAUNCH / GO (pad du Launchpad) : « launch » = comme le pad (hors Launch : memorise ; en Launch : GO), « launch on » = entre en Launch,
+-- « launch go » = execute tout ce qui est arme (GO), « launch off » = annule sans rien executer. GATE : tenu = Launch, relache = GO.
+H.launch = function(v)
+  local q
+  if v == nil then q = H._omode and "lnch_fire" or "lnch_go"
+  else
+    local w = tostring(v):lower()
+    if w == "go" or w == "fire" or w == "exec" then q = "lnch_fire"
+    elseif w == "cancel" or w == "annule" or w == "annuler" then q = "lnch_off"
+    else
+      local o = onoff(w)
+      if o == nil then return nil, "go, on, off ou cancel attendu (ou rien = LAUNCH / GO)" end
+      if H._omode then o = not o end
+      q = o and "lnch_on" or "lnch_off"
+    end
+  end
+  return { { glob = "mod", qname = q } }
+end
 -- 10 dec. : AUTO-SYNC du module Master Sync (bouton « AUTO-SYNC : ON / OFF » = Auto-Tempo, gmem 95) : « autosync » = bascule, « autosync on » / « off ».
 H.autosync = function(v)
   local want = nil
@@ -1016,6 +1034,7 @@ local function compile(text, forced, toggle, gate_off)
             if onoff(tn) ~= nil or num(tn) or (tn == "reset" and acceptsreset) or (keys[1] == "scale" and H._scnames[tn]) or ((keys[1] == "pitch" or keys[1] == "speed") and H._stepdir(tn))
                or (isbrf and (tn:match("^1/%d+$") or tn == "free" or tn == "libre"))
                or (keys[1] == "qnotes" and H._qnv(tn)) or (keys[1] == "beats" and tn == "auto") or (keys[1] == "drum" and tn == "fill") or (keys[1] == "exclu" and tn == "super") or (keys[1] == "xgrid" and H._xg[tn])
+               or (keys[1] == "launch" and (tn == "go" or tn == "fire" or tn == "exec" or tn == "cancel" or tn == "annule" or tn == "annuler"))
                or ((keys[1] == "mlfo" or keys[1] == "mside") and H._modval(keys[1], tn)) then val = tn; idx = idx + 1 end
             if keys[1] == "mlfo" and val then            -- 3 dec. : vitesse ET forme (mlfo 2hz tri)
               while t[idx] and H._modval("mlfo", t[idx]) do val = val .. " " .. t[idx]; idx = idx + 1 end
@@ -1678,6 +1697,7 @@ local HELP = {
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
+  { "launch  launch on/go/off", "LAUNCH / GO comme le pad : launch = memorise puis GO ; on = entre en Launch ; go = execute tout ce qui est arme ; off = annule. Allume = Launch actif. GATE : tenu = Launch, relache = GO" },
   { "autosync  autosync on/off", "AUTO-SYNC du module Master Sync (Auto-Tempo) : bascule, ou force on / off. Allume = actif" },
   { "startsync  startsync on/off", "START SYNC du module Master Sync (MSV3) : bascule, ou force on / off. Allume = actif (le 1er REC attend la grille)" },
   { "xgrid bar|beat|1/8|tri|1/16", "SORTIE du REC synchro (MSV3, Exit Grid) : la prise se ferme sur la mesure / le temps / la croche / le triolet / la double ; xgrid seul = suivante ; GATE : relachement = grille d'avant" },
@@ -2790,6 +2810,7 @@ ED.CATS = {
   { "Tempo",          { "xtpo", "/tpo" } },
   { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },
   { "Groupes",        { "inhib", "inhib on", "inhib off", "exclu", "exclu on", "exclu off", "exclu super", "sexclu", "sexclu off" } },
+  { "Launch / Go", { "launch", "launch on", "launch go", "launch off" } },
   { "Auto-Sync (MSV3)", { "autosync", "autosync on", "autosync off" } },
   { "Start Sync (MSV3)", { "startsync", "startsync on", "startsync off" } },
   { "Sortie REC sync", { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16", "xgrid" } },   -- 9 dec. : grille de sortie (MSV3)   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
@@ -3540,6 +3561,11 @@ local function mac_active(m, targets)
     if t[2] == "off" then return ex == "" end
     return ex ~= ""
   end
+  if t[1] == "launch" then                           -- 10 dec. : allume = mode Launch actif (ExtState publie par le Launchpad)
+    local on = reaper.GetExtState("nowundo_vl", "launch") == "1"
+    if t[2] == "off" or t[2] == "cancel" then return not on end
+    return on
+  end
   if t[1] == "autosync" then                          -- 10 dec. : allume = AUTO-SYNC actif (gmem 95)
     local on = rd(95) > 0.5
     if t[2] == "off" then return not on end
@@ -3647,6 +3673,7 @@ H._probe_ok = function(m)
   if t[1] and is_tgt(t[1]) and #t > 1 then table.remove(t, 1) end   -- V3.27 : cible ecrite dans le rush
   local key = t[1] and split_key(t[1]:match("[^/]+") or "")
   if not key then return false end
+  if key == "launch" then return true end                             -- 10 dec. : LAUNCH / GO : etat reel (mode Launch)
   if key == "autosync" then return true end                          -- 10 dec. : AUTO-SYNC : etat reel (gmem 95)
   if key == "startsync" or key == "syncstart" then return true end     -- 10 dec. : Start Sync : etat reel (gmem 94)
   if key == "inhib" then return true end                             -- 9 dec. : pad « inhib » : suit l'etat reel (jamais de decalage pad / inhibe)
@@ -3687,6 +3714,7 @@ H._mirror = function(m)
   if w[1] == "mlfo" or w[1] == "mside" then return true end   -- 5 dec. : pad suit l'etat reel de la modulation du parametre vise
   if w[1] == "inhib" then return true end                      -- 9 dec. : pad « inhib » : allume = inhibe groupe reellement actif (aussi s'il est change ailleurs)
   if w[1] == "inputs" then return true end            -- 27 nov. : allume = rangee du haut en mode ENTREES (gmem 6063)
+  if w[1] == "launch" and (w[2] == nil or w[2] == "on") then return true end   -- 10 dec. : le pad suit le mode Launch reel
   if w[1] == "autosync" then return true end                        -- 10 dec. : le pad suit l'etat reel (gmem 95)
   if w[1] == "startsync" or w[1] == "syncstart" then return true end   -- 10 dec. : le pad suit l'etat reel (gmem 94)
   if w[1] == "xgrid" and w[2] then return true end    -- 9 dec. : grille de sortie : le pad suit la grille reelle du MSV3 (exclusifs)

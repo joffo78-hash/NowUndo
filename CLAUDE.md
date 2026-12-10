@@ -369,6 +369,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (43)** : **AUTO-SYNC du MSV3** (bouton « AUTO-SYNC : ON / OFF » = Auto-Tempo, gmem 95) : rush `autosync` (bascule, `on` / `off`, GATE), pad allumé = gmem 95, bouton global Dashboard / miroir **AUTO-SYNC (MSV3)** (`g_autosync`, `gm95`), aide + assistant ; écrit gmem 95 directement (`H._asyn`). Banc `tstartsync.lua` (13). Au banc seulement.
 
+- **10 déc. (44)** : **LAUNCH / GO en rush + bouton global** : rush `launch` (= comme le pad : hors Launch il mémorise, en Launch il fait GO), `launch on` (entre en Launch), `launch go` (GO seulement si Launch actif ; alias `fire` / `exec`), `launch off` (alias `cancel`, annule sans exécuter) ; GATE : tenu = Launch, relâché = GO ; commandes `lnch_go|on|fire|off` (Launchpad, build `10dec-launchrush`), pad allumé = mode Launch (ExtState `launch`) ; Dashboard / miroir : bouton global **LAUNCH / GO** (`g_launch`) ; aide + assistant. Bancs `tlaunch_rush.lua` (10, Launchpad), `tlaunch_rush_scn.lua` (5, Scenario). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

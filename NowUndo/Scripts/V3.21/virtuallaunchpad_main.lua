@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-synclit"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-launchrush"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4270,6 +4270,13 @@ function VL.ext_cmd_poll()
         elseif sk == "in" and sn >= 1 and sn <= NIN then
           VL.select_input(sn)
         end
+      end
+      local lm = name:match("^lnch_(%a+)$")                                  -- 10 dec. : rush « launch » (LAUNCH / GO du pad)
+      if lm and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
+        if lm == "go" then VL.launch_go()
+        elseif lm == "on" then if not S.launch then VL.launch_go() end
+        elseif lm == "fire" then if S.launch then VL.fire() end
+        elseif lm == "off" then VL.launch_cancel() end
       end
       local xm = name:match("^excl_(%a+)$")                               -- 9 dec. : rush "exclu" (EXCLU / SUPER EXCLU du pad C2)
       if xm and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
