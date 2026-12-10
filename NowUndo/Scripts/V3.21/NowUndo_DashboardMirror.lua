@@ -810,6 +810,15 @@ local function draw_top()
     TBX[#TBX + 1] = { id = "L" .. i, x = sx, w = 26 }
     x = x + 28
   end
+  x = x + 4
+  for k = 1, 8 do                                                   -- 10 dec. : selection des 8 entrees (sends des rushes)
+    local on = ((S.vals.G and S.vals.G.selin) or 0) == k
+    setc("7fb2ff", on and 1 or 0.45); gfx.rect(x, 4, 26, TB - 8, 1)
+    if on then setc("ffffff", 1); gfx.rect(x, 4, 26, TB - 8, 0); gfx.rect(x + 1, 5, 24, TB - 10, 0) end
+    setc("111111", 1); font(12, true); local tw = gfx.measurestr("I" .. k); text_at("I" .. k, x + (26 - tw) * 0.5, 8)
+    TBX[#TBX + 1] = { id = "I" .. k, x = x, w = 26 }
+    x = x + 28
+  end
   x = x + 6
   x = tbtn("mode", S.edit and "JOUER" or "EDITION", x, S.edit, "FFB020")
   x = tbtn("midi", "MIDI", x, S.learn, "4aa3ff")
@@ -868,6 +877,9 @@ local function top_click(id)
   elseif id == "zm" then DM.zoom_by(1 / 1.15)
   elseif id == "zp" then DM.zoom_by(1.15)
   elseif id == "menu" then main_menu()
+  elseif id:match("^I%d$") then
+    local n = tonumber(id:sub(2))
+    S.vals.G = S.vals.G or {}; S.vals.G.selin = n; wcmd("INSEL," .. n)
   elseif id:match("^L%d$") then
     local n = tonumber(id:sub(2))
     if S.learn then learn_pick(lobj(n)) else

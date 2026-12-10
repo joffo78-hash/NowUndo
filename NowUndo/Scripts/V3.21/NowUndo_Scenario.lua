@@ -932,6 +932,14 @@ local SYNC_WORDS = { sync = { "t", false }, syncon = { true, false }, syncoff = 
   syncall = { "t", true }, syncallon = { true, true }, syncalloff = { false, true }, unsyncall = { false, true } }
 
 -- Compile un pas -> liste d'items {i, ch, f} (ou {glob, n} pour R(n) / G(n)), liste d'erreurs
+-- 10 dec. : send aux SANS cible ecrite + l entree est le dernier choix du Launchpad (ExtState sel_kind) = la cible est l entree choisie
+H._autgt = function(targets, forced, ops)
+  if targets ~= forced or not forced or not ops or not ops[1] or ops[1].glob ~= "aux" then return targets end
+  if reaper.GetExtState("nowundo_vl", "sel_kind") ~= "in" then return targets end
+  local k = tonumber(reaper.GetExtState("nowundo_vl", "sel_in"))
+  if not k or k < 1 or k > 8 then return targets end
+  return { 100 + math.floor(k) }
+end
 local function compile(text, forced, toggle, gate_off)
   local items, errs = {}, {}
   local last_targets = nil
@@ -1088,7 +1096,7 @@ local function compile(text, forced, toggle, gate_off)
           for n, k in ipairs(keys) do
             local ops, err = H[k](inline[n] or val)
             if not ops then errs[#errs + 1] = "[" .. act .. "] " .. k .. " : " .. err; ok = false; break end
-            for _, i in ipairs(targets) do
+            for _, i in ipairs(H._autgt(targets, forced, ops)) do
               for _, op in ipairs(ops) do
                 if i >= 100 and k == "mute" then             -- V3.27 : mute d'une ENTREE = sortie du parent (page 2, par le Launchpad)
                   local w = true

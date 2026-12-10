@@ -1053,6 +1053,7 @@ function DB.tick(t)
       if ty ~= "btn" and not seen[f] then seen[f] = true; DB.txk[#DB.txk + 1] = f end
     end
   end
+  gv[#gv + 1] = "selin:" .. ((reaper.GetExtState("nowundo_vl", "sel_kind") == "in") and (tonumber(reaper.GetExtState("nowundo_vl", "sel_in")) or 0) or 0)   -- 10 dec. : entree choisie (0 = c est un looper)
   DB.rdiag_tick(gv)
   for _, o in ipairs(DB.txk or {}) do                    -- 9 dec. : knobs « envoi aux » de la disposition : vrai niveau (meme jamais tournes)
     local x = DB.realx(DB.udec(o:sub(3)))

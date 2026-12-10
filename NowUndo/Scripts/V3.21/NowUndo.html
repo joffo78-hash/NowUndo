@@ -1752,7 +1752,11 @@ body.dash-wide #nav2 { display: none; }
   function dbUpdate() {
     const page = dbPages[dbPg]; if (!page) return;
     const now = Date.now();
-    dbSelEl.querySelectorAll("button").forEach(function (b, i) {
+    dbSelEl.querySelectorAll("button[data-in]").forEach(function (b) {
+      const k = parseInt(b.dataset.in, 10), si = (dbVals.G && dbVals.G.selin) || 0;
+      b.classList.toggle("sel", si === k);
+    });
+    dbSelEl.querySelectorAll("button:not([data-in])").forEach(function (b, i) {
       b.classList.toggle("sel", i + 1 === dbVals.sel); b.classList.toggle("dead", !dbVals.L[i].alive);
       const g = dbVals.L[i].g | 0;                                   // 10 dec. : groupe du looper (couleurs du Launchpad)
       b.style.boxShadow = g ? "inset 0 -5px 0 " + DB_GRPCOL[g - 1] : "";
@@ -2115,6 +2119,13 @@ body.dash-wide #nav2 { display: none; }
     const rel = function () { if (b._dn) { b._dn = false; queueCmd("LR," + (i + 1)); if (b._ctl) { b._ctl = false; queueCmd("H,0"); } } };
     b.addEventListener("pointerdown", function () { b._dn = true; });
     b.addEventListener("pointerup", rel); b.addEventListener("pointerleave", rel); b.addEventListener("pointercancel", rel);
+    dbSelEl.appendChild(b);
+  }
+  // 10 dec. : selection des 8 entrees (les sends des rushes visent l entree choisie)
+  for (let k = 1; k <= 8; k++) {
+    const b = document.createElement("button");
+    b.textContent = "I" + k; b.dataset.in = k; b.style.background = "#7fb2ff"; b.style.color = "#111";
+    b.addEventListener("pointerdown", function (ev) { ev.preventDefault(); queueCmd("INSEL," + k); if (!dbVals.G) dbVals.G = {}; dbVals.G.selin = k; dbUpdate(); });
     dbSelEl.appendChild(b);
   }
   // disposition recue du pont

@@ -7591,6 +7591,9 @@ function VL.web_poll_cmd()
       if i >= 1 and i <= NLOOP then
         if op == "LP" then VL.top_looper_press(i) else VL.top_looper_release(i) end
       end
+    elseif op == "INSEL" and tonumber(a) then       -- 10 dec. : bouton I1..I8 du Dashboard = selection d entree
+      local k = math.floor(tonumber(a))
+      if k >= 1 and k <= NIN then VL.select_input(k) end
     elseif op == "SEL" and tonumber(a) then         -- web v4.0 : appeler un looper (onglet Loopers) le selectionne ici
       local i = math.floor(tonumber(a))
       if i >= 1 and i <= NLOOP and S.sel_looper ~= i then VL.select_looper(i) end
@@ -7963,6 +7966,8 @@ function VL.render(t)
     reaper.SetExtState("nowundo_vl", "fighter_page", tostring(S.fighter_page or 1), false)
     reaper.SetExtState("nowundo_vl", "sel_looper", tostring(S.sel_looper or 1), false)
     reaper.SetExtState("nowundo_vl", "sel_group", tostring(S.sel_group or 0), false)
+    reaper.SetExtState("nowundo_vl", "sel_kind", ((VL.sel_kind == "in") or (VL.sel_kind == nil and S.top_in)) and "in" or "l", false)   -- 10 dec. : sends des rushes / Dashboard visent l entree choisie
+    reaper.SetExtState("nowundo_vl", "sel_in", tostring(VL.sel_in()), false)
     reaper.SetExtState("nowundo_vl", "exclusive", S.exclusive and "1" or "0", false)
   end
   -- Garder active_page a jour pour le miroir (chaque frame, cout negligeable)
