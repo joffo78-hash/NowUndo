@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-p1reset"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-p1save"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4865,6 +4865,7 @@ function VL.popt_set(cell, field, v)
   local txt = table.concat(lines, "\n")
   reaper.SetExtState(MACRO_EXT, "opt", txt, true)
   VL.popt.raw = txt
+  if cell > 2000 then VL._p1_snap_t = now() + 3 end
 end
 function VL.popt_eff(cell, f)                         -- 9 dec. : champ long / double ; un pad « inN » seul garde sa 2e fonction d'origine : appui long = mute de l'entree
   local o = VL.popt_get(cell)
@@ -5048,6 +5049,7 @@ function VL.p1o_save()
   local txt = table.concat(lines, "\n")
   reaper.SetExtState(MACRO_EXT, "p1o", txt, true)
   VL.p1o.raw = nil                                   -- relu (pm / defs reconstruits) au prochain tick
+  VL._p1_snap_t = now() + 3                          -- copie de secours de la page 1, 3 s plus tard
 end
 function VL.p1o_set(key, kind, value, mode, name, color)
   VL.p1o_parse()
@@ -5057,6 +5059,120 @@ function VL.p1o_set(key, kind, value, mode, name, color)
 end
 function VL.p1o_remove(key) VL.p1o_parse(); VL.p1o.by[key] = nil; VL.p1o_save() end
 function VL.p1o_clear_all() VL.p1o.by = {}; VL.p1o_save() end
+-- 10 dec. : SAUVEGARDES DE LA PAGE 1 (agencement complet : pads perso, options, rushes de la page « Launchpad 1 ») en fichiers.
+-- Auto : une copie 3 s apres chaque modification (Data/NowUndo_Layouts/auto_*.txt, les 40 dernieres) + auto_last.txt ;
+-- Nommees : Data/NowUndo_Layouts/page1__<nom>.txt (jamais effacees). Chaque fichier est ecrit AUSSI a cote du script (NowUndo_Layouts/).
+function VL.p1_dirs()
+  local d = {}
+  local rp = (reaper.GetResourcePath and reaper.GetResourcePath()) or ""
+  d[#d + 1] = rp .. "/Data/NowUndo_Layouts"
+  local sp = (VL.script_dir and VL.script_dir()) or nil
+  if not sp then local ok, _, path = pcall(reaper.get_action_context); if ok and type(path) == "string" then sp = path:match("^(.*)[/\\][^/\\]*$") end end
+  if sp and sp ~= "" then d[#d + 1] = sp .. "/NowUndo_Layouts" end
+  return d
+end
+function VL.p1_snapshot_text()
+  VL.p1o_parse()
+  local out = { "NOWUNDO-PAGE1 1" }
+  for line in (reaper.GetExtState(MACRO_EXT, "p1o") or ""):gmatch("[^\n]+") do out[#out + 1] = "P1O\t" .. line end
+  for line in (reaper.GetExtState(MACRO_EXT, "opt") or ""):gmatch("[^\n]+") do
+    local c = tonumber(line:match("^(%d+)\t"))
+    if c and c > 2000 then out[#out + 1] = "OPT\t" .. line end
+  end
+  local lay = VL.p1o_lay()
+  local mm = {}
+  for key, cell in pairs(lay) do
+    local id = VL.macros.layout[cell]
+    local m = id and VL.macros.by_id[id]
+    local r, c = key:match("^(%d+),(%d+)$")
+    out[#out + 1] = "LAY\t" .. r .. "\t" .. c .. "\t" .. tostring(id) .. "\t" .. tostring((VL.macros.lmode or {})[cell] or "n") .. "\t" .. (m and ((m.name or "") .. " = " .. (m.text or "")):gsub("[\t\r\n]", " ") or "")
+  end
+  table.sort(out)
+  return table.concat(out, "\n") .. "\n"
+end
+function VL.p1_write(fname, text)
+  local ok = 0
+  for _, dir in ipairs(VL.p1_dirs()) do
+    pcall(reaper.RecursiveCreateDirectory, dir, 0)
+    local f = io.open(dir .. "/" .. fname, "wb")
+    if f then f:write(text); f:close(); ok = ok + 1 end
+  end
+  return ok
+end
+function VL.p1_snap_auto()
+  local txt = VL.p1_snapshot_text()
+  if txt == VL._p1_last_txt then return end
+  VL._p1_last_txt = txt
+  local nb = (txt:gsub("[^\n]", "")):len()
+  if nb <= 1 then return end                        -- page d'usine (rien de perso) : pas de copie vide qui remplacerait les bonnes
+  VL.p1_write("auto_last.txt", txt)
+  VL.p1_write("auto_" .. os.date("%Y%m%d_%H%M%S") .. ".txt", txt)
+  pcall(function()                                  -- ne garde que les 40 dernieres copies auto
+    local dir = VL.p1_dirs()[1]
+    local list, i = {}, 0
+    while i < 2000 do local fn = reaper.EnumerateFiles(dir, i); if type(fn) ~= "string" then break end; i = i + 1; if fn:match("^auto_%d+_%d+%.txt$") then list[#list + 1] = fn end end
+    table.sort(list)
+    for k = 1, #list - 40 do for _, d in ipairs(VL.p1_dirs()) do os.remove(d .. "/" .. list[k]) end end
+  end)
+end
+function VL.p1_save_named(name)
+  name = (name or ""):gsub("[^%w%-_ ]", "_"):gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then return false end
+  local n = VL.p1_write("page1__" .. name .. ".txt", VL.p1_snapshot_text())
+  VL.p1o_swaplog("SAUVEGARDE NOMMEE page 1 : " .. name .. " (" .. n .. " dossier(s))", "-", "-")
+  return n > 0, n
+end
+function VL.p1_list_saves()
+  local res, seen = {}, {}
+  for _, dir in ipairs(VL.p1_dirs()) do
+    local i = 0
+    while i < 3000 do
+      local fn = reaper.EnumerateFiles(dir, i)
+      if type(fn) ~= "string" then break end
+      i = i + 1
+      if (fn:match("^page1__.+%.txt$") or fn:match("^auto_%d+_%d+%.txt$") or fn == "auto_last.txt") and not seen[fn] then seen[fn] = true; res[#res + 1] = { fn = fn, dir = dir } end
+    end
+  end
+  table.sort(res, function(a, b)
+    local an, bn = a.fn:match("^page1__"), b.fn:match("^page1__")
+    if (an ~= nil) ~= (bn ~= nil) then return an ~= nil end
+    return a.fn > b.fn
+  end)
+  return res
+end
+function VL.p1_restore(fn, dir)
+  local f = io.open(dir .. "/" .. fn, "rb"); if not f then return false end
+  local data = f:read("*a"); f:close()
+  if not data:match("^NOWUNDO%-PAGE1") then return false end
+  VL.p1_write("avant_restauration.txt", VL.p1_snapshot_text())        -- filet : l'etat actuel est garde
+  local p1o, opt, lay = {}, {}, {}
+  for line in data:gmatch("[^\n]+") do
+    local k, rest = line:match("^(%u[%u%d]*)\t(.*)$")
+    if k == "P1O" then p1o[#p1o + 1] = rest elseif k == "OPT" then opt[#opt + 1] = rest elseif k == "LAY" then lay[#lay + 1] = rest end
+  end
+  pcall(function() local l0 = VL.p1o_lay(); for _, cell in pairs(l0) do pcall(VL.macro_unplace, cell) end end)
+  reaper.SetExtState(MACRO_EXT, "p1o", table.concat(p1o, "\n"), true)
+  VL.p1o.raw = nil
+  VL.popt_get(0)
+  local keep = {}
+  for line in (reaper.GetExtState(MACRO_EXT, "opt") or ""):gmatch("[^\n]+") do local c = tonumber(line:match("^(%d+)\t")); if not (c and c > 2000) then keep[#keep + 1] = line end end
+  for _, l in ipairs(opt) do keep[#keep + 1] = l end
+  reaper.SetExtState(MACRO_EXT, "opt", table.concat(keep, "\n"), true)
+  VL.popt.raw = nil
+  local pk = VL.p1o_pageidx()
+  if pk and #lay > 0 then
+    VL.macros_layout_edit(function(lay2, lm)
+      for _, l in ipairs(lay) do
+        local r, c, id, md = l:match("^(%d+)\t(%d+)\t(%d+)\t(%a)")
+        if r then local cell = (pk - 1) * 64 + (tonumber(r) - 1) * 8 + tonumber(c); lay2[cell] = tonumber(id); lm[cell] = md end
+      end
+    end)
+  end
+  VL.p1o.dirty = true
+  VL.p1o_parse(); VL.p1o_apply()
+  VL.p1o_swaplog("RESTAURATION page 1 depuis " .. fn, "-", "-")
+  return true
+end
 function VL.p1o_reset_all()                          -- 10 dec. : remise a zero complete de la page 1 (perso + page « Launchpad 1 » du Scenario + options des pads)
   pcall(function()
     VL.p1o_parse()
@@ -5249,6 +5365,7 @@ end
 function VL.p1o_tick()
   local chg = VL.p1o_parse()
   if chg or VL.p1o.dirty or VL.p1o.rev ~= VL.macros.rev then VL.p1o.rev = VL.macros.rev; VL.p1o.dirty = false; VL.p1o_apply() end
+  if VL._p1_snap_t and now() >= VL._p1_snap_t then VL._p1_snap_t = nil; pcall(VL.p1_snap_auto) end
   local sc = VL._swapchk
   if sc and now() >= sc.t then                       -- 1 s apres un deplacement : ce qui est REELLEMENT affiche / branche sur les 2 pads
     VL._swapchk = nil
@@ -5438,6 +5555,23 @@ function VL.p1o_menu(row, col)
     sw[#sw + 1] = { text = "Ligne " .. r, sub = sub }
   end
   items[#items + 1] = { text = "Echanger avec la case...", sub = sw }
+  items[#items + 1] = { sep = true }
+  items[#items + 1] = { text = "SAUVEGARDER cette page 1 sous un nom...", fn = function()
+    local ok, v = reaper.GetUserInputs("Sauvegarder la page 1", 1, "Nom,extrawidth=240", "Ma page 1 " .. os.date("%d-%m"))
+    if not ok then return end
+    local okk, n = VL.p1_save_named(v)
+    reaper.MB(okk and ("Sauvegardee dans " .. n .. " dossier(s) :\n" .. table.concat(VL.p1_dirs(), "\n")) or "ECHEC de la sauvegarde (nom vide ou dossier non inscriptible)", "Dripsody", 0)
+  end }
+  local sv = {}
+  for _, it in ipairs(VL.p1_list_saves()) do
+    local label = it.fn:gsub("^page1__", "NOM : "):gsub("%.txt$", ""):gsub("^auto_last$", "derniere copie auto"):gsub("^auto_(%d%d%d%d)(%d%d)(%d%d)_(%d%d)(%d%d)(%d%d)$", "auto %3/%2 %4h%5m%6")
+    sv[#sv + 1] = { text = (label:gsub("[|!<>#&]", " ")), fn = function()
+      if reaper.MB("Remettre la page 1 depuis cette sauvegarde ?\n(l'etat actuel est garde dans avant_restauration.txt)", "Dripsody", 4) == 6 then VL.p1_restore(it.fn, it.dir) end
+    end }
+    if #sv >= 40 then break end
+  end
+  if #sv == 0 then sv[1] = { text = "(aucune sauvegarde)", fn = function() end } end
+  items[#items + 1] = { text = "RECHARGER une sauvegarde de la page 1", sub = sv }
   items[#items + 1] = { text = "REMETTRE A ZERO la page 1 (page d'usine)", fn = function()
     if reaper.MB("Remettre TOUTE la page 1 comme a l'origine ?\n(pads perso, copies, cases vides et rushes poses par la page \"Launchpad 1\" du Scenario sont retires ; tes rushes restent dans le Scenario)", "Dripsody", 4) ~= 6 then return end
     VL.p1o_reset_all()

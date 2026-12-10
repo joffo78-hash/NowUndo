@@ -325,6 +325,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (21)** : page 1 : journal des déplacements `Dripsody_swap_diag.txt` (build `10dec-swlog`, disparition d’un rush importé déplacé 2 fois NON reproduite au banc, en attente du fichier) ; clic droit sur un pad de la page 1 = **« Convertir les 16 pads PRESETS en rushes basiques (R(n) / G(n))»** (build `10dec-presetrush`, rushes écrits, nécessite Scenario lancé). Au banc seulement.
 
+- **10 déc. (22)** : page 1 : correctifs `p1dirty` (drapeau « à réappliquer » : le dessin relisait les pads avant le tick), `p1reset` (REMETTRE A ZÉRO complet), **`p1save` = sauvegardes de la page 1** : copie auto 3 s après chaque modif (`Data/NowUndo_Layouts/auto_*.txt`, 40 dernières, + `auto_last.txt`), sauvegardes nommées `page1__<nom>.txt` (jamais effacées), écrites aussi à côté du script ; menu clic droit « SAUVEGARDER cette page 1 sous un nom » / « RECHARGER une sauvegarde » (état d’avant gardé dans `avant_restauration.txt`). Pad d’usine **AUTO** (5,4 d’origine) manquait sur la page de l’utilisateur. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
