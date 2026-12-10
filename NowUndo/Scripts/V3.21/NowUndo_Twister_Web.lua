@@ -478,11 +478,19 @@ function DB.gbtn(id, down, md)
   DB.mtx(g[4], "", g[6] or "n")
 end
 function DB.glit(g)                                   -- page affichee = bouton allume
-  if not g[5] then return false end
+  if not g[5] then                                      -- 10 dec. : sans regle ecrite, allumage = etat reel de la fonction (comme les pads du Launchpad)
+    local w = tostring(g[4] or ""):match("^(%S+)")
+    local function es(k) return reaper.GetExtState("nowundo_vl", k) or "" end
+    if w == "inhib" then return es("group_inhibit_ml") == "1" end
+    if w == "exclu" then return es("excl_state") ~= "" end
+    if w == "sexclu" then return es("excl_state") == "2" end
+    return false
+  end
   local kind, n = g[5]:match("^(%a+)(%d+)$")
   if kind == "gm" then return reaper.gmem_read(tonumber(n)) > 0.5 end
   if kind == "sy" then                                  -- 10 dec. : synchro Master Sync engagee sur une des 3 parts (gmem 0 / 10 / 20 = 1 maitre looper, 2 Host)
-    for p = 0, 2 do local v = reaper.gmem_read(p * 10) or 0; if v == 1 or v == 2 then return true end end
+    if (reaper.GetExtState("nowundo_vl", "sync_state") or "") ~= "" then return true end   -- publie par le Launchpad (meme etat que son pad SYNC)
+    for p = 0, 2 do local v = reaper.gmem_read(p * 10) or 0; if v >= 0.5 and v < 2.5 then return true end end
     return false
   end
   if kind == "lp" then return reaper.GetExtState("nowundo_vl", "active_page") == n end

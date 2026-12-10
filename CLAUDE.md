@@ -351,6 +351,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (34)** : bascule SYNC du Dashboard / miroir : la chaîne marche au banc (bouton `g_sync` → `mtx` « sync » → `sync_tog` → `VL.sync_toggle`), mais **l utilisateur dit que ça ne bascule pas dans REAPER** (copie à jour confirmée par capture : libellés « SYNC (bascule) »). Journal ajouté : `Dripsody_sync_diag.txt` (dossier de REAPER ; Launchpad build `10dec-synctog` : commande reçue, état de chaque part avant, ENGAGER / LIBERER, résultat de `LPF.sync_engage` / `sync_release`, looper sélectionné). **À lire dès qu il renvoie le fichier.** Banc `tools/tsync_tog_lp.lua`. Au banc seulement.
 
+- **10 déc. (35)** : bouton Dashboard « SYNC (bascule) » ne s'allumait pas : le Launchpad publie maintenant l'état de synchro (`nowundo_vl/sync_state`, build `10dec-synclit`, comme `excl_state`) et le pont l'utilise (gmem en secours) ; boutons globaux sans règle d'allumage : `inhib` / `exclu` / `sexclu` s'allument d'après l'état réel (`DB.glit`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

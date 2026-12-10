@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-synctog"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-synclit"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2542,6 +2542,11 @@ function VL.excl_poll(t)
   if not VL.mirror_mode and reaper and reaper.SetExtState then               -- 9 dec. : etat publie pour le pad du rush "exclu" ("" / "1" / "2" = super)
     local st = S.exclusive and (S.super and "2" or "1") or ""
     if st ~= VL._excl_pub then VL._excl_pub = st; reaper.SetExtState("nowundo_vl", "excl_state", st, false) end
+  end
+  if not VL.mirror_mode and reaper and reaper.SetExtState and VL.sync_is_on then   -- 10 dec. : etat de synchro publie ("" / bits des parts engagees) pour le bouton SYNC du Dashboard
+    local ss = ""
+    for p = 1, 3 do if VL.sync_is_on(p) then ss = ss .. p end end
+    if ss ~= VL._sync_pub then VL._sync_pub = ss; reaper.SetExtState("nowundo_vl", "sync_state", ss, false) end
   end
   if VL.mirror_mode or not S.exclusive then return end
   if VL.excl_job_tick then VL.excl_job_tick(t) end
