@@ -3540,6 +3540,8 @@ H._pad_lit = function(m, targets, e)
   for x in act:gmatch("%S+") do w[#w + 1] = (x:gsub("%*[%d%./]*$", "")) end
   local explicit = (w[1] ~= nil and is_tgt(w[1]) and #w > 1) or m.all
   local probe = H._probe_ok and H._probe_ok(m)
+  local k1 = (w[1] ~= nil and is_tgt(w[1]) and #w > 1) and w[2] or w[1]
+  if probe and (k1 == "a" or k1 == "d") and #w <= 3 then return mac_active(m, targets) end   -- 10 dec. : A / D = deux etats reels : le pad suit le mode REEL (sinon « all a » : le pad se croit eteint alors que c'est deja A, 1er appui sans effet)
   if explicit and probe then return e ~= nil end                 -- cible ecrite (all d, l3 rev...) : etat PROPRE du pad (10 dec. : « all d » etait classe miroir : le pad s'eteignait des qu'un looper n'etait pas passe en D)
   if H._mirror and H._mirror(m) then return mac_active(m, targets) end   -- effets / sends / groupes : etat reel
   if not explicit and probe then return mac_active(m, targets) end

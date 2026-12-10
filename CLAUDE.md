@@ -359,6 +359,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (38)** : page 1 : menu clic droit « VIDER les 16 pads PRESETS (ROUTING 1-8 / GROUPE 1-8) » (un geste, annulable via `VL.p1_pre`). Diag `Dripsody_swap_diag.txt` de l'utilisateur : cases à la fois dans `p1o` et dans la page « Launchpad 1 » du Scenario (la page Scenario gagne) + pads morts (bind=false) ; sauvegardes nommées toutes sous le même nom (écrasées). Cause non corrigée. Au banc seulement.
 
+- **10 déc. (39)** : **pad « all a » / « a » / « d » qui ne basculait pas** (régression de MA règle des toggles du matin, n° 23) : un pad A / D à cible écrite avait un état « à lui » (éteint alors que les loopers étaient déjà en A → 1er appui « a on » = déjà A = rien). Maintenant `H._pad_lit` : a / d suivent le mode RÉEL des loopers visés. Bancs `ttoggle_rule.lua`, `trush_ad.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
