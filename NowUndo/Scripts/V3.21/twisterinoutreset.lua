@@ -130,20 +130,70 @@ function NU_IO(b, off)
   if off == 46 then return pl elseif off == 44 then return reaper.gmem_read(x + 5) or 0 end
   return reaper.gmem_read(x + 6) or pl
 end
+-- 10 dec. : MODE LAUNCH du Launchpad (ExtState nowundo_vl/launch = "1", Launchpad vivant) : bouger un knob ne change PAS le looper,
+-- la derniere valeur de chaque reglage est retenue (anneau = valeur retenue) ; au GO (launch_go change) tout part, a l'annulation tout est jete.
+LAUNCH = { pend = {}, q = {}, go = nil, e = {} }
+function LAUNCH.active()
+  if reaper.GetExtState("nowundo_vl", "launch") ~= "1" then return false end
+  return reaper.time_precise() - (tonumber(reaper.GetExtState("nowundo_vl", "lp_hb")) or 0) < 2   -- Launchpad mort : plus de retenue
+end
+function LAUNCH.hold_param(b, id, value)
+  local p = LAUNCH.pend[b]; if not p then p = {}; LAUNCH.pend[b] = p end
+  if p[id] == nil then LAUNCH.q[#LAUNCH.q + 1] = { k = "p", b = b, id = id } end
+  p[id] = value
+end
+function LAUNCH.hold_edit(b, cmd, v1, v2)
+  local e = LAUNCH.e[b]; if not e then e = {}; LAUNCH.e[b] = e end
+  if e[cmd] == nil then LAUNCH.q[#LAUNCH.q + 1] = { k = "e", b = b, cmd = cmd } end
+  e[cmd] = { v1, v2 }
+end
+function LAUNCH.poll()
+  local go = reaper.GetExtState("nowundo_vl", "launch_go")
+  if LAUNCH.go == nil then LAUNCH.go = go
+  elseif go ~= LAUNCH.go then LAUNCH.go = go; LAUNCH.releasing = true end        -- GO : on envoie tout, un reglage par looper et par cycle (un seul slot gmem)
+  if not LAUNCH.releasing and #LAUNCH.q > 0 and not LAUNCH.active() then LAUNCH.pend, LAUNCH.e, LAUNCH.q = {}, {}, {} end   -- annule : tout est jete
+  if not LAUNCH.releasing then return end
+  local used, left = {}, {}
+  for _, it in ipairs(LAUNCH.q) do
+    local key = it.k .. it.b
+    if used[key] then left[#left + 1] = it
+    else
+      used[key] = true
+      if it.k == "p" then
+        local v = LAUNCH.pend[it.b] and LAUNCH.pend[it.b][it.id]
+        if LAUNCH.pend[it.b] then LAUNCH.pend[it.b][it.id] = nil end
+        if v ~= nil then reaper.gmem_write(it.b + 181, v); reaper.gmem_write(it.b + 180, it.id) end
+      else
+        local e = LAUNCH.e[it.b] and LAUNCH.e[it.b][it.cmd]
+        if LAUNCH.e[it.b] then LAUNCH.e[it.b][it.cmd] = nil end
+        if e then
+          if e[1] ~= nil then reaper.gmem_write(it.b + 161, e[1]) end
+          if e[2] ~= nil then reaper.gmem_write(it.b + 162, e[2]) end
+          reaper.gmem_write(it.b + 160, it.cmd)
+        end
+      end
+    end
+  end
+  LAUNCH.q = left
+  if #left == 0 then LAUNCH.releasing = false end
+end
 local function read_fb(i, off)
   local b = gbase(i, active_part(i))
+  local hp = LAUNCH.pend[b]; if hp and hp[off] ~= nil and (LAUNCH.active() or LAUNCH.releasing) then return hp[off] end   -- anneau = valeur retenue
   if off == 44 or off == 45 or off == 46 then return NU_IO(b, off) end   -- 27 nov. : looper vide = fenetre fictive
   return reaper.gmem_read(b + off) or 0
 end
 
 local function write_param(i, id, value)
   local b = gbase(i, active_part(i))
+  if LAUNCH.active() then LAUNCH.hold_param(b, id, value) return end   -- 10 dec. : mode Launch = retenu jusqu'au GO
   reaper.gmem_write(b + 181, value)
   reaper.gmem_write(b + 180, id)
 end
 
 local function write_edit(i, cmd, v1, v2)
   local b = gbase(i, active_part(i))
+  if LAUNCH.active() then LAUNCH.hold_edit(b, cmd, v1, v2) return end
   if v1 ~= nil then reaper.gmem_write(b + 161, v1) end
   if v2 ~= nil then reaper.gmem_write(b + 162, v2) end
   reaper.gmem_write(b + 160, cmd)
@@ -3098,6 +3148,7 @@ function main()
   reaper.SetExtState(HB_EXT, "hb", tostring(reaper.time_precise()), false)
   reaper.SetExtState(HB_EXT, "ver", SCRIPT_VERSION, false)
   reaper.gmem_attach(GMEM)
+  LAUNCH.poll()
   CU.io_mode_sync()                          -- 30 nov. : mode Out / Width partage (gmem 6070+L) avec le Dashboard
   midi_process()
   fx_poll()

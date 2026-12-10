@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "9dec-modled6"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-launchtw"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3262,6 +3262,7 @@ function VL.fire()                       -- execute tout ce qui est arme (dans l
   local list = S.armed
   S.armed = {}
   S.launch = false
+  if VL._lp_owner then reaper.SetExtState("nowundo_vl", "launch_go", tostring(reaper.time_precise()), false) end   -- 10 dec. : GO -> le Twister envoie ses valeurs retenues
   if VL.scn_on() then VL.scn_emit("go") end   -- [SCN] capture : le GO valide automatiquement le pas
   for _, a in ipairs(list) do fire_queue[#fire_queue + 1] = a end
   log("info", "fire : %d operation(s), mode Launch OFF", #list)
@@ -5902,6 +5903,10 @@ function VL.tick(t)
   -- il doublait aussi les pas du S&H et les clears)
   if MOD then pcall(MOD.poll_touched) end             -- 3 dec. : retient le dernier parametre touche AVANT nos reglages internes
   if VL._lp_owner then reaper.SetExtState("nowundo_vl", "lp_hb", tostring(reaper.time_precise()), false) end   -- verrou d'instance
+  if VL._lp_owner then                                  -- 10 dec. : mode Launch publie pour le Twister (il retient ses knobs jusqu'au GO)
+    local lv = S.launch and "1" or ""
+    if lv ~= VL._launch_pub then VL._launch_pub = lv; reaper.SetExtState("nowundo_vl", "launch", lv, false) end
+  end
   if VL.poll_looper_feedback then VL.poll_looper_feedback() end
   VL.rec_dub_tick(); VL.ext_cmd_poll()   -- [REC>DUB]
   VL.p1o_tick()                           -- 9 dec. (soir) : pads perso de la page 1
