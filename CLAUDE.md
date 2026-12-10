@@ -337,6 +337,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (27)** : Rec Density / Rec Density Length en famille **rouge** (`play`) partout (Twister, web, MIDI Learn). Nouveau mot de rush **`cmix`** (alias `cwet`) = Cloud dry/wet (param 36). Rush continu des 3 dry/wet : `smix 0..1, cmix 0..1, brmix 0..1`. Banc `trush_cont.lua` (6). Au banc seulement.
 
+- **10 déc. (28)** : Scenario, fenêtre d écriture d un rush : **Ctrl+V colle** (SWS `CF_GetClipboard` ; retours à la ligne → virgules ; message si SWS absent) et **Ctrl+C copie** tout le texte (`CF_SetClipboard`). Banc `trush_cont.lua` (7, hook `SCN_TEST`). Au banc seulement (presse-papiers réel non testé).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

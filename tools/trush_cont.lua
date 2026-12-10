@@ -3,7 +3,10 @@ GM = {}; CLOCK = 100.0
 local EXT = {}
 local function gr(i) return GM[i] or 0 end
 local LOOP
+SCN_TEST = {}
+CLIP = "smix 0..1,\r\ncmix 0..1\n"
 reaper = setmetatable({
+  CF_GetClipboard = function() return CLIP end,
   gmem_attach = function() end, gmem_read = function(i) return gr(i) end, gmem_write = function(i, v) GM[i] = v end,
   time_precise = function() return CLOCK end,
   GetExtState = function(s, k) return EXT[s .. "/" .. k] or "" end, SetExtState = function(s, k, v) EXT[s .. "/" .. k] = v end,
@@ -67,4 +70,9 @@ local _, s5 = has("x"); chk("out 0.5..1 a 50 % -> edit2 : " .. s5, s5:find("L1:e
 LOG = {}; EXT["NowUndo_Scn/cx_4"] = "0"; run(3); LOG = {}; EXT["NowUndo_Scn/cx_4"] = "0.5"; run(4)
 local ok61 = has("L2:par61=0.500"); local ok36 = has("L2:par36=0.500"); local ok60, s6 = has("L2:par60=0.500")
 chk("smix + cmix + brmix a 50 % -> 61 / 36 / 60 = 0.5 : " .. s6, ok61 and ok36 and ok60)
+-- 7) Ctrl+V dans la fenetre d'edition
+local ED = SCN_TEST.ED
+ED.on = true; ED.text = "a "; ED.cur = 2; ED.sug = {}; ED.si = 1
+ED.key(22)
+chk("Ctrl+V colle (retours a la ligne -> virgule) : [" .. ED.text .. "]", ED.text == "a smix 0..1, cmix 0..1" and ED.cur == #ED.text)
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

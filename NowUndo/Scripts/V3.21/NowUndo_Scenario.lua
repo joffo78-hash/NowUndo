@@ -2632,6 +2632,7 @@ end
 
 -- EDITEUR DE MACRO : texte + palette d'actions par categorie (un clic = l'action ajoutee apres une virgule)
 local ED = { on = false }
+if rawget(_G, "SCN_TEST") then SCN_TEST.ED = ED end   -- bancs
 local function mac_edit()
   local m = mac_find(mcur)
   if not m then msg = "Selectionne un rush."; msg_err = true; return end
@@ -2847,6 +2848,18 @@ function ED.key(c)
   elseif c == 6647396 then ED.cur = #t
   elseif c == 8 then if i > 0 then local j = ED.prev(t, i); ED.text = t:sub(1, j) .. t:sub(i + 1); ED.cur = j end
   elseif c == 6579564 then if i < #t then local j = ED.next(t, i); ED.text = t:sub(1, i) .. t:sub(j + 1) end
+  elseif c == 22 then                                                       -- 10 dec. : Ctrl+V colle le presse-papiers (SWS : CF_GetClipboard)
+    local clip = ""
+    if reaper.CF_GetClipboard then
+      local ok, r = pcall(reaper.CF_GetClipboard, "")
+      if ok and type(r) == "string" then clip = r end
+    end
+    clip = clip:gsub(",%s*[\r\n]+", ", "):gsub("[\r\n]+", ", "):gsub("%c", " "):gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
+    if clip == "" then msg = reaper.CF_GetClipboard and "Presse-papiers vide." or "Coller : extension SWS requise (CF_GetClipboard)."; msg_err = true; return end
+    ED.text = t:sub(1, i) .. clip .. t:sub(i + 1); ED.cur = i + #clip
+  elseif c == 3 then                                                        -- Ctrl+C : copie tout le texte du rush
+    if reaper.CF_SetClipboard then pcall(reaper.CF_SetClipboard, t) end
+    return
   elseif c >= 32 and c <= 255 and c ~= 127 then
     local ch = utf8.char(c)
     ED.text = t:sub(1, i) .. ch .. t:sub(i + 1); ED.cur = i + #ch
