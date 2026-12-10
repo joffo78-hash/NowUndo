@@ -177,6 +177,7 @@ function H._inm(a, tm)
     return "inst_" .. k
   end
   a = a:gsub("^all%s*in%s+", "in99 "):gsub("^in%s+all%s+", "in99 "):gsub("^all%s+(midi)%f[%A]", "in99 %1"):gsub("^all%s+(audio)%f[%A]", "in99 %1")   -- 10 dec. : all in midi / all midi / in all audio = TOUTES les entrees
+  if a:match("^midi%s*%a*$") or a:match("^audio%s*%a*$") then a = "in " .. a end    -- 10 dec. : « midi » / « audio » seuls = l'entree selectionnee
   local ckl, ccl = a:match("^in([%d/%-]*[/%-][%d/%-]*)%s+ch%s+(%d+)$")      -- 10 dec. : in1/4 ch 5, in1-8 ch 5 (= all in ch 5)
   if ckl then
     if tonumber(ccl) > 16 then return nil, "in1/4 ch 5 attendu (canal 1..16, 0 = d'origine)" end

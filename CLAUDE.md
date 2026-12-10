@@ -303,6 +303,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (10)** : Scenario : **LANCER (bouton > SCRIPT, MIDI Learn « Script instantané ») ferme la fenêtre du Scenario** (`H._autoclose`, les rushes continuent en arrière-plan) ; éditer / valider un rush ne la ferme pas. Banc `tscript_run.lua`. Au banc seulement.
 
+- **10 déc. (11)** : rushes **`midi` / `audio` seuls** (aussi `midi off`) = l'entrée sélectionnée (`inmode_0_*`, `H._inm`). Banc `tinm_rush.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
