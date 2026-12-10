@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-swlog4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-p1safe"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5176,6 +5176,11 @@ function VL.p1o_install(key, cell, d)                -- pose le pad de rush : me
   end })
 end
 -- pose / retire les binds : le pad d'usine est garde dans VL.p1o.fact et remis quand le pad perso disparait
+function VL.p1o_err(key, err)                       -- un pad qui plante n'empeche plus les autres (erreur notee dans Dripsody_swap_diag.txt, une fois par message)
+  VL.p1o._errs = VL.p1o._errs or {}
+  local m = key .. tostring(err)
+  if not VL.p1o._errs[m] then VL.p1o._errs[m] = true; VL.p1o_swaplog("ERREUR pad " .. key .. " : " .. tostring(err), key, key) end
+end
 function VL.p1o_apply()
   VL.p1o_parse()
   VL.p1o.lay = VL.p1o_lay()
@@ -5187,12 +5192,16 @@ function VL.p1o_apply()
     for r = 2, 8 do for c = 1, 8 do local k = r .. "," .. c; VL.p1o.orig.bind[k] = BIND[1][k]; VL.p1o.orig.rgb[k] = PAD_RGB[1][k] end end
   end
   for key, cell in pairs(VL.p1o.lay) do              -- la page « Launchpad 1 » du Scenario gagne sur les reglages du clic droit
-    if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
-    local d = VL.macro_cell_def(cell)
-    VL.p1o.defs[key] = d
-    VL.p1o_install(key, cell, d)
+    local okk, err = pcall(function()
+      if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
+      local d = VL.macro_cell_def(cell)
+      VL.p1o.defs[key] = d
+      VL.p1o_install(key, cell, d)
+    end)
+    if not okk then VL.p1o_err(key, err) end
   end
   for key, e in pairs(VL.p1o.by) do
+    local okk, err = pcall(function()
     if not VL.p1o.lay[key] then
       local cell = p1cell(key)
       if VL.p1o.fact[key] == nil then VL.p1o.fact[key] = BIND[1][key] or false end
@@ -5217,6 +5226,8 @@ function VL.p1o_apply()
         VL.p1o_install(key, cell, d)
       end
     end
+    end)
+    if not okk then VL.p1o_err(key, err) end
   end
 end
 function VL.p1o_tick()
