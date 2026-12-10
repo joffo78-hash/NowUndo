@@ -129,5 +129,58 @@ local okp = pcall(function()
       return ok, v
     end
   end
+
+  -- ── SAUVEGARDE DU PROJET = TOUT est mis de cote (10 dec.) ──
+  -- Quand le projet est enregistre (il passe de « modifie » a « enregistre »), un fichier unique
+  -- <projet>.rpp.nowundo.txt est ecrit A COTE du projet avec TOUS les reglages Dripsody (MIDI Learn, pads perso, Dashboard,
+  -- modulations, rushes...), + une copie dans Data/NowUndo_Persist/snapshots/. Restauration : script NowUndo_RestoreSettings.lua.
+  -- Un seul script a la fois s'en occupe (battement nowundo_vl... « NowUndo_Persist/saver_hb »).
+  if R.defer and R.IsProjectDirty and R.time_precise then
+    local me = tostring(R.time_precise()) .. tostring(math.random(1e6))
+    local was_dirty, last_name, nextchk = nil, nil, 0
+    local function bundle()
+      local out, i = {}, 0
+      while i < 3000 do
+        local fn = R.EnumerateFiles(base, i)
+        if type(fn) ~= "string" then break end
+        i = i + 1
+        local s, k = fn:match("^ext__(.-)__(.-)%.txt$")
+        if s then
+          local v = readf(base .. "/" .. fn)
+          if v and v ~= "" then out[#out + 1] = "S\t" .. s .. "\t" .. k .. "\t" .. enc(v) end
+        end
+      end
+      return "NOWUNDO-SETTINGS 1\n" .. table.concat(out, "\n") .. "\n"
+    end
+    local function do_save(name)
+      local data = bundle()
+      pcall(R.RecursiveCreateDirectory, base .. "/snapshots", 0)
+      local stem = (name ~= "" and name:match("([^/\\]+)$") or "sans_projet"):gsub("[^%w%-_%.]", "_")
+      writef(base .. "/snapshots/" .. stem .. ".txt", data)
+      if name ~= "" then writef(name .. ".nowundo.txt", data) end
+      rawSet("NowUndo_Persist", "last_bundle", os.date("%Y-%m-%d %H:%M:%S") .. "  " .. name, false)
+    end
+    R.NowUndo_SaveBundle = function() pcall(do_save, proj_name(nil)) end
+    local function loop()
+      local t = R.time_precise()
+      if t >= nextchk then
+        nextchk = t + 0.5
+        pcall(function()
+          local hb = tonumber(rawGet("NowUndo_Persist", "saver_hb")) or 0
+          local owner = rawGet("NowUndo_Persist", "saver_id")
+          if owner == me or owner == "" or R.time_precise() - hb > 3 or hb > R.time_precise() + 5 then
+            rawSet("NowUndo_Persist", "saver_id", me, false)
+            rawSet("NowUndo_Persist", "saver_hb", tostring(R.time_precise()), false)
+            local d = R.IsProjectDirty(0)
+            local nm = proj_name(nil)
+            if was_dirty == 1 and d == 0 and nm == last_name then do_save(nm) end
+            was_dirty, last_name = d, nm
+          end
+        end)
+      end
+      R.defer(loop)
+    end
+    R.defer(loop)
+  end
 end)
 if not okp then R.__nu_persist = nil end
