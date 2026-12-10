@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-presetrush"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-swlog2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5243,7 +5243,7 @@ function VL.p1o_has(row, col) return VL.p1o.by[row .. "," .. col] ~= nil end
 function VL.p1o_eff(key) VL.p1o_parse(); return VL.p1o.by[key] or { k = "f", v = key, mode = "n", name = "", color = "" } end
 function VL.p1o_swaplog(tag, k1, k2)                 -- journal des deplacements (diagnostic : Dripsody_swap_diag.txt, 200 lignes max)
   pcall(function()
-    local function d(k) local e = VL.p1o.by[k]; local l = VL.p1o.lay and VL.p1o.lay[k]; return k .. "=" .. (e and (e.k .. ":" .. tostring(e.v) .. "/" .. tostring(e.mode)) or "-") .. (l and ("(page Scenario " .. l .. ")") or "") end
+    local function d(k) local e = VL.p1o.by[k]; local l = VL.p1o.lay and VL.p1o.lay[k]; return k .. "=" .. (e and (e.k .. ":" .. tostring(e.v) .. "/" .. tostring(e.mode) .. ((e.k == "m" and not VL.macros.by_id[tonumber(e.v)]) and " [RUSH ABSENT DU SCENARIO]" or "")) or "-") .. (l and ("(page Scenario " .. l .. ")") or "") end
     local p = reaper.GetResourcePath() .. "/Dripsody_swap_diag.txt"
     local f = io.open(p, "r"); local t = f and f:read("*a") or ""; if f then f:close() end
     local lines = {}; for ln in t:gmatch("[^\n]+") do lines[#lines + 1] = ln end
