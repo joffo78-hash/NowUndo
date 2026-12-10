@@ -3198,9 +3198,7 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
   elseif m.toggle and not m.err then
     -- TOGGLE : allume -> eteint selon la pile ; si l'etat a ete change ailleurs (ex. BR coupe a la main), on rallume
     local _, e = H._live_find(m.lid or m.id)
-    local on = not e
-    if e and H._probe_ok and H._probe_ok(m) and not H._mac_active(m, e.targets) then on = true end
-    if H._mirror and H._mirror(m) then on = not H._mac_active(m, targets) end   -- V3.27 : effet / groupe : suit l'etat reel
+    local on = not H._pad_lit(m, targets, e)          -- 10 dec. : appui = l'inverse de l'etat du pad (voir H._pad_lit)
     items = H._rush_live(m, (e and not on) and e.targets or targets, on)
   else
     items = compile(m.text, targets, false)
@@ -3462,6 +3460,20 @@ local function mac_active(m, targets)
   return any
 end
 H._mac_active = mac_active
+-- 10 dec. REGLE DES TOGGLES (demandee depuis le debut) : appui = le pad change d'etat (allume -> eteint, eteint -> allume) et la fonction suit.
+--   Rush AVEC cible ecrite (all a, l3 rev, g2 cloud...) : l'etat du pad est SON etat (le rush est « en pile » ou non), jamais recalcule sur les loopers.
+--   Rush SANS cible (agit sur la selection) : le pad reprend l'etat REEL de la fonction sur le looper selectionne (donc au changement de
+--   selection) ; ensuite un appui l'inverse.  Effets / sends / groupes (miroirs) : etat reel, comme avant.
+H._pad_lit = function(m, targets, e)
+  if H._mirror and H._mirror(m) then return mac_active(m, targets) end
+  local s = H._norm(m.text):lower():gsub("à", " "):gsub("[=:]", " ")
+  local act = s:match("^[^,]*") or ""
+  local w = {}
+  for x in act:gmatch("%S+") do w[#w + 1] = (x:gsub("%*[%d%./]*$", "")) end
+  local explicit = (w[1] ~= nil and is_tgt(w[1]) and #w > 1) or m.all
+  if not explicit and H._probe_ok and H._probe_ok(m) then return mac_active(m, targets) end
+  return e ~= nil
+end
 H._probe_ok = function(m)
   local s = H._norm(m.text):lower():gsub("à", " "):gsub("[=:]", " ")
   if trim(s:match("^[^,]*") or ""):match("%f[%a]to%s+g%s*%(?%s*%d+%s*%)?$") then return true end   -- V3.27 : l3 to g2
@@ -3519,8 +3531,7 @@ local function mac_poll()
     for _, m in ipairs(macros) do byid[m.id] = m end
     local function lit(m, key, tok)
       local _, e = H._live_find(key)
-      if H._mirror(m) then if mac_active(m, tg) then ids[#ids + 1] = tok end
-      elseif e and (not H._probe_ok(m) or mac_active(m, e.targets)) then ids[#ids + 1] = tok end
+      if H._pad_lit(m, tg, e) then ids[#ids + 1] = tok end
     end
     for c, id in pairs(layout) do
       local m0 = byid[id]

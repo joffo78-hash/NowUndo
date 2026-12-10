@@ -327,6 +327,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (22)** : page 1 : correctifs `p1dirty` (drapeau « à réappliquer » : le dessin relisait les pads avant le tick), `p1reset` (REMETTRE A ZÉRO complet), **`p1save` = sauvegardes de la page 1** : copie auto 3 s après chaque modif (`Data/NowUndo_Layouts/auto_*.txt`, 40 dernières, + `auto_last.txt`), sauvegardes nommées `page1__<nom>.txt` (jamais effacées), écrites aussi à côté du script ; menu clic droit « SAUVEGARDER cette page 1 sous un nom » / « RECHARGER une sauvegarde » (état d’avant gardé dans `avant_restauration.txt`). Pad d’usine **AUTO** (5,4 d’origine) manquait sur la page de l’utilisateur. Au banc seulement.
 
+- **10 déc. (23)** : **règle des toggles** (Scenario, `H._pad_lit`) : rush AVEC cible écrite (`all a`, `l3 rev`…) = le pad a SON état (allumé ⇄ éteint à chaque appui, la fonction est envoyée à toutes les cibles, jamais recalculé sur les loopers) ; rush SANS cible = le pad reprend l’état réel du looper sélectionné (changement de sélection compris) puis chaque appui l’inverse ; effets / sends / groupes inchangés (état réel). Avant : un toggle déjà « allumé » mais jugé inactif par la sonde se rallumait au lieu de s’éteindre. Banc `tools/ttoggle_rule.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
