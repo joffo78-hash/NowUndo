@@ -289,6 +289,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (3)** : mode Launch, Twister : les écritures **directes** In / Out (knobs page 1, souris, pairs de groupe : `apply_peers_io`) passent maintenant par `LAUNCH.edit` / `LAUNCH.io` (avant : seul `write_edit` était retenu, d'où In / Out non appliqués au GO). Au banc seulement.
 
+- **10 déc. (4)** : Launch : le pad d'effet **clignote** (état « armed ») quand un changement est mémorisé (`VL.fx_armed`, build `10dec-launchfx2`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

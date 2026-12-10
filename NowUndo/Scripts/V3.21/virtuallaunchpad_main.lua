@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-launchfx"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-launchfx2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3377,6 +3377,11 @@ function VL.fx_cur(kind, id, slot)
   if S.launch then for _, a in ipairs(S.armed) do if a.key:sub(1, #pre) == pre then return a.fxval end end end
   return S.fx[kind][id][slot]
 end
+function VL.fx_armed(kind, id, slot)
+  local pre = "fx:" .. kind .. ":" .. id .. ":" .. slot .. ":"
+  for _, a in ipairs(S.armed) do if a.key:sub(1, #pre) == pre then return true end end
+  return false
+end
 function VL.set_fx_launch(kind, id, slot, value)
   if not S.launch then return VL.set_fx(kind, id, slot, value) end
   if not S.fx_present[kind][id][slot] then return false end
@@ -4361,6 +4366,7 @@ do
     local function fx_pad_state()
       local kind, id = fx_target()
       if not S.fx_present[kind][id][slot] then return "off" end
+      if S.launch and VL.fx_armed(kind, id, slot) then return "armed" end   -- 10 dec. : changement memorise par Launch = pad qui clignote
       return S.fx[kind][id][slot] and "on" or "idle"
     end
     local mirror_binding = fn(fx_pad_action, fx_pad_state)
