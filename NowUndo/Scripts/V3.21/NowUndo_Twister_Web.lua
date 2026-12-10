@@ -415,9 +415,15 @@ function DB.realx(tx)
   tx = (tx or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   local who, n, rest = tx:match("^(%a*)(%d*)%s*(.*)$")
   local base, i = 6100, DB.sel()
+  local insel = tonumber(reaper.GetExtState("nowundo_vl", "sel_in")) or 0   -- 10 dec. : entree choisie (derniere selection = entree)
+  if insel < 1 or insel > 8 then insel = 0 end
   if who == "l" and n ~= "" then i = tonumber(n)
   elseif who == "in" and n ~= "" then base, i = 6164, tonumber(n)
-  elseif who == "" or who == "aux" then rest = tx          -- « aux2 ... » ou « aux 2 ... »
+  elseif who == "in" and n == "" and insel > 0 then           -- « in aux2 0..1 » = ENTREE CHOISIE (comme le Scenario) : avant, aucune lecture -> le knob perdait sa valeur
+    base, i = 6164, insel; rest = rest:match("^aux") and rest or ("aux" .. rest)
+  elseif who == "" or who == "aux" then                       -- « aux2 ... » ou « aux 2 ... »
+    rest = tx
+    if reaper.GetExtState("nowundo_vl", "sel_kind") == "in" and insel > 0 then base, i = 6164, insel end   -- sans cible + entree choisie : l envoi de CETTE entree
   else DB.rdiag = "cible non lue (" .. who .. n .. ")"; return nil end   -- g2 / all / autre mot : pas de lecture
   local a, lo, ulo, hi, uhi = rest:match("^aux%s*([1-8])%s+(%-?%d+%.?%d*)(%a*)%s*%.%.%s*(%-?%d+%.?%d*)(%a*)$")
   if not a or not i or i < 1 or i > 8 then DB.rdiag = "pas de la forme « [l3|in2] aux N a..b »"; return nil end

@@ -1768,7 +1768,12 @@ function VL.aux_publish(tracks)
     end
     for k = 1, NIN do
       local itr = tracks.inputs[k]
-      reaper.gmem_write(6164 + (k - 1) * 8 + (a - 1), (aux and itr) and enc(itr, aux, "in" .. k .. ":" .. a) or 0)
+      local pv = (aux and itr) and enc(itr, aux, "in" .. k .. ":" .. a) or 0
+      if pv == 0 and aux and itr then      -- 10 dec. : pas d envoi REAPER reel -> valeur MEMORISEE de l envoi propre de l entree (sinon le knob d envoi retombait a 0)
+        local o = LPF.aux_own(k, itr)[a]
+        if o and o.vol and o.vol > 0 then pv = o.on and math.max(1e-4, o.vol) or -math.max(1e-4, o.vol) end
+      end
+      reaper.gmem_write(6164 + (k - 1) * 8 + (a - 1), pv)
     end
   end
 end

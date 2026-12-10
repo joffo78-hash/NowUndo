@@ -422,6 +422,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (71)** : **Dashboard : « Valeur au Clear » d un knob / slider** (facultative, vide = comportement inchangé) : propriété de l objet (web : champ sous Allumage ; miroir : menu « Valeur au Clear… »), rangée dans le **10e champ** de l objet (réservé à l allumage des boutons, donc sans conflit ; disposition inchangée si vide). Le pont (`DB.clear_tick`) surveille le compteur de clear du JSFX (gmem `112000 + i*60 + 12`) et, quand un looper est vidé, rejoue `V` sur les knobs qui le visent (catalogue : unité du réglage, CE looper + son groupe ; commande libre / rush continu : position 0..1, sa cible). Marche pour la page web ET le miroir (côté pont), même page fermée. Valeurs actuelles jamais modifiées. Banc `tdash_clear.lua` (9). Au banc seulement.
 
+- **10 déc. (72)** : **knobs d envoi aux de l ENTRÉE** (Dashboard, commande libre `aux2 0..1` / `in aux2 0..1`) : le pont (`DB.realx`) lisait toujours le looper sélectionné (ou rien pour `in aux…`) → le knob gardait la valeur du looper. Maintenant sans cible + dernier choix = entrée (`sel_kind` / `sel_in`), ou `in aux…`, lisent l envoi de l entrée (gmem 6164). Launchpad : `VL.aux_publish` publie aussi la valeur **mémorisée** de l envoi propre d une entrée (`LPF.aux_own`) quand il n y a pas d envoi REAPER réel (avant : 0). Banc `tinsend_read.lua` (11). Au banc seulement (publication Launchpad non benchée).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
