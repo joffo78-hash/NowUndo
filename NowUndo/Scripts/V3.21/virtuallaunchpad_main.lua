@@ -1777,6 +1777,25 @@ end
 --   aux_l_<i>_<a>_<v>  : send du looper i vers l'aux a   | v = niveau en millièmes (500 = 0,5) ou on / off / tog
 --   aux_in_<k>_<a>_<v> : send PROPRE de l'entree k vers l'aux a (s'applique quand aucun looper ne l'impose)
 --   auxrx_<i>_<a>_<m>  : envoi de l'aux a vers le looper i (on / off / tog)
+-- 10 dec. : dry/wet COMMUN des 4 slots d'effets : fxwet_l_<i>_<milliemes> (looper i, slots 1-4) / fxwet_in_<k>_<milliemes> (entree k, slots 2-5)
+function VL.fxwet_cmd(name)
+  if VL.mirror_mode or not (reaper and reaper.CountTracks) then return false end
+  local kind, n, v = name:match("^fxwet_(%a+)_(%d+)_(%d+)$")
+  n, v = tonumber(n), tonumber(v)
+  if not (kind and n and v) then return false end
+  local tracks = VL.resolve_tracks(false)
+  local tr = (kind == "in") and tracks.inputs[n] or tracks.loopers[n]
+  if not tr then return false end
+  local w, done = math.max(0, math.min(1, v / 1000)), 0
+  for slot = 1, NSLOT do
+    local fx = LPF.fx_index_for_slot(tr, slot, kind ~= "in")
+    if fx then
+      local pi = reaper.TrackFX_GetParamFromIdent and reaper.TrackFX_GetParamFromIdent(tr, fx, ":wet") or -1
+      if pi and pi >= 0 then reaper.TrackFX_SetParam(tr, fx, pi, w); done = done + 1 end
+    end
+  end
+  return done > 0
+end
 function VL.aux_cmd(name)
   if not (reaper and reaper.CountTracks) then return false end
   local tracks = VL.resolve_tracks(false)
@@ -4324,6 +4343,7 @@ function VL.ext_cmd_poll()
       local asa, asm = name:match("^auxsel_(%d+)_(%a+)$")                 -- 27 nov. : send aux a de la selection (pad C5-C8)
       if asa then VL.aux_sel_cmd(tonumber(asa), asm)
       elseif name:match("^aux") then VL.aux_cmd(name) end                   -- 26 nov. : sends aux (rushes)
+      if name:match("^fxwet_") then VL.fxwet_cmd(name) end                  -- 10 dec. : dry/wet commun des 4 slots
       local drn = name:match("^dashrec_(%d+)$")                            -- 10 dec. : REC du Dashboard en mode EXCLU = meme chemin que le pad REC (synchro, groupes)
       if drn and ts and t - tonumber(ts) < 2 and not VL.mirror_mode then
         drn = tonumber(drn)
