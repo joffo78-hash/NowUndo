@@ -375,6 +375,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (46)** : rush **`go t11`** = page 11 du Twister (édition d effet ; sans effet ouvert le Twister retombe sur la page 6 Effets) ; `go t10` ajouté à la liste de l assistant. Build `10dec-t11`. Bancs `tmod_vl.lua`, `trush_cont.lua`. Au banc seulement.
 
+- **10 déc. (47)** : **`go t11` = page d édition de l effet FOCUS** : ouvre l éditeur sur l effet du slot choisi (page Effets du Twister, `VL.fx_slot`) de la source choisie (entrée ou looper, `VL.fx_editor_focus`) ; déjà ouvert = retour à la page 11 sans fermer ; slot vide = rien (ligne dans le log). Build `10dec-t11b`. Banc `tfxedit.lua` (11). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-t11"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-t11b"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4305,7 +4305,7 @@ function VL.ext_cmd_poll()
     end
     local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
-      if tw and tw >= 1 and tw <= 11 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
+      if tw == 11 then VL.fx_editor_focus() elseif tw and tw >= 1 and tw <= 10 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
       -- V3.27 (8 Waves interactif) : sel_<i> = selectionne L i ; stap_<i> = tap du pad de la 2e rangee (statut) de L i ;
       -- ctrlgrp_<i>_1 = 1er Ctrl+clic (L i libre -> nouveau groupe, groupe -> on edite le sien) ; ctrlgrp_<i>_0 = clics
       -- suivants, Ctrl toujours tenu : L i entre / sort de ce groupe (meme geste que Ctrl + clic sur la rangee du haut)
@@ -6593,6 +6593,19 @@ function VL.fx_editor(what, kind, id, slot, tw0)
   VL.set_fighter_page(VL.FX_EDIT_PAGE)
   log("info", "editeur d'effet : %s : %s (retour Twister page %d a la fermeture)", label, nm, prev)
   return true
+end
+
+-- 10 dec. (47) : rush « go t11 » = page d'edition de l'effet FOCUS (slot choisi sur la page Effets du Twister, VL.fx_slot) de la source choisie
+-- (entree si la rangee du haut / la selection est sur une entree, sinon looper). Deja ouvert : on y revient sans le fermer.
+function VL.fx_editor_focus()
+  local E = VL.FXED
+  if E.guid then VL.set_fighter_page(VL.FX_EDIT_PAGE) return true end
+  local slot = VL.fx_slot()
+  local on_in = (VL.sel_kind == "in") or (VL.sel_kind == nil and S.top_in)
+  local ok = on_in and VL.fx_editor("slot", "input", VL.sel_in(), slot, S.fighter_page)
+             or (not on_in and VL.fx_editor("slot", "looper", S.sel_looper, slot, S.fighter_page))
+  if not ok then log("warn", "go t11 : pas d'effet dans le slot %d de la source choisie", slot) end
+  return ok
 end
 
 -- fenetre fermee a la main / effet supprime -> fin de l'edition, Twister rendu (appele par VL.tick, 6x / s)
