@@ -3198,7 +3198,19 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
   elseif m.toggle and not m.err then
     -- TOGGLE : allume -> eteint selon la pile ; si l'etat a ete change ailleurs (ex. BR coupe a la main), on rallume
     local _, e = H._live_find(m.lid or m.id)
-    local on = not H._pad_lit(m, targets, e)          -- 10 dec. : appui = l'inverse de l'etat du pad (voir H._pad_lit)
+    local lit_now = H._pad_lit(m, targets, e)
+    local on = not lit_now                            -- 10 dec. : appui = l'inverse de l'etat du pad (voir H._pad_lit)
+    pcall(function()                                  -- journal : Dripsody_toggle_diag.txt (garde les 150 dernieres lignes)
+      local p = reaper.GetResourcePath() .. "/Dripsody_toggle_diag.txt"
+      local f = io.open(p, "r"); local old_t = f and f:read("*a") or ""; if f then f:close() end
+      local ln = {}; for x in old_t:gmatch("[^\n]+") do ln[#ln + 1] = x end
+      local st = {}; for _, i in ipairs(targets) do if i < 100 then st[#st + 1] = "L" .. i .. (fb(i).raw and "D" or "A") end end
+      ln[#ln + 1] = string.format("%s [10dec-tog2] rush %s « %s » lid=%s etat_pad_avant=%s -> %s | e=%s | cibles %s | probe=%s mirror=%s", os.date("%H:%M:%S"),
+        tostring(m.id), tostring(m.text), tostring(m.lid), lit_now and "ALLUME" or "eteint", on and "ON" or "OFF", tostring(e ~= nil), table.concat(st, " "),
+        tostring(H._probe_ok and H._probe_ok(m)), tostring(H._mirror and H._mirror(m)))
+      while #ln > 150 do table.remove(ln, 1) end
+      f = io.open(p, "w"); if f then f:write(table.concat(ln, "\n") .. "\n"); f:close() end
+    end)
     items = H._rush_live(m, (e and not on) and e.targets or targets, on)
   else
     items = compile(m.text, targets, false)
