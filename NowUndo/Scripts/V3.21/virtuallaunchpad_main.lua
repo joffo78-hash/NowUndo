@@ -3077,7 +3077,12 @@ function VL.excl_before_rec(targets)
     -- 10 dec. : une autre unite est encore dans son PREMIER enregistrement (1 / 8) ou en attente de REC (7) : elle sort du REC et S'ARRETE
     -- INSTANTANEMENT, et le nouveau looper demarre tout de suite (pas de boucle a finir). Si l'autre unite JOUE (etats 2..6) : voie normale plus bas,
     -- on attend la fin de SA boucle, elle s'arrete et le nouveau looper demarre.
-    if #prev > 0 then LPF.excl_exit_and_stop(prev) end
+    if #prev > 0 then
+      -- le travail de synchro en cours (REC du looper qu'on quitte : verrouillage sur lui a la fin de son REC) n'a plus d'objet : sinon il reverrouille
+      -- la synchro sur le looper arrete et le looper qu'on rejoint attend un point de synchro qui ne vient jamais (plus d'enregistrement possible)
+      if EXCL.job and (EXCL.job.phase == "rec" or EXCL.job.phase == "adopt") then EXCL.job = nil end
+      LPF.excl_exit_and_stop(prev)
+    end
   end
   local function stop_now()
     for _, j in ipairs(running) do gmem_write_cmd(j, 3); S.loopers[j].playing = false end

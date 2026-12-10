@@ -412,6 +412,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (66)** : **RÈGLE EXCLU / SUPER EXCLU (dite par l'utilisateur, à ne plus changer)** : REC sur un autre looper (vide ou écrit) : (a) l'autre unité **joue** → on attend la **fin de sa boucle**, elle s'arrête et le nouveau looper démarre (voie `excl_arm_switch`, le looper reprend à son début) ; (b) l'autre unité est dans son **1er enregistrement** (états 1 / 8) ou en attente de REC (7) → elle sort du REC (synchro de sa part libérée, cmd 1 ; cmd 2 si 7) et **s'arrête INSTANTANÉMENT** (`excl_exit_and_stop`, STOP dès qu'elle joue), et le nouveau looper démarre **tout de suite**. Les essais « attendre la sortie » (62) / `wait_exit` (jamais créé maintenant) étaient FAUX. Banc `texcl_prevstop.lua`. **Quantisation (Action Quantize « 1 cycle », bouton REC/DUB du Dashboard qui clignote puis actions instantanées) = problème SÉPARÉ, toujours OUVERT** (non reproduit au banc, voir 65). Au banc seulement.
 
+- **10 déc. (67)** : EXCLU : retour sur le looper 1 pendant que le 2 fait son 1er REC = « plus moyen d enregistrer » (retour utilisateur, NON reproduit au banc ; hypothèse : le travail `rec` / `adopt` du looper 2 reverrouillait la synchro sur lui à sa sortie de REC, le 1 attendait alors un point de synchro qui ne vient jamais). Correctif : ce travail est jeté avant `excl_exit_and_stop`. **Cause non confirmée** : si ça persiste, lire `Dripsody_excl_diag.txt`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
