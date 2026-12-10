@@ -2543,7 +2543,7 @@ function VL.excl_poll(t)
     local st = S.exclusive and (S.super and "2" or "1") or ""
     if st ~= VL._excl_pub then VL._excl_pub = st; reaper.SetExtState("nowundo_vl", "excl_state", st, false) end
   end
-  if not VL.mirror_mode and reaper and reaper.SetExtState and VL.sync_is_on then   -- 10 dec. : etat de synchro publie ("" / bits des parts engagees) pour le bouton SYNC du Dashboard
+  if not VL.mirror_mode and reaper and reaper.SetExtState and VL.sync_is_on and pcall(VL.sync_is_on, 1) then   -- 10 dec. : etat de synchro publie ("" / bits des parts engagees) pour le bouton SYNC du Dashboard
     local ss = ""
     for p = 1, 3 do if VL.sync_is_on(p) then ss = ss .. p end end
     if ss ~= VL._sync_pub then VL._sync_pub = ss; reaper.SetExtState("nowundo_vl", "sync_state", ss, false) end

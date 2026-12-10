@@ -353,6 +353,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (35)** : bouton Dashboard « SYNC (bascule) » ne s'allumait pas : le Launchpad publie maintenant l'état de synchro (`nowundo_vl/sync_state`, build `10dec-synclit`, comme `excl_state`) et le pont l'utilise (gmem en secours) ; boutons globaux sans règle d'allumage : `inhib` / `exclu` / `sexclu` s'allument d'après l'état réel (`DB.glit`). Au banc seulement.
 
+- **10 déc. (36)** : **a/d (Dub A/D) du Dashboard ne basculait plus** : le bouton envoyait la cmd 39 SANS argument (`b[5]` nil dans `DB.bact`) → un ancien argument de gmem +49 (ex. +1 laissé par `pitch next`) forçait D. Maintenant arg 0 = bascule. Pas de cause trouvée pour « page 1 du Launchpad qui change / dispositions perdues » (en attente de `Dripsody_swap_diag.txt` / `Data/NowUndo_Layouts/auto_*.txt`). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

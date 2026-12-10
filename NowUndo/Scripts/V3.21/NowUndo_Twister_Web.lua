@@ -640,7 +640,7 @@ function DB.bact(i, b, want, on)
   elseif b[8] then DB.param(i, b[8], (want == nil) and ((on and 0) or 1) or (want and 1 or 0))
   elseif b[1] == "mute" then DB.cmd(i, 37, want == nil and 0 or (want and 1 or 2))
   elseif b[1] == "warp" and want ~= nil then DB.cmd(i, 38, want and 1 or 2)
-  elseif b[1] == "dub_ad" and want ~= nil then DB.cmd(i, 39, want and 1 or 2)
+  elseif b[1] == "dub_ad" then DB.cmd(i, 39, want == nil and 0 or (want and 1 or 2))   -- 10 dec. : bascule = arg 0 (sans lui un ancien argument 1 / 2 de gmem +49 forcait D : « a/d ne bascule plus »)
   else DB.cmd(i, b[3], b[5]) end
 end
 function DB.gflush()
