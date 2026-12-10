@@ -406,6 +406,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (63)** : (1) JSFX : **chien de garde de la file Action Quantize** (`qa_t0`) : une file qui ne se vide pas en 6 cycles (au moins 8 s) est abandonnée (hypothèse du retour « REC>DUB clignote et la quantisation est ignorée » : file pleine à 8 = voyant bloqué + `qa_push` refuse → actions instantanées ; cause exacte non confirmée). (2) Launchpad : journal **`Dripsody_excl_diag.txt`** (dossier de REAPER) : chaque REC en EXCLU / SUPER (cibles, état / boucle / groupe des 8 loopers, job) + étapes du retour différé (`wait_exit`). Retour utilisateur en attente : « overdub impossible sur le premier looper en super exclu quand le 2e crée sa boucle » (non reproduit au banc, voir ce fichier). Au banc seulement.
 
+- **10 déc. (64)** : EXCLU / SUPER EXCLU : **retour sur un looper déjà écrit pendant qu un autre enregistre = comme pour un looper vide** : l autre sort du REC puis passe en STOP (`excl_exit_and_stop`), et l action du looper touché (overdub) part normalement tout de suite. **Remplace la phase `wait_exit` du (62)** (supprimée du flux). Banc `texcl_prevstop.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
