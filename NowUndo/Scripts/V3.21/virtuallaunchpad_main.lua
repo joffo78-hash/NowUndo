@@ -3074,19 +3074,10 @@ function VL.excl_before_rec(targets)
       local gj = S.group_of[j] or 0
       if not tset[j] and not (g > 0 and gj == g) and (gj > 0 or super) and LPF.excl_alive(j) and LPF.excl_rec_state(S.loopers[j].state or 0) then prev[#prev + 1] = j end
     end
-    -- 10 dec. : une autre unite est encore en REC (1er REC / attente de REC) : elle SORT du REC (synchro de la part liberee : chaque looper a la sienne),
-    -- puis, des qu'elle joue, la bascule se fait par la voie normale : on attend la FIN DE SA BOUCLE, elle s'arrete et le looper vise repart de son DEBUT
-    if #prev > 0 then
-      for _, j in ipairs(prev) do
-        local st = S.loopers[j].state or 0
-        if st ~= 7 then LPF.sync_release(S.loopers[j].part or VL.current_part()) end
-        gmem_write_cmd(j, st == 7 and 2 or 1)          -- 7 = attente de REC : annulee ; 1 / 8 = sortie du REC
-      end
-      EXCL.job = { phase = "wait_exit", t0 = now(), prev = prev, targets = targets }
-      EXCL.note = "ATTENTE sortie du REC en cours"
-      VL.excl_diag("  -> sortie du REC de L" .. prev[1] .. " demandee, bascule a la fin de sa boucle")
-      return true
-    end
+    -- 10 dec. : une autre unite est encore dans son PREMIER enregistrement (1 / 8) ou en attente de REC (7) : elle sort du REC et S'ARRETE
+    -- INSTANTANEMENT, et le nouveau looper demarre tout de suite (pas de boucle a finir). Si l'autre unite JOUE (etats 2..6) : voie normale plus bas,
+    -- on attend la fin de SA boucle, elle s'arrete et le nouveau looper demarre.
+    if #prev > 0 then LPF.excl_exit_and_stop(prev) end
   end
   local function stop_now()
     for _, j in ipairs(running) do gmem_write_cmd(j, 3); S.loopers[j].playing = false end
