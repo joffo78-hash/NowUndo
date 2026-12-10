@@ -1767,6 +1767,8 @@ local HELP = {
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
   { "aq off|1/16|1/8|1/4|1|2|4", "ACTION QUANTIZE : reverse, ping-pong, pas de pitch / vitesse et In / Out ne partent plus tout de suite mais sur la prochaine fraction du cycle du looper (1 / 2 / 4 = cycles). off = instantane (normal). Toggle : valeur <-> off. Knob : aqn 0..6" },
+  { "pan -0.5  pan -50%  pan -1..1", "PANORAMIQUE de la piste du looper (11-18) ou de l'entree (2-9) : -1 gauche, 0 centre, 1 droite. Cible : l3, g2, in1, all, all in, sinon la selection. La plage -1..1 = knob continu" },
+  { "fxwet 0.5  fxwet 0..1", "DRY/WET COMMUN des 4 effets du looper (slots 1-4) ou de l'entree (slots 2-5). Cible comme pan. La plage 0..1 = knob continu" },
   { "sel next  sel prev", "LOOPER SUIVANT / PRECEDENT : selectionne le looper d'apres / d'avant (fait le tour L1..L8, le groupe suit) ; aussi suiv / prec" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
   { "launch  launch on/go/off", "LAUNCH / GO comme le pad : launch = memorise puis GO ; on = entre en Launch ; go = execute tout ce qui est arme ; off = annule. Allume = Launch actif. GATE : tenu = Launch, relache = GO" },
