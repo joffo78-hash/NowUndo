@@ -3205,7 +3205,7 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
       local f = io.open(p, "r"); local old_t = f and f:read("*a") or ""; if f then f:close() end
       local ln = {}; for x in old_t:gmatch("[^\n]+") do ln[#ln + 1] = x end
       local st = {}; for _, i in ipairs(targets) do if i < 100 then st[#st + 1] = "L" .. i .. (fb(i).raw and "D" or "A") end end
-      ln[#ln + 1] = string.format("%s [10dec-tog3] rush %s « %s » lid=%s etat_pad_avant=%s -> %s | e=%s | cibles %s | probe=%s mirror=%s", os.date("%H:%M:%S"),
+      ln[#ln + 1] = string.format("%s [10dec-tog4] rush %s « %s » lid=%s etat_pad_avant=%s -> %s | e=%s | cibles %s | probe=%s mirror=%s", os.date("%H:%M:%S"),
         tostring(m.id), tostring(m.text), tostring(m.lid), lit_now and "ALLUME" or "eteint", on and "ON" or "OFF", tostring(e ~= nil), table.concat(st, " "),
         tostring(H._probe_ok and H._probe_ok(m)), tostring(H._mirror and H._mirror(m)))
       while #ln > 150 do table.remove(ln, 1) end
@@ -3552,6 +3552,13 @@ local function mac_poll()
       if m0 and H._cmode(c, m0) == "t" then local m = H._as(m0, "t", c); lit(m, m.lid, m.lid)
       elseif m0 and H._cmode(c, m0) == "n" and H._follow_txt(m0.text) then   -- 9 dec. : pad xgrid / mlfo / mside en mode normal = allume seulement quand c'est vrai
         local m = H._as(m0, "t", c); if mac_active(m, tg) then ids[#ids + 1] = m.lid end
+      end
+    end
+    for line in (reaper.GetExtState(MAC_EXT, "p1o") or ""):gmatch("[^\n]+") do   -- 10 dec. : pads PERSO de la page 1 du Launchpad (cases 2000+) : leur allumage n'etait jamais publie (le pad ne restait allume que le temps du flash)
+      local r, c, k, v, md = line:match("^(%d+),(%d+)\t(%a)\t([^\t]*)\t(%a?)")
+      if k == "m" and md == "t" then
+        local m0 = byid[tonumber(v)]
+        if m0 then local m = H._as(m0, "t", 2000 + (tonumber(r) - 1) * 8 + tonumber(c)); lit(m, m.lid, m.lid) end
       end
     end
     for _, m in ipairs(macros) do if m.toggle then lit(m, m.id, tostring(m.id)) end end

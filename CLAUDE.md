@@ -329,6 +329,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (23)** : **règle des toggles** (Scenario, `H._pad_lit`) : rush AVEC cible écrite (`all a`, `l3 rev`…) = le pad a SON état (allumé ⇄ éteint à chaque appui, la fonction est envoyée à toutes les cibles, jamais recalculé sur les loopers) ; rush SANS cible = le pad reprend l’état réel du looper sélectionné (changement de sélection compris) puis chaque appui l’inverse ; effets / sends / groupes inchangés (état réel). Avant : un toggle déjà « allumé » mais jugé inactif par la sonde se rallumait au lieu de s’éteindre. Banc `tools/ttoggle_rule.lua`. Au banc seulement.
 
+- **10 déc. (24)** : **pad de rush en toggle sur la PAGE 1 qui s’éteignait seul** : le Scenario ne publiait l’allumage (`NowUndo_Macros/on`, jetons `id@case`) que pour les cases de sa disposition ; les pads perso de la page 1 (cases 2000+, ExtState `p1o`) n’y étaient pas → allumé seulement le temps du flash (0,25 s). Maintenant `mac_poll` lit `p1o` (kind `m`, mode `t`). Journal `Dripsody_toggle_diag.txt` (Scenario `[10dec-tog4]` + Launchpad `[LP …]`). Banc `tools/ttoggle_p1.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
