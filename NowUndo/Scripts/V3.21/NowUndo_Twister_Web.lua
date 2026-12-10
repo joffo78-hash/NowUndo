@@ -354,8 +354,10 @@ DB.B = {
 -- { id, libelle, famille, ligne de rush, allume si ("lpN" page Launchpad / "twN" page Twister / "gmN" gmem N > 0.5), mode force }
 DB.GC = {
   { "g_clearall", "CLEAR TOUS", "global", "clearall" }, { "g_clearallf", "CLEAR TOUS (3 PARTS)", "global", "clearallfull" },
-  { "g_sync", "SYNC", "global", "sync" }, { "g_unsync", "UNSYNC", "global", "unsync" },
-  { "g_syncall", "SYNC 3 PARTS", "global", "syncall" }, { "g_unsyncall", "UNSYNC 3 PARTS", "global", "unsyncall" },
+  -- 10 dec. : SYNC = BASCULE (engage / libere), allume quand la synchro est engagee ; UNSYNC / UNSYNC 3 PARTS gardes (anciennes
+  -- dispositions) mais renommes « ancien »
+  { "g_sync", "SYNC (bascule)", "global", "sync", "sy1" }, { "g_unsync", "UNSYNC (ancien : utilise SYNC)", "global", "unsync" },
+  { "g_syncall", "SYNC 3 PARTS (bascule)", "global", "syncall", "sy1" }, { "g_unsyncall", "UNSYNC 3 PARTS (ancien)", "global", "unsyncall" },
   { "g_drop", "DROP", "global", "drop" }, { "g_xtpo", "TEMPO x2", "global", "xtpo" }, { "g_dtpo", "TEMPO / 2", "global", "/tpo" },
   { "g_ano", "ALL NOTES OFF", "global", nil },
   { "g_inputs", "RANGEE DU HAUT EN ENTREES", "global", "inputs", "gm6063", "t" }, { "g_inst", "EDITER L'INSTRUMENT", "global", "inst" },
@@ -479,6 +481,10 @@ function DB.glit(g)                                   -- page affichee = bouton 
   if not g[5] then return false end
   local kind, n = g[5]:match("^(%a+)(%d+)$")
   if kind == "gm" then return reaper.gmem_read(tonumber(n)) > 0.5 end
+  if kind == "sy" then                                  -- 10 dec. : synchro Master Sync engagee sur une des 3 parts (gmem 0 / 10 / 20 = 1 maitre looper, 2 Host)
+    for p = 0, 2 do local v = reaper.gmem_read(p * 10) or 0; if v == 1 or v == 2 then return true end end
+    return false
+  end
   if kind == "lp" then return reaper.GetExtState("nowundo_vl", "active_page") == n end
   return reaper.GetExtState("nowundo_vl", "fighter_page") == n
 end

@@ -347,6 +347,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (32)** : rushes **`sync` seul = BASCULE** (engage / libère la part en cours comme le pad SYNC / UNSYNC) ; `sync on` / `sync off` explicites, `unsync` = `sync off` ; **`syncall`** = bascule des 3 parts, `syncall on` / `off`, `unsyncall` = off. Commandes `sync_tog` / `sync_all_tog` (Launchpad : `VL.sync_toggle`, en silence pour la capture) ; en toggle / gate le 2e appui défait (`sync on` ↔ `sync off`, une bascule se rebascule). **Change** : `sync` seul forçait ON avant. Banc `trush_cont.lua` (7d, côté Scenario seulement ; côté Launchpad non benché). Au banc seulement.
 
+- **10 déc. (33)** : Dashboard : le catalogue (pont `DB.GC`) avait **SYNC** et **UNSYNC** séparés (boutons globaux, pas des rushes : le changement du rush `sync` ne les touchait pas). Maintenant **« SYNC (bascule) »** et **« SYNC 3 PARTS (bascule) »** (rush `sync` / `syncall` = bascule), **allumés** quand une part est en synchro (gmem 0 / 10 / 20 = 1 ou 2 ; kind `sy` de `DB.glit`) ; UNSYNC / UNSYNC 3 PARTS gardés pour les anciennes dispositions, renommés « ancien ». Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
