@@ -44,7 +44,7 @@
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-ingrp"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-lrush"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4935,12 +4935,12 @@ function VL.macro_cell_def(cell)
     short = fn(function() VL.macro_press(cell) end),
     release = fn(function() VL.macro_release(cell) end),  -- no-op si la macro n'est pas en mode GATE
     instant = true,   -- fire a l'appui (gate = on ; non-gate = declenchement)
-    hex = function() local ik = VL.in_rush(cell); if ik then return (VL.in_top_led(ik)) end local mm = VL.macro_at(cell); return mm and mm.color or 0x222222 end,
+    hex = function() local ik = VL.in_rush(cell); if ik then return (VL.in_top_led(ik)) end local lk0 = VL.l_rush(cell); if lk0 then return (VL.l_top_led(lk0)) end local mm = VL.macro_at(cell); return mm and mm.color or 0x222222 end,
     label = function() local mm = VL.macro_at(cell); return mm and LPF.macro_label(mm) or "" end,
     state = function()
       if not VL.macro_at(cell) then return "off" end
       local ik = VL.in_rush(cell); if ik then local _, md = VL.in_top_led(ik); return md end
-      local lk = VL.l_rush(cell); if lk then return ((VL.sel_kind or (S.top_in and "in" or "l")) ~= "in" and S.sel_looper == lk) and "on" or "idle" end   -- pad « lN » : allume seulement si c'est le dernier choix (exclusif avec les entrees)
+      local lk = VL.l_rush(cell); if lk then local _, md = VL.l_top_led(lk); return md end   -- 10 dec. : pad « lN » = exactement un pad de la rangee du haut (couleur / etat de groupe, exclusif avec les entrees)
       if (VL.macros.flash[cell] or 0) > now() then return "armed" end
       local mm = VL.macro_at(cell)
       if VL.macros.pend and VL.macros.pend[mm.id] then return "armed" end   -- action(s) en attente du point de synchro : clignote
@@ -4991,8 +4991,10 @@ for k = 1, 26 do                                     -- 9 dec. (soir) : long / d
     local lg = fn(function() VL.popt_long_run(cell) end)
     local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
     local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.alt_held and VL.alt_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end)   -- Alt + clic = retirer, comme tous les pads de rush
+    local lpress = fn(function() local lk = VL.l_rush(cell); if lk then if VL.alt_held and VL.alt_held() then VL.macro_press(cell) else VL.l_rush_press(lk, key, cell) end end end)
     spec.bind = setmetatable({}, { __index = function(_, f)
       if f == "short" and VL.in_rush(cell) then return ipress end
+      if f == "short" and VL.l_rush(cell) then return lpress end
       if f == "long" or f == "double" then
         if VL.popt_eff(cell, f) ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
         return nil
@@ -5163,8 +5165,9 @@ function VL.p1o_install(key, cell, d)                -- pose le pad de rush : me
   local lg = fn(function() VL.popt_long_run(cell) end)
   local db = fn(function() VL.popt_run(VL.popt_eff(cell, "double")) end)
   local ipress = fn(function() local ik = VL.in_rush(cell); if ik then if VL.alt_held and VL.alt_held() then VL.macro_press(cell) else VL.in_rush_press(ik, key) end end end, function() return d.state() end)   -- Alt + clic = retirer, comme tous les pads de rush
+  local lpress = fn(function() local lk = VL.l_rush(cell); if lk then if VL.alt_held and VL.alt_held() then VL.macro_press(cell) else VL.l_rush_press(lk, key, cell) end end end, function() return d.state() end)
   BIND[1][key] = setmetatable({}, { __index = function(_, f)
-    if f == "short" then return (VL.in_rush(cell) and ipress) or sh elseif f == "release" then return d.release elseif f == "instant" then return true end
+    if f == "short" then return (VL.in_rush(cell) and ipress) or (VL.l_rush(cell) and lpress) or sh elseif f == "release" then return d.release elseif f == "instant" then return true end
     if f == "long" or f == "double" then
       if VL.popt_eff(cell, f) ~= "" and VL.cell_mode(cell) ~= "g" then return f == "long" and lg or db end
     end
@@ -5530,6 +5533,32 @@ function VL.in_top_press(k, t, key, b)
   VL.sync_out()
 end
 VL._held_in = {}
+-- 10 dec. : pad de rush « lN » seul = EXACTEMENT le pad LOOPER N de la rangee du haut (meme code : selection / re-tap, GROUP tenu, chord = groupe, HOLD / Ctrl,
+-- appui long du pad) ; allumage identique (couleur du groupe, curseur) ; exclusif avec les entrees (VL.sel_kind). Pas de rush Scenario : tout est local.
+function VL.l_rush_press(i, key, cell)
+  local t = now()
+  local keep = S.top_in
+  S.top_in = false                                   -- le pad du haut « looper i » est appuye meme si la rangee physique est en mode ENTREES
+  local ok, err = pcall(VL.on_pad_pressed, 0, i, t)
+  S.top_in = keep
+  if not ok then error(err, 0) end
+  local d0 = down["0," .. i]
+  if d0 and cell and VL.popt_eff(cell, "long") ~= "" then d0.long_fired = true end   -- un appui long defini par l'utilisateur garde la priorite
+  down[key] = { t = t, b = BIND[S.page][key], short_done = true, long_fired = true, consumed = true, l_rel = i }
+end
+function VL.l_top_led(i)
+  local hg = held_group()
+  local ag = (S.sel_group > 0 and #VL.group_members(S.sel_group) > 0) and S.sel_group or nil
+  local g = S.group_of[i] or 0
+  local base = (g > 0) and GROUP_COL[g] or COL.looper
+  local sel = S.sel_looper == i and VL.sel_kind ~= "in"
+  if hg then return base, (g == hg) and "on" or "idle"
+  elseif ag then
+    if g == ag then return base, sel and "member_cursor" or "on" end
+    return base, sel and "cursor" or "idle"
+  end
+  return base, sel and "on" or "idle"
+end
 
 function VL.on_pad_pressed(row, col, t)
   t = t or now()
@@ -5734,6 +5763,14 @@ function VL.on_pad_released(row, col, t)
   local key = row .. "," .. col
   local d = down[key]
   down[key] = nil
+  if d and d.l_rel then                              -- 10 dec. : pad de rush « lN » : relachement = celui du pad LOOPER N de la rangee du haut
+    local keep = S.top_in
+    S.top_in = false
+    pcall(VL.on_pad_released, 0, d.l_rel, t)
+    S.top_in = keep
+    VL.sync_out()
+    return
+  end
   -- Toujours liberer le tracker chord, meme si release/long a court-circuite le handler
   if row == 0 and col >= 1 and col <= NLOOP then VL._held_loopers[col] = nil; VL._held_in[col] = nil end
   if not d then return end
