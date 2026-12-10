@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-t11c"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-t11d"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -3386,6 +3386,7 @@ function VL.fx_list()
 end
 
 function VL.set_fx(kind, id, slot, value)
+  VL.fx_last = { kind = kind, id = id, slot = slot }   -- 10 dec. : dernier effet touche (focus de « go t11 »)
   if not S.fx_present[kind][id][slot] then log("debug", "fx %s %d slot %d : vide", kind, id, slot) return false end
   if S.fx[kind][id][slot] == value then return false end
   S.fx[kind][id][slot] = value
@@ -3406,6 +3407,7 @@ function VL.fx_armed(kind, id, slot)
   return false
 end
 function VL.set_fx_launch(kind, id, slot, value)
+  VL.fx_last = { kind = kind, id = id, slot = slot }
   if not S.launch then return VL.set_fx(kind, id, slot, value) end
   if not S.fx_present[kind][id][slot] then return false end
   local pre = "fx:" .. kind .. ":" .. id .. ":" .. slot .. ":"
@@ -6604,6 +6606,8 @@ function VL.fx_editor_focus()
   local on_in = (VL.sel_kind == "in") or (VL.sel_kind == nil and S.top_in)
   local row = on_in and S.fx.input[VL.sel_in()] or S.fx.looper[S.sel_looper]   -- 10 dec. : l'effet ACTIVE (allume) de la source ; plusieurs : le slot choisi s'il est allume, sinon le 1er allume
   if row and not row[slot] then for sl = 1, NSLOT do if row[sl] then slot = sl break end end end
+  local fl = VL.fx_last                                  -- le dernier effet touche (rush fx2, pad, web...) sur CETTE source gagne
+  if fl and fl.kind == (on_in and "input" or "looper") and fl.id == (on_in and VL.sel_in() or S.sel_looper) and S.fx_present[fl.kind][fl.id][fl.slot] then slot = fl.slot end
   local ok = on_in and VL.fx_editor("slot", "input", VL.sel_in(), slot, S.fighter_page)
              or (not on_in and VL.fx_editor("slot", "looper", S.sel_looper, slot, S.fighter_page))
   if not ok then log("warn", "go t11 : pas d'effet dans le slot %d de la source choisie", slot) end

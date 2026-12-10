@@ -140,7 +140,18 @@ VL.set_fighter_page(3); q("twpage_11")
 check("go t11 deja ouvert : retour page 11, pas ferme", S.fighter_page == 11 and (EXT["nowundo_vl/fx_edit"] or "") ~= "", true)
 -- 12) go t11 : l'effet ACTIVE (FX2 allume, FX1 eteint) = FX2
 VL.fx_editor_close(false); VL.set_fighter_page(2); run(0.3)
-S.fx.looper[1][1] = false; S.fx.looper[1][2] = true
+VL.fx_last = nil; S.fx.looper[1][1] = false; S.fx.looper[1][2] = true
 q("twpage_11")
 check("go t11 : ouvre l'effet active (slot 2)", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"):match("^L1 FX(%d)"), "2")
+-- 13) go t11 : le dernier effet touche (fx2 coupe, FX1 allume) = FX2
+VL.fx_editor_close(false); VL.set_fighter_page(2); run(0.3)
+S.fx.looper[1][1] = true; S.fx.looper[1][2] = true
+VL.set_fx_launch("looper", 1, 2, false)
+q("twpage_11")
+check("go t11 : focus = dernier effet touche (slot 2, meme coupe)", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"):match("^L1 FX(%d)"), "2")
+-- 14) rush fx2 (commande fx_1_2_on) puis go t11 = FX2 meme si FX1 est le seul allume
+VL.fx_editor_close(false); VL.set_fighter_page(2); run(0.3); VL.fx_last = nil
+S.fx.looper[1][1] = true; S.fx.looper[1][2] = false
+q("fx_1_2_on"); q("twpage_11")
+check("rush fx2 puis go t11 : FX2", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"):match("^L1 FX(%d)"), "2")
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))
