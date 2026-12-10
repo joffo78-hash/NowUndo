@@ -733,6 +733,12 @@ H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = 
   text = text:gsub("^(%s*)[aA][lL][lL]%s*[iI][nN]%s+", "%1in1-8 "):gsub("(,%s*)[aA][lL][lL]%s*[iI][nN]%s+", "%1in1-8 ")
   text = text:gsub("^(%s*)[iI][nN]%s+[aA][lL][lL]%s+", "%1in1-8 "):gsub("(,%s*)[iI][nN]%s+[aA][lL][lL]%s+", "%1in1-8 ")
   text = text:gsub("%f[%a]([iI][nN]%d[%d%.]*)%f[%D]", function(w) return (w:gsub("%.", "/")) end)
+  -- 10 dec. : in1,2,3 = in1/2/3 (idem l1,2,3 et g1,2) : une virgule suivie d'un simple numero prolonge la liste de cibles (jamais une action)
+  for _ = 1, 8 do
+    local n
+    text, n = text:gsub("(%f[%a][iIlLgG][nN]?[%d/%-]*%d)%s*,%s*(%d+)%f[%W]", "%1/%2")
+    if n == 0 then break end
+  end
   return text
 end
 local function parse_target(s)
@@ -923,7 +929,7 @@ local function compile(text, forced, toggle, gate_off)
         targets, terr = parse_target(first)
         if targets then last_targets = targets end
       end
-      if targets and #t < 2 and is_target and (first:match("^in%d+$") or first:match("^l%d+$") or first:match("^g%d+$")) then t[2] = "sel" end   -- 9 dec. : cible seule = selection
+      if targets and #t < 2 and is_target and (first:match("^in[%d/%-]+$") or first:match("^l[%d/%-]+$") or first:match("^g[%d/%-]+$")) then t[2] = "sel" end   -- 9 dec. : cible seule = selection
       if not targets then errs[#errs + 1] = "[" .. act .. "] " .. terr
       elseif #t < 2 then errs[#errs + 1] = "[" .. act .. "] action manquante" .. (is_target and (" (cible seule : ecris \"" .. first .. " rec\" sans virgule)") or "")
       else

@@ -299,6 +299,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (8)** : **`all in` partout pour les entrées** : `all in X` / `in all X` = `in1-8 X` (`H._norm`), `in1.3.4` = `in1/3/4` ; listes / plages pour `midi` / `audio` / `ch` (`in1/4 midi`, `in1-4 audio`, `in1/3 ch 2`, `all in ch 5` → commandes `inmode_1.4_midi`, `inch_1.3_2`, listes séparées par des points, Launchpad build `10dec-allin2`) ; `all in mute`, `all in e1 off`, `all in fx off` marchent via les cibles existantes. Pas d'action volume / sends pour les entrées. Banc `tools/tinm_rush.lua`. Au banc seulement.
 
+- **10 déc. (9)** : rushes : **`in1,2,3` = `in1/2/3`** (idem `l1,2,3`, `g1,2` : une virgule suivie d'un simple numéro prolonge la liste de cibles, `H._norm`) ; cible seule multiple (`in1,2,3`, `in1-3`) = `sel` de chacune dans l'ordre (la dernière reste sélectionnée ; vraie multi-sélection non faite). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
