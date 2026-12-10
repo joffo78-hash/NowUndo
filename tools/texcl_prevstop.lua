@@ -46,7 +46,8 @@ GM[B(5) + 2] = 2; GM[B(5) + 46] = 96000
 for k = 1, 5 do tick() end
 EXT["NowUndo_VLcmd/q"] = (EXT["NowUndo_VLcmd/q"] or "") .. "dashrec_5\t" .. string.format("%.3f", CLOCK) .. "\n"
 for k = 1, 10 do tick() end
-ck(GM[B(2) + 48] == 0, "retour sur L5 ecrit : L2 en REC n est PAS touche (" .. tostring(GM[B(2) + 48]) .. ")")
+ck(GM[B(2) + 48] == 1, "retour sur L5 ecrit : L2 en REC sort du REC (cmd 1) (" .. tostring(GM[B(2) + 48]) .. ")")
+GM[B(2) + 48] = 0
 ck(GM[B(5) + 48] == 0, "L5 n a rien recu pendant le REC de L2 (" .. tostring(GM[B(5) + 48]) .. ")")
 GM[B(2) + 2] = 2; GM[B(2) + 46] = 48000      -- l utilisateur sort du REC de L2
 for k = 1, 12 do tick() end

@@ -3066,6 +3066,7 @@ function VL.excl_before_rec(targets)
     end
     if #prev > 0 and #fresh == 0 and #loops > 0 then
       -- 10 dec. : retour sur un looper DEJA ecrit pendant qu'une autre unite enregistre : on attend que l'utilisateur sorte de ce REC
+      for _, j in ipairs(prev) do gmem_write_cmd(j, (S.loopers[j].state or 0) == 7 and 2 or 1) end   -- l'appui fait sortir l'autre du REC (sans le stopper)
       EXCL.job = { phase = "wait_exit", t0 = now(), prev = prev, targets = targets }
       EXCL.note = "ATTENTE sortie du REC en cours"
       elog("info", "EXCLU : retour sur un looper ecrit differe jusqu'a la sortie du REC de L%d", prev[1])
