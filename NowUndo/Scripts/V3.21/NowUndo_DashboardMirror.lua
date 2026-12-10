@@ -591,6 +591,13 @@ local function obj_menu(o)
       for _, r in ipairs(LEDS) do sub[#sub + 1] = { t = r, chk = (o.led == r), f = function() o.led = r; changed(o) end } end
       items[#items + 1] = { t = "Allumage", sub = sub }
     end
+    if o.t ~= "btn" then                                              -- 10 dec. : valeur reprise au Clear du looper (10e champ ; vide = rien)
+      local cur = (o.led ~= "" and tonumber(o.led)) and ("Valeur au Clear : " .. o.led) or "Valeur au Clear : aucune"
+      items[#items + 1] = { t = cur .. "…", f = function()
+        local v = ask("Valeur au Clear", (is_txt(o.f) or o.f:match("^rush_")) and "Position 0..1 (vide = rien)" or "Valeur dans l'unité du réglage (vide = rien)", o.led or "")
+        if v ~= nil then v = v:gsub(",", "."); o.led = tonumber(v) and tostring(tonumber(v)) or ""; changed(o) end
+      end }
+    end
     items[#items + 1] = { t = "Nom…", f = function() local v = ask("Nom de l'objet", "Nom (vide = nom de la fonction)", o.lab); if v then o.lab = clean(v); changed(o) end end }
     if is_txt(o.f) then
       items[#items + 1] = { t = "Modifier la commande écrite…", f = function() local v = ask("Commande écrite", "Commande", txt_of(o.f)); if v and v ~= "" then set_func(o, txt_id(v)) end end }

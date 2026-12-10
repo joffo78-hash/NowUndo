@@ -435,6 +435,7 @@ body.dash-wide #nav2 { display: none; }
   <label id="dbp-srow">Cible<select id="dbp-s"></select></label>
   <label id="dbp-mrow">Mode<select id="dbp-m"><option value="">Auto (bascule si la fonction a un état, sinon un appui)</option><option value="x">Normal (toujours un appui)</option><option value="t">Bascule (1er appui / 2e appui)</option><option value="g">Gate (actif tant qu'on appuie)</option></select></label>
   <label id="dbp-ledrow">Allumage (état du looper visé)<select id="dbp-led"><option value="">Aucune règle (comme avant)</option><option value="rec">REC / Dub</option><option value="overdub">Overdub</option><option value="play">Play</option><option value="replace">Replace</option><option value="multiply">Multiply</option><option value="auto">Auto</option><option value="rev">Reverse</option><option value="autorev">Auto Reverse</option><option value="mute">Mute</option><option value="slicer">Slicer</option><option value="cloud">Cloud</option></select></label>
+  <label id="dbp-clrrow">Valeur au Clear (vide = ne change rien)<input id="dbp-clr" type="text" inputmode="decimal" placeholder="ex. 0 ou 0.5"></label>
   <label>Nom (vide = nom de la fonction)<input id="dbp-lab" maxlength="24"></label>
   <div class="row"><button class="btn del" id="dbp-del">Supprimer</button><button class="btn" id="dbp-dup">Dupliquer</button><button class="btn" id="dbp-ok">OK</button></div>
 </div></div>
@@ -2024,6 +2025,7 @@ body.dash-wide #nav2 { display: none; }
   // proprietes d'un objet
   const dbpF = document.getElementById("dbp-f"), dbpS = document.getElementById("dbp-s"), dbpM = document.getElementById("dbp-m");
   const dbpLed = document.getElementById("dbp-led"), dbpLedrow = document.getElementById("dbp-ledrow");
+  const dbpClr = document.getElementById("dbp-clr"), dbpClrrow = document.getElementById("dbp-clrrow");
   const dbpLab = document.getElementById("dbp-lab"), dbpMrow = document.getElementById("dbp-mrow"), dbpT = document.getElementById("dbp-t");
   [["s", "Sélection (looper / groupe sélectionné)"], ["1", "L1"], ["2", "L2"], ["3", "L3"], ["4", "L4"], ["5", "L5"], ["6", "L6"], ["7", "L7"], ["8", "L8"], ["a", "Tous les loopers"]]
     .forEach(function (c) { const op = document.createElement("option"); op.value = c[0]; op.textContent = c[1]; dbpS.appendChild(op); });
@@ -2058,7 +2060,7 @@ body.dash-wide #nav2 { display: none; }
       op.textContent = o.t === "btn" ? "Commande écrite (comme un rush)" : "Commande écrite avec une plage (ex. pitch -12..12)"; g.appendChild(op);
       dbpF.appendChild(g);
     }
-    dbpF.value = dbIsTxt(o.f) ? "__txt" : o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || ""; dbpLed.value = o.led || "";
+    dbpF.value = dbIsTxt(o.f) ? "__txt" : o.f; dbpS.value = o.s; dbpM.value = o.m || ""; dbpLab.value = o.lab || ""; dbpLed.value = o.t === "btn" ? (o.led || "") : ""; dbpClr.value = o.t === "btn" ? "" : (o.led || "");
     dbpT.value = dbIsTxt(o.f) ? dbTxt(o.f) : "";
     dbPropsMode(o);
     dbProps.classList.add("show");
@@ -2076,16 +2078,18 @@ body.dash-wide #nav2 { display: none; }
     document.getElementById("dbp-tlab").textContent = o.t === "btn" ? "Commande (écrite comme un rush, ex. : l2 rec, l3 rev)"
       : "Commande avec une plage de..à (ex. : pitch -12..12 ; l2 vol 0..1.5, fb 0.2..1 ; aux1 -40..0db)";
     document.getElementById("dbp-srow").style.display = dbIsG(o) ? "none" : "";
+    dbpClrrow.style.display = o.t === "btn" ? "none" : "";   // 10 dec. : valeur reprise par le knob / slider quand le looper est vide (10e champ)
+    dbpClrrow.firstChild.textContent = (txt || /^rush_/.test(o.f)) ? "Valeur au Clear, position 0..1 (vide = rien)" : "Valeur au Clear, dans l'unité du réglage (vide = rien)";
     dbpLedrow.style.display = (o.t === "btn" && (txt || /^rush_/.test(o.f))) ? "" : "none";   // 9 dec. (soir) : allumage par regle (rushes et commandes ecrites)
   }
   function dbPropChange() {
     const o = dbPick; if (!o) return;
-    o.f = dbpF.value === "__txt" ? dbTxtId(dbpT.value) : dbpF.value; o.s = dbpS.value; o.m = dbpM.value; o.lab = dbClean(dbpLab.value); o.led = dbpLed.value; o.n = null; o.hold = 0;
+    o.f = dbpF.value === "__txt" ? dbTxtId(dbpT.value) : dbpF.value; o.s = dbpS.value; o.m = dbpM.value; o.lab = dbClean(dbpLab.value); o.led = o.t === "btn" ? dbpLed.value : (isFinite(parseFloat(dbpClr.value.replace(",", "."))) ? String(parseFloat(dbpClr.value.replace(",", "."))) : ""); o.n = null; o.hold = 0;
     dbPropsMode(o); dbSave();
     const e = dbEls[o.uid]; if (e) e.lab.textContent = dbLabel(o);
     dbUpdate();
   }
-  [dbpF, dbpS, dbpM, dbpLed].forEach(function (x) { x.addEventListener("change", dbPropChange); });
+  [dbpF, dbpS, dbpM, dbpLed, dbpClr].forEach(function (x) { x.addEventListener("change", dbPropChange); });
   dbpLab.addEventListener("input", dbPropChange);
   dbpF.addEventListener("change", function () { if (dbpF.value === "__txt") setTimeout(function () { dbpT.focus(); }, 0); });
   dbpT.addEventListener("change", dbPropChange);

@@ -992,12 +992,47 @@ function DB.cat()
   end
   return table.concat(p, "|")
 end
+-- 10 dec. : « valeur au clear » d un knob / slider (10e champ de l objet dans la disposition, vide = rien) : quand un looper est vide
+-- (compteur de clear du JSFX, 112000 + i*60 + 12), les objets qui le visent reprennent cette valeur (meme chemin qu un geste : DB.run "V").
+function DB.clear_vals()
+  if DB._cv_src ~= DB.lay then
+    DB._cv_src, DB._cv = DB.lay, {}
+    for chunk in (DB.lay or ""):gmatch("[^;|]+") do
+      local f = {}
+      for w in ((chunk:match("~(.*)$") or chunk) .. ","):gmatch("([^,]*),") do f[#f + 1] = w end
+      if f[1] ~= "btn" and f[6] and f[6] ~= "" and tonumber(f[10] or "") then DB._cv[#DB._cv + 1] = { s = f[7] ~= "" and f[7] or "s", f = f[6], v = tonumber(f[10]) } end
+    end
+  end
+  return DB._cv
+end
+function DB.clear_tick()
+  DB.CC = DB.CC or {}
+  for i = 1, 8 do
+    local c = reaper.gmem_read(112000 + (i - 1) * 60 + 12) or 0
+    local old = DB.CC[i]
+    DB.CC[i] = c
+    if old ~= nil and c ~= old and DB.alive(i) then
+      local done = {}
+      for _, o in ipairs(DB.clear_vals()) do
+        local hit = false
+        for _, k in ipairs(DB.targets(o.s)) do if k == i then hit = true end end
+        local key = o.f
+        if hit and (not o.f:match("^t:") and not o.f:match("^rush_") or not done[key]) then
+          done[key] = true
+          local sc = (o.f:match("^t:") or o.f:match("^rush_")) and o.s or tostring(i)   -- catalogue : CE looper ; commande libre / rush : sa cible
+          DB.run("V," .. sc .. "," .. o.f .. "," .. string.format("%.5g", o.v))
+        end
+      end
+    end
+  end
+end
 function DB.tick(t)
   DB.poll_save()                                     -- avant les commandes : « enregistrer comme modele » prend la derniere disposition
   DB.poll_cmd()
   DB.poll_midi()
   DB.gflush()
   DB.pflush()
+  DB.clear_tick()
   if t - DB.pt > 1 then                                -- projet change (onglet / ouverture) : disposition relue
     DB.pt = t
     local pj = reaper.EnumProjects(-1)
