@@ -650,6 +650,8 @@ local function param_h(id, default, lo, hi, conv, key)
 end
 H.vol   = param_h(22, 1, 0, 2,    function(n, k) return k == "db" and 10 ^ (n / 20) or n end, "vol")
 H.speed = param_h(3,  1, 0.01, 100, function(n, k) return n end, "speed")
+H._pitch_q = param_h(74, 0, -48, 48, function(n, k) return n end, "pitch")   -- 10 dec. : 74 / 75 = valeur fixe QUANTISEE par Action Quantize (les knobs continus gardent 69 / 3, instantanes)
+H._speed_q = param_h(75, 1, 0.01, 100, function(n, k) return n end, "speed")
 H.pitch = param_h(69, 0, -48, 48,   function(n, k) return n end, "pitch")   -- V3.27 : 69 = pitch ABSOLU (ignore la gamme du Scaler)
 -- 10 dec. : « pitch next / prev » = degre SUIVANT / PRECEDENT de la gamme du Scaler (Free = l'octave) ; « speed next / prev » = palier
 -- suivant / precedent de l'echelle de pas x0,25  x0,5  x1  x2  x4. Aussi : up / down, suiv / prec. (commandes JSFX 54 / 55)
@@ -661,13 +663,13 @@ end
 H._pitch_abs, H._speed_abs = H.pitch, H.speed
 H.pitch = function(v)
   local d = H._stepdir(v)
-  if not d then return H._pitch_abs(v) end
+  if not d then return (H._incont and H._pitch_abs or H._pitch_q)(v) end
   if H._omode then return {} end
   return { { ch = "cmd", f = function(i) return fb(i).b, 54, d end } }
 end
 H.speed = function(v)
   local d = H._stepdir(v)
-  if not d then return H._speed_abs(v) end
+  if not d then return (H._incont and H._speed_abs or H._speed_q)(v) end
   if H._omode then return {} end
   return { { ch = "cmd", f = function(i) return fb(i).b, 55, d end } }
 end
@@ -3394,7 +3396,11 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
   if m.all then targets = {}; for i = 1, NLOOP do targets[i] = i end end       -- mode ALL : action collective sur les 8 loopers
   local items
   if m.cont then
-    items = H._cont_items(m, targets, (H._cx and H._cx[m.id] and H._cx[m.id] >= 0) and H._cx[m.id] or 1, H._cx_upd)
+    H._incont = true                                       -- 10 dec. : knob continu = reglage instantane (pas quantise)
+    local okc, itc = pcall(H._cont_items, m, targets, (H._cx and H._cx[m.id] and H._cx[m.id] >= 0) and H._cx[m.id] or 1, H._cx_upd)
+    H._incont = false
+    if not okc then error(itc, 0) end
+    items = itc
   elseif m.gate and (gst == "on" or gst == "off") then
     items = H._rush_live(m, targets, gst == "on")          -- GATE : appui = tel qu'ecrit, relachement = defait (dernier actif gagne)
   elseif m.toggle and not m.err then

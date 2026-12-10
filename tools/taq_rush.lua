@@ -31,7 +31,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "aq 1/4", "aq off", "aq 2", "aq 1/16", "aq 4", "aqn 0..6" }
+local R = { "aq 1/4", "aq off", "aq 2", "aq 1/16", "aq 4", "aqn 0..6", "pitch 5", "speed 2", "pitch next", "pitch 0..12" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "", t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -68,6 +68,11 @@ press(2); chk("aq off -> 0 (" .. tostring(lastpar()) .. ")", lastpar() == 0)
 press(3); chk("aq 2 -> 5 (" .. tostring(lastpar()) .. ")", lastpar() == 5)
 press(4); chk("aq 1/16 -> 1 (" .. tostring(lastpar()) .. ")", lastpar() == 1)
 press(5); chk("aq 4 -> 6 (" .. tostring(lastpar()) .. ")", lastpar() == 6)
+local function lastid(pat) for n = #LOG, 1, -1 do local v = LOG[n]:match(pat); if v then return v end end end
+LOG = {}; press(7); chk("rush pitch 5 -> param 74 (quantise) : " .. tostring(lastid("par(%d+)=")), lastid("par(%d+)=") == "74")
+LOG = {}; press(8); chk("rush speed 2 -> param 75 (quantise) : " .. tostring(lastid("par(%d+)=")), lastid("par(%d+)=") == "75")
+LOG = {}; press(9); chk("pitch next -> cmd 54 : " .. tostring(lastid("cmd(%d+)")), lastid("cmd(%d+)") == "54")
+LOG = {}; press(10); chk("pitch 0..12 (knob continu) -> param 69 (instantane) : " .. tostring(lastid("par(%d+)=")), lastid("par(%d+)=") == "69")
 print("ERR:", EXT["NowUndo_Scn/mtx_err"], EXT["NowUndo_Macros/err"])
 local H = SCN_TEST.H
 chk("aq on refuse", select(1, H.aq("on")) == nil)
