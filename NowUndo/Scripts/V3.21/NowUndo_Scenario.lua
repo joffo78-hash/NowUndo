@@ -2563,6 +2563,12 @@ local function mac_save()
   reaper.RecursiveCreateDirectory(MDIR, 0)         -- copie de secours a cote des exports
   local f = io.open(MDIR .. "_autosave.txt", "w")
   if f then f:write(txt); f:close() end
+  local hh = os.date("%H")                         -- 10 dec. : copie de l'etat par heure (24 fichiers qui tournent) : rien n'est jamais perdu en une seule fois
+  if H._bk_h ~= hh or (reaper.time_precise() - (H._bk_t or -1e9)) > 120 then
+    H._bk_h, H._bk_t = hh, reaper.time_precise()
+    local g = io.open(MDIR .. "_backup_h" .. hh .. ".txt", "w")
+    if g then g:write(txt); g:close() end
+  end
 end
 -- V3.27 : MODELE de demarrage (comme le MIDI Learn) : ExtState persistant NowUndo_Macros/model = nom d'un fichier de
 -- Data/NowUndo_Macros/ (vide = aucun : on reprend la derniere seance, _autosave.txt). Le FICHIER est lu en priorite :
@@ -2581,6 +2587,13 @@ H._lmode_mig = function()
   if n > 0 then mac_save() end
 end
 do                                                  -- chargement au demarrage
+  pcall(function()                                  -- 10 dec. : AVANT de charger quoi que ce soit, la derniere seance est mise de cote (le modele ne l'ecrase plus)
+    local cur = H._read("_autosave.txt")
+    if cur and cur ~= "" then
+      local g = io.open(MDIR .. "_avant_demarrage_h" .. os.date("%H") .. ".txt", "w")
+      if g then g:write(cur); g:close() end
+    end
+  end)
   local model = reaper.GetExtState(MAC_EXT, "model")
   local txt = (model ~= "" and H._read(model)) or H._read("_autosave.txt") or ""
   if txt == "" then txt = reaper.GetExtState(MAC_EXT, "set") end

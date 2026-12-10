@@ -361,6 +361,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (39)** : **pad « all a » / « a » / « d » qui ne basculait pas** (régression de MA règle des toggles du matin, n° 23) : un pad A / D à cible écrite avait un état « à lui » (éteint alors que les loopers étaient déjà en A → 1er appui « a on » = déjà A = rien). Maintenant `H._pad_lit` : a / d suivent le mode RÉEL des loopers visés. Bancs `ttoggle_rule.lua`, `trush_ad.lua`. Au banc seulement.
 
+- **10 déc. (40)** : Scenario : à chaque lancement, si un MODÈLE est choisi (`NowUndo_Macros/model` = `macros.txt` chez l'utilisateur) le fichier modèle est lu À LA PLACE de `_autosave.txt` : les rushes / pages faits depuis sont perdus à chaque relance (cause du « ça m'a niqué ma config »). Filet ajouté : `_avant_demarrage_hHH.txt` (copie de la dernière séance avant chargement) et `_backup_hHH.txt` (une copie par heure) dans `Data/NowUndo_Macros/`. Sémantique du modèle inchangée. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
