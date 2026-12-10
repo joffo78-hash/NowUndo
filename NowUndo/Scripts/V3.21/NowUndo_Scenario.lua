@@ -3561,6 +3561,102 @@ H._cx_poll = function(t)
     end
   end
 end
+-- 10 dec. : RUSHES DANS LES ITEMS VIDES DE REAPER. Un item sans prise (empty item) dont les notes ne sont pas vides = un rush, execute
+-- quand la LECTURE franchit son debut (pas sur un saut de curseur). Texte = notes (lignes jointes par des virgules, cible = selection).
+-- Rush a plage (ex. « l1 fb 0.2..0.9 ») = CONTINU : x va de 0 a 1 sur la longueur de l'item, remappe par la ligne « courbe ... ».
+-- Lignes speciales : « courbe lin|exp|log|s|tri|inv|pts 0,0.5,1 » ; « gate » = tenu pendant la duree de l'item (relache a la fin).
+H._curve = function(spec, x)
+  x = math.max(0, math.min(1, x))
+  local s = (spec or "lin"):lower()
+  if s:find("^exp") then return x * x
+  elseif s:find("^log") then return math.sqrt(x)
+  elseif s == "s" then return x * x * (3 - 2 * x)
+  elseif s:find("^tri") then return x < 0.5 and x * 2 or (1 - x) * 2
+  elseif s:find("^inv") then return 1 - x
+  elseif s:find("^pts") then
+    local p = {}
+    for v in s:gsub("^pts", ""):gmatch("[%-%d%.]+") do p[#p + 1] = tonumber(v) end
+    if #p == 0 then return x elseif #p == 1 then return p[1] end
+    local f = x * (#p - 1); local k = math.floor(f); if k >= #p - 1 then return p[#p] end
+    return p[k + 1] + (p[k + 2] - p[k + 1]) * (f - k)
+  end
+  return x
+end
+H._it_scan = function()
+  local out = {}
+  for n = 0, reaper.CountMediaItems(0) - 1 do
+    local it = reaper.GetMediaItem(0, n)
+    if it and reaper.CountTakes(it) == 0 then
+      local _, notes = reaper.GetSetMediaItemInfo_String(it, "P_NOTES", "", false)
+      local parts, curve, gate = {}, nil, false
+      for line in ((notes or "") .. "\n"):gmatch("([^\r\n]*)[\r\n]") do
+        local l = line:match("^%s*(.-)%s*$")
+        local c = l:match("^[Cc]ourbe%s+(.+)$") or l:match("^[Cc]urve%s+(.+)$")
+        if c then curve = c elseif l:lower() == "gate" then gate = true elseif l ~= "" then parts[#parts + 1] = l end
+      end
+      if #parts > 0 then
+        local p0 = reaper.GetMediaItemInfo_Value(it, "D_POSITION")
+        out[#out + 1] = { s = p0, e = p0 + reaper.GetMediaItemInfo_Value(it, "D_LENGTH"), text = table.concat(parts, ","), curve = curve, gate = gate }
+      end
+    end
+  end
+  return out
+end
+H._it_run = function(it, x, upd)
+  local m = H._mtx_rush(it.text)
+  if m.err then msg = "Item : « " .. it.text .. " » : " .. m.err; msg_err = true; return end
+  if m.cont then
+    H._cx = H._cx or {}
+    local old = H._cx[m.id]
+    H._cx[m.id] = x
+    for i = 1, NLOOP do
+      local qq, k = Q[i], 1
+      while k <= #qq do if qq[k].mid == m.id and qq[k].cont then table.remove(qq, k) else k = k + 1 end end
+    end
+    H._cx_upd = upd and old ~= nil
+    run_macro(m, sel_targets(), nil, reaper.time_precise())
+    H._cx_upd = false
+  elseif it.gate then
+    run_macro(H._as(m, "g", 0), sel_targets(), upd and "off" or "on", reaper.time_precise())
+  else
+    run_macro(m, sel_targets(), nil, reaper.time_precise())
+  end
+end
+H._it_poll = function(t)
+  if t - (H._itt or 0) < 0.03 then return end
+  H._itt = t
+  local S = H._its or { act = {} }; H._its = S
+  local playing = (reaper.GetPlayState() & 1) == 1
+  if not playing then
+    for k, a in pairs(S.act) do if a.it.gate then pcall(H._it_run, a.it, 1, true) end end   -- arret : les items tenus sont relaches
+    S.act, S.last = {}, nil
+    S.list = nil
+    return
+  end
+  local pos = reaper.GetPlayPosition()
+  if not S.list or t - (S.scan or 0) > 0.5 then S.list = H._it_scan(); S.scan = t end
+  local last = S.last; S.last = pos
+  for _, it in ipairs(S.list) do
+    local key = it.s .. "|" .. it.text
+    local a = S.act[key]
+    if last and not a and it.s > last and it.s <= pos and pos - last < 0.5 then   -- debut franchi en lecture normale
+      pcall(H._it_run, it, H._curve(it.curve, 0), false)
+      local m = H._mtx_rush(it.text)
+      if (m.cont or it.gate) and it.e > it.s then S.act[key] = { it = it, lx = 0 } end
+    elseif a then
+      if pos < it.s - 0.001 or pos > it.e + 0.5 then                  -- saut hors de l'item : on abandonne
+        if it.gate then pcall(H._it_run, it, 1, true) end
+        S.act[key] = nil
+      elseif pos >= it.e then                                         -- fin : derniere valeur (x = 1) puis fin
+        pcall(H._it_run, it, (H._mtx_rush(it.text).cont) and H._curve(it.curve, 1) or 1, true)
+        S.act[key] = nil
+      elseif H._mtx_rush(it.text).cont then
+        local x = H._curve(it.curve, (pos - it.s) / (it.e - it.s))
+        if math.abs(x - a.lx) > 0.0015 then a.lx = x; pcall(H._it_run, it, x, true) end
+      end
+    end
+  end
+end
 H._run_step = function(id)                           -- V3.27 : GO du scenario = le rush du pas, comme son bouton lecture
   local m = mac_find(id)
   if not m then msg = "rush supprime"; msg_err = true; return end
@@ -3870,6 +3966,7 @@ local function mac_poll()
   end
   H._learn_poll()
   H._cx_poll(t)
+  pcall(H._it_poll, t)                                -- 10 dec. : rushes ecrits dans les items vides de REAPER
   H._mtx_poll(t)                                     -- 9 dec. : lignes de rush du Dashboard
   local q = reaper.GetExtState(CAPEXT, "mcr")
   if q == "" then return end

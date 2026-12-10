@@ -426,6 +426,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (73)** : **page 1 du Launchpad : permutations de cases « toutes seules »** : cause = l échange à la souris (relâcher sur un autre pad des lignes 2-8 = échange, boucle gfx du Launchpad) se déclenchait sur un simple clic qui glisse d un pad à l autre. Maintenant l échange exige **appui tenu ≥ 0,4 s ET relâchement au MILIEU du pad cible** (pas sur le bord) ; sinon rien ne bouge et une ligne « glisser IGNORE (tenu x s, point fx/fy) » est écrite dans `Dripsody_swap_diag.txt`. Page 4 (déplacer un rush) inchangée. Au banc seulement (boucle gfx non benchée : relue + luabal / luastr / lualoc).
 
+- **10 déc. (74)** : **rushes écrits dans les ITEMS VIDES de REAPER** (Scenario, `H._it_poll` / `H._it_scan` / `H._it_run` / `H._curve`) : un item sans prise dont les notes ne sont pas vides = un rush (lignes jointes par des virgules, cible = sélection, pas de préfixe) exécuté quand la LECTURE franchit son début (pas sur un saut de curseur). **Item continu** (plage `a..b`, ex. `l1 fb 0.2..0.9`) : x va de 0 à 1 sur la longueur de l item, remappé par une ligne `courbe lin|exp|log|s|tri|inv|pts 0,0.5,1`. Ligne `gate` = tenu pendant la durée de l item (relâché à la fin / à l arrêt). Précision ~30 ms. Banc `tools/titem_rush.lua` (13). Scenario doit tourner ; au banc seulement (vrais items REAPER non testés).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
