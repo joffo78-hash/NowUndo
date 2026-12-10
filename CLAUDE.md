@@ -379,6 +379,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (48)** : `go t11` : **le focus = le dernier effet touché** sur la source choisie (rush `fx2`, pad, web : `VL.fx_last`, posé par `set_fx` / `set_fx_launch`) ; sinon l effet allumé ; sinon le slot choisi. Build `10dec-t11d`. Banc `tfxedit.lua` (14). Au banc seulement.
 
+- **10 déc. (49)** : `go t11` : éditeur **déjà ouvert sur un autre effet** → bascule sur l effet focus (avant : restait sur le 1er ouvert, d où « fx3 ouvre toujours fx2 ») ; `VL.fx_editor(..., keep)`. Build `10dec-t11e`. Banc `tfxedit.lua` (15). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

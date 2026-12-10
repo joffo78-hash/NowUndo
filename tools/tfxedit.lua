@@ -154,4 +154,10 @@ VL.fx_editor_close(false); VL.set_fighter_page(2); run(0.3); VL.fx_last = nil
 S.fx.looper[1][1] = true; S.fx.looper[1][2] = false
 q("fx_1_2_on"); q("twpage_11")
 check("rush fx2 puis go t11 : FX2", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"):match("^L1 FX(%d)"), "2")
+-- 15) editeur deja ouvert sur FX2 : fx1 puis go t11 = bascule sur FX1 (pas reste sur FX2)
+q("fx_1_1_on"); q("twpage_11")
+check("editeur ouvert sur FX2, fx1 + go t11 : passe a FX1", (EXT["nowundo_vl/fx_edit"] or ""):match("|([^|]*)$"):match("^L1 FX(%d)"), "1")
+check("page 11 gardee", S.fighter_page, 11)
+q("twpage_11")
+check("go t11 deux fois : reste ouvert", (EXT["nowundo_vl/fx_edit"] or "") ~= "", true)
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

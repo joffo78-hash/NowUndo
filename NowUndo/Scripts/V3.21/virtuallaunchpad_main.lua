@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-t11d"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-t11e"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -6551,7 +6551,7 @@ function LPF.fx_find_instr(tr, list, depth)
   end
 end
 -- what = "slot" (kind, id, slot) | "send" (a = numero d'aux) | "inst" (id = entree) ; tw0 = page Twister avant l'appui
-function VL.fx_editor(what, kind, id, slot, tw0)
+function VL.fx_editor(what, kind, id, slot, tw0, keep)
   if not (reaper and reaper.CountTracks) then return false end
   local tr, top, label
   if what == "inst" then
@@ -6573,6 +6573,7 @@ function VL.fx_editor(what, kind, id, slot, tw0)
   local guid = reaper.TrackFX_GetFXGUID(tr, fx)
   if not guid then return false end
   local E = VL.FXED
+  if E.guid == guid and keep then VL.set_fighter_page(VL.FX_EDIT_PAGE) return true end   -- go t11 : deja ouvert, on y revient
   if E.guid == guid then                         -- meme effet : 2e appui long = fermer
     VL.fx_editor_close()
     return true
@@ -6601,15 +6602,14 @@ end
 -- (entree si la rangee du haut / la selection est sur une entree, sinon looper). Deja ouvert : on y revient sans le fermer.
 function VL.fx_editor_focus()
   local E = VL.FXED
-  if E.guid then VL.set_fighter_page(VL.FX_EDIT_PAGE) return true end
   local slot = VL.fx_slot()
   local on_in = (VL.sel_kind == "in") or (VL.sel_kind == nil and S.top_in)
   local row = on_in and S.fx.input[VL.sel_in()] or S.fx.looper[S.sel_looper]   -- 10 dec. : l'effet ACTIVE (allume) de la source ; plusieurs : le slot choisi s'il est allume, sinon le 1er allume
   if row and not row[slot] then for sl = 1, NSLOT do if row[sl] then slot = sl break end end end
   local fl = VL.fx_last                                  -- le dernier effet touche (rush fx2, pad, web...) sur CETTE source gagne
   if fl and fl.kind == (on_in and "input" or "looper") and fl.id == (on_in and VL.sel_in() or S.sel_looper) and S.fx_present[fl.kind][fl.id][fl.slot] then slot = fl.slot end
-  local ok = on_in and VL.fx_editor("slot", "input", VL.sel_in(), slot, S.fighter_page)
-             or (not on_in and VL.fx_editor("slot", "looper", S.sel_looper, slot, S.fighter_page))
+  local ok = on_in and VL.fx_editor("slot", "input", VL.sel_in(), slot, S.fighter_page, true)
+             or (not on_in and VL.fx_editor("slot", "looper", S.sel_looper, slot, S.fighter_page, true))
   if not ok then log("warn", "go t11 : pas d'effet dans le slot %d de la source choisie", slot) end
   return ok
 end
