@@ -43,6 +43,7 @@ SCN_ED.on, SCN_ED.new, SCN_ED.run, SCN_ED.text = true, true, true, "inhib on"
 SCN_ED.close(true); run(10)
 ck(inh() == "1", "script 'inhib on' lance via l'editeur (" .. tostring(inh()) .. ")")
 ck(not SCN_ED.on and not SCN_ED.run, "editeur ferme, drapeau run retombe")
+ck(SCN_H._bg == true, "lancer en direct : la fenetre du Scenario se ferme")
 ck(#EXT["NowUndo_Macros/set"] == nb, "rien ajoute a la liste des rushes")
 SCN_ED.on, SCN_ED.new, SCN_ED.run, SCN_ED.text = true, true, true, "inhib off"
 SCN_ED.close(true); run(10)

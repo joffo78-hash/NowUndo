@@ -2806,7 +2806,7 @@ end
 function ED.close(save)
   if ED.run then                                         -- 9 dec. : « SCRIPT » = lancer un texte de rush tout de suite, sans l'ajouter a la liste
     ED.on, ED.new, ED.run = false, false, false
-    if save and trim(ED.text) ~= "" then H._run_script(ED.text) end
+    if save and trim(ED.text) ~= "" then H._run_script(ED.text); H._autoclose = true end   -- 10 dec. : lance en direct = la fenetre se ferme (pas pour l'edition d'un rush)
     return
   end
   if ED.new then
@@ -4516,6 +4516,7 @@ end
 
 local function main()
   if H._bg then                                                    -- fenetre fermee : rushes et scenarios continuent
+    H._autoclose = nil
     if reaper.GetExtState(CAPEXT, "ui_req") == "1" then
       reaper.SetExtState(CAPEXT, "ui_req", "", false)
       H._open()
@@ -4529,7 +4530,9 @@ local function main()
     end
   end
   local c = gfx.getchar()
-  local close = c == -1
+  local ac = H._autoclose == true
+  local close = c == -1 or ac
+  H._autoclose = nil
   if c == 27 and H._learn then H._learn_start(false); c = 0 end   -- V3.27 : Echap = annule le learn MIDI d'un rush
   if c == 27 then
     if ED.on then ED.close(false); c = 0
@@ -4538,7 +4541,7 @@ local function main()
     else close = true end
   end
   if close then                                                    -- on ferme la fenetre, pas le script
-    if c ~= -1 then save_win() else pcall(save_win) end
+    if c ~= -1 and not ac then save_win() else pcall(save_win) end
     if ED.on then ED.close(false) end
     if capturing then cap_stop() end
     show_help = false

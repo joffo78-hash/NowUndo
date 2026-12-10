@@ -301,6 +301,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (9)** : rushes : **`in1,2,3` = `in1/2/3`** (idem `l1,2,3`, `g1,2` : une virgule suivie d'un simple numéro prolonge la liste de cibles, `H._norm`) ; cible seule multiple (`in1,2,3`, `in1-3`) = `sel` de chacune dans l'ordre (la dernière reste sélectionnée ; vraie multi-sélection non faite). Au banc seulement.
 
+- **10 déc. (10)** : Scenario : **LANCER (bouton > SCRIPT, MIDI Learn « Script instantané ») ferme la fenêtre du Scenario** (`H._autoclose`, les rushes continuent en arrière-plan) ; éditer / valider un rush ne la ferme pas. Banc `tscript_run.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
