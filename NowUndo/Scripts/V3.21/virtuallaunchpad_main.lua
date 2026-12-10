@@ -5156,6 +5156,7 @@ end
 function VL.p1_save_named(name)
   name = (name or ""):gsub("[^%w%-_ ]", "_"):gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then return false end
+  name = name .. " " .. os.date("%d-%m %Hh%Mm%S")      -- 10 dec. : l'heure est ajoutee : une sauvegarde nommee n'en ecrase jamais une autre
   local n = VL.p1_write("page1__" .. name .. ".txt", VL.p1_snapshot_text())
   VL.p1o_swaplog("SAUVEGARDE NOMMEE page 1 : " .. name .. " (" .. n .. " dossier(s))", "-", "-")
   return n > 0, n
