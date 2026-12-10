@@ -2639,7 +2639,7 @@ end
 
 -- EDITEUR DE MACRO : texte + palette d'actions par categorie (un clic = l'action ajoutee apres une virgule)
 local ED = { on = false }
-if rawget(_G, "SCN_TEST") then SCN_TEST.ED = ED; SCN_TEST.H = H end   -- bancs
+if type(rawget(_G, "SCN_TEST")) == "table" then SCN_TEST.ED = ED; SCN_TEST.H = H end   -- bancs
 local function mac_edit()
   local m = mac_find(mcur)
   if not m then msg = "Selectionne un rush."; msg_err = true; return end
