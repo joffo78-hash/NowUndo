@@ -160,7 +160,7 @@ check("rush continu -> cx_8", EXT["NowUndo_Scn/cx_8"], "0.7500")
 EXT["nowundo_vl/active_page"] = "3"; EXT["nowundo_vl/fighter_page"] = "9"; GM[6063] = 1
 step()
 local G = EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""
-check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,g_inputs:1,g_lp3:1,g_tw9:1")
+check("vals G : rush 8 + pages + rangee IN", G, "G,rush_8:0.750,g_inputs:1,g_lp3:1,g_tw9:1,selin:0")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 EXT["NowUndo_Scn/mtx"] = ""
 EXT["nowundo_tw/db_cmd"] = "@abc;#300:V,s,t:pitch%200..12,0.5"; step()
