@@ -315,6 +315,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (16)** : miroir du Dashboard : **sélection L1..L8 corrigée** (la commande `SEL` était écrite dans la mauvaise section : `web_cmd` est dans `nowundo_vl`, pas `nowundo_tw` ; maintenant renvoyée jusqu'à l'accusé `web_ack`) ; **MIDI Learn des boutons L1..L8** (en mode MIDI : clic sur le bouton ; ou clic droit sur le bouton) = commande écrite `lN` (sélection comme la rangée du haut) apprise par le MIDI Learn (onglet Dashboard) ; nécessite Scenario lancé (le rush `lN` fait la sélection). Banc `tools/tdashmirror.lua` (19). Au banc seulement.
 
+- **10 déc. (17)** : miroir du Dashboard : **échelle stable** (déplacer l'objet le plus à droite redimensionnait tout : le zoom auto suivait l'étendue des objets) : minimum 48 colonnes comme la page + échelle gelée pendant un déplacement / redimensionnement. Banc `tools/tdashmirror.lua` (21). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

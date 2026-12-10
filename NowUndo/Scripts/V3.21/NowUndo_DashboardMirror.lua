@@ -993,9 +993,13 @@ function DM.frame()
   local t = now()
   poll(t)
   S.unit = S.zoom > 0 and S.zoom or 20
-  local mx_x = 24
+  local mx_x = 48                                    -- 48 colonnes minimum (comme la page) : deplacer l'objet le plus a droite ne change plus l'echelle
   for _, o in ipairs(cur().objs) do mx_x = math.max(mx_x, o.x + o.w) end
-  if S.zoom == 0 then S.unit = clamp(math.floor((gfx.w - 8) / mx_x), 8, 60) end
+  if S.zoom == 0 then
+    if S.drag and S.drag.ed and S.unit_lock then S.unit = S.unit_lock       -- echelle gelee pendant un deplacement / redimensionnement
+    else S.unit = clamp(math.floor((gfx.w - 8) / mx_x), 8, 60) end
+  end
+  S.unit_lock = S.unit
   DM.cols = math.max(48, math.floor((gfx.w - 8) / S.unit))
   DM.ox, DM.oy = 4, TB + 4
   local bot = 0

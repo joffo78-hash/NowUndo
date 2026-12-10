@@ -130,4 +130,14 @@ for x = 5, 600, 3 do
 end
 S.learn = false
 click(0, 0)
+-- echelle stable : deplacer l'objet le plus a droite ne change pas la taille des cases
+S.edit = true; S.zoom = 0; S.msel = {}
+step(0.1)
+local u0 = S.unit
+local ob = S.pages[1].objs[#S.pages[1].objs]
+local rx2, ry2 = DM.ox + (ob.x + 1) * S.unit, DM.oy + (ob.y + 1) * S.unit - S.scroll
+mouse(rx2, ry2, 1); step(0.05); mouse(rx2 + 3 * S.unit, ry2, 1); step(0.05); mouse(rx2 + 40 * S.unit, ry2, 1); step(0.05)
+check("echelle gelee pendant le deplacement", S.unit, u0)
+mouse(rx2 + 40 * S.unit, ry2, 0); step(0.05); step(0.05)
+check("echelle identique apres le deplacement", S.unit, u0)
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
