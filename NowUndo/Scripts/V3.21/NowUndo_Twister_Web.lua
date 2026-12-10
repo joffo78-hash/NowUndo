@@ -677,7 +677,11 @@ function DB.run(c)
     return
   end
   if op == "B" and (DB.GCI[id] or id:match("^rush_%d+$") or id:match("^t:")) then   -- 9 dec. : bouton global
-    DB.gbtn(id, v == "1", (md ~= "" and md) or "n")
+    local mm = (md ~= "" and md) or "n"
+    if id:match("^rush_%d+$") or id:match("^t:") then            -- 10 dec. : mode AUTO par defaut (n = Auto, x = Normal explicite)
+      if mm == "n" then mm = "a" elseif mm == "x" then mm = "n" end
+    end
+    DB.gbtn(id, v == "1", mm)
     return
   end
   if op == "V" then
@@ -826,7 +830,10 @@ function DB.fbval(key)
     return DB.LEDR[lr](st, DB.flags(i)) and 127 or 0
   end
   if g then on = DB.glit(g)
-  elseif not f:match("^t:") and not f:match("^rush_") then on = DB.blit(i, f) end
+  elseif f:match("^rush_%d+$") then
+    local lit = "," .. (reaper.GetExtState("NowUndo_Macros", "lit") or "") .. ","
+    on = lit:find("," .. f:match("%d+") .. ",", 1, true) ~= nil
+  elseif not f:match("^t:") then on = DB.blit(i, f) end
   if on == nil then return nil end
   return on and 127 or 0
 end
@@ -914,7 +921,7 @@ function DB.cat()
   -- 9 dec. : globaux (6e champ "g" ; 7e = modes permis du bouton)
   for _, g in ipairs(DB.GC) do p[#p + 1] = table.concat({ "B", g[1], g[2], 0, g[3], "g", "" }, ",") end
   for _, r in ipairs(DB.rushes()) do
-    p[#p + 1] = table.concat({ "B", "rush_" .. r[1], r[2], 0, "rush", "g", "ntg" }, ",")
+    p[#p + 1] = table.concat({ "B", "rush_" .. r[1], r[2], 0, "rush", "g", "ntgx" }, ",")
     if r[3] then p[#p + 1] = table.concat({ "K", "rush_" .. r[1], r[2], 0, 1, 0, "lin", r[4] or "pct", "rush", "", "g" }, ",") end
   end
   return table.concat(p, "|")
@@ -967,6 +974,7 @@ function DB.tick(t)
     end
   end
   for _, g in ipairs(DB.GC) do if DB.glit(g) then gv[#gv + 1] = g[1] .. ":1" end end
+  for id in (reaper.GetExtState("NowUndo_Macros", "lit") or ""):gmatch("%d+") do gv[#gv + 1] = "lit_" .. id .. ":1" end   -- 10 dec. : allumage automatique des rushes
   for id, m in pairs(DB.TXV) do
     local x = m[DB.vkey(DB.udec(id:sub(3)))]
     if x then gv[#gv + 1] = id .. ":" .. string.format("%.3f", x) end

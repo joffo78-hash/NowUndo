@@ -516,7 +516,7 @@ local function ask(title, caption, default)
 end
 local function props_mode(o)
   local b, txt = S.cat.B[o.f], is_txt(o.f)
-  if txt and o.t == "btn" then return "ntg" end
+  if txt and o.t == "btn" then return "ntgx" end
   if o.t == "btn" and b then return b.g and b.modes or (b.gate and "ng" or "") end
   return ""
 end
@@ -579,7 +579,7 @@ local function obj_menu(o)
     end
     local modes = props_mode(o)
     if #modes > 1 then
-      local names = { n = "Normal", g = "Gate (tenu)", t = "Bascule" }
+      local names = { n = (is_txt(o.f) or o.f:match("^rush_")) and "Auto (bascule si la fonction a un état)" or "Normal", x = "Normal (toujours un appui)", g = "Gate (tenu)", t = "Bascule" }
       local sub = {}
       for ch in modes:gmatch(".") do sub[#sub + 1] = { t = names[ch] or ch, chk = (o.m == "" and ch == "n") or o.m == ch, f = function() o.m = (ch == "n") and "" or ch; changed(o) end } end
       items[#items + 1] = { t = "Mode", sub = sub }
@@ -705,7 +705,7 @@ local function draw_obj(o, t)
     local on
     if o.down then on = true
     elseif o.led ~= "" and LEDF[o.led] then on = LEDF[o.led](L)
-    elseif gl then on = (S.vals.G[o.f] or 0) > 0.5
+    elseif gl then on = (S.vals.G[o.f:match("^rush_(%d+)$") and ("lit_" .. o.f:sub(6)) or o.f] or 0) > 0.5
     else on = lit(o, L) end
     setc(col, (on and 1 or 0.13) * A); gfx.roundrect(x + 1, y + 1, w - 2, h - 2, 4, 1)
     gfx.rect(x + 2, y + 2, w - 4, h - 4, 1)

@@ -432,7 +432,7 @@ body.dash-wide #nav2 { display: none; }
   <label>Fonction<select id="dbp-f"></select></label>
   <label id="dbp-trow"><span id="dbp-tlab">Commande</span><input id="dbp-t" maxlength="80"></label>
   <label id="dbp-srow">Cible<select id="dbp-s"></select></label>
-  <label id="dbp-mrow">Mode<select id="dbp-m"><option value="">Normal (un appui)</option><option value="t">Bascule (1er appui / 2e appui)</option><option value="g">Gate (actif tant qu'on appuie)</option></select></label>
+  <label id="dbp-mrow">Mode<select id="dbp-m"><option value="">Auto (bascule si la fonction a un état, sinon un appui)</option><option value="x">Normal (toujours un appui)</option><option value="t">Bascule (1er appui / 2e appui)</option><option value="g">Gate (actif tant qu'on appuie)</option></select></label>
   <label id="dbp-ledrow">Allumage (état du looper visé)<select id="dbp-led"><option value="">Aucune règle (comme avant)</option><option value="rec">REC / Dub</option><option value="overdub">Overdub</option><option value="play">Play</option><option value="replace">Replace</option><option value="multiply">Multiply</option><option value="auto">Auto</option><option value="rev">Reverse</option><option value="autorev">Auto Reverse</option><option value="mute">Mute</option><option value="slicer">Slicer</option><option value="cloud">Cloud</option></select></label>
   <label>Nom (vide = nom de la fonction)<input id="dbp-lab" maxlength="24"></label>
   <div class="row"><button class="btn del" id="dbp-del">Supprimer</button><button class="btn" id="dbp-dup">Dupliquer</button><button class="btn" id="dbp-ok">OK</button></div>
@@ -1764,7 +1764,7 @@ body.dash-wide #nav2 { display: none; }
       e.lab.textContent = dbLabel(o);
       if (o.t === "btn") {
         const cb = dbCat.B[o.f], col = DB_BCOL[o.f] || (cb && DB_FAMC[cb.fam]) || (gl ? DB_FAMC.rush : "#CCCCCC");
-        const on = !!o.down || (o.led && DB_LED[o.led] ? DB_LED[o.led](L) : (gl ? (dbVals.G[o.f] || 0) > 0.5 : dbLit(o, L)));
+        const on = !!o.down || (o.led && DB_LED[o.led] ? DB_LED[o.led](L) : (gl ? (/^rush_\d+$/.test(o.f) ? (dbVals.G["lit_" + o.f.slice(5)] || 0) > 0.5 : (dbVals.G[o.f] || 0) > 0.5) : dbLit(o, L)));
         e.inn.classList.toggle("on", on);
         e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
         return;
@@ -2059,7 +2059,7 @@ body.dash-wide #nav2 { display: none; }
   function dbPropsMode(o) {
     const b = dbCat.B[o.f], txt = dbIsTxt(o.f);
     // modes permis : bouton d'un looper avec etat = Normal / Gate ; tes rushes et la commande libre = Normal / Bascule / Gate
-    const modes = (txt && o.t === "btn") ? "ntg" : (o.t === "btn" && b ? (b.g ? b.modes : (b.gate ? "ng" : "")) : "");
+    const modes = (txt && o.t === "btn") ? "ntgx" : (o.t === "btn" && b ? (b.g ? b.modes : (b.gate ? "ng" : "")) : "");
     dbpMrow.style.display = modes.length > 1 ? "" : "none";
     Array.prototype.forEach.call(dbpM.options, function (op) { op.hidden = modes.indexOf(op.value || "n") < 0; });
     if (modes.indexOf(o.m || "n") < 0) o.m = "";

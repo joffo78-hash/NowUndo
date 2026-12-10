@@ -341,6 +341,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (29)** : rushes **flexibles** : réglage libre **`parN`** (N = numéro de paramètre JSFX des boîtes +180, ex. `par36 0..1`, valeur brute ou %, plage 1..255) pour piloter n importe quel réglage sans mot dédié ; alias `cloudmix`, `slmix`, `slicermix`, `brwet` ; `cmix` / `cwet` ajoutés à VALKEYS. (`p36` seul ne marche pas : conflit avec un autre mot.) Banc `trush_cont.lua` (6b). Au banc seulement.
 
+- **10 déc. (30)** : **Dashboard : moins de réglages à la main** : (1) **allumage automatique** des boutons de rush (plus de règle « Allumage » à choisir) : le Scenario publie `NowUndo_Macros/lit` (ids des rushes dont l état est vrai : effet e1..e4 / fx1, rev, a / d, rec, slicer... lus comme un bouton bascule), le pont l envoie en `lit_<id>:1` (web + miroir + retour MIDI) ; (2) **mode AUTO** par défaut des boutons de rush / commande écrite (`H._auto_mode`) : bascule si la fonction a un état, un appui sinon (clear, undo, redo, restart, suite d actions, plage continue) ; « Normal (toujours un appui) » = valeur `x` ; le pont traduit `n` → `a` et `x` → `n` ; modes du catalogue `ntgx`. Les boutons existants en « Normal » deviennent Auto. Bancs `trush_cont.lua` (7b, 8). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

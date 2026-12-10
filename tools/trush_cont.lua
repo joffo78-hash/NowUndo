@@ -20,7 +20,7 @@ gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
 gfx.texth = 12
 for _, k in ipairs({ 'mouse_wheel', 'mouse_hwheel', 'x', 'y', 'r', 'g', 'b', 'a', 'a2', 'mode', 'clear', 'dest', 'ext_retina' }) do gfx[k] = 0 end
-local R = { "l1 fb 0.2..0.9, l2 pitch 0..12", "l3 cloud, cdens 1..0.3", "l1 out 0.5..1", "smix 0..1, cmix 0..1, brmix 0..1", "par36 0..1, cloudmix 0..1" }
+local R = { "l1 fb 0.2..0.9, l2 pitch 0..12", "l3 cloud, cdens 1..0.3", "l1 out 0.5..1", "smix 0..1, cmix 0..1, brmix 0..1", "par36 0..1, cloudmix 0..1", "rev" }
 local lines = { "NOWUNDO_MACROS 1" }
 for n, t in ipairs(R) do lines[#lines + 1] = table.concat({ "M", n, 0, "R" .. n, t, 0, 0, 0 }, "\t") end
 EXT["NowUndo_Macros/set"] = table.concat(lines, "\n")
@@ -78,4 +78,22 @@ local ED = SCN_TEST.ED
 ED.on = true; ED.text = "a "; ED.cur = 2; ED.sug = {}; ED.si = 1
 ED.key(22)
 chk("Ctrl+V colle (retours a la ligne -> virgule) : [" .. ED.text .. "]", ED.text == "a smix 0..1, cmix 0..1" and ED.cur == #ED.text)
+-- 7b) allumage automatique publie (rush 6 = rev ; looper 2 en reverse)
+for part = 0, 2 do GM[1000 + 1 * 600 + part * 200 + 17] = 1 end
+run(12)
+chk("lit publie : " .. tostring(EXT["NowUndo_Macros/lit"]), (("," .. (EXT["NowUndo_Macros/lit"] or "") .. ","):find(",6,", 1, true)) ~= nil)
+for part = 0, 2 do GM[1000 + 1 * 600 + part * 200 + 17] = 0 end
+run(12)
+chk("lit retire : " .. tostring(EXT["NowUndo_Macros/lit"]), (("," .. (EXT["NowUndo_Macros/lit"] or "") .. ","):find(",6,", 1, true)) == nil)
+-- 8) mode AUTO : bascule seulement si la fonction a un etat
+local Hh = SCN_TEST.H
+local function am(t) return Hh._auto_mode({ text = t }) end
+chk("auto : clear = n", am("clear") == "n")
+chk("auto : l2 clear = n", am("l2 clear") == "n")
+chk("auto : e1 = t", am("e1") == "t")
+chk("auto : fx1 = t", am("fx1") == "t")
+chk("auto : rev = t", am("rev") == "t")
+chk("auto : all a = t", am("all a") == "t")
+chk("auto : suite d'actions = n", am("rec, rec off *2") == "n")
+chk("auto : plage continue = n", am("l1 fb 0.2..0.9") == "n")
 print(fails == 0 and "TOUT OK" or (fails .. " ECHEC(S)"))

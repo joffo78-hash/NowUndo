@@ -2639,7 +2639,7 @@ end
 
 -- EDITEUR DE MACRO : texte + palette d'actions par categorie (un clic = l'action ajoutee apres une virgule)
 local ED = { on = false }
-if rawget(_G, "SCN_TEST") then SCN_TEST.ED = ED end   -- bancs
+if rawget(_G, "SCN_TEST") then SCN_TEST.ED = ED; SCN_TEST.H = H end   -- bancs
 local function mac_edit()
   local m = mac_find(mcur)
   if not m then msg = "Selectionne un rush."; msg_err = true; return end
@@ -3336,6 +3336,7 @@ H._mtx_poll = function(t)
           msg = "Dashboard : « " .. tx .. " » : pas de plage de..a (ex. pitch -12..12) pour un knob"; msg_err = true
         end
       else
+        if md == "a" then md = H._auto_mode(m) end                  -- 10 dec. : mode AUTO
         if md == "t" or md == "g" then m = H._as(m, md, 0) end
         run_macro(m, sel_targets(), gst, tonumber(ts))
       end
@@ -3533,6 +3534,19 @@ H._probe_ok = function(m)
   local x = t[2] and num(t[2])
   return x ~= nil and (key == "in" or key == "out" or (VPID and VPID[key] ~= nil))
 end
+-- 10 dec. : mode AUTO d'un bouton (Dashboard) : « t » (bascule) si la fonction a un ETAT (effet, rev, a / d, rec, slicer...), sinon « n » (un appui :
+-- clear, restart, undo, valeurs...). Plus besoin de choisir le mode a la main pour les cas evidents.
+H._auto_mode = function(m)
+  if H._iscont and H._iscont(m.text) then return "n" end
+  local s = H._norm(m.text):lower()
+  if s:find(",", 1, true) then return "n" end                      -- suite d'actions : un appui
+  if (H._probe_ok and H._probe_ok(m)) or (H._mirror and H._mirror(m)) then
+    local k = s:match("%f[%a]([%a]+)%f[%A]%s*$") or ""
+    if s:match("%f[%a]clear%f[%A]") or s:match("%f[%a]undo%f[%A]") or s:match("%f[%a]redo%f[%A]") or s:match("%f[%a]restart%f[%A]") then return "n" end
+    return "t"
+  end
+  return "n"
+end
 -- V3.27 : rushes toggle "miroir" (1re action = effet e1..e4 / fx n, ou "to g") : le pad suit l'etat reel (effet actif,
 -- looper membre), meme change ailleurs (Launchpad, web, FX Router), comme l'ancienne couche Effects / la matrice de groupes
 H._follow_txt = function(t)                        -- texte dont le pad (mode normal) doit suivre l'etat reel : xgrid <v>, mlfo..., mside... (une seule action)
@@ -3596,6 +3610,19 @@ local function mac_poll()
     table.sort(ids, function(a, b) return tostring(a) < tostring(b) end)
     local s = table.concat(ids, ",")
     if s ~= mac_on_s then mac_on_s = s; reaper.SetExtState(MAC_EXT, "on", s, false) end
+    -- 10 dec. : ALLUMAGE AUTOMATIQUE des boutons de rush du Dashboard (web + miroir) : id de chaque rush dont l'etat est vrai
+    -- (effet actif, rev, a / d...), sans regle a choisir. Etat propre du bouton (bascule) pour les rushes a cible ecrite.
+    local lits = {}
+    for _, m in ipairs(macros) do
+      if not (H._iscont and H._iscont(m.text)) and ((H._probe_ok and H._probe_ok(m)) or (H._mirror and H._mirror(m))) and not m.err then
+        local _, e = H._live_find(m.id)
+        local ok, on = pcall(H._pad_lit, H._as(m, "t"), tg, e)           -- vu comme un bouton bascule (mac_active exige toggle)
+        if ok and on then lits[#lits + 1] = m.id end
+      end
+    end
+    table.sort(lits)
+    local ls = table.concat(lits, ",")
+    if ls ~= H._lit_s then H._lit_s = ls; reaper.SetExtState(MAC_EXT, "lit", ls, false) end
     -- macros dont une action armee (*) attend le point de synchro : leur pad clignote sur le Launchpad
     local pend, pl = {}, {}
     for i = 1, NLOOP do for _, op in ipairs(Q[i]) do if op.sync and op.mid then pend[op.mid] = true end end end
@@ -3631,10 +3658,11 @@ local function mac_poll()
   reaper.SetExtState(CAPEXT, "mcr", "", false)
   for line in q:gmatch("[^\n]+") do
     local id, tg, ts, gst = line:match("^(%d+)\t([%d,]*)\t([%d%.]+)\t?(%a*)")
-    local cmode, ccell = line:match("^%d+\t[%d,]*\t[%d%.]+\t%a*\t([ntg]?)\t(%d+)")   -- 27 nov. : mode + case du pad du Launchpad
+    local cmode, ccell = line:match("^%d+\t[%d,]*\t[%d%.]+\t%a*\t([ntga]?)\t(%d+)")   -- 27 nov. : mode + case du pad du Launchpad ; a = AUTO (10 dec.)
     ccell = tonumber(ccell); if ccell == 0 then ccell = nil end
     if id and t - tonumber(ts) < 2 then
       local m = mac_find(tonumber(id))
+      if m and cmode == "a" then cmode = H._auto_mode(m) end      -- 10 dec. : mode AUTO (bouton du Dashboard) : bascule si la fonction a un etat, sinon un appui
       if m and (cmode or ccell) then m = H._as(m, cmode, ccell) end
       if m then
         local targets = {}
