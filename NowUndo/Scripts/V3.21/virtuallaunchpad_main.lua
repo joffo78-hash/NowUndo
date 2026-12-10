@@ -5570,6 +5570,15 @@ function VL.p1o_menu(row, col)
   end
   items[#items + 1] = { sep = true }
   if not (e and e.k == "x") then items[#items + 1] = { text = "Vider ce pad (case vide)", fn = function() VL.p1o_set(key, "x", "-") end } end
+  items[#items + 1] = { text = "VIDER les 16 pads PRESETS (ROUTING 1-8 / GROUPE 1-8)", fn = function()   -- 10 dec. : un seul geste, annulable
+    VL.p1_pre()
+    for r = 2, 3 do for c = 1, 8 do
+      local k = r .. "," .. c
+      VL.p1o_unlay(k)
+      VL.p1o_set(k, "x", "-")
+    end end
+    VL.p1o_apply()
+  end }
   items[#items + 1] = { text = "Convertir les 16 pads PRESETS en rushes basiques (R(n) / G(n))", fn = function()
     for r = 2, 3 do for c = 1, 8 do
       local k = r .. "," .. c
