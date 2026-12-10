@@ -399,6 +399,18 @@ H.xgrid = function(v)
   if not g then return nil, "bar, beat, 1/8, tri ou 1/16 attendu" end
   return { { glob = "mod", qname = "xgrid_" .. g } }
 end
+-- 10 dec. : START SYNC du module Master Sync (MSV3) : « startsync » = bascule, « startsync on » / « off » ; GATE = actif tant que tenu.
+-- (reglage « Start Sync » du MSV3 : le 1er REC attend la grille). Execute ici (H._ssync) : pas besoin du Launchpad.
+H.startsync = function(v)
+  local want = nil
+  if v ~= nil then
+    want = onoff(v)
+    if want == nil then return nil, "on / off attendu (ou rien = bascule)" end
+    if H._omode then want = not want end
+  elseif H._omode then want = false end
+  return { { glob = "mod", qname = want == nil and "ssync_tog" or (want and "ssync_on" or "ssync_off") } }
+end
+H.syncstart = H.startsync
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return { { glob = "mod", qname = "mod_panel_close" } } end   -- 9 dec. : pad eteint (toggle off / gate relache) = FERME la fenetre
@@ -1360,6 +1372,37 @@ H._xgrid = function(q)
   msg = "Sortie du REC synchro : " .. (H._xgn[set] or tostring(set))
 end
 
+H._ssync = function(q)
+  local hit, set = 0, nil
+  for t = -1, reaper.CountTracks(0) - 1 do
+    local tr = (t < 0) and reaper.GetMasterTrack(0) or reaper.GetTrack(0, t)
+    for _, f in ipairs(H._fxall(tr)) do
+      local id = ""
+      if reaper.TrackFX_GetNamedConfigParm then local ok, s2 = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s2 or "" end end
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
+      local l = (id .. "|" .. (nm or "")):lower()
+      local named = l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) or l:find("msv3", 1, true)
+      local pg = nil
+      if named or l:find("js:", 1, true) then
+        for p = 0, reaper.TrackFX_GetNumParams(tr, f) - 1 do
+          local _, pn = reaper.TrackFX_GetParamName(tr, f, p, "")
+          if (pn or ""):find("Start Sync", 1, true) then pg = p; break end
+        end
+      end
+      if named and not pg then pg = 6 end              -- slider7 = 7e parametre
+      if pg then
+        if set == nil then
+          local cur = reaper.TrackFX_GetParam(tr, f, pg) > 0.5 and 1 or 0
+          set = (q == "ssync_on") and 1 or ((q == "ssync_off") and 0 or (1 - cur))
+        end
+        reaper.TrackFX_SetParam(tr, f, pg, set); hit = hit + 1
+      end
+    end
+  end
+  if hit == 0 then msg = "Start Sync : Master Sync (MSV3) introuvable dans le projet"; msg_err = true; return end
+  msg_err = false; msg = "Start Sync : " .. (set == 1 and "ON (le 1er REC attend la grille)" or "OFF (REC immediat)")
+end
+
 local function fire_glob(it)
   if it.qname == "mod_panel_close" then                  -- 9 dec. : pad « mp » eteint : ferme la fenetre des modulations
     if H._mpmod and H._mpmod.close then H._mpmod.close() end
@@ -1368,6 +1411,7 @@ local function fire_glob(it)
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
   if it.qname and it.qname:match("^inhib_") then H._inhib(it.qname); return end   -- 9 dec. : inhibe groupe, pilote ici
   if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
+  if it.qname and it.qname:match("^ssync_") then H._ssync(it.qname); return end   -- 10 dec. : Start Sync du MSV3
   if it.qname and it.qname:match("^xgrid_") then H._xgrid(it.qname); return end -- 9 dec. : grille de sortie du REC (MSV3)
   local name
   if it.glob == "fx" then
@@ -1616,6 +1660,7 @@ local HELP = {
   { "/tpo", "tempo de REAPER divise par 2, au prochain debut de la boucle maitre (la mesure reste calee) : si l'Auto-Tempo a choisi le double" },
   { "drum  drum on/off", "BATTEUR (NU_Drummer) : drum = marche <-> arret ; on / off = force. Il part au prochain temps 1. GATE : joue tant que le pad est tenu" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
+  { "startsync  startsync on/off", "START SYNC du module Master Sync (MSV3) : bascule, ou force on / off. Allume = actif (le 1er REC attend la grille)" },
   { "xgrid bar|beat|1/8|tri|1/16", "SORTIE du REC synchro (MSV3, Exit Grid) : la prise se ferme sur la mesure / le temps / la croche / le triolet / la double ; xgrid seul = suivante ; GATE : relachement = grille d'avant" },
   { "mwin", "ouvre la fenetre native de REAPER (Modulation / liaison) sur le parametre vise ; a combiner avec go tmod : go tmod, mwin" },
   { "moff  mclear", "moff = arrete la modulation du parametre vise ; l2/l3 mclear = arrete celles de ces loopers (tout sans cible)" },
@@ -2726,6 +2771,7 @@ ED.CATS = {
   { "Tempo",          { "xtpo", "/tpo" } },
   { "Batteur",        { "drum", "drum on", "drum off", "drum fill" } },
   { "Groupes",        { "inhib", "inhib on", "inhib off", "exclu", "exclu on", "exclu off", "exclu super", "sexclu", "sexclu off" } },
+  { "Start Sync (MSV3)", { "startsync", "startsync on", "startsync off" } },
   { "Sortie REC sync", { "xgrid bar", "xgrid beat", "xgrid 1/8", "xgrid tri", "xgrid 1/16", "xgrid" } },   -- 9 dec. : grille de sortie (MSV3)   -- 7 dec. : NU_Drummer (drum = marche <-> arret)   -- 5 dec. : tempo de REAPER x2 / divise par 2   -- 3 dec. : LFO / side-chain sur le dernier parametre touche   -- 26 nov. : l1 aux2 0.5 | l3 from aux2
 }
 ED.VALS = {
@@ -3474,6 +3520,11 @@ local function mac_active(m, targets)
     if t[2] == "off" then return ex == "" end
     return ex ~= ""
   end
+  if t[1] == "startsync" or t[1] == "syncstart" then   -- 10 dec. : allume = Start Sync actif (gmem 94 publie par le MSV3) ; « off » : allume quand il ne l'est pas
+    local on = rd(94) > 0.5
+    if t[2] == "off" then return not on end
+    return on
+  end
   if t[1] == "xgrid" then                            -- 9 dec. : allume = le MSV3 est sur CETTE grille (gmem 99) : un seul pad xgrid allume a la fois
     local g = H._xg[t[2] or ""]
     return g ~= nil and math.floor(rd(99) + 0.5) == g
@@ -3571,6 +3622,7 @@ H._probe_ok = function(m)
   if t[1] and is_tgt(t[1]) and #t > 1 then table.remove(t, 1) end   -- V3.27 : cible ecrite dans le rush
   local key = t[1] and split_key(t[1]:match("[^/]+") or "")
   if not key then return false end
+  if key == "startsync" or key == "syncstart" then return true end     -- 10 dec. : Start Sync : etat reel (gmem 94)
   if key == "inhib" then return true end                             -- 9 dec. : pad « inhib » : suit l'etat reel (jamais de decalage pad / inhibe)
   if key == "mp" then return true end                                -- 9 dec. : pad « mp » : l'etat reel = fenetre ouverte (rallume si fermee a la main)
   if PROBE[key] or key:match("^e[1-4]$") then return true end
@@ -3609,6 +3661,7 @@ H._mirror = function(m)
   if w[1] == "mlfo" or w[1] == "mside" then return true end   -- 5 dec. : pad suit l'etat reel de la modulation du parametre vise
   if w[1] == "inhib" then return true end                      -- 9 dec. : pad « inhib » : allume = inhibe groupe reellement actif (aussi s'il est change ailleurs)
   if w[1] == "inputs" then return true end            -- 27 nov. : allume = rangee du haut en mode ENTREES (gmem 6063)
+  if w[1] == "startsync" or w[1] == "syncstart" then return true end   -- 10 dec. : le pad suit l'etat reel (gmem 94)
   if w[1] == "xgrid" and w[2] then return true end    -- 9 dec. : grille de sortie : le pad suit la grille reelle du MSV3 (exclusifs)
   if w[1] == "d" or w[1] == "d*" then return true end  -- interrupteur A / D : suit le mode reel (allume = D)
   if w[1] == "in" and w[2] and w[2]:match("^aux%d") then return true end   -- 27 nov. : send de l'entree selectionnee

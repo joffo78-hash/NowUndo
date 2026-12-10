@@ -365,6 +365,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (41)** : **UNE SEULE SOURCE** : (1) Scenario : au démarrage la dernière séance (`_autosave.txt`) passe TOUJOURS avant le modèle (le modèle ne sert qu'au tout 1er démarrage ou à « Recharger le modèle ») ; (2) page 1 : tout geste sur un pad (`p1o_set` / `p1o_remove`) retire la case cachée de la page « Launchpad 1 » du Scenario sur ce pad (`VL.p1o_dropcell`) : le dernier geste gagne. Bancs : `tpage1.lua` (3 contrôles ajoutés), toute la suite LP + Scenario identique à avant (seuls 3 échecs anciens : `tauto`, `tckv`, `tlp_slfile`). Au banc seulement.
 
+- **10 déc. (42)** : **Start Sync du MSV3 en action globale** : rush `startsync` (alias `syncstart`) = bascule, `startsync on` / `off`, GATE = actif tant que tenu ; exécuté par le Scenario (`H._ssync`, règle le paramètre « Start Sync » du MSV3, repli sur le 7e), pad allumé = gmem 94 (état réel) ; Dashboard / miroir : bouton global **START SYNC (MSV3)** (`g_startsync`, allumé = gmem 94) ; aide + assistant du Scenario. Banc `tstartsync.lua` (6) ; suite LP + Scenario identique. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

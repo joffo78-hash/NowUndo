@@ -356,6 +356,7 @@ DB.GC = {
   { "g_clearall", "CLEAR TOUS", "global", "clearall" }, { "g_clearallf", "CLEAR TOUS (3 PARTS)", "global", "clearallfull" },
   -- 10 dec. : SYNC = BASCULE (engage / libere), allume quand la synchro est engagee ; UNSYNC / UNSYNC 3 PARTS gardes (anciennes
   -- dispositions) mais renommes « ancien »
+  { "g_startsync", "START SYNC (MSV3)", "global", "startsync", "gm94" },
   { "g_sync", "SYNC (bascule)", "global", "sync", "sy1" }, { "g_unsync", "UNSYNC (ancien : utilise SYNC)", "global", "unsync" },
   { "g_syncall", "SYNC 3 PARTS (bascule)", "global", "syncall", "sy1" }, { "g_unsyncall", "UNSYNC 3 PARTS (ancien)", "global", "unsyncall" },
   { "g_drop", "DROP", "global", "drop" }, { "g_xtpo", "TEMPO x2", "global", "xtpo" }, { "g_dtpo", "TEMPO / 2", "global", "/tpo" },
