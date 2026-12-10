@@ -594,6 +594,16 @@ local function draw_row(i, x, y, w, h, now_t, s)
     gfx.rect(ix, wy, hw, hh, 1); gfx.rect(ix, wy + wh - hh, hw, hh, 1)
     setc(.55, 1, .68, 1); local ox = wx + (endpos / length) * ww; gfx.line(ox, wy, ox, wy + wh)
     gfx.rect(ox - hw + 1, wy, hw, hh, 1); gfx.rect(ox - hw + 1, wy + wh - hh, hw, hh, 1)
+    -- 10 dec. : mode Launch, le Twister retient une fenetre In / Out (gmem 126000 + (looper*3+part)*4) : FANTOME gris, applique au GO
+    local pg = 126000 + (i * 3 + p) * 4
+    if read(pg, 0) > .5 then
+      local gi = wx + math.max(0, math.min(1, read(pg, 1) / length)) * ww
+      local go = wx + math.max(0, math.min(1, math.min(read(pg, 1) + read(pg, 2), length) / length)) * ww
+      setc(.75, .75, .80, .16); gfx.rect(gi, wy, math.max(1, go - gi), wh, 1)
+      setc(.85, .85, .90, .95)
+      for yy = wy, wy + wh - 1, 6 do gfx.line(gi, yy, gi, math.min(yy + 3, wy + wh)); gfx.line(go, yy, go, math.min(yy + 3, wy + wh)) end
+      gfx.rect(gi, wy, hw, hh, 0); gfx.rect(go - hw + 1, wy, hw, hh, 0)
+    end
   end
   local px = wx + math.max(0, math.min(100, read(gb, 47))) * .01 * ww
   setc_hi(.95, .55, .82, 1); gfx.line(px, wy, px, wy + wh); gfx.line(px + 1, wy, px + 1, wy + wh)

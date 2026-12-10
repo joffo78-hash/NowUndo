@@ -165,6 +165,17 @@ function LAUNCH.io(b, off)                         -- In / Largeur : valeur virt
   if vw and (LAUNCH.active() or LAUNCH.releasing) then if off == 44 then return vw.i elseif off == 45 then return vw.w end end
   return NU_IO(b, off)
 end
+function LAUNCH.publish()                          -- fenetre In / Largeur retenue -> gmem 126000 + (looper*3+part)*4 (+0 present, +1 In, +2 largeur) pour l'affichage de 8Waves
+  local want = {}
+  for b, v in pairs(LAUNCH.view) do want[math.floor((b - 1000) / 200 + 0.5)] = v end
+  for k = 0, 23 do
+    local x = 126000 + k * 4
+    local v = want[k]
+    if v then reaper.gmem_write(x, 1); reaper.gmem_write(x + 1, v.i); reaper.gmem_write(x + 2, v.w); LAUNCH.pub = true
+    elseif LAUNCH.pub or (reaper.gmem_read(x) or 0) ~= 0 then reaper.gmem_write(x, 0) end
+  end
+  if next(want) == nil then LAUNCH.pub = false end
+end
 function LAUNCH.poll()
   local go = reaper.GetExtState("nowundo_vl", "launch_go")
   if LAUNCH.go == nil then LAUNCH.go = go
@@ -3166,6 +3177,7 @@ function main()
   reaper.SetExtState(HB_EXT, "ver", SCRIPT_VERSION, false)
   reaper.gmem_attach(GMEM)
   LAUNCH.poll()
+  LAUNCH.publish()
   CU.io_mode_sync()                          -- 30 nov. : mode Out / Width partage (gmem 6070+L) avec le Dashboard
   midi_process()
   fx_poll()

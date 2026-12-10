@@ -77,7 +77,7 @@ Global : `0..24` Master Sync par part (`so = part*10` : `[so]` 1 maître looper 
 `955-959` latence / calibration · `300.. / 380-397` drop · `1000000` import (LD_BASE) · tableau de bord du Launchpad : `6000+i` groupe,
 `6010+i`/`6020+i` sources, `6030+i` FX looper, `6040+n` FX entrée, `6050+n` in mute, `6060/6061` sélection (clavier), `6062` entrée
 sélectionnée, `6063` mode IN, `6070+L` mode Width du Twister, `6098/6099` aux, `6100..` sends loopers, `6164..` sends entrées, `6228..` aux→looper ·
-**`200000 + i*300`** table rythmique du looper pour le batteur (+0 compteur, +1 nb de pas, +2 part*10, +3 joue, +10.. graves, +140.. aigus) · `116000..123999` copie Slicer (cmd 41) · `125000..125539` presse-papiers Slicer, `125990-992` fichiers · `129900+n` mode MIDI de l'entrée,
+**`200000 + i*300`** table rythmique du looper pour le batteur (+0 compteur, +1 nb de pas, +2 part*10, +3 joue, +10.. graves, +140.. aigus) · `116000..123999` copie Slicer (cmd 41) · `125000..125539` presse-papiers Slicer, `125990-992` fichiers · `126000 + (i*3+part)*4` fenêtre In/Largeur retenue par le Twister en mode Launch (+0 présent, +1 In, +2 largeur ; 8Waves l'affiche en fantôme gris) · `129900+n` mode MIDI de l'entrée,
 `129910+n` cible clavier, `129930`, `129940+n` canal, `129960+n` contrôleur actif, `129970+n` All Notes Off (compteur) · `130000` anneau du tap · `150000 + L*3000` piano roll · `180000` édition MIDI.
 
 **Commandes (+48)** : 1 rec/dub · 2 clear · 3 stop/play · 4 reverse · 5 ping-pong · 6 slicer · 7 cloud · 8 link · 9 replace (→ auto-replace si
@@ -292,6 +292,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **10 déc. (4)** : Launch : le pad d'effet **clignote** (état « armed ») quand un changement est mémorisé (`VL.fx_armed`, build `10dec-launchfx2`). Au banc seulement.
 
 - **10 déc. (5)** : Launch / In : au GO la fenêtre virtuelle part en **cmd 1 (In) puis cmd 2 (Out absolu)** (avant cmd 5 puis 3 : la cmd 5 gardait la largeur et bloquait In à 0 quand la fenêtre couvrait toute la boucle). Au banc seulement.
+
+- **10 déc. (6)** : Launch : **8Waves affiche en fantôme gris** (zone + traits pointillés) la fenêtre In / Out retenue par le Twister (`LAUNCH.publish` → gmem `126000 + (i*3+part)*4`). Les poignées de 8Waves elles-mêmes ne sont pas retenues par Launch (pas demandé). Au banc seulement.
 
 ## Outils de test (`tools/`)
 
