@@ -389,6 +389,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (53)** : **Action Quantize : knob** (JSFX publie `act_q` en gmem **`127000 + looper`**, nouvelle zone) : entrée `act_q` ajoutée à `CU_KNOBS` (identique Twister / MIDI Learn : écriture param 73, lecture "z0", libellés Instant / 1/16 / 1/8 / 1/4 / 1 cycle / 2 cycles / 4 cycles), donc knob de la page 7 Custom du Twister et cible MIDI Learn (famille In / Out) ; catalogue du Dashboard : knob « Action Quantize » (lecture `z`). Les boutons de pas (Pitch ±1 / ±12, Speed ±1 oct, Reverse, Ping-Pong) sont quantisés ; les knobs de réglage restent instantanés. Banc `tactq.py` (20). Au banc seulement.
 
+- **10 déc. (54)** : rush **`a/d`** (ou `ad`) = BASCULE A <-> D (`all a/d` = les 8) : tous les loopers visés vont dans le MÊME mode (l'inverse de celui du 1er traité), même s'ils étaient mélangés ; pad allumé = tous en D. Avant : `a/d` était lu comme une liste « a puis d » (annulait tout). `all a` / `all d` inchangés (pad `a` en toggle = `d`, règle du 10 dec. (39)). Banc `tools/trush_adtog.lua`. Au banc seulement ; cause exacte du « ne fait pas ce qu'on attend » non confirmée.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

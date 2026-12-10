@@ -257,6 +257,15 @@ do   -- V3.27 : mode d'overdub  a = A (compense, "bande")  |  d = D (brut, trans
     end
   end
   H.a = dubm(false); H.d = dubm(true)
+  -- 10 dec. : « ad » (ou « a/d ») = BASCULE A <-> D : tous les loopers visés vont dans le MEME mode (l'inverse de celui du 1er looper traité)
+  H.ad = function()
+    local ref
+    return { { ch = "param", f = function(i)
+      local F = fb(i)
+      if ref == nil then ref = F.raw and 0 or 1 end
+      if (F.raw and 1 or 0) ~= ref then return F.b, 67, ref end
+    end } }
+  end
 end
 
 -- e1..e4 : effets (slots FX 1-4 du looper = page Effects du Launchpad). Comme slicer : "l1 e1" active, "l1 e1 off" desactive.
@@ -812,6 +821,7 @@ local function is_tgt(w)
       or w:match("^in?%d") ~= nil or w:match("^in?%(") ~= nil
 end
 H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = e2
+  text = text:gsub("%f[%a][aA]%s*/%s*[dD]%f[%A]", "ad")                                       -- 10 dec. : « a/d » = bascule A <-> D (mot « ad »)
   text = text:gsub("%f[%a][lL][fF][oO]%f[%A]", "mlfo")                                       -- 9 dec. : « lfo » = « mlfo » (nom du pad, plus naturel)
   text = text:gsub("%f[%a]([eE])%s*%(%s*([1-4])%s*%)", "%1%2")
   text = text:gsub("%f[%a][fF][xX]%s*%(%s*([1-4])%s*%)", "e%1")
@@ -1762,6 +1772,7 @@ local HELP = {
   { "auto", "auto-rec" },
   { "oneshot", "one-shot : joue la boucle une fois (chaque appel) ; oneshot off = quitter le One-Shot (boucle arretee, Play relance)" },
   { "a  d", "mode d'overdub : a = A (compense, la couche reste telle que jouee) | d = D (brut, transformee comme la boucle)" },
+  { "a/d  (ou ad)", "BASCULE A <-> D : tous les loopers visés vont dans le même mode (all a/d = les 8)" },
   { "" },
   { "COMMANDES" },
   { "clear", "efface la part active" },
@@ -2828,7 +2839,7 @@ ED.CATS = {
   { "Cible",          { "l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "g1", "g2", "g3", "g4", "all" } },   -- rien = selection
   { "Enregistrement", { "rec", "overdub", "replace", "autorep", "multiply", "rerec", "auto", "drop" } },   -- 7 dec. : drop (Launchpad)
   { "Lecture",        { "play", "stop", "restart", "rev", "pp", "oneshot", "fullloop", "part..." } },
-  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "beats...", "a", "d" } },
+  { "Modes",          { "slicer", "cloud", "br", "brf...", "link", "mute", "in midi", "in audio", "qnotes...", "beats...", "a", "d", "a/d" } },
   { "Entrees",        { "in1", "in2", "in3", "in4", "in5", "in6", "in7", "in8" } },   -- cible = entree : in1 mute, in1 fx 2
   { "Effets",         { "e1", "e2", "e3", "e4" } },
   { "Niveaux",        { "vol...", "speed...", "pitch...", "scale...", "fb...", "smix...", "brmix..." } },
@@ -3546,7 +3557,7 @@ local PROBE = {
   multiply = function(F) return F.st == 6 end, rev = function(F) return F.rev end, pp = function(F) return F.pp end,
   slicer = function(F) return F.slicer end, cloud = function(F) return F.cloud end, link = function(F) return F.link end,
   auto = function(F) return F.auto end, oneshot = function(F) return F.oneshot end, br = function(F) return F.br end, mute = function(F) return F.mute end, play = function(F) return F.playing end,
-  d = function(F) return F.raw end, a = function(F) return not F.raw end,
+  d = function(F) return F.raw end, a = function(F) return not F.raw end, ad = function(F) return F.raw end,
 }
 local function mac_active(m, targets)
   if not m.toggle or m.err then return false end
@@ -3691,7 +3702,7 @@ H._pad_lit = function(m, targets, e)
   local explicit = (w[1] ~= nil and is_tgt(w[1]) and #w > 1) or m.all
   local probe = H._probe_ok and H._probe_ok(m)
   local k1 = (w[1] ~= nil and is_tgt(w[1]) and #w > 1) and w[2] or w[1]
-  if probe and (k1 == "a" or k1 == "d") and #w <= 3 then return mac_active(m, targets) end   -- 10 dec. : A / D = deux etats reels : le pad suit le mode REEL (sinon « all a » : le pad se croit eteint alors que c'est deja A, 1er appui sans effet)
+  if probe and (k1 == "a" or k1 == "d" or k1 == "ad") and #w <= 3 then return mac_active(m, targets) end   -- 10 dec. : A / D = deux etats reels : le pad suit le mode REEL (sinon « all a » : le pad se croit eteint alors que c'est deja A, 1er appui sans effet)
   if explicit and probe then return e ~= nil end                 -- cible ecrite (all d, l3 rev...) : etat PROPRE du pad (10 dec. : « all d » etait classe miroir : le pad s'eteignait des qu'un looper n'etait pas passe en D)
   if H._mirror and H._mirror(m) then return mac_active(m, targets) end   -- effets / sends / groupes : etat reel
   if not explicit and probe then return mac_active(m, targets) end
