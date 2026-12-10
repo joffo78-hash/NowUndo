@@ -204,7 +204,8 @@ wg_mem = delay_buf_r + delay_len + 100; wg_stride = 5; max_wgrains = 16;
 acc_len = single_buf_len; acc_size = acc_len * 3;
 ih_size = 32768; ih_mask = 32767; ih_l = wg_mem + max_wgrains * wg_stride + 100; ih_r = ih_l + ih_size; memset(ih_l, 0, ih_size * 2); ih_n = 0; wg_prev_ok = 0; wg_prev_src = 0; wg_prev_n = 0; wg_Lcur = 0;
 rd_tmp = ih_r + ih_size + 10; rd_prev_ok = 0; rd_prev_start = 0; rd_prev_n = 0; rd_prev_dur = 0;
-acc_set0 = ih_r + ih_size + 400; acc_set1 = acc_set0 + acc_size; acc_end  = acc_set1 + acc_size;
+ps_l = ih_r + ih_size + 400; ps_r = ps_l + 4096; memset(ps_l, 0, 8192); ps_n = 0; ps_ph = 0; ps_on = 0; ps_o0 = 0; ps_o1 = 0; ps_p0 = 0; ps_p1 = 0;
+acc_set0 = ps_r + 4096 + 100; acc_set1 = acc_set0 + acc_size; acc_end  = acc_set1 + acc_size;
 acc_ok = (acc_end + 100) < mem_budget; acc_ok ? memset(acc_set0, 0, acc_size * 2);
 acc_cur = 0; acc_cur_dirty = 0; acc_lo = 1000000000; acc_hi = -1;
 acc_wmin = 0.5; acc_wrep = 0.9; acc_mode = 1; cm_mode = 1; wg_rf = 1; wg_hop = 0.5; wg_fade = 0.5;
@@ -1522,6 +1523,29 @@ function tape_write_span(w_from, w_to, w_mode) local(k, k_end, seg_a, seg_b, wgt
             targetL += souffle; targetR += souffle;
           );
           left_buf[k]  = targetL; right_buf[k] = targetR; ); ); k += 1; ); );
+);
+// 10 dec. : 1er REC en A sans Link avec Pitch != 0 : l'entree est decalee de -Pitch (decaleur a 2 tetes, duree inchangee) avant d'etre ecrite,
+// pour que la boucle, relue avec le meme Pitch par le moteur granulaire, ressorte telle que jouee (comme l'overdub).
+function ps_tick() local(r, d1, d2, g1, g2, ph2, i1, i2, f1, f2, a, b) (
+  ps_l[ps_n & 4095] = in0; ps_r[ps_n & 4095] = in1;
+  ps_p0 = ps_o0; ps_p1 = ps_o1;
+  r = 2 ^ (-sm_pitch / 12);
+  ps_ph += (1 - r) / 2048; ps_ph -= floor(ps_ph);
+  ph2 = ps_ph + 0.5; ph2 -= floor(ph2);
+  g1 = 0.5 - 0.5 * cos(2 * $pi * ps_ph); g2 = 0.5 - 0.5 * cos(2 * $pi * ph2);
+  d1 = 1 + ps_ph * 2048; d2 = 1 + ph2 * 2048;
+  i1 = ps_n - d1; f1 = i1 - floor(i1); i1 = floor(i1);
+  i2 = ps_n - d2; f2 = i2 - floor(i2); i2 = floor(i2);
+  a = ps_l[i1 & 4095]; b = ps_l[(i1 + 1) & 4095]; ps_o0 = (a + (b - a) * f1) * g1;
+  a = ps_l[i2 & 4095]; b = ps_l[(i2 + 1) & 4095]; ps_o0 += (a + (b - a) * f2) * g2;
+  a = ps_r[i1 & 4095]; b = ps_r[(i1 + 1) & 4095]; ps_o1 = (a + (b - a) * f1) * g1;
+  a = ps_r[i2 & 4095]; b = ps_r[(i2 + 1) & 4095]; ps_o1 += (a + (b - a) * f2) * g2;
+  ps_n += 1; ps_n >= 1073741824 ? ps_n = 0;
+);
+function tape_write_first(w_from, w_to, w_mode) local(s0, s1, q0, q1) (
+  ps_on ? ( s0 = in0; s1 = in1; q0 = prev_in0; q1 = prev_in1; in0 = ps_o0; in1 = ps_o1; prev_in0 = ps_p0; prev_in1 = ps_p1;
+            tape_write_span(w_from, w_to, w_mode); in0 = s0; in1 = s1; prev_in0 = q0; prev_in1 = q1; )
+          : tape_write_span(w_from, w_to, w_mode);
 );
 // V3.22 : REC cale sur l'appui. La commande arrive en retard (script Lua ~30 Hz + bloc audio) ; le script donne
 // l'heure de l'appui (gmem[950], cible gmem[951]) et le JSFX mesure le retard. Au depart, on recopie depuis
@@ -4022,6 +4046,7 @@ link_eff = (link_on || play_mode == 1 || cloud_on);
 // A (bande) : vitesse d'ecriture = vitesse de lecture (varispeed en Link / Slicer / Cloud, Speed seul en granulaire).
 // D (brut) : ecriture 1:1, la boucle est relue transformee comme un overdub D (hors Slicer, comme dub_rawm).
 rec_speed = (dub_raw > 0.5 && play_mode != 1) ? 1 : (link_eff ? varispeed : sm_speed);
+ps_on = (!link_eff && play_mode != 1 && !(dub_raw > 0.5) && abs(sm_pitch) > 0.005 && (state == 1 || state == 7 || state == 8)); (!link_eff && abs(sm_pitch) > 0.005) ? ps_tick();
 is_one_shot_mode = os_on && play_mode != 1;
 os_g += max(-os_gs, min(os_gs, ((os_on && !os_play) ? 0 : 1) - os_g));   // 30 nov. : silence entre deux One-Shot (fondu 3 ms)
 one_shot_playing = os_play || os_g > 0.0005;
@@ -4193,19 +4218,19 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
     rec_start_time = time_precise();
     pos < 1 ? seam_capture(ih_n);   // V3.26 : son qui precede la boucle (raccord)
     old_pos = pos; pos += rec_speed; dirty_len = max(dirty_len, pos); 
-    tape_write_span(old_pos, pos, 1); 
+    tape_write_first(old_pos, pos, 1); 
   );
 ) : state == 1 ? (
   old_pos = pos; pos += rec_speed; dirty_len = max(dirty_len, pos);
   pos >= buf_len ? ( 
-    tape_write_span(old_pos, buf_len - 0.0001, 1); pos = buf_len; 
+    tape_write_first(old_pos, buf_len - 0.0001, 1); pos = buf_len; 
     try_finish_rec(2, 0); state_target = 2; 
-  ) : tape_write_span(old_pos, pos, 1);
+  ) : tape_write_first(old_pos, pos, 1);
   wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - replace_fade_coeff);
 ) : state == 8 ? (
   old_pos = pos; pos += rec_speed; dirty_len = max(dirty_len, pos);
   pos >= target_sync_len ? (
-      tape_write_span(old_pos, target_sync_len - 0.0001, 1); 
+      tape_write_first(old_pos, target_sync_len - 0.0001, 1); 
       co_p = pos - target_sync_len;      // V3.25 : avance prise sur la longueur commune (co-enregistrement)
       pos = target_sync_len;
       finish_rec(pending_next_state); state_target = pending_next_state; last_state_target = pending_next_state;
@@ -4217,7 +4242,7 @@ state == 0 ? ( wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - repl
         active_part == 1 ? master_pos1 = co_p : (active_part == 2 ? master_pos2 = co_p : master_pos3 = co_p);
         co_rec = 0;
       );
-  ) : ( tape_write_span(old_pos, pos, 1); );
+  ) : ( tape_write_first(old_pos, pos, 1); );
   wet_s0 = 0; wet_s1 = 0; replace_fade = max(0, replace_fade - replace_fade_coeff);
 ) : state >= 2 && length > 0 ? (
   rate_t = link_eff ? varispeed : sm_speed; rate_t *= (play_mode == 1 ? slice_pitch_mult : 1.0);
