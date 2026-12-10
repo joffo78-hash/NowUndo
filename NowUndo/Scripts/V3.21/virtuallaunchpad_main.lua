@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-swlog3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-swlog4"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5299,6 +5299,7 @@ function VL.menu_run(items)                          -- items : { text =, fn = }
   end
   add(items)
   local ch = gfx.showmenu(table.concat(parts, "|"))
+  if VL._menu_diag then VL.p1o_swaplog("menu page 1 : choix=" .. tostring(ch) .. " sur " .. #acts .. " actions", "-", "-") end
   if ch >= 1 and acts[ch] then acts[ch]() end
 end
 function VL.p1o_menu(row, col)
@@ -5346,7 +5347,7 @@ function VL.p1o_menu(row, col)
       local k = r .. "," .. c
       if VL.p1o.orig and VL.p1o.orig.bind[k] then
         VL._p1raw = true; local ok, l = pcall(VL.pad_label, 1, r, c); VL._p1raw = false
-        sub[#sub + 1] = { text = (((ok and l) or k):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_set(key, "f", k) end }
+        sub[#sub + 1] = { text = (((ok and l) or k):gsub("[|!<>#&]", " ")), fn = function() VL.p1o_swaplog("choix pad d'usine " .. k .. " pour la case", key, k); VL.p1o_set(key, "f", k) end }
       end
     end
     if #sub > 0 then fl[#fl + 1] = { text = "Ligne " .. r .. " d'usine", sub = sub } end
@@ -5413,7 +5414,10 @@ function VL.p1o_menu(row, col)
   if any then items[#items + 1] = { text = "Restaurer TOUTE la page 1 d'usine", fn = function()
     if reaper.MB("Retirer tous les pads perso de la page 1 ?", "Dripsody", 4) == 6 then VL.p1o_clear_all() end
   end } end
-  VL.menu_run(items)
+  VL._menu_diag = true
+  local okm, em = pcall(VL.menu_run, items)
+  VL._menu_diag = false
+  if not okm then error(em, 0) end
 end
 function VL.p4_moff()                       -- 1re case de la sous-page courante - 1 (nil si la couche n'est pas une page de rushes)
   local k = tonumber((S.p4_layer or ""):match("^rp(%d+)$"))
