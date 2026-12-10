@@ -323,6 +323,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (20)** : **Enregistrer le projet = tout est mis de côté** : `nowundo_persist.lua` détecte l’enregistrement (IsProjectDirty 1→0, un seul script s’en charge) et écrit `<projet>.rpp.nowundo.txt` (à côté du projet) + copie `Data/NowUndo_Persist/snapshots/`, avec TOUS les réglages Dripsody ; script `NowUndo_RestoreSettings.lua` pour les remettre. Au banc seulement. **Retours utilisateur en attente** : manips différentes entre rush d’usine et rush importé ; déplacements de pads erratiques (page 1) ; « il manque la moitié des fonctions » : à diagnostiquer avec lui.
 
+- **10 déc. (21)** : page 1 : journal des déplacements `Dripsody_swap_diag.txt` (build `10dec-swlog`, disparition d’un rush importé déplacé 2 fois NON reproduite au banc, en attente du fichier) ; clic droit sur un pad de la page 1 = **« Convertir les 16 pads PRESETS en rushes basiques (R(n) / G(n))»** (build `10dec-presetrush`, rushes écrits, nécessite Scenario lancé). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

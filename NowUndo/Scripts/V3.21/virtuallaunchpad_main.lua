@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-swlog"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-presetrush"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -5372,6 +5372,14 @@ function VL.p1o_menu(row, col)
   end
   items[#items + 1] = { sep = true }
   if not (e and e.k == "x") then items[#items + 1] = { text = "Vider ce pad (case vide)", fn = function() VL.p1o_set(key, "x", "-") end } end
+  items[#items + 1] = { text = "Convertir les 16 pads PRESETS en rushes basiques (R(n) / G(n))", fn = function()
+    for r = 2, 3 do for c = 1, 8 do
+      local k = r .. "," .. c
+      VL.p1o_unlay(k)
+      VL.p1o_set(k, "t", (r == 2 and "R(" or "G(") .. c .. ")", "n", (r == 2 and "ROUTING " or "GROUPE ") .. c, "")
+    end end
+    VL.p1o_apply()
+  end }
   local sw = {}
   for r = 2, 8 do
     local sub = {}
