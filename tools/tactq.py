@@ -97,6 +97,12 @@ n = till(lambda: m.v_loop_start != s0, int(2.5 * L / BLK))
 chk('In externe applique a la frontiere', 1.0 if n > 0 else 0.0, 1.0)
 GM[b + 161] = 0; GM[b + 160] = 4; step(3)   # pleine boucle (instant : on repasse a 0 d abord)
 par(73, 0); GM[b + 160] = 4; step(3)
+# 6b. masque des actions en attente (voyants) : 1 reverse, 2 pitch, 8 In / Out ; retombe a 0 une fois executees
+par(73, 3); step(2); i_ = int(m.v_inst_idx)
+cmd(4); chk('masque : reverse en attente = 1', GM[127100 + i_], 1.0)
+cmda(21, 1); chk('masque : reverse + pitch = 3', GM[127100 + i_], 3.0)
+till(lambda: GM[127100 + i_] == 0.0, int(3.5 * L / BLK)); chk('masque retombe a 0 quand tout est execute', GM[127100 + i_], 0.0)
+cmda(21, -1); till(lambda: m.v_pitch == 0.0, int(3.5 * L / BLK)); par(73, 0)
 # 7. repasser en Instant libere les actions en attente
 par(73, 5); r0 = m.v_rev_on; cmd(4); chk('en attente (2 cycles)', m.v_rev_on, r0)
 par(73, 0); step(2); chk('repasse en Instant : part tout de suite', m.v_rev_on, 1.0 - r0)

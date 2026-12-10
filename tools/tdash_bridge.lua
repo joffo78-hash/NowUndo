@@ -249,5 +249,10 @@ EXT["nowundo_tw/db_cmd"] = "@abc;#507:B,s,speed_p,1,n"; step()
 check("speed -1 oct + +1 oct : reset (param 3 = 1)", GM[b3 + 180] .. "/" .. GM[b3 + 181], "3/1")
 EXT["nowundo_tw/db_cmd"] = "@abc;#508:B,s,speed_m,0,n"; step()
 EXT["nowundo_tw/db_cmd"] = "@abc;#509:B,s,speed_p,0,n"; step()
+-- 10 dec. : actions en attente (Action Quantize) : G contient qa<looper>:<masque>
+GM[127100 + 2] = 3; step()
+check("G : qa3:3 (actions en attente de L3)", (EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""):match("qa3:3") or "", "qa3:3")
+GM[127100 + 2] = 0; step()
+check("G : plus de qa3", (EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""):match("qa3") or "", "")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

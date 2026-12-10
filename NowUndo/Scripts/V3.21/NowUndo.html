@@ -248,6 +248,7 @@ body.dash-wide #nav2 { display: none; }
 #db-sel button.sel { opacity: 1; border-color: #fff; }
 @keyframes dbblink { from { opacity: 1; } to { opacity: .45; } }
 #db-sel button.blink { animation: dbblink .25s infinite alternate; }
+.qblink { animation: dbblink .25s infinite alternate; }
 #db-sel button.dead { opacity: .15; }
 #db-mode.on { background: #f39c12; color: #111; }
 #db-edtools { display: none; gap: 6px; flex-wrap: wrap; width: 100%; }
@@ -1635,6 +1636,7 @@ body.dash-wide #nav2 { display: none; }
     if (k.fmt && k.fmt.slice(0, 2) === "L:") { const L = k.fmt.slice(2).split("_"); return L[Math.max(0, Math.min(L.length - 1, Math.round(v)))] || String(Math.round(v)); }
     return String(Math.round(v));
   }
+  const DB_QAB = { reverse: 1, pingpong: 1, pitch_m1: 2, pitch_p1: 2, pitch_m12: 2, pitch_p12: 2, speed_m: 4, speed_p: 4 };
   function dbTgt(o) { const n = parseInt(o.s, 10); return (n >= 1 && n <= 8) ? n : dbVals.sel; }
   function dbLabel(o) {
     const c = o.t === "btn" ? dbCat.B[o.f] : dbCat.K[o.f];
@@ -1766,6 +1768,7 @@ body.dash-wide #nav2 { display: none; }
         const cb = dbCat.B[o.f], col = DB_BCOL[o.f] || (cb && DB_FAMC[cb.fam]) || (gl ? DB_FAMC.rush : "#CCCCCC");
         const on = !!o.down || (o.led && DB_LED[o.led] ? DB_LED[o.led](L) : (gl ? (/^rush_\d+$/.test(o.f) ? (dbVals.G["lit_" + o.f.slice(5)] || 0) > 0.5 : (dbVals.G[o.f] || 0) > 0.5) : dbLit(o, L)));
         e.inn.classList.toggle("on", on);
+        { const qb = DB_QAB[o.f]; e.inn.classList.toggle("qblink", !!qb && !gl && ((((dbVals.G["qa" + dbTgt(o)] || 0) | 0) & qb) !== 0)); }   // 10 dec. : action en attente (Action Quantize) = clignote
         e.inn.style.background = on ? col : col + "22"; e.inn.style.borderColor = on ? col : col + "66"; e.inn.style.color = on ? "#111" : col;
         return;
       }

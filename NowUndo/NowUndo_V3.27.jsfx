@@ -2126,6 +2126,14 @@ function qa_pop(pp, base) local(i, o, j, hit) (
   );
   hit;
 );
+// 10 dec. (56) : masque des actions EN ATTENTE publie pour les voyants : 1 = reverse / ping-pong, 2 = pitch, 4 = vitesse, 8 = In / Out
+function qa_mask() local(i, o, mk, c) (
+  mk = 0; i = 0;
+  while (i < qa_n) ( o = qa_m + i * 6; c = o[2];
+    mk |= o[0] == 1 ? 8 : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : 4));
+    i += 1; );
+  mk;
+);
 function qa_tick(w) local(sg) (
   act_q <= 3 ? ( sg = qa_seg_now(); sg != qa_seg ? ( qa_seg = sg; qa_due = 1; ); )
              : ( w ? ( (act_q == 4 || (qa_cyc % qa_cn()) == 0) ? ( qa_due = 1; ); ); );
@@ -3824,7 +3832,7 @@ loop(3,
     gmem[gmem_base + 5]  = mix;
     gmem[gmem_base + 6]  = grain_ms;
     gmem[gmem_base + 7]  = fade_ms;
-    gmem[127000 + inst_idx] = act_q;   // 10 dec. (53) : Action Quantize lu par Twister / MIDI Learn / web
+    gmem[127000 + inst_idx] = act_q;   gmem[127100 + inst_idx] = qa_mask();   // voyants : actions en attente   // 10 dec. (53) : Action Quantize lu par Twister / MIDI Learn / web
     gmem[gmem_base + 8]  = play_mode == 1 ? 1 : (os_on ? 2 : 0);   // 30 nov. : 2 = One-Shot (en Slicer : voir 112000..+7)
     gmem[gmem_base + 9]  = link_on;
     gmem[gmem_base + 10] = loop_pos_pct;

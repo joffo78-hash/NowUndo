@@ -1012,6 +1012,7 @@ function DB.tick(t)
     end
   end
   for _, g in ipairs(DB.GC) do if DB.glit(g) then gv[#gv + 1] = g[1] .. ":1" end end
+  for qi = 1, 8 do local q = math.floor((reaper.gmem_read(127100 + qi - 1) or 0) + 0.5); if q > 0 then gv[#gv + 1] = "qa" .. qi .. ":" .. q end end   -- 10 dec. : actions en attente (Action Quantize) : boutons qui clignotent
   for id in (reaper.GetExtState("NowUndo_Macros", "lit") or ""):gmatch("%d+") do gv[#gv + 1] = "lit_" .. id .. ":1" end   -- 10 dec. : allumage automatique des rushes
   for id, m in pairs(DB.TXV) do
     local x = m[DB.vkey(DB.udec(id:sub(3)))]

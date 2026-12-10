@@ -177,6 +177,7 @@ local function is_g(o)
   local c = (o.t == "btn") and S.cat.B[o.f] or S.cat.K[o.f]
   return (c and c.g) or o.f:match("^g_") ~= nil or o.f:match("^rush_") ~= nil
 end
+local QAB = { reverse = 1, pingpong = 1, pitch_m1 = 2, pitch_p1 = 2, pitch_m12 = 2, pitch_p12 = 2, speed_m = 4, speed_p = 4 }
 local function tgt(o) local n = tonumber(o.s); if n and n >= 1 and n <= 8 then return math.floor(n) end return S.vals.sel end
 local function norm(k, v)
   if k.cur == "log" then return clamp(math.log(math.max(v, k.lo) / k.lo) / math.log(k.hi / k.lo), 0, 1) end
@@ -708,6 +709,10 @@ local function draw_obj(o, t)
     elseif o.led ~= "" and LEDF[o.led] then on = LEDF[o.led](L)
     elseif gl then on = (S.vals.G[o.f:match("^rush_(%d+)$") and ("lit_" .. o.f:sub(6)) or o.f] or 0) > 0.5
     else on = lit(o, L) end
+    do   -- 10 dec. : action en attente (Action Quantize) = le bouton clignote
+      local qb = QAB[o.f]
+      if qb and not gl and (math.floor((S.vals.G["qa" .. tgt(o)] or 0) / qb) % 2) == 1 then on = (math.floor(t * 4) % 2) == 0 end
+    end
     setc(col, (on and 1 or 0.13) * A); gfx.roundrect(x + 1, y + 1, w - 2, h - 2, 4, 1)
     gfx.rect(x + 2, y + 2, w - 4, h - 4, 1)
     setc(col, (on and 1 or 0.45) * A); gfx.roundrect(x + 1, y + 1, w - 2, h - 2, 4, 0)

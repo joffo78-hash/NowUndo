@@ -492,6 +492,7 @@ function VL.poll_looper_feedback()
       L.replace   = (st == 4 or st == 5)   -- 27 nov. : Replace avec Auto = auto-replace (etat 5)
       L.multiply  = (st == 6)
       L.rev      = (reaper.gmem_read(base + 17) or 0) > 0.5
+      L.qa       = math.floor((reaper.gmem_read(127100 + i - 1) or 0) + 0.5)   -- 10 dec. : actions en attente (Action Quantize) : 1 reverse / pp, 2 pitch, 4 vitesse, 8 In / Out
       L.pingpong = (reaper.gmem_read(base + 18) or 0) > 0.5
       L.cloud    = (reaper.gmem_read(base + 24) or 0) > 0.5
       L.mute     = (reaper.gmem_read(base + 199) or 0) > 0.5   -- V3.25
@@ -4533,7 +4534,7 @@ local STATUS_HEX = {
   replace   = 0xFF5500,   -- replace (autre orange)
 }
 
-local function looper_status(i)
+local function looper_status0(i)
   local L = S.loopers[i]
   local has = (L.length or 0) > 0
   -- Priorite transport / modes
@@ -4557,6 +4558,12 @@ local function looper_status(i)
     return "STOP", STATUS_HEX.stop, "member_cursor"
   end
   return "EMPTY", STATUS_HEX.empty, "off"
+end
+local function looper_status(i)   -- 10 dec. : une action Action Quantize en attente = le pad du looper clignote
+  local a, b, c = looper_status0(i)
+  local L = S.loopers[i]
+  if c == "on" and L and (L.qa or 0) > 0 then c = "armed" end
+  return a, b, c
 end
 
 function VL.pad_label(page, row, col)
@@ -4873,6 +4880,18 @@ end
 --   led    = regle d'allumage (etat reel du looper vise : rec, auto, rev...) au lieu de « toujours allume / bascule du rush »
 --   long   = rush (texte libre, comme un objet du Dashboard) lance apres 1 s de maintien ; le pad lance toujours son rush a l'appui
 --   double = rush lance au double appui (a la place de l'appui court)
+-- 10 dec. : famille d'un rush (1 reverse / ping-pong, 2 pitch, 4 vitesse, 8 In / Out) pour faire clignoter son pad tant que l'action est en attente
+function VL.qa_kind(t)
+  t = (t or ""):lower()
+  if t:find(",", 1, true) then return nil end
+  t = t:gsub("^%s*all%s+", ""):gsub("^%s*[lgi][n]?[%d/%-%.]+%s+", "")
+  local w = t:match("^%s*(%a+)")
+  if w == "rev" or w == "reverse" or w == "pp" or w == "autorev" then return 1 end
+  if w == "pitch" then return 2 end
+  if w == "speed" then return 4 end
+  if w == "in" or w == "out" or w == "width" then return 8 end
+  return nil
+end
 -- Texte execute par le script Scenario (file « mtx »), sur la selection / le groupe actif. Pas de long / double sur un pad GATE.
 VL.LEDR = {
   { "rec", "REC / Dub", function(L) return L.rec end },           { "overdub", "Overdub", function(L) return L.overdub end },
@@ -4990,6 +5009,13 @@ function VL.macro_cell_def(cell)
       if (VL.macros.flash[cell] or 0) > now() then return "armed" end
       local mm = VL.macro_at(cell)
       if VL.macros.pend and VL.macros.pend[mm.id] then return "armed" end   -- action(s) en attente du point de synchro : clignote
+      do   -- 10 dec. : Action Quantize : l'action de ce pad est en attente sur le looper vise = clignote
+        local qk = VL.qa_kind(mm.text)
+        if qk then
+          local Lq = S.loopers[ref_looper(VL.targets())]
+          if Lq and (math.floor((Lq.qa or 0) / qk) % 2) == 1 then return "armed" end
+        end
+      end
       local lr = VL.popt_led(cell)
       if lr ~= nil then return lr and "on" or "idle" end        -- 9 dec. (soir) : regle d'allumage du pad (etat reel du looper)
       local md = VL.cell_mode(cell)
