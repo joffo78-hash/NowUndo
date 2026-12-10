@@ -495,7 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; act_q = 0; qa_n = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -2103,10 +2103,15 @@ function quant_val(q) ( q == 0 ? 0 : q == 1 ? 2 : q == 2 ? 3 : q == 3 ? 4 : q ==
 function qa_div() ( act_q == 1 ? 16 : (act_q == 2 ? 8 : (act_q == 3 ? 4 : 1)); );
 function qa_cn() ( act_q == 5 ? 2 : (act_q == 6 ? 4 : 1); );
 function qa_seg_now() local(rl) ( rl = eff_len > 0 ? (pos - eff_start) / eff_len : 0; floor(max(0, min(0.99999, rl)) * qa_div()); );
+// 10 dec. (58) : actions quantisees = TOUTES les commandes de jeu (rec / dub, play / stop, reverse, ping-pong, slicer, cloud, link, replace, multiply,
+// one-shot, auto, pas de pitch / vitesse, full loop, beat repeat, mute, warp, dub A / D...). Restent instantanes : clear, undo / redo, restart, part,
+// reset, sync / drop / import, modes (REC>DUB, quantize) et tous les reglages (scale, quantize, mix, volume...).
+function qa_cmd(c) ( c == 1 || c == 3 || c == 4 || c == 5 || c == 6 || c == 7 || c == 8 || c == 9 || c == 10 || c == 13 || c == 18 || c == 20 || c == 21 || c == 22 ||
+  c == 33 || c == 37 || c == 38 || c == 39 || c == 49 || c == 50 || c == 51 || c == 52 || c == 54 || c == 55; );
 function qa_ok() ( act_q > 0 && length > 0 && state >= 2 && state <= 6 && !qa_replay; );
 function qa_push(kind, pp, a, b, c) local(o, i, hit) (
   hit = 0; i = 0;
-  kind == 1 ? ( while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == 1 && o[1] == pp && o[2] == a) ? ( o[3] = b; o[4] = c; hit = 1; ) : ( i += 1; ); ); );   // edition : la derniere valeur gagne
+  kind > 0 ? ( while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == kind && o[1] == pp && o[2] == a) ? ( o[3] = b; o[4] = c; hit = 1; ) : ( i += 1; ); ); );   // edition In / Out, pitch / vitesse absolus : la derniere valeur gagne
   hit ? 1 : (qa_n < 8 ? (
     o = qa_m + qa_n * 6; o[0] = kind; o[1] = pp; o[2] = a; o[3] = b; o[4] = c;
     qa_n == 0 ? ( qa_seg = qa_seg_now(); qa_due = 0; );
@@ -2130,7 +2135,7 @@ function qa_pop(pp, base) local(i, o, j, hit) (
 function qa_mask() local(i, o, mk, c) (
   mk = 0; i = 0;
   while (i < qa_n) ( o = qa_m + i * 6; c = o[2];
-    mk |= o[0] == 1 ? 8 : (o[0] == 2 ? (c == 69 ? 2 : 4) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : 4)));
+    mk |= o[0] == 1 ? 8 : (o[0] == 2 ? (c == 3 ? 4 : 2) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : ((c == 20 || c == 55) ? 4 : 16))));
     i += 1; );
   mk;
 );
@@ -3408,7 +3413,7 @@ loop(3,
   (qa_n > 0 && (length <= 0 || state == 0)) ? ( qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
   (qa_n > 0 && qa_due && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0 && gmem[gmem_base + 180] == 0) ? qa_pop(p, gmem_base);
   cmd = gmem[gmem_base + 48];
-  (cmd > 0 && (cmd == 4 || cmd == 5 || cmd == 50 || cmd == 20 || cmd == 21 || cmd == 54 || cmd == 55) && qa_ok()) ? (
+  (cmd > 0 && qa_cmd(cmd) && qa_ok()) ? (
     qa_push(0, p, cmd, gmem[gmem_base + 49], 0) ? ( gmem[gmem_base + 48] = 0; gmem[gmem_base + 49] = 0; gmem[951] == gmem_base + 48 ? gmem[951] = 0; cmd = 0; );
   );
   cmd > 0 ? (
@@ -3736,11 +3741,12 @@ loop(3,
     wr_v = gmem[gmem_base + wr_mo + 1];
     wr_nopub = 0;        // 5 dec. (3) : 1 = ecriture SANS changement (echo d'un controleur) -> pas annoncee comme « reglage bouge »
     wr_pubv = -999999;   // 3 dec. : valeur reelle du slider apres l'ecriture (publiee ci-dessous, sert de base a la modulation)
-    // 10 dec. (57) : ids 74 / 75 = pitch ABSOLU / vitesse envoyes par un rush (valeur fixe) : QUANTISES par Action Quantize (mis en file, rejoues en 69 / 3) ;
-    // les knobs (id 4 / 3 / 69) restent instantanes. Action Quantize a Instant = comme 69 / 3.
-    (wr_id == 74 || wr_id == 75) ? (
-      wr_qid = wr_id == 74 ? 69 : 3;
-      (act_q > 0 && length > 0 && state >= 2 && state <= 6 && qa_push(2, p, wr_qid, wr_v, 0)) ? ( wr_id = 0; wr_nopub = 1; ) : ( wr_id = wr_qid; );
+    // 10 dec. (57-58) : pitch / vitesse ABSOLUS (ids 3, 4, 69 ; 74 / 75 = rush) : mis en file par Action Quantize puis rejoues (derniere valeur gagne) ;
+    // Action Quantize a Instant, looper vide / arrete : tout part tout de suite. Les reglages (scale, quantize, mix...) restent instantanes.
+    (wr_id == 3 || wr_id == 4 || wr_id == 69 || wr_id == 74 || wr_id == 75) ? (   // 10 dec. (58) : pitch / vitesse (knob, rush, MIDI Learn...) quantises aussi
+      wr_qid = wr_id == 4 ? 4 : ((wr_id == 3 || wr_id == 75) ? 3 : 69);
+      wr_qsame = wr_qid == 3 ? abs(wr_v - speed) < 0.0001 : abs(wr_v - pitch) < 0.0001;
+      (!wr_qsame && qa_ok() && qa_push(2, p, wr_qid, wr_v, 0)) ? ( wr_id = 0; wr_nopub = 1; ) : ( wr_id = wr_qid; );
     );
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :
     wr_id == 4  ? ( pitch = sc_snap(wr_v); wr_pubv = slider2 = pitch; ) :   // V3.27 : cale sur la gamme du Scaler (Free = tel quel)

@@ -177,7 +177,7 @@ local function is_g(o)
   local c = (o.t == "btn") and S.cat.B[o.f] or S.cat.K[o.f]
   return (c and c.g) or o.f:match("^g_") ~= nil or o.f:match("^rush_") ~= nil
 end
-local QAB = { reverse = 1, pingpong = 1, pitch_m1 = 2, pitch_p1 = 2, pitch_m12 = 2, pitch_p12 = 2, speed_m = 4, speed_p = 4 }
+local QAB = { rec = 16, stop_play = 16, replace = 16, auto_rep = 16, multiply = 16, one_shot = 16, auto = 16, mute = 16, dub_ad = 16, link = 16, warp = 16, slicer = 16, cloud = 16, beat_rep = 16, full_loop = 16, reverse = 1, pingpong = 1, pitch_m1 = 2, pitch_p1 = 2, pitch_m12 = 2, pitch_p12 = 2, speed_m = 4, speed_p = 4 }
 local function tgt(o) local n = tonumber(o.s); if n and n >= 1 and n <= 8 then return math.floor(n) end return S.vals.sel end
 local function norm(k, v)
   if k.cur == "log" then return clamp(math.log(math.max(v, k.lo) / k.lo) / math.log(k.hi / k.lo), 0, 1) end

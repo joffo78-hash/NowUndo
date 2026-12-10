@@ -254,5 +254,15 @@ GM[127100 + 2] = 3; step()
 check("G : qa3:3 (actions en attente de L3)", (EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""):match("qa3:3") or "", "qa3:3")
 GM[127100 + 2] = 0; step()
 check("G : plus de qa3", (EXT["nowundo_tw/db_vals"]:match(";(G[^;]*)$") or ""):match("qa3") or "", "")
+-- 10 dec. : EXCLU global : 1 appui = exclu, 2 appuis rapides = sexclu
+EXT["NowUndo_Scn/mtx"] = ""
+EXT["nowundo_tw/db_cmd"] = "@abc;#600:B,s,g_exclu,1,n"; step(0.05)
+check("g_exclu 1 appui = exclu", (EXT["NowUndo_Scn/mtx"] or ""):match("^[^\t]+"), "exclu")
+EXT["nowundo_tw/db_cmd"] = "@abc;#601:B,s,g_exclu,0,n"; step(0.05)
+EXT["nowundo_tw/db_cmd"] = "@abc;#602:B,s,g_exclu,1,n"; step(0.05)
+check("g_exclu 2e appui rapide = sexclu", (EXT["NowUndo_Scn/mtx"] or ""):match("sexclu") or "", "sexclu")
+EXT["NowUndo_Scn/mtx"] = ""
+step(0.6); EXT["nowundo_tw/db_cmd"] = "@abc;#603:B,s,g_exclu,0,n"; step(0.05); EXT["nowundo_tw/db_cmd"] = "@abc;#604:B,s,g_exclu,1,n"; step(0.05)
+check("g_exclu : appui isole apres une pause = exclu", (EXT["NowUndo_Scn/mtx"] or ""):match("^[^\t]+"), "exclu")
 print(fails == 0 and ("TOUT OK (" .. n .. ")") or (fails .. " ECHEC(S) sur " .. n))
 do local f = io.open("/tmp/dbcat.txt", "w"); f:write(EXT["nowundo_tw/db_cat"]); f:close() end   -- pour tools/tdash.js et tdash_glob.js

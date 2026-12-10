@@ -366,6 +366,7 @@ DB.GC = {
   { "g_syncall", "SYNC 3 PARTS (bascule)", "global", "syncall", "sy1" }, { "g_unsyncall", "UNSYNC 3 PARTS (ancien)", "global", "unsyncall" },
   { "g_drop", "DROP", "global", "drop" }, { "g_xtpo", "TEMPO x2", "global", "xtpo" }, { "g_dtpo", "TEMPO / 2", "global", "/tpo" },
   { "g_ano", "ALL NOTES OFF", "global", nil },
+  { "g_exclu", "EXCLU (double appui = SUPER EXCLU)", "global", "exclu" }, { "g_sexclu", "SUPER EXCLU", "global", "sexclu" },
   { "g_inputs", "RANGEE DU HAUT EN ENTREES", "global", "inputs", "gm6063", "t" }, { "g_inst", "EDITER L'INSTRUMENT", "global", "inst" },
   { "g_drum", "BATTEUR MARCHE / ARRET", "drum", "drum" }, { "g_drumf", "BATTEUR FILL", "drum", "drum fill" },
   { "g_moff", "MODULATION : ARRETER CELLE VISEE", "mod", "moff" }, { "g_mclear", "MODULATION : TOUT ARRETER", "mod", "all mclear" },
@@ -480,7 +481,12 @@ function DB.gbtn(id, down, md)
   if tx then DB.mtx(DB.udec(tx), gst, md) return end
   local g = DB.GCI[id]
   if not g or not down then return end
-  if id == "g_ano" then reaper.Main_OnCommand(40345, 0) return end   -- REAPER : All notes off (toutes les sorties / plugins)
+  if id == "g_ano" then reaper.Main_OnCommand(40345, 0) return end
+  if id == "g_exclu" then   -- 10 dec. : 1 appui = EXCLU (bascule), 2e appui dans les 0,4 s = SUPER EXCLU
+    local t = reaper.time_precise()
+    if DB.XT and t - DB.XT < 0.4 then DB.XT = nil; DB.mtx("sexclu", "", "n") else DB.XT = t; DB.mtx("exclu", "", "n") end
+    return
+  end   -- REAPER : All notes off (toutes les sorties / plugins)
   DB.mtx(g[4], "", g[6] or "n")
 end
 function DB.glit(g)                                   -- page affichee = bouton allume

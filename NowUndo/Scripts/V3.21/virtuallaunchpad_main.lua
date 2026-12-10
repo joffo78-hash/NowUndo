@@ -4890,6 +4890,8 @@ function VL.qa_kind(t)
   if w == "pitch" then return 2 end
   if w == "speed" then return 4 end
   if w == "in" or w == "out" or w == "width" then return 8 end
+  if w == "rec" or w == "overdub" or w == "play" or w == "stop" or w == "replace" or w == "multiply" or w == "oneshot" or w == "auto" or w == "mute"
+    or w == "slicer" or w == "cloud" or w == "br" or w == "link" or w == "warp" or w == "a" or w == "d" or w == "fullloop" then return 16 end
   return nil
 end
 -- Texte execute par le script Scenario (file « mtx »), sur la selection / le groupe actif. Pas de long / double sur un pad GATE.
