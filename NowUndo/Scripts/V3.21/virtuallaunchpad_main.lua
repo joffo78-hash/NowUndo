@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-p1save"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-tog"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -4798,6 +4798,13 @@ function VL.macro_fire(cell, gst, tg)
   local hb = tonumber(reaper.GetExtState("NowUndo_Scn", "alive")) or 0
   if reaper.time_precise() - hb > 2 then log("warn", "macro '%s' : le script NowUndo_Scenario ne tourne pas", LPF.macro_label(m)) end
   local cur = reaper.GetExtState("NowUndo_Scn", "mcr")
+  if VL.cell_mode(cell) == "t" then                  -- diagnostic des toggles : qui a declenche ce rush (Dripsody_toggle_diag.txt, a la suite des lignes du Scenario)
+    pcall(function()
+      local tb = debug.traceback("", 2):gsub("\n%s*", " < "):gsub("[^%w%._:<%s%(%)']", ""):sub(1, 260)
+      local p = reaper.GetResourcePath() .. "/Dripsody_toggle_diag.txt"
+      local f = io.open(p, "a"); if f then f:write(string.format("%s [LP %s] pad %d rush %s mode t gst=%s via %s\n", os.date("%H:%M:%S"), VL.BUILD, cell, tostring(m.id), tostring(gst or ""), tb)); f:close() end
+    end)
+  end
   reaper.SetExtState("NowUndo_Scn", "mcr", cur .. string.format("%d\t%s\t%.3f\t%s\t%s\t%d\n", m.id, table.concat(tg, ","), reaper.time_precise(), gst or "", VL.cell_mode(cell) or "", cell), false)
   log("info", "macro '%s' -> %s %s", LPF.macro_label(m), table.concat(tg, ","), gst or "")
 end

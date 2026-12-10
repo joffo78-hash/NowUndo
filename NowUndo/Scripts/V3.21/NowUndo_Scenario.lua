@@ -3205,7 +3205,7 @@ local function run_macro(m, targets, gst, press_t)   -- gst : "on" / "off" pour 
       local f = io.open(p, "r"); local old_t = f and f:read("*a") or ""; if f then f:close() end
       local ln = {}; for x in old_t:gmatch("[^\n]+") do ln[#ln + 1] = x end
       local st = {}; for _, i in ipairs(targets) do if i < 100 then st[#st + 1] = "L" .. i .. (fb(i).raw and "D" or "A") end end
-      ln[#ln + 1] = string.format("%s [10dec-tog2] rush %s « %s » lid=%s etat_pad_avant=%s -> %s | e=%s | cibles %s | probe=%s mirror=%s", os.date("%H:%M:%S"),
+      ln[#ln + 1] = string.format("%s [10dec-tog3] rush %s « %s » lid=%s etat_pad_avant=%s -> %s | e=%s | cibles %s | probe=%s mirror=%s", os.date("%H:%M:%S"),
         tostring(m.id), tostring(m.text), tostring(m.lid), lit_now and "ALLUME" or "eteint", on and "ON" or "OFF", tostring(e ~= nil), table.concat(st, " "),
         tostring(H._probe_ok and H._probe_ok(m)), tostring(H._mirror and H._mirror(m)))
       while #ln > 150 do table.remove(ln, 1) end
