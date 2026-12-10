@@ -177,7 +177,37 @@ function H._inm(a, tm)
     return "inst_" .. k
   end
   a = a:gsub("^all%s*in%s+", "in99 "):gsub("^in%s+all%s+", "in99 "):gsub("^all%s+(midi)%f[%A]", "in99 %1"):gsub("^all%s+(audio)%f[%A]", "in99 %1")   -- 10 dec. : all in midi / all midi / in all audio = TOUTES les entrees
-  local k, w, x = a:match("^in(%d*)%s+(%a+)%s*(%a*)$")
+  local ckl, ccl = a:match("^in([%d/%-]*[/%-][%d/%-]*)%s+ch%s+(%d+)$")      -- 10 dec. : in1/4 ch 5, in1-8 ch 5 (= all in ch 5)
+  if ckl then
+    if tonumber(ccl) > 16 then return nil, "in1/4 ch 5 attendu (canal 1..16, 0 = d'origine)" end
+    local set, seen = {}, {}
+    for pc in ckl:gmatch("[^/]+") do
+      local a1, b1 = pc:match("^(%d+)%-(%d+)$"); if not a1 then a1 = pc:match("^(%d+)$"); b1 = a1 end
+      a1, b1 = tonumber(a1), tonumber(b1)
+      if not a1 or a1 < 1 or b1 > 8 or a1 > b1 then return nil, "entrees 1..8 attendues (in1/4, in1-4)" end
+      for n = a1, b1 do if not seen[n] then seen[n] = true; set[#set + 1] = n end end
+    end
+    return string.format("inch_%s_%d", table.concat(set, "."), tonumber(ccl))
+  end
+  local k, w, x = a:match("^in([%d/%-]*)%s+(%a+)%s*(%a*)$")
+  if k and k:match("[/%-]") then                       -- 10 dec. : liste / plage d'entrees : in1/4 midi, in1-4 audio
+    local set, seen = {}, {}
+    for pc in k:gmatch("[^/]+") do
+      local a1, b1 = pc:match("^(%d+)%-(%d+)$"); if not a1 then a1 = pc:match("^(%d+)$"); b1 = a1 end
+      a1, b1 = tonumber(a1), tonumber(b1)
+      if not a1 or a1 < 1 or b1 > 8 or a1 > b1 then return nil, "entrees 1..8 attendues (in1/4, in1-4)" end
+      for n = a1, b1 do if not seen[n] then seen[n] = true; set[#set + 1] = n end end
+    end
+    k = table.concat(set, ".")
+    if w == "midi" or w == "audio" then
+      local on = (w == "midi")
+      if x ~= "" then if onoff(x) == nil then return nil, "in1/4 midi, in1/4 midi off, in1/4 audio attendu" end on = (onoff(x) == on) end
+      local md = tm and "tog" or (on and "midi" or "audio")
+      if H._omode then md = (md == "tog") and "tog" or (on and "audio" or "midi") end
+      return string.format("inmode_%s_%s", k, md)
+    end
+    return false
+  end
   if k and (w == "midi" or w == "audio") then
     k = tonumber(k) or 0
     if k > 8 and k ~= 99 then return nil, "entree " .. k .. " inexistante (in1..in8)" end
@@ -699,6 +729,10 @@ H._norm = function(text)                  -- e(2) = e2 ; V3.27 : fx 2 / fx(2) = 
   text = text:gsub("%f[%a]([aA][uU][xX])(%d[%d%./%-]*)", function(p, l) return expand("aux", l, 8) end)
   text = text:gsub("%f[%a]([eE])(%d[%d%./%-]*)", function(p, l) return expand("e", l, 4) end)
   text = text:gsub("%f[%a][fF][xX]%f[%A]", "e1/e2/e3/e4")      -- 9 dec. : « fx » seul = les 4 effets (all fx off, l1 fx off)
+  -- 10 dec. : TOUTES LES ENTREES : « all in X » / « in all X » = in1-8 X (midi, audio, ch, mute, e1 off...) ; in1.3.4 = in1/3/4
+  text = text:gsub("^(%s*)[aA][lL][lL]%s*[iI][nN]%s+", "%1in1-8 "):gsub("(,%s*)[aA][lL][lL]%s*[iI][nN]%s+", "%1in1-8 ")
+  text = text:gsub("^(%s*)[iI][nN]%s+[aA][lL][lL]%s+", "%1in1-8 "):gsub("(,%s*)[iI][nN]%s+[aA][lL][lL]%s+", "%1in1-8 ")
+  text = text:gsub("%f[%a]([iI][nN]%d[%d%.]*)%f[%D]", function(w) return (w:gsub("%.", "/")) end)
   return text
 end
 local function parse_target(s)
