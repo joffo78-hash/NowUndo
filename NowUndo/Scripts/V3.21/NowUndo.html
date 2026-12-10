@@ -1757,11 +1757,12 @@ body.dash-wide #nav2 { display: none; }
       b.classList.toggle("sel", si === k);
     });
     dbSelEl.querySelectorAll("button:not([data-in])").forEach(function (b, i) {
-      b.classList.toggle("sel", i + 1 === dbVals.sel); b.classList.toggle("dead", !dbVals.L[i].alive);
+      const inSel = ((dbVals.G && dbVals.G.selin) || 0) > 0;   // une entree est choisie : le looper n est plus actif
+      b.classList.toggle("sel", !inSel && i + 1 === dbVals.sel); b.classList.toggle("dead", !dbVals.L[i].alive);
       const g = dbVals.L[i].g | 0;                                   // 10 dec. : groupe du looper (couleurs du Launchpad)
       b.style.boxShadow = g ? "inset 0 -5px 0 " + DB_GRPCOL[g - 1] : "";
       b.title = g ? "Groupe " + g : "";
-      b.classList.toggle("blink", g > 0 && i + 1 === dbVals.sel && g === dbVals.grp);   // clignote comme le pad du Launchpad : selectionne dans le groupe actif
+      b.classList.toggle("blink", !inSel && g > 0 && i + 1 === dbVals.sel && g === dbVals.grp);   // clignote comme le pad du Launchpad : selectionne dans le groupe actif
     });
     page.objs.forEach(function (o) {
       const e = dbEls[o.uid]; if (!e) return;
@@ -2114,7 +2115,7 @@ body.dash-wide #nav2 { display: none; }
       ev.preventDefault();
       b._ctl = !!(ev.ctrlKey || ev.metaKey);                                  // Ctrl = HOLD : grouper / degrouper (comme Ctrl sur le Launchpad)
       if (b._ctl) queueCmd("H,1");
-      queueCmd("LP," + (i + 1)); dbVals.sel = i + 1; dbUpdate();
+      queueCmd("LP," + (i + 1)); dbVals.sel = i + 1; if (dbVals.G) dbVals.G.selin = 0; dbUpdate();
     });
     const rel = function () { if (b._dn) { b._dn = false; queueCmd("LR," + (i + 1)); if (b._ctl) { b._ctl = false; queueCmd("H,0"); } } };
     b.addEventListener("pointerdown", function () { b._dn = true; });

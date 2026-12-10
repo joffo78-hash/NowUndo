@@ -792,7 +792,7 @@ local function draw_top()
   local x = 4
   x = tbtn("page", "v " .. cur().name, x, false)
   for i = 1, 8 do
-    local on = (S.vals.sel == i)
+    local on = (S.vals.sel == i) and (((S.vals.G and S.vals.G.selin) or 0) == 0)
     local sx = x
     setc(LCOL[i], S.vals.L[i].alive and 1 or 0.3)
     gfx.rect(sx, 4, 26, TB - 8, 1)
@@ -883,7 +883,7 @@ local function top_click(id)
   elseif id:match("^L%d$") then
     local n = tonumber(id:sub(2))
     if S.learn then learn_pick(lobj(n)) else
-      S.vals.sel = n; S.ldown = n
+      S.vals.sel = n; S.ldown = n; if S.vals.G then S.vals.G.selin = 0 end
       S.lctl = (gfx.mouse_cap & (4 | 32)) ~= 0                    -- Ctrl / Cmd = HOLD : grouper / degrouper
       if S.lctl then wcmd("H,1") end
       wcmd("LP," .. n)
