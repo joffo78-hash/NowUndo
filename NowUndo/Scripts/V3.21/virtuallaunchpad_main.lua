@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-tog"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "10dec-synctog"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -2919,15 +2919,25 @@ function VL.sync_is_on(p)
 end
 
 -- SYNC / UNSYNC : court = part en cours ; long = les 3 parts. Une part engagee -> on libere ; sinon -> on reengage.
+function VL.sync_diag(msg)                              -- 10 dec. : journal de la bascule SYNC (Dripsody_sync_diag.txt, dossier de REAPER)
+  local ok, f = pcall(io.open, reaper.GetResourcePath() .. "/Dripsody_sync_diag.txt", "a")
+  if ok and f then f:write(os.date("%H:%M:%S ") .. tostring(VL.BUILD) .. " " .. msg .. "\n"); f:close() end
+end
 function VL.sync_toggle(all)
   local parts = all and { 1, 2, 3 } or { VL.current_part() }
   local any = false
-  for _, p in ipairs(parts) do if sync_state(p) ~= 0 then any = true end end
+  local st = {}
+  for _, p in ipairs(parts) do local lk = sync_state(p); st[#st + 1] = p .. ":" .. tostring(lk); if lk ~= 0 then any = true end end
   local n = 0
+  local res = {}
   for _, p in ipairs(parts) do
-    if any then if LPF.sync_release(p) then n = n + 1 end
-    else if LPF.sync_engage(p) then n = n + 1 end end
+    local ok
+    if any then ok = LPF.sync_release(p) else ok = LPF.sync_engage(p) end
+    res[#res + 1] = p .. ":" .. tostring(ok and true or false)
+    if ok then n = n + 1 end
   end
+  VL.sync_diag(string.format("sync_toggle(%s) etat avant [%s] -> %s : %s (looper selectionne %s)", tostring(all and true or false), table.concat(st, " "),
+    any and "LIBERER" or "ENGAGER", table.concat(res, " "), tostring(S.sel_looper)))
   log("info", "SYNC %s : %d part(s)%s", any and "OFF (libere)" or "ON", n, all and " (toutes)" or " (en cours)")
   if n > 0 and not VL._scn_quiet then VL.scn_emit_glob((any and "unsync" or "sync") .. (all and "all" or "")) end   -- [SCN] capture
 end
@@ -4208,6 +4218,7 @@ function VL.ext_cmd_poll()
       VL.sync_set(name:find("_on", 1, true) ~= nil, name:find("_all_", 1, true) ~= nil)
       VL._scn_quiet = false
     elseif (name == "sync_tog" or name == "sync_all_tog") and ts and t - tonumber(ts) < 2 then   -- 10 dec. : rush « sync » seul = bascule
+      VL.sync_diag("commande recue : " .. name .. (VL.mirror_mode and " (MIROIR : ignore)" or ""))
       VL._scn_quiet = true
       VL.sync_toggle(name == "sync_all_tog")
       VL._scn_quiet = false

@@ -349,6 +349,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (33)** : Dashboard : le catalogue (pont `DB.GC`) avait **SYNC** et **UNSYNC** séparés (boutons globaux, pas des rushes : le changement du rush `sync` ne les touchait pas). Maintenant **« SYNC (bascule) »** et **« SYNC 3 PARTS (bascule) »** (rush `sync` / `syncall` = bascule), **allumés** quand une part est en synchro (gmem 0 / 10 / 20 = 1 ou 2 ; kind `sy` de `DB.glit`) ; UNSYNC / UNSYNC 3 PARTS gardés pour les anciennes dispositions, renommés « ancien ». Au banc seulement.
 
+- **10 déc. (34)** : bascule SYNC du Dashboard / miroir : la chaîne marche au banc (bouton `g_sync` → `mtx` « sync » → `sync_tog` → `VL.sync_toggle`), mais **l utilisateur dit que ça ne bascule pas dans REAPER** (copie à jour confirmée par capture : libellés « SYNC (bascule) »). Journal ajouté : `Dripsody_sync_diag.txt` (dossier de REAPER ; Launchpad build `10dec-synctog` : commande reçue, état de chaque part avant, ENGAGER / LIBERER, résultat de `LPF.sync_engage` / `sync_release`, looper sélectionné). **À lire dès qu il renvoie le fichier.** Banc `tools/tsync_tog_lp.lua`. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

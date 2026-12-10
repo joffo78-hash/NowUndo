@@ -96,6 +96,9 @@ for k, want in ipairs({ "sync_tog", "sync_off", "sync_off", "sync_all_on", "sync
   local q = EXT["NowUndo_VLcmd/q"] or ""
   chk("rush " .. (10 + k) .. " -> " .. want .. " : " .. q:gsub("\n", " "), q:find(want .. "\t", 1, true) ~= nil)
 end
+-- 7e) bouton du Dashboard (file mtx : ligne ecrite) « sync » -> bascule
+EXT["NowUndo_VLcmd/q"] = ""; EXT["NowUndo_Scn/mtx"] = string.format("sync\t%.3f\t\tn\n", CLOCK); run(8)
+chk("mtx sync -> sync_tog : " .. (EXT["NowUndo_VLcmd/q"] or ""):gsub("\n", " "), (EXT["NowUndo_VLcmd/q"] or ""):find("sync_tog", 1, true) ~= nil)
 -- 8) mode AUTO : bascule seulement si la fonction a un etat
 local Hh = SCN_TEST.H
 local function am(t) return Hh._auto_mode({ text = t }) end
