@@ -2109,14 +2109,27 @@ function qa_seg_now() local(rl) ( rl = eff_len > 0 ? (pos - eff_start) / eff_len
 function qa_cmd(c) ( c == 1 || c == 3 || c == 4 || c == 5 || c == 6 || c == 7 || c == 8 || c == 9 || c == 10 || c == 13 || c == 18 || c == 20 || c == 21 || c == 22 ||
   c == 33 || c == 37 || c == 38 || c == 39 || c == 49 || c == 50 || c == 51 || c == 52 || c == 54 || c == 55; );
 function qa_ok() ( act_q > 0 && length > 0 && state >= 2 && state <= 6 && !qa_replay; );
-function qa_push(kind, pp, a, b, c) local(o, i, hit) (
+// 10 dec. (58) : une bascule identique deja EN ATTENTE est ANNULEE par le nouvel appui (net zero : comme appuyer deux fois), au lieu de s'empiler
+function qa_tgl(c, b) ( c == 1 || c == 3 || c == 4 || c == 5 || c == 6 || c == 7 || c == 8 || c == 9 || c == 10 || c == 13 || c == 33 || c == 37 || c == 38 || c == 49 || (c == 39 && b == 0) || (c == 50 && b == 0); );
+function qa_push(kind, pp, a, b, c) local(o, i, hit, j) (
   hit = 0; i = 0;
+  kind == 0 && qa_tgl(a, b) ? (
+    while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == 0 && o[1] == pp && o[2] == a && o[3] == b) ? ( hit = 1; ) : ( i += 1; ); );
+    hit ? (
+      j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
+      qa_n -= 1; qa_n == 0 ? qa_due = 0;
+    );
+    hit ? ( i = qa_n + 1; );   // sortie : 1 = traite (action annulee)
+  );
+  hit ? 1 : (
+  i = 0;
   kind > 0 ? ( while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == kind && o[1] == pp && o[2] == a) ? ( o[3] = b; o[4] = c; hit = 1; ) : ( i += 1; ); ); );   // edition In / Out, pitch / vitesse absolus : la derniere valeur gagne
   hit ? 1 : (qa_n < 8 ? (
     o = qa_m + qa_n * 6; o[0] = kind; o[1] = pp; o[2] = a; o[3] = b; o[4] = c;
     qa_n == 0 ? ( qa_seg = qa_seg_now(); qa_due = 0; );
     qa_n += 1; 1;
   ) : 0);
+  );
 );
 function qa_pop(pp, base) local(i, o, j, hit) (
   hit = 0; i = 0;
@@ -3741,10 +3754,11 @@ loop(3,
     wr_v = gmem[gmem_base + wr_mo + 1];
     wr_nopub = 0;        // 5 dec. (3) : 1 = ecriture SANS changement (echo d'un controleur) -> pas annoncee comme « reglage bouge »
     wr_pubv = -999999;   // 3 dec. : valeur reelle du slider apres l'ecriture (publiee ci-dessous, sert de base a la modulation)
-    // 10 dec. (57-58) : pitch / vitesse ABSOLUS (ids 3, 4, 69 ; 74 / 75 = rush) : mis en file par Action Quantize puis rejoues (derniere valeur gagne) ;
+    // 10 dec. (57-58) : pitch / vitesse a valeur FIXE (ids 74 / 75 = rush, bouton) : mis en file par Action Quantize puis rejoues en 69 / 3 (derniere valeur gagne) ;
     // Action Quantize a Instant, looper vide / arrete : tout part tout de suite. Les reglages (scale, quantize, mix...) restent instantanes.
-    (wr_id == 3 || wr_id == 4 || wr_id == 69 || wr_id == 74 || wr_id == 75) ? (   // 10 dec. (58) : pitch / vitesse (knob, rush, MIDI Learn...) quantises aussi
-      wr_qid = wr_id == 4 ? 4 : ((wr_id == 3 || wr_id == 75) ? 3 : 69);
+    (wr_id == 74 || wr_id == 75) ? (   // 10 dec. (58) : pitch / vitesse a valeur FIXE (rush, bouton) quantises ; les KNOBS (ids 3 / 4 / 69) restent instantanes :
+      // un controleur reecrit sa valeur en continu (anneau, echo) : mis en file, il rejouait l'ancienne valeur a chaque frontiere (boucle sans fin)
+      wr_qid = wr_id == 74 ? 69 : 3;
       wr_qsame = wr_qid == 3 ? abs(wr_v - speed) < 0.0001 : abs(wr_v - pitch) < 0.0001;
       (!wr_qsame && qa_ok() && qa_push(2, p, wr_qid, wr_v, 0)) ? ( wr_id = 0; wr_nopub = 1; ) : ( wr_id = wr_qid; );
     );
