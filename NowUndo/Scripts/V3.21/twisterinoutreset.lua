@@ -154,6 +154,17 @@ function LAUNCH.hold_edit(b, cmd, v1, v2)          -- In / Out / Width : on gard
   elseif cmd == 2 then v.w = math.max(0, v2 - v.i)
   elseif cmd == 3 then v.w = v2 end
 end
+function LAUNCH.edit(b, cmd, v1, v2)                -- ecriture directe In / Out (knobs page 1, souris, pairs de groupe) : retenue en mode Launch
+  if LAUNCH.active() then LAUNCH.hold_edit(b, cmd, v1, v2) return end
+  if v1 ~= nil then reaper.gmem_write(b + 161, v1) end
+  if v2 ~= nil then reaper.gmem_write(b + 162, v2) end
+  reaper.gmem_write(b + 160, cmd)
+end
+function LAUNCH.io(b, off)                         -- In / Largeur : valeur virtuelle tant que Launch retient, sinon la vraie
+  local vw = LAUNCH.view[b]
+  if vw and (LAUNCH.active() or LAUNCH.releasing) then if off == 44 then return vw.i elseif off == 45 then return vw.w end end
+  return NU_IO(b, off)
+end
 function LAUNCH.poll()
   local go = reaper.GetExtState("nowundo_vl", "launch_go")
   if LAUNCH.go == nil then LAUNCH.go = go
@@ -335,23 +346,19 @@ local function apply_peers_io(peers, kind, d_norm)
       if kind == "in" then
         local out_pos = math.min(len, snap.out0)
         local new_in = math.max(0, math.min(out_pos, snap.in0 + d))
-        reaper.gmem_write(b + 161, new_in)
-        reaper.gmem_write(b + 160, 1)
+        LAUNCH.edit(b, 1, new_in, nil)
         -- JSFX cmd1 garde Out ; pas de cmd3 qui ecraserait
       elseif kind == "shift" then
         -- Mode In/Width : la reference du groupe est la position du OUT du looper source (= In + Width constant).
         -- Les pairs decalent donc In ET Out du meme delta, en gardant leur propre largeur (cmd 5 : Width fixe).
         local new_in = math.max(0, math.min(math.max(0, len - snap.w0), snap.in0 + d))
-        reaper.gmem_write(b + 161, new_in)
-        reaper.gmem_write(b + 160, 5)
+        LAUNCH.edit(b, 5, new_in, nil)
       elseif kind == "out" then
         local new_out = math.max(snap.in0, math.min(len, snap.out0 + d))
-        reaper.gmem_write(b + 162, new_out)
-        reaper.gmem_write(b + 160, 2)
+        LAUNCH.edit(b, 2, nil, new_out)
       elseif kind == "width" then
         local new_w = math.max(0, math.min(len - snap.in0, snap.w0 + d))
-        reaper.gmem_write(b + 162, new_w)
-        reaper.gmem_write(b + 160, 3)
+        LAUNCH.edit(b, 3, nil, new_w)
       end
     end
   end
@@ -2632,8 +2639,8 @@ local function midi_apply_knob(idx, norm, page)
     local b = gbase(looper, active_part(looper))
     local len = NU_IO(b, 46)
     if len <= 0 then return end
-    local in_s = NU_IO(b, 44)
-    local w_s = NU_IO(b, 45)
+    local in_s = LAUNCH.io(b, 44)
+    local w_s = LAUNCH.io(b, 45)
     local is_width = (tw_mode_io[looper] == 1)
     -- snapshot du groupe pris AVANT toute ecriture (debut du geste)
     local g = gesture("p1:" .. idx, now_t, function()
@@ -2643,13 +2650,11 @@ local function midi_apply_knob(idx, norm, page)
     if is_out then
       if is_width then
         local new_w = math.max(0, math.min(len - in_s, norm * len))
-        reaper.gmem_write(b + 162, new_w)
-        reaper.gmem_write(b + 160, 3)
+        LAUNCH.edit(b, 3, nil, new_w)
         kind, d_norm = "width", (new_w - g.w0) / g.len0
       else
         local out = math.max(in_s, math.min(len, norm * len))
-        reaper.gmem_write(b + 162, out)
-        reaper.gmem_write(b + 160, 2)
+        LAUNCH.edit(b, 2, nil, out)
         kind, d_norm = "out", (out - g.out0) / g.len0
       end
     else
@@ -2658,15 +2663,13 @@ local function midi_apply_knob(idx, norm, page)
       if is_width then
         -- garder width : cmd 5. Borne reelle : le Out ne peut pas depasser la fin (In <= len - width)
         new_in = math.min(new_in, math.max(0, len - w_s))
-        reaper.gmem_write(b + 161, new_in)
-        reaper.gmem_write(b + 160, 5)
+        LAUNCH.edit(b, 5, new_in, nil)
         kind = "shift"      -- les pairs suivent la position du Out reel (decalage de fenetre), pas celle du bouton
       else
         -- garder Out : cmd 1 (JSFX recalcule width)
         local out_pos = math.min(len, in_s + w_s)
         new_in = math.max(0, math.min(out_pos, new_in))
-        reaper.gmem_write(b + 161, new_in)
-        reaper.gmem_write(b + 160, 1)
+        LAUNCH.edit(b, 1, new_in, nil)
       end
       d_norm = (new_in - g.in0) / g.len0
     end
@@ -3440,14 +3443,12 @@ function main()
               if is_out then
                 if is_width then
                   local new_w = val * len
-                  reaper.gmem_write(b + 162, new_w)
-                  reaper.gmem_write(b + 160, 3)
+                  LAUNCH.edit(b, 3, nil, new_w)
                   kind, d_norm = "width", (drag.len0 > 0) and ((new_w - drag.w0) / drag.len0) or 0
                 else
                   local new_out = math.max(in_s, math.min(len, val * len))
                   val = new_out / len
-                  reaper.gmem_write(b + 162, new_out)
-                  reaper.gmem_write(b + 160, 2)
+                  LAUNCH.edit(b, 2, nil, new_out)
                   kind, d_norm = "out", (drag.len0 > 0) and ((new_out - drag.out0) / drag.len0) or 0
                 end
               else
@@ -3456,15 +3457,13 @@ function main()
                 if is_width then
                   new_in = math.max(0, math.min(math.max(0, len - w_s), val * len))
                   val = new_in / len
-                  reaper.gmem_write(b + 161, new_in)
-                  reaper.gmem_write(b + 160, 5)
+                  LAUNCH.edit(b, 5, new_in, nil)
                   kind, d_norm = "shift", (drag.len0 > 0) and ((new_in - drag.in0) / drag.len0) or 0
                 else
                   local out_pos = lock_out[tw_id] or math.min(len, out_s)
                   new_in = math.max(0, math.min(out_pos, val * len))
                   val = new_in / len
-                  reaper.gmem_write(b + 161, new_in)
-                  reaper.gmem_write(b + 160, 1)
+                  LAUNCH.edit(b, 1, new_in, nil)
                   -- pas de pending_width : JSFX garde Out
                   kind, d_norm = "in", (drag.len0 > 0) and ((new_in - drag.in0) / drag.len0) or 0
                 end

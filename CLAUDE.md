@@ -287,6 +287,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (2)** : mode Launch : **activation des effets retenue** (pads FX SLOT, boutons web / Twister `fxg_` / `fxin_`) : `VL.set_fx_launch` / `VL.fx_cur`, entrée armée `{fn}` (une par effet, la dernière valeur gagne, GO = `fire_pump` exécute `fn`) ; gate : le relâchement n'annule pas. Rushes (`e1 on`) non retenus. Build `10dec-launchfx`. Banc `tools/tlaunch_fx.lua`. Au banc seulement.
 
+- **10 déc. (3)** : mode Launch, Twister : les écritures **directes** In / Out (knobs page 1, souris, pairs de groupe : `apply_peers_io`) passent maintenant par `LAUNCH.edit` / `LAUNCH.io` (avant : seul `write_edit` était retenu, d'où In / Out non appliqués au GO). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
