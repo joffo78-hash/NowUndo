@@ -432,6 +432,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **10 déc. (76)** : `pan` : le Launchpad rafraîchit l interface après `D_PAN` (`TrackList_AdjustWindows`) et écrit `Dripsody_pan_diag.txt` (`[10dec-pan2]` : commande, piste, pan avant / voulu / relu). Retour utilisateur « pan ne bouge pas dans REAPER » : cause non confirmée (Launchpad pas rechargé ? rafraîchissement ?). Au banc seulement.
 
+- **11 déc. (77)** : rush **`gain`** = volume (`D_VOL`) de la piste d ENTRÉE 2-9 seulement : `gain -6db` / `gain 0.5` (1 = 0 dB, plafonné à +12 dB), cible `in1`, `in1/3`, `all in` / `all`, sinon l entrée choisie (`sel_in`, 1 par défaut ; jamais un looper : `l2 gain` ne fait rien) ; plage `gain -60db..0db` = knob continu (courbe de fader). Scenario `H.gain` → `gain_in_<k>_<milliemes>` → Launchpad `VL.gain_cmd`. Bancs `tgain_rush.lua` (7), `tgain_lp.lua` (4). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
