@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "11dec-aqdiag"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "11dec-aqdiag2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 
 -- 11 dec. (84) : JOURNAL ACTION QUANTIZE (diagnostic, Dripsody_aq_diag.txt, dossier de REAPER, 200 lignes) : le JSFX note chaque evenement de sa file
 -- d'actions (mise en file, refus, rejeu, abandon...) dans un anneau gmem 127400 + (looper - 1) * 40 ; on les ecrit ici, avec l'etat du looper.
@@ -77,6 +77,8 @@ function VL.aq_poll(i, st, mask)
     elseif code == 4 then txt = string.format("REJOUE %s (reste : %d)", nm, b)
     elseif code == 5 then txt = string.format("CHIEN DE GARDE : %d action(s) abandonnee(s) apres %d s", a, b)
     elseif code == 6 then txt = string.format("FILET DE DUREE : echeance forcee (%d action(s), cycle %d)", a, b)
+    elseif code == 8 then txt = string.format("ENTREE ABANDONNEE apres %d s : type %d, part %d, id %d", b, math.floor(a / 10000), math.floor(a / 1000) % 10, a % 1000)
+    elseif code == 9 then txt = string.format("FILE : 1re entree restante = type %d, part %d, id %d ; la nouvelle = part %d, type %d", math.floor(a / 10000), math.floor(a / 1000) % 10, a % 1000, math.floor(b / 10), b % 10)
     elseif code == 7 then txt = string.format("ANNULEE par un doublon : %s (file : %d)", nm, b)
     else txt = string.format("code %d a=%d b=%d", code, a, b) end
     out[#out + 1] = string.format("%s L%d %s  [etat %d, act_q %d, voyants %d]", os.date("%H:%M:%S"), i, txt, st or -1, aq, mask or 0)
