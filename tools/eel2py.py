@@ -201,7 +201,7 @@ def parse_section(src, name, line0=0):
                 spec = toks[k][1]; k += 1
                 assert toks[k][1] == '('; k += 1
                 while toks[k][1] != ')':
-                    if toks[k][0] == 'id': locs.append(toks[k][1])
+                    if toks[k][0] == 'id' and spec in ('local', 'instance'): locs.append(toks[k][1])
                     k += 1
                 k += 1
                 assert spec in ('local', 'instance', 'globals', 'global'), spec
@@ -232,6 +232,7 @@ BUILTIN = {
     'exp': '_exp', 'log': '_log', 'sqrt': '_sqrt', 'rand': '_rand', 'time_precise': '_time', 'memset': '_memset',
     'memcpy': '_memcpy', 'midirecv': '_zero', 'midisend': '_zero', 'round': '_round', 'pow': '_pow', 'tan': 'math.tan',
     'atan': 'math.atan', 'atan2': 'math.atan2', 'sign': '_sign', 'log10': '_log10',
+    'fft': '_fft', 'ifft': '_ifft', 'fft_permute': '_zero', 'fft_ipermute': '_zero',
 }
 class Gen:
     def __init__(s, aliases):
@@ -440,6 +441,14 @@ def _memset(d, v, n):
     a = max(0, d); b = min(MEMN, d + n)
     if b > a: M[a:b] = [v] * (b - a)
     return d
+def _fft(d, n, inv=False):
+    import numpy as _np
+    d = int(d); n = int(n)
+    a = _np.array(M[d:d+2*n], dtype=float); z = a[0::2] + 1j * a[1::2]
+    z = _np.fft.ifft(z) * n if inv else _np.fft.fft(z)
+    a[0::2] = z.real; a[1::2] = z.imag; M[d:d+2*n] = a.tolist()
+    return 0.0
+def _ifft(d, n): return _fft(d, n, True)
 def _memcpy(d, s_, n):
     d = int(d); s_ = int(s_); n = int(n)
     if n <= 0: return d

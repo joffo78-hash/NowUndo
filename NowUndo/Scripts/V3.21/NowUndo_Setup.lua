@@ -39,6 +39,7 @@
 --   [effect] ../../Effects/NU_GRM_Comb.jsfx
 --   [effect] ../../Effects/NU_Manipulator_Formant.jsfx
 --   [effect] ../../Effects/NU_Stutter.jsfx
+--   [effect] ../../Effects/NU_Spectral.jsfx
 
 local EXT = "NowUndo_Setup"
 local MARK_A = "-- >>> NOWUNDO (genere par NowUndo_Setup, ne pas modifier a la main) >>>"

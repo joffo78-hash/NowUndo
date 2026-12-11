@@ -33,7 +33,7 @@ Renommé « **Dripsody** » le 24 nov. : seuls les textes **affichés** changent
 
 - `NowUndo/NowUndo_V3.27.jsfx` : **JSFX courant** (les V3.19..3.26 ont été supprimées le 2 déc., voir l'historique git).
 - `NowUndo/NU_DropCapture.jsfx` (drop), `NU_MidiTap.jsfx` (tap MIDI posé avant l'instrument d'une entrée), `NU_Clavier.jsfx` (piste
-  Clavier → bus MIDI n), `NU_SH.jsfx` (S&H rapide, posé / retiré tout seul par `nowundo_mod.lua`), `NU_Drummer.jsfx` (batteur MIDI façon Drummer de Logic, à poser avant un instrument de batterie ; styles appris dans `NowUndo/Drummer/*.txt` → local `Data/NowUndo_Drummer/`, faits par `tools/drum_learn.py`), `master_synchro` (**MSV3**, seul maître de la synchro + Auto-Tempo), `Effects/NU_*.jsfx` (effets du pack, MIT).
+  Clavier → bus MIDI n), `NU_SH.jsfx` (S&H rapide, posé / retiré tout seul par `nowundo_mod.lua`), `NU_Drummer.jsfx` (batteur MIDI façon Drummer de Logic, à poser avant un instrument de batterie ; styles appris dans `NowUndo/Drummer/*.txt` → local `Data/NowUndo_Drummer/`, faits par `tools/drum_learn.py`), `master_synchro` (**MSV3**, seul maître de la synchro + Auto-Tempo), `Effects/NU_*.jsfx` (effets du pack, MIT ; **`NU_Spectral`** = freeze spectral + décalage des aigus, FFT).
 - `NowUndo/Scripts/V3.21/` (nom historique) :
   | Fichier | Rôle |
   |---|---|
@@ -441,6 +441,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **11 déc. (80)** : `tap` : le tempo trouvé s affiche dans la **barre d état du Launchpad** (« TAP : xx BPM », 8 s après le dernier appui ; ExtState `nowundo_vl/tap_info` écrit par le Scenario, build `11dec-tapinfo`) en plus du bandeau du Scenario. Au banc seulement.
 
 - **11 déc. (81)** : pad / bouton `rtempo` : **reste allumé tant que le MSV3 se fie au tempo de REAPER** (le MSV3 publie le réglage en gmem **920**, le Scenario le lit : sonde `H._probe`, mode Auto du Dashboard = bascule). `tap` reste un simple appui (pas d état). MSV3 : rouvrir le projet. Au banc seulement.
+
+- **11 déc. (82)** : **nouvel effet `NowUndo/Effects/NU_Spectral.jsfx`** (idée AudioSculpt, validée à l'oreille sur un prototype Python : freeze spectral et décalage des aigus plaisent) : FFT 2048 (Hann, recouvrement 75 %, retard 2048 échantillons déclaré à REAPER par `pdc_delay`) ; **Freeze** (fige les amplitudes, phases au hasard, lissage réglable, « au-dessus de » = ne fige que les aigus), **Décalage** en Hz à partir d'une fréquence (rotation de phase d'une image à l'autre, sinon -3 dB ; pas de 23 Hz à 48 kHz), Mix ; sans freeze ni décalage aucune FFT (son inchangé). Réglages 1..4 = Freeze, Freeze au-dessus de, Décalage, Décalage à partir de (page d'édition du Twister / `par<N>`). Coût estimé : FFT 2048 ≈ 20 µs, 4 par 512 échantillons en actif ≈ 0,8 % d'un cœur par instance (estimation au banc, pas mesuré dans REAPER). Banc `tools/tspectral.py` (13) ; `eel2py.py` : `fft` / `ifft` (numpy) et la liste `global(...)` n'était pas comprise (prise pour des locales). Ajouté à la liste ReaPack de `NowUndo_Setup.lua`. **Pas fait** : sonagramme dans 8Waves (à mesurer d'abord : doit rester presque gratuit en CPU), effacement / flou de bandes. Au banc seulement ; JSFX nouveau : rien à rouvrir, l'ajouter à un slot.
 
 ## Outils de test (`tools/`)
 
