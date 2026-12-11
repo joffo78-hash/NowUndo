@@ -19,5 +19,12 @@ gset(2, 48000 * 3); run("boucle 3 s, Auto")
 gset(2, int(48000 * 2.044)); run("boucle 2.044 s, Auto")
 ns['f_at_set'](16); run("temps forces 16 (boucle 2.044 s)")
 ns['f_at_set'](0); gset(1000, 11); gset(1000 + 31, 12); run("Loop Beats du looper = 12")
+gset(1000 + 31, 0); setv('at_trust', 1); setv('tempo', 60); gset(2, 48000 * 8); run("se fier a REAPER 60 BPM, boucle 8 s (attendu 8 temps)")
+assert gm(918) == 8
+setv('tempo', 120); gset(2, int(48000 * 4.1)); run("se fier a REAPER 120 BPM, boucle 4,1 s (attendu 8)")
+assert gm(918) == 8
+setv('tempo', 90); gset(2, 48000 * 8); run("se fier a REAPER 90 BPM, boucle 8 s (12 temps)")
+assert gm(918) == 12
+setv('at_trust', 0); setv('tempo', 90); run("sans se fier (estimation 112)")
 for k in range(3): ns['sec_gfx']()
 print("interface (gfx) executee sans erreur ; tolerance re-phase gmem[92] =", gm(92), "| mesures Host =", ns.get('v_host_sync_meas'))

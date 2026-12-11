@@ -11,6 +11,7 @@ slider7:sync_start=0<0,1,1{Off,On}>-Start Sync (wait grid before REC)
 slider8:rephase_on=1<0,1,1{Off,On}>-Re-phase Host loops
 slider9:rephase_ms=2<0.5,20,0.5>-Re-phase tolerance (ms)
 slider10:at_force=0<0,64,1>-Auto-Tempo : temps forces (0 = Auto)
+slider11:at_trust=0<0,1,1{Off,On}>-Auto-Tempo : se fier au tempo de REAPER
 
 @init
 // 9 dec. : le code lit sync_grid / sync_start (le NOM du reglage), plus slider6 / slider7 : un reglage nomme n'est pas relu sous sliderN,
@@ -156,6 +157,19 @@ function at_compute() local(idx, base, part, len, hint, i, b, bpm, sc, best) (
     at_dur > 0.001 ? (
         slider10 >= 1 ? (
             at_b = max(floor(slider10 + 0.5), at_mb);
+        ) : (at_trust > 0.5 && tempo >= 20) ? (
+            // 11 dec. : on se fie au tempo de REAPER (tap) : le nombre de temps dont le tempo colle le mieux
+            best = 1000000000; i = 0;
+            loop(14,
+                b = at_c[i];
+                b >= at_mb ? (
+                    sc = abs(log((b / at_dur * 60) / tempo));
+                    (b / at_mb) != floor(b / at_mb) ? sc += 0.02;
+                    sc < best ? ( best = sc; at_b = b; );
+                );
+                i += 1;
+            );
+            at_b == 0 ? at_b = at_mb;
         ) : hint >= 1 ? (
             at_b = max(floor(hint + 0.5), at_mb);
         ) : (

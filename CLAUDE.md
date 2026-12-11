@@ -436,6 +436,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **11 déc. (78)** : rushes **continus du Master Sync (MSV3)** : **`atempo`** (alias `autotempo`) = réglage « Auto-Tempo : temps forcés » (slider 10 du MSV3) : `atempo 0` = AUTO, `atempo 8` = 8 temps, **`atempo 0..64` = knob continu** (0 = auto puis le nombre de temps, entier, borné 0..64 ; GATE relâché / toggle éteint = retour en AUTO) ; **`autosync 0..1`** et **`startsync 0..1`** acceptent aussi une valeur / plage (< 0,5 = off, >= 0,5 = on, `H._knobonoff`). Exécuté par le Scenario (`H._atmp`, cherche le paramètre par son nom, repli sur le 10e si MSV3 récent). Banc `tools/tatempo.lua` (12). Au banc seulement (MSV3 réel non testé ; un ancien MSV3 sans le slider 10 donne un message).
 
+- **11 déc. (79)** : **TAP TEMPO + « se fier au tempo de REAPER »** : rush `tap` (alias `taptempo`) = un appui de tap, tempo moyen des derniers appuis (≤ 2 s d écart, 2 appuis mini) appliqué à REAPER (`SetCurrentBPM`), `tap 120` = fixe le tempo ; rush `rtempo` (alias `hosttempo`, bascule, `on` / `off`, GATE) = nouveau réglage MSV3 **slider 11 « Auto-Tempo : se fier au tempo de REAPER »** : le nombre de temps de la boucle maître = celui dont le tempo colle le mieux à celui de REAPER (priorité sur l estimation 112 BPM et sur le Loop Beats du looper, mais pas sur `atempo N` forcé). MSV3 : rouvrir le projet. Bancs `ttap.lua` (6), `tmsv3.py` (+3). Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -464,6 +464,27 @@ H.atempo = function(v)
   return { { glob = "mod", qname = "atmp_" .. n } }
 end
 H.autotempo = H.atempo
+-- 11 dec. : TAP TEMPO vers REAPER : « tap » = un appui (2 appuis ou plus, moins de 2 s d'ecart = tempo moyen applique a REAPER),
+-- « tap 120 » = fixe le tempo. « rtempo » = le MSV3 SE FIE au tempo de REAPER (bascule, « on » / « off ») pour trouver le nombre de temps.
+H.tap = function(v)
+  if v ~= nil then
+    local n = num(tostring(v))
+    if not n or n < 20 or n > 300 then return nil, "tempo 20..300 attendu (ou rien = un appui de tap)" end
+    return { { glob = "mod", qname = "tap_set_" .. math.floor(n * 10 + 0.5) } }
+  end
+  return { { glob = "mod", qname = "tap_hit" } }
+end
+H.taptempo = H.tap
+H.rtempo = function(v)
+  local want = nil
+  if v ~= nil then
+    want = H._knobonoff(v)
+    if want == nil then return nil, "on / off attendu (ou rien = bascule)" end
+    if H._omode then want = not want end
+  elseif H._omode then want = false end
+  return { { glob = "mod", qname = want == nil and "atrust_tog" or (want and "atrust_on" or "atrust_off") } }
+end
+H.hosttempo = H.rtempo
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return { { glob = "mod", qname = "mod_panel_close" } } end   -- 9 dec. : pad eteint (toggle off / gate relache) = FERME la fenetre
@@ -838,7 +859,7 @@ end
 local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", pong = "pp", volume = "vol", dub = "rec",
   mult = "multiply", rep = "autorep", full = "fullloop", clr = "clear", oneshot = "oneshot", beatrepeat = "br", beatrep = "br", beatfrac = "brf", brfrac = "brf", vitesse = "speed",
   tempo = "speed", cloudmix = "cmix", slmix = "smix", slicermix = "smix", brwet = "brmix", smixwet = "smix", ["1shot"] = "oneshot", aquant = "aq", actq = "aq", qaction = "aq", excl = "exclu", exclusif = "exclu", superexclu = "sexclu", sexcl = "sexclu", wet = "fxwet", fwet = "fxwet", fxmix = "fxwet", drywet = "fxwet" }
-local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
+local VALKEYS = { tap = 1, taptempo = 1, ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
   sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1, aq = 1, aqn = 1, fxwet = 1, pan = 1, gain = 1, atempo = 1, autotempo = 1, autosync = 1, startsync = 1 }
@@ -1565,6 +1586,55 @@ H._atmp = function(q)                                   -- reglage « temps forc
   if hit == 0 then msg = "Auto-Tempo : reglage « temps forces » du Master Sync (MSV3) introuvable (MSV3 trop ancien ?)"; msg_err = true; return end
   msg_err = false; msg = "Auto-Tempo : " .. (n == 0 and "AUTO" or (n .. " temps forces"))
 end
+H._tap = function(q)                                    -- tap tempo : le tempo moyen des derniers appuis est applique a REAPER
+  local T = H._taps or {}; H._taps = T
+  local v = tonumber(q:match("^tap_set_(%d+)$"))
+  local bpm
+  if v then bpm = v / 10; H._taps = {}
+  else
+    local now = reaper.time_precise()
+    if #T > 0 and now - T[#T] > 2 then T = {}; H._taps = T end
+    T[#T + 1] = now
+    while #T > 9 do table.remove(T, 1) end
+    if #T < 2 then msg_err = false; msg = "Tap : encore un appui..."; return end
+    bpm = 60 / ((T[#T] - T[1]) / (#T - 1))
+    bpm = math.floor(bpm * 10 + 0.5) / 10
+  end
+  if bpm < 20 or bpm > 300 then msg_err = true; msg = string.format("Tap : %.1f BPM hors limites", bpm); return end
+  if reaper.SetCurrentBPM then reaper.SetCurrentBPM(0, bpm, false) end
+  msg_err = false; msg = string.format("Tap : REAPER = %.1f BPM", bpm)
+end
+H._atrust = function(q)                                 -- MSV3 : « Auto-Tempo : se fier au tempo de REAPER » (slider 11)
+  local hit, set = 0, nil
+  for t = -1, reaper.CountTracks(0) - 1 do
+    local tr = (t < 0) and reaper.GetMasterTrack(0) or reaper.GetTrack(0, t)
+    for _, f in ipairs(H._fxall(tr)) do
+      local id = ""
+      if reaper.TrackFX_GetNamedConfigParm then local ok, s2 = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s2 or "" end end
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
+      local l = (id .. "|" .. (nm or "")):lower()
+      local named = l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) or l:find("msv3", 1, true)
+      local pg = nil
+      local np = reaper.TrackFX_GetNumParams(tr, f)
+      if named or l:find("js:", 1, true) then
+        for p = 0, np - 1 do
+          local _, pn = reaper.TrackFX_GetParamName(tr, f, p, "")
+          if (pn or ""):find("se fier au tempo", 1, true) then pg = p; break end
+        end
+      end
+      if named and not pg and np >= 11 then pg = 10 end   -- slider11
+      if pg then
+        if set == nil then
+          local cur = reaper.TrackFX_GetParam(tr, f, pg) or 0
+          set = (q == "atrust_on") and 1 or ((q == "atrust_off") and 0 or ((cur > 0.5) and 0 or 1))
+        end
+        reaper.TrackFX_SetParam(tr, f, pg, set); hit = hit + 1
+      end
+    end
+  end
+  if hit == 0 then msg = "Auto-Tempo : reglage « se fier au tempo de REAPER » introuvable (MSV3 trop ancien : rouvrir le projet)"; msg_err = true; return end
+  msg_err = false; msg = "Auto-Tempo : " .. (set == 1 and "se fie au tempo de REAPER" or "estimation seule (112 BPM)")
+end
 H._asyn = function(q)                                   -- gmem 95 : le MSV3 le lit et l'ecrit lui-meme (son bouton) : on ecrit la meme case
   local cur = rd(95) > 0.5 and 1 or 0
   local set = (q == "asyn_on") and 1 or ((q == "asyn_off") and 0 or (1 - cur))
@@ -1580,6 +1650,8 @@ local function fire_glob(it)
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
   if it.qname and it.qname:match("^inhib_") then H._inhib(it.qname); return end   -- 9 dec. : inhibe groupe, pilote ici
   if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
+  if it.qname and it.qname:match("^tap_") then H._tap(it.qname); return end   -- 11 dec. : tap tempo -> REAPER
+  if it.qname and it.qname:match("^atrust_") then H._atrust(it.qname); return end   -- 11 dec. : MSV3 se fie au tempo de REAPER
   if it.qname and it.qname:match("^atmp_") then H._atmp(it.qname); return end   -- 11 dec. : temps forces de l'Auto-Tempo (MSV3)
   if it.qname and it.qname:match("^asyn_") then H._asyn(it.qname); return end   -- 10 dec. : AUTO-SYNC du MSV3
   if it.qname and it.qname:match("^ssync_") then H._ssync(it.qname); return end   -- 10 dec. : Start Sync du MSV3
@@ -1837,6 +1909,8 @@ local HELP = {
   { "sel next  sel prev", "LOOPER SUIVANT / PRECEDENT : selectionne le looper d'apres / d'avant (fait le tour L1..L8, le groupe suit) ; aussi suiv / prec" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
   { "launch  launch on/go/off", "LAUNCH / GO comme le pad : launch = memorise puis GO ; on = entre en Launch ; go = execute tout ce qui est arme ; off = annule. Allume = Launch actif. GATE : tenu = Launch, relache = GO" },
+  { "tap  tap 120", "TAP TEMPO : chaque appui compte, le tempo moyen (2 appuis ou plus, moins de 2 s d'ecart) est applique a REAPER ; « tap 120 » fixe le tempo directement" },
+  { "rtempo  rtempo on  rtempo off", "AUTO-TEMPO se FIE au tempo de REAPER : le nombre de temps de la boucle maitre = celui qui colle le mieux au tempo de REAPER (a combiner avec « tap »). Bascule, on / off" },
   { "atempo 0  atempo 8  atempo 0..64", "AUTO-TEMPO du MSV3, temps forces : 0 = AUTO (le MSV3 choisit), sinon le nombre de temps de la boucle maitre (1..64). La plage 0..64 = knob continu ; GATE relache / toggle eteint = retour en AUTO" },
   { "autosync  autosync on/off", "AUTO-SYNC du module Master Sync (Auto-Tempo) : bascule, ou force on / off. Allume = actif" },
   { "startsync  startsync on/off", "START SYNC du module Master Sync (MSV3) : bascule, ou force on / off. Allume = actif (le 1er REC attend la grille)" },
