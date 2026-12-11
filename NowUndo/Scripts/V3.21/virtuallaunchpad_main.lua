@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "10dec-lstep"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "11dec-tapinfo"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -8077,6 +8077,12 @@ function VL.target_info()
   local lbl = VL._tgt
   return lbl, lbl ~= nil and lbl:find("actif]", 1, true) ~= nil, VL._tgt_w or ""
 end
+function VL.tap_txt()                                -- 11 dec. : tempo trouve par le rush « tap » (8 s apres le dernier appui)
+  local v = reaper.GetExtState("nowundo_vl", "tap_info")
+  local bpm, t = v:match("^([%d%.]+)\t([%d%.]+)$")
+  if bpm and math.abs(now() - tonumber(t)) < 8 then return " | TAP : " .. bpm .. " BPM" end
+  return ""
+end
 function VL.status()
   local arm = {}
   for _, a in ipairs(S.armed) do arm[#arm + 1] = a.key end
@@ -8084,6 +8090,7 @@ function VL.status()
   return string.format("[" .. VL.BUILD .. "] page %d | looper %d | group %d | launch %s | armed [%s] | fighter p%d%s",
     S.page, S.sel_looper, S.sel_group, S.launch and "ON" or "off", table.concat(arm, " ; "), S.fighter_page,
     hg and (" | EDIT GROUP " .. hg) or "") .. (S.page == 4 and (" | layer " .. cur_layer().name) or "")
+    .. (VL.tap_txt and VL.tap_txt() or "")
     .. ((VL.DROP.run and " | DROP en cours...") or ((VL.DROP.msg and now() - VL.DROP.msg_t < 8) and (" | DROP : " .. VL.DROP.msg)) or "")
 end
 

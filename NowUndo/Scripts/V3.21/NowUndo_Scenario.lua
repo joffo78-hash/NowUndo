@@ -1602,6 +1602,7 @@ H._tap = function(q)                                    -- tap tempo : le tempo 
   end
   if bpm < 20 or bpm > 300 then msg_err = true; msg = string.format("Tap : %.1f BPM hors limites", bpm); return end
   if reaper.SetCurrentBPM then reaper.SetCurrentBPM(0, bpm, false) end
+  reaper.SetExtState("nowundo_vl", "tap_info", string.format("%.1f\t%.3f", bpm, reaper.time_precise()), false)   -- affiche par le Launchpad (barre d etat)
   msg_err = false; msg = string.format("Tap : REAPER = %.1f BPM", bpm)
 end
 H._atrust = function(q)                                 -- MSV3 : « Auto-Tempo : se fier au tempo de REAPER » (slider 11)

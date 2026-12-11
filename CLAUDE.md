@@ -438,6 +438,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **11 déc. (79)** : **TAP TEMPO + « se fier au tempo de REAPER »** : rush `tap` (alias `taptempo`) = un appui de tap, tempo moyen des derniers appuis (≤ 2 s d écart, 2 appuis mini) appliqué à REAPER (`SetCurrentBPM`), `tap 120` = fixe le tempo ; rush `rtempo` (alias `hosttempo`, bascule, `on` / `off`, GATE) = nouveau réglage MSV3 **slider 11 « Auto-Tempo : se fier au tempo de REAPER »** : le nombre de temps de la boucle maître = celui dont le tempo colle le mieux à celui de REAPER (priorité sur l estimation 112 BPM et sur le Loop Beats du looper, mais pas sur `atempo N` forcé). MSV3 : rouvrir le projet. Bancs `ttap.lua` (6), `tmsv3.py` (+3). Au banc seulement.
 
+- **11 déc. (80)** : `tap` : le tempo trouvé s affiche dans la **barre d état du Launchpad** (« TAP : xx BPM », 8 s après le dernier appui ; ExtState `nowundo_vl/tap_info` écrit par le Scenario, build `11dec-tapinfo`) en plus du bandeau du Scenario. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
