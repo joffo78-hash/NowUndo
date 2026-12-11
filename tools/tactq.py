@@ -206,4 +206,11 @@ chk('journal : le rejeu est note (code 4)', GM[eb + 1 + int(c0 + 1) % 12 * 3], 4
 c1 = int(GM[eb]); m.v_state = 7.0   # etat hors 2..6 : refus note avec l etat
 cmd(4); chk('journal : refus qa_ok note (code 3)', GM[eb + 1 + int(c1) % 12 * 3], 3.0)
 m.v_state = 2.0; par(73, 0); step(4)
+# 14. (11 dec. 85) une boite parametre gardee occupee (+180 reecrit a chaque bloc) ne doit pas bloquer la file
+par(73, 4); step(2); b14 = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+cmd(4); chk('boite occupee : reverse en file', float(m.v_qa_n), 1.0)
+for _ in range(int(2.5 * L / BLK)):
+    GM[b14 + 181] = 0.5; GM[b14 + 180] = 5; step(1)
+chk('boite occupee : la file se vide quand meme', float(m.v_qa_n), 0.0)
+GM[b14 + 180] = 0; step(2); par(73, 0); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

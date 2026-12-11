@@ -2144,12 +2144,20 @@ function qa_push(kind, pp, a, b, c) local(o, i, hit, j) (
 function qa_find(pp, id) local(i, o, r) ( r = -1; i = 0; while (i < qa_n && r < 0) ( o = qa_m + i * 6; (o[0] == 2 && o[1] == pp && o[2] == id) ? ( r = i; ); i += 1; ); r; );
 function qa_pub_speed(pp) local(i) ( i = qa_find(pp, 3); i >= 0 ? (qa_m + i * 6)[3] : speed; );
 function qa_pub_pitch(pp) local(i) ( i = qa_find(pp, 4); i >= 0 ? sc_snap((qa_m + i * 6)[3]) : ( i = qa_find(pp, 69); i >= 0 ? max(-48, min(48, (qa_m + i * 6)[3])) : pitch ); );
-function qa_pop(pp, base) local(i, o, j, hit) (
+function qa_pop(pp, base) local(i, o, j, hit, mb) (
   hit = 0; i = 0;
   while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[1] == pp) ? ( hit = 1; ) : ( i += 1; ); );
+  // 11 dec. (85) : avant, il fallait +48, +160 ET +180 vides ; un ecrivain qui garde une boite occupee (knob du Dashboard) bloquait toute la file.
+  // Maintenant seule la boite dont CETTE entree a besoin doit etre libre (reglage : la 1re libre des 3 boites).
+  hit ? ( o = qa_m + i * 6; mb = -1;
+    o[0] == 0 ? ( gmem[base + 48] == 0 ? mb = 0; ) :
+    (o[0] == 1 ? ( gmem[base + 160] == 0 ? mb = 0; ) :
+      ( gmem[base + 180] == 0 ? mb = 180 : (gmem[base + 195] == 0 ? mb = 195 : (gmem[base + 197] == 0 ? mb = 197; )); ));
+    mb < 0 ? hit = 0;
+  );
   hit ? (
     o = qa_m + i * 6;
-    o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : (o[0] == 1 ? ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; ) : ( gmem[base + 180] = o[2]; gmem[base + 181] = o[3]; ));
+    o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : (o[0] == 1 ? ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; ) : ( gmem[base + mb] = o[2]; gmem[base + mb + 1] = o[3]; ));
     qa_replay = 1; qa_t0 = time_precise(); qa_log(4, o[2] + (o[0] > 0 ? 1000 : 0) + (o[0] == 2 ? 1000 : 0), qa_n - 1);
     j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
     qa_n -= 1;
@@ -3453,9 +3461,9 @@ loop(3,
   (qa_n > 0 && time_precise() - qa_t0 > max(8, 6 * eff_len / max(1, srate))) ? ( qa_log(5, qa_n, floor(time_precise() - qa_t0)); qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
   // 11 dec. (83) : filet independant des tours de boucle (Multiply, tete arretee, vitesse extreme...) : en 1 / 2 / 4 cycles, une file qui attend depuis plus de (cycles + 1) tours de duree part d'elle-meme
   (qa_n > 0 && !qa_due && act_q >= 4 && time_precise() - qa_t0 > (qa_cn() + 1) * eff_len / max(1, srate * max(0.01, abs(speed)))) ? ( qa_log(6, qa_n, qa_cyc); qa_due = 1; );
-  (qa_n > 0 && (qa_due || (is_one_shot_mode && !one_shot_playing)) && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0 && gmem[gmem_base + 180] == 0) ? qa_pop(p, gmem_base);
+  (qa_n > 0 && (qa_due || (is_one_shot_mode && !one_shot_playing))) ? qa_pop(p, gmem_base);   // 11 dec. (85) : la boite libre est verifiee PAR TYPE dans qa_pop
   cmd = gmem[gmem_base + 48];
-  (cmd > 0 && act_q > 0 && qa_cmd(cmd) && !qa_ok()) ? qa_log(3, cmd, state + 100 * act_q + 10000 * (length > 0) + 100000 * qa_replay);
+  (cmd > 0 && act_q > 0 && qa_cmd(cmd) && !qa_replay && !qa_ok()) ? qa_log(3, cmd, state + 100 * act_q + 10000 * (length > 0) + 100000 * qa_replay);
   (cmd > 0 && qa_cmd(cmd) && qa_ok()) ? (
     qa_push(0, p, cmd, gmem[gmem_base + 49], 0) ? ( gmem[gmem_base + 48] = 0; gmem[gmem_base + 49] = 0; gmem[951] == gmem_base + 48 ? gmem[951] = 0; cmd = 0; );
   );
@@ -3790,7 +3798,7 @@ loop(3,
       // (la valeur en attente est aussi celle que le JSFX publie en retour : un controleur qui relit n'ecrase pas la cible avec l'ancienne valeur)
       wr_qid = wr_id == 74 ? 69 : (wr_id == 75 ? 3 : wr_id);
       wr_qsame = qa_find(p, wr_qid) < 0 && (wr_qid == 3 ? abs(wr_v - speed) < 0.0001 : abs(wr_v - pitch) < 0.0001);
-      (!wr_qsame && act_q > 0 && !qa_ok()) ? qa_log(3, 2000 + wr_qid, state + 100 * act_q + 10000 * (length > 0) + 100000 * qa_replay);
+      (!wr_qsame && act_q > 0 && !qa_replay && !qa_ok()) ? qa_log(3, 2000 + wr_qid, state + 100 * act_q + 10000 * (length > 0) + 100000 * qa_replay);
       (!wr_qsame && qa_ok() && qa_push(2, p, wr_qid, wr_v, 0)) ? ( wr_id = 0; wr_nopub = 1; ) : ( wr_id = wr_qid; );
     );
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :
