@@ -410,10 +410,15 @@ H.xgrid = function(v)
 end
 -- 10 dec. : START SYNC du module Master Sync (MSV3) : « startsync » = bascule, « startsync on » / « off » ; GATE = actif tant que tenu.
 -- (reglage « Start Sync » du MSV3 : le 1er REC attend la grille). Execute ici (H._ssync) : pas besoin du Launchpad.
+H._knobonoff = function(v)                              -- 11 dec. : knob continu « 0..1 » : < 0.5 = off, >= 0.5 = on
+  local w = onoff(v)
+  if w == nil then local n = num(tostring(v)); if n then w = n >= 0.5 end end
+  return w
+end
 H.startsync = function(v)
   local want = nil
   if v ~= nil then
-    want = onoff(v)
+    want = H._knobonoff(v)
     if want == nil then return nil, "on / off attendu (ou rien = bascule)" end
     if H._omode then want = not want end
   elseif H._omode then want = false end
@@ -442,12 +447,23 @@ end
 H.autosync = function(v)
   local want = nil
   if v ~= nil then
-    want = onoff(v)
+    want = H._knobonoff(v)
     if want == nil then return nil, "on / off attendu (ou rien = bascule)" end
     if H._omode then want = not want end
   elseif H._omode then want = false end
   return { { glob = "mod", qname = want == nil and "asyn_tog" or (want and "asyn_on" or "asyn_off") } }
 end
+-- 11 dec. : AUTO-TEMPO du MSV3, reglage « Auto-Tempo : temps forces » : « atempo 0 » = AUTO (le MSV3 choisit), « atempo 8 » = 8 temps forces (1..64).
+-- Plage « atempo 0..64 » = knob continu (0 = auto puis le nombre de temps). Aussi « autosync 0..1 » / « startsync 0..1 » en knob (< 0.5 off, >= 0.5 on).
+H.atempo = function(v)
+  if v == nil then return nil, "nombre de temps 0..64 attendu (0 = auto)" end
+  local n = num(tostring(v))
+  if not n then return nil, "nombre de temps 0..64 attendu (0 = auto)" end
+  n = math.max(0, math.min(64, math.floor(n + 0.5)))
+  if H._omode then n = 0 end                              -- GATE relache / toggle eteint : retour en AUTO
+  return { { glob = "mod", qname = "atmp_" .. n } }
+end
+H.autotempo = H.atempo
 H.mp = function(v)                                      -- panneau Dripsody des modulations (ReaImGui) : liste, switch, vitesse / amplitude (seuil / release)
   if v then return nil, "pas de valeur attendue" end
   if H._omode then return { { glob = "mod", qname = "mod_panel_close" } } end   -- 9 dec. : pad eteint (toggle off / gate relache) = FERME la fenetre
@@ -825,7 +841,7 @@ local ALIAS = { feedback = "fb", reverse = "rev", pingpong = "pp", ping = "pp", 
 local VALKEYS = { ["in"] = 1, beats = 1, out = 1, brf = 1, brmix = 1, smix = 1, sdens = 1, rdens = 1, vol = 1, speed = 1, pitch = 1, fb = 1, cdens = 1, cchaos = 1, cspread = 1,
   cpitch = 1, cpos = 1, clfo = 1, clfodepth = 1, clfoshape = 1,
   sattack = 1, sdecay = 1, ssteps = 1, srate = 1, smode = 1, sgrid = 1, spreset = 1, smax = 1, sdetect = 1, sdhold = 1,
-  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1, aq = 1, aqn = 1, fxwet = 1, pan = 1, gain = 1 }
+  sroot = 1, srelease = 1, spitch = 1, scale = 1, cmix = 1, cwet = 1, aq = 1, aqn = 1, fxwet = 1, pan = 1, gain = 1, atempo = 1, autotempo = 1, autosync = 1, startsync = 1 }
 
 -- "recoff" -> rec + off
 local function split_key(piece)
@@ -1523,6 +1539,32 @@ H._ssync = function(q)
   msg_err = false; msg = "Start Sync : " .. (set == 1 and "ON (le 1er REC attend la grille)" or "OFF (REC immediat)")
 end
 
+H._atmp = function(q)                                   -- reglage « temps forces » du MSV3 (0 = Auto) : slider 10
+  local n = tonumber(q:match("^atmp_(%d+)$")) or 0
+  local hit = 0
+  for t = -1, reaper.CountTracks(0) - 1 do
+    local tr = (t < 0) and reaper.GetMasterTrack(0) or reaper.GetTrack(0, t)
+    for _, f in ipairs(H._fxall(tr)) do
+      local id = ""
+      if reaper.TrackFX_GetNamedConfigParm then local ok, s2 = reaper.TrackFX_GetNamedConfigParm(tr, f, "fx_ident"); if ok then id = s2 or "" end end
+      local _, nm = reaper.TrackFX_GetFXName(tr, f, "")
+      local l = (id .. "|" .. (nm or "")):lower()
+      local named = l:find("master_synchro", 1, true) or l:find("master sync", 1, true) or l:find("central timebase", 1, true) or l:find("msv3", 1, true)
+      local pg = nil
+      local np = reaper.TrackFX_GetNumParams(tr, f)
+      if named or l:find("js:", 1, true) then
+        for p = 0, np - 1 do
+          local _, pn = reaper.TrackFX_GetParamName(tr, f, p, "")
+          if (pn or ""):find("Auto-Tempo : temps", 1, true) then pg = p; break end
+        end
+      end
+      if named and not pg and np >= 10 then pg = 9 end   -- slider10
+      if pg then reaper.TrackFX_SetParam(tr, f, pg, n); hit = hit + 1 end
+    end
+  end
+  if hit == 0 then msg = "Auto-Tempo : reglage « temps forces » du Master Sync (MSV3) introuvable (MSV3 trop ancien ?)"; msg_err = true; return end
+  msg_err = false; msg = "Auto-Tempo : " .. (n == 0 and "AUTO" or (n .. " temps forces"))
+end
 H._asyn = function(q)                                   -- gmem 95 : le MSV3 le lit et l'ecrit lui-meme (son bouton) : on ecrit la meme case
   local cur = rd(95) > 0.5 and 1 or 0
   local set = (q == "asyn_on") and 1 or ((q == "asyn_off") and 0 or (1 - cur))
@@ -1538,6 +1580,7 @@ local function fire_glob(it)
   if it.qname == "mod_panel" then H._mp(); return end   -- mp : panneau local, rien a envoyer au Launchpad
   if it.qname and it.qname:match("^inhib_") then H._inhib(it.qname); return end   -- 9 dec. : inhibe groupe, pilote ici
   if it.qname and it.qname:match("^drum_") then H._drum(it.qname); return end   -- 7 dec. : batteur, pilote ici
+  if it.qname and it.qname:match("^atmp_") then H._atmp(it.qname); return end   -- 11 dec. : temps forces de l'Auto-Tempo (MSV3)
   if it.qname and it.qname:match("^asyn_") then H._asyn(it.qname); return end   -- 10 dec. : AUTO-SYNC du MSV3
   if it.qname and it.qname:match("^ssync_") then H._ssync(it.qname); return end   -- 10 dec. : Start Sync du MSV3
   if it.qname and it.qname:match("^xgrid_") then H._xgrid(it.qname); return end -- 9 dec. : grille de sortie du REC (MSV3)
@@ -1794,6 +1837,7 @@ local HELP = {
   { "sel next  sel prev", "LOOPER SUIVANT / PRECEDENT : selectionne le looper d'apres / d'avant (fait le tour L1..L8, le groupe suit) ; aussi suiv / prec" },
   { "drum fill", "BATTEUR : fill a la fin de la mesure en cours (ou de la suivante s'il reste moins d'un temps)" },
   { "launch  launch on/go/off", "LAUNCH / GO comme le pad : launch = memorise puis GO ; on = entre en Launch ; go = execute tout ce qui est arme ; off = annule. Allume = Launch actif. GATE : tenu = Launch, relache = GO" },
+  { "atempo 0  atempo 8  atempo 0..64", "AUTO-TEMPO du MSV3, temps forces : 0 = AUTO (le MSV3 choisit), sinon le nombre de temps de la boucle maitre (1..64). La plage 0..64 = knob continu ; GATE relache / toggle eteint = retour en AUTO" },
   { "autosync  autosync on/off", "AUTO-SYNC du module Master Sync (Auto-Tempo) : bascule, ou force on / off. Allume = actif" },
   { "startsync  startsync on/off", "START SYNC du module Master Sync (MSV3) : bascule, ou force on / off. Allume = actif (le 1er REC attend la grille)" },
   { "xgrid bar|beat|1/8|tri|1/16", "SORTIE du REC synchro (MSV3, Exit Grid) : la prise se ferme sur la mesure / le temps / la croche / le triolet / la double ; xgrid seul = suivante ; GATE : relachement = grille d'avant" },

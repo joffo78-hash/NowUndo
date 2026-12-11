@@ -434,6 +434,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **11 déc. (77)** : rush **`gain`** = volume (`D_VOL`) de la piste d ENTRÉE 2-9 seulement : `gain -6db` / `gain 0.5` (1 = 0 dB, plafonné à +12 dB), cible `in1`, `in1/3`, `all in` / `all`, sinon l entrée choisie (`sel_in`, 1 par défaut ; jamais un looper : `l2 gain` ne fait rien) ; plage `gain -60db..0db` = knob continu (courbe de fader). Scenario `H.gain` → `gain_in_<k>_<milliemes>` → Launchpad `VL.gain_cmd`. Bancs `tgain_rush.lua` (7), `tgain_lp.lua` (4). Au banc seulement.
 
+- **11 déc. (78)** : rushes **continus du Master Sync (MSV3)** : **`atempo`** (alias `autotempo`) = réglage « Auto-Tempo : temps forcés » (slider 10 du MSV3) : `atempo 0` = AUTO, `atempo 8` = 8 temps, **`atempo 0..64` = knob continu** (0 = auto puis le nombre de temps, entier, borné 0..64 ; GATE relâché / toggle éteint = retour en AUTO) ; **`autosync 0..1`** et **`startsync 0..1`** acceptent aussi une valeur / plage (< 0,5 = off, >= 0,5 = on, `H._knobonoff`). Exécuté par le Scenario (`H._atmp`, cherche le paramètre par son nom, repli sur le 10e si MSV3 récent). Banc `tools/tatempo.lua` (12). Au banc seulement (MSV3 réel non testé ; un ancien MSV3 sans le slider 10 donne un message).
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).
