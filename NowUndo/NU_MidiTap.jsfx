@@ -1,0 +1,157 @@
+desc:Dripsody MIDI Tap (clavier -> instrument de l'entree, notes -> loopers, boucles MIDI -> instrument)
+// 30 nov. 2026 (soir) : INSTRUMENTS DANS LES ENTREES. Ce tap est pose par le Launchpad sur chaque piste d'entree (2-9) qui a un
+// instrument, juste avant l'instrument (apres un arpegiateur eventuel). slider1 = numero de l'entree (1-8).
+// - Claviers : chaque clavier coche a sa piste « Clavier n » (posee en fin de projet) qui marque son MIDI sur le bus n
+//   (NU_Clavier.jsfx) et l'envoie aux 8 entrees. Le clavier n joue l'entree gmem[129910+n] (0 = l'entree SELECTIONNEE, gmem 6062).
+//   Le MIDI qui arrive par l'entree de la piste elle-meme (bus 0) passe toujours.
+// - Canal de jeu de l'entree (gmem 129940+n, 0 = canal d'origine) : les notes des claviers sont mises sur ce canal
+//   (plusieurs instruments sur des canaux differents dans une meme entree, claviers qui n'emettent que sur le canal 1).
+// - Notes jouees publiees aux loopers (gmem 130000 = compteur, puis 512 x 6 : heure du bloc, offset, status, d1, d2, entree) ;
+//   chaque looper ne les garde que si l'entree est en mode MIDI (gmem 129900+n) et routee vers lui.
+// - Notes rejouees par les loopers (gmem 134000 + looper*1600 : compteur, puis 256 x 6) : seulement celles de CETTE entree,
+//   jouees un bloc apres le bloc ou le looper les a ecrites (le looper vise un bloc en avance).
+// gmem 129900 = battement d'un tap (heure).
+// 9 dec. : les claviers arrivent par l'anneau gmem 147000 (publie par NU_Clavier avec le numero du clavier), plus par les envois
+// (REAPER pouvait perdre le bus : un clavier a entree fixe suivait l'entree selectionnee). Le MIDI encore recu sur un bus 1..15
+// (ancien NU_Clavier) est ignore des que le nouveau tourne (gmem 147999 = 2). gmem 129950+n = 1 : l'entree MIDI de la piste
+// est un clavier coche (ou « tous les MIDI ») : ce MIDI-la est ignore (il passe deja par l'anneau, sinon il jouerait 2 fois).
+slider1:inst=0<0,32,1>Entree n (posee par Dripsody)
+options:gmem=nowundo_sync
+in_pin:left
+in_pin:right
+out_pin:left
+out_pin:right
+
+@init
+ext_noinit = 1;
+ext_midi_bus = 1;
+TC = 130000; TR = 134000; RS = 1600;
+rd = 0;            // compteur de lecture par looper (8)
+pd = 16;           // notes reportees au bloc suivant : 4 valeurs x 1024
+ob = 4200;         // sortie du bloc : 4 valeurs x 2048
+was = 12500;       // clavier n : visait cette entree au bloc d'avant (16)
+hl = 13000;        // notes tenues : (bus*16 + canal d'origine)*128 + note -> canal joue + 1
+pn = 0; on = 0;
+KR = 147000; krd = gmem[KR];
+d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_bus = -1; d_last = 0; d_loop = 0; d_rel = 0; d_ano = 0; ano_seen = -1;
+i = 0; loop(8, rd[i] = gmem[TR + i * RS]; i += 1; );
+memset(hl, 0, 32768); memset(was, 0, 16);
+function add(o, a, b, c) ( on < 2048 ? ( ob[on * 4] = o; ob[on * 4 + 1] = a; ob[on * 4 + 2] = b; ob[on * 4 + 3] = c; on += 1; ); );
+function pub(o, a, b, c) local(n, e) (
+  n = gmem[TC]; e = TC + 1 + (n & 511) * 6;
+  gmem[e] = bt; gmem[e + 1] = o; gmem[e + 2] = a; gmem[e + 3] = b; gmem[e + 4] = c; gmem[e + 5] = me; gmem[TC] = n + 1;
+);
+// 30 nov. 23h55 : le MIDI sans numero de clavier (bus 0 : entree MIDI de la piste, ou clavier dont REAPER a perdu le bus dans l'envoi)
+// suit l'ENTREE SELECTIONNEE comme un clavier "selection" (avant : passait toujours = toutes les entrees jouaient)
+// 9 dec. (2) : MIDI de la piste (bus 0) : gmem 129960+n = 1 -> joue (entree active de son controleur, choisi dans REAPER),
+// 2 -> se tait (une autre entree du meme controleur est active), 0 -> regle d'avant (entree selectionnee)
+function aim(kb) local(t, f) ( kb == 0 ? ( f = floor(gmem[129960 + me] + 0.5); f == 1 ? 1 : ( f == 2 ? 0 : floor(gmem[6062] + 0.5) == me; ); ) : ( t = floor(gmem[129910 + kb] + 0.5); t == 0 ? ( t = floor(gmem[6062] + 0.5); ); t == me; ); );
+
+// 9 dec. : un message canal en direct (kb = numero du clavier, 0 = MIDI de la piste elle-meme)
+function live(o, m1, m2, m3, kb) local(t, idx, c) (
+  t = m1 & 240;
+  (t == 144 && m3 > 0) ? ( d_on += 1; d_bus = kb; ) : ( (t == 128 || t == 144) ? d_off += 1; );
+  (t >= 128 && t < 240) ? d_last = m1 * 65536 + m2 * 256 + m3;
+  (t < 128 || t >= 240) ? add(o, m1, m2, m3) : (
+    idx = (kb * 16 + (m1 & 15)) * 128 + m2;
+    (t == 128 || (t == 144 && m3 == 0)) ? (
+      // note-off : toujours transmis (sur le canal ou la note a ete jouee) ; publie aux loopers si la note a ete jouee ici
+      hl[idx] ? ( c = 128 + hl[idx] - 1; hl[idx] = 0; add(o, c, m2, m3); pub(o, c, m2, m3); ) : (
+        c = (kb > 0 && pch >= 1 && pch <= 16) ? 128 + pch - 1 : 128 + (m1 & 15);
+        add(o, c, m2, m3);
+      );
+    ) : (
+      aim(kb) ? (
+        c = (kb > 0 && pch >= 1 && pch <= 16) ? t + pch - 1 : m1;
+        t == 144 ? ( hl[idx] = (c & 15) + 1; );   // 30 nov. : parentheses (sans elles, la note n'etait pas retenue : plus de note-off)
+        add(o, c, m2, m3); pub(o, c, m2, m3);
+      );
+    );
+  );
+);
+@block
+bt = time_precise(); half = 0.5 * samplesblock / srate; gmem[129900] = bt;
+me = floor(inst + 0.5);
+pch = floor(gmem[129940 + me] + 0.5);
+on = 0;
+// 9 dec. : ALL NOTES OFF demande par le Launchpad (synthe active en page 2) : gmem 129970+n = compteur ; a chaque changement,
+// l'instrument recoit CC 64 = 0 (sustain relache) + CC 123 (All Notes Off) sur les 16 canaux.
+ano_c = gmem[129970 + me];
+me > 0 && ano_seen >= 0 && ano_c != ano_seen ? ( d_ano += 1; i = 0; loop(16, add(0, 176 + i, 64, 0); add(0, 176 + i, 123, 0); i += 1; ); );
+ano_seen = ano_c;
+// un clavier qui ne vise plus cette entree : ses notes tenues sont relachees
+k = 0;
+loop(16,
+  s = aim(k);
+  (!s && was[k]) ? (
+    i = k * 2048; loop(2048, hl[i] ? ( d_rel += 1; add(0, 128 + hl[i] - 1, i & 127, 0); pub(0, 128 + hl[i] - 1, i & 127, 0); hl[i] = 0; ); i += 1; );
+  );
+  was[k] = s; k += 1;
+);
+// 1. en direct : MIDI de la piste (bus 0), puis claviers (anneau 147000)
+newkb = floor(gmem[147999] + 0.5) == 2;
+own_off = gmem[129950 + me] > 0.5;
+while (midirecv(o, m1, m2, m3)) (
+  kb = max(0, min(15, midi_bus));
+  (m1 < 128 || m1 >= 240) ? add(o, m1, m2, m3) : (
+    (kb == 0 && !own_off) || (kb > 0 && !newkb) ? live(o, m1, m2, m3, kb);
+  );
+);
+c = gmem[KR];
+c < krd ? krd = c;
+c - krd > 512 ? krd = c - 512;
+while (krd < c) (
+  e = KR + 1 + (krd & 511) * 5;
+  kb = max(1, min(15, floor(gmem[e + 4] + 0.5)));
+  x = floor(gmem[e + 3] + 0.5);
+  live(max(0, min(samplesblock - 1, floor(gmem[e + 1] + 0.5))), floor(gmem[e + 2] + 0.5), x & 255, (x >> 8) & 255, kb);
+  krd += 1;
+);
+// 2. notes des loopers reportees du bloc precedent
+i = 0; loop(pn, add(pd[i * 4], pd[i * 4 + 1], pd[i * 4 + 2], pd[i * 4 + 3]); i += 1; );
+pn = 0;
+// 3. notes des loopers pour CETTE entree : ecrites dans ce bloc = reportees au suivant ; sinon jouees maintenant
+k = 0;
+loop(8,
+  b = TR + k * RS; c = gmem[b];
+  c < rd[k] ? rd[k] = c;
+  c - rd[k] > 256 ? rd[k] = c - 256;
+  while (rd[k] < c) (
+    e = b + 1 + (rd[k] & 255) * 6;
+    (me > 0 && floor(gmem[e + 5] + 0.5) == me) ? (
+      o = max(0, min(samplesblock - 1, gmem[e + 1]));
+      (bt - gmem[e]) < half ? (
+        pn < 1024 ? ( pd[pn * 4] = o; pd[pn * 4 + 1] = gmem[e + 2]; pd[pn * 4 + 2] = gmem[e + 3]; pd[pn * 4 + 3] = gmem[e + 4]; pn += 1; );
+      ) : add(o, gmem[e + 2], gmem[e + 3], gmem[e + 4]);
+      d_loop += 1;
+    );
+    rd[k] += 1;
+  );
+  k += 1;
+);
+// 4. envoi dans l'ordre des offsets (tri par insertion, stable), sur le bus 0 (celui des instruments)
+i = 1;
+loop(max(0, on - 1),
+  j = i;
+  while (j > 0 && ob[(j - 1) * 4] > ob[j * 4]) (
+    x = 0; loop(4, y = ob[(j - 1) * 4 + x]; ob[(j - 1) * 4 + x] = ob[j * 4 + x]; ob[j * 4 + x] = y; x += 1; );
+    j -= 1;
+  );
+  i += 1;
+);
+midi_bus = 0;
+i = 0; loop(on,
+  x = ob[i * 4 + 1] & 240; (x == 144 && ob[i * 4 + 3] > 0) ? ( d_son += 1; ) : ( (x == 128 || x == 144) ? ( d_soff += 1; ); );
+  midisend(ob[i * 4], ob[i * 4 + 1], ob[i * 4 + 2], ob[i * 4 + 3]); i += 1; );
+
+@sample
+
+@gfx 560 120
+// 30 nov. : diagnostic (notes recues / envoyees a l'instrument)
+gfx_clear = 0; gfx_set(0.08, 0.09, 0.1); gfx_rect(0, 0, gfx_w, gfx_h); gfx_set(0.85, 0.95, 0.85); gfx_setfont(1, "Arial", 14);
+gfx_x = 8; gfx_y = 6;  gfx_printf("Entree %d   clavier vise : %d   entree selectionnee : %d", me, floor(gmem[129911] + 0.5), floor(gmem[6062] + 0.5));
+gfx_x = 8; gfx_y = 26; gfx_printf("RECU   note-on %d   note-off %d   (bus %d)", d_on, d_off, d_bus);
+gfx_x = 8; gfx_y = 46; gfx_printf("ENVOYE note-on %d   note-off %d   (boucles %d, relaches %d, all notes off %d)", d_son, d_soff, d_loop, d_rel, d_ano);
+gfx_x = 8; gfx_y = 66; gfx_printf("dernier message : %02X %02X %02X", (d_last >> 16) & 255, (d_last >> 8) & 255, d_last & 255);
+gfx_x = 8; gfx_y = 90; gfx_set(0.6, 0.6, 0.6); gfx_printf("clic = remise a zero");
+mouse_cap & 1 ? ( d_on = 0; d_off = 0; d_son = 0; d_soff = 0; d_loop = 0; d_rel = 0; d_ano = 0; );

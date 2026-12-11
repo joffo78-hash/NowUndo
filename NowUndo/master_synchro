@@ -1,15 +1,35 @@
-desc:Nowundo Master Sync (Central Timebase)
+desc:Dripsody Master Sync (Central Timebase)
 options:gmem=nowundo_sync
 
 slider1:host_sync_main=0<0,1,1>-Host Sync (Main)
 slider2:host_sync_chorus=0<0,1,1>-Host Sync (Chorus)
 slider3:host_sync_bridge=0<0,1,1>-Host Sync (Bridge)
 slider4:host_sync_meas=1<1,16,1>-Host Sync Measures (Reaper)
-slider5:ui_scale=100<25,150,25>UI Zoom (%)
+slider5:ui_scale=100<25,150,25>-UI Zoom (%)
+slider6:sync_grid=0<0,4,1{Bar,Beat,1/8,Triplet,1/16}>-Exit Grid (Loop Sync)
+slider7:sync_start=0<0,1,1{Off,On}>-Start Sync (wait grid before REC)
+slider8:rephase_on=1<0,1,1{Off,On}>-Re-phase Host loops
+slider9:rephase_ms=2<0.5,20,0.5>-Re-phase tolerance (ms)
+slider10:at_force=0<0,64,1>-Auto-Tempo : temps forces (0 = Auto)
+slider11:at_trust=0<0,1,1{Off,On}>-Auto-Tempo : se fier au tempo de REAPER
 
 @init
+// 9 dec. : le code lit sync_grid / sync_start (le NOM du reglage), plus slider6 / slider7 : un reglage nomme n'est pas relu sous sliderN,
+// le rush xgrid (parametre de REAPER) restait sans effet.
 ext_noinit = 1;
 max_instances = 5;
+ep_prev = 100;   // memoire des etats Host precedents (3 cases)
+ep_prev[0] = 0; ep_prev[1] = 0; ep_prev[2] = 0;
+// AUTO-TEMPO (fusionne ici, 21 nov. 2026 ; avant : script Lua "Auto-Tempo Sync") : ce JSFX devine les temps de la boucle
+// maitre et publie le tempo voulu ; le script Launchpad l'applique a REAPER (un JSFX ne peut pas changer le tempo,
+// ni lancer Play / Stop) quand AUTO-SYNC (gmem[95]) est ON.
+//   gmem[917] = tempo voulu (0 = pas de boucle maitre) | [918] = nombre de temps choisi | [919] = compteur de changements
+//   des temps forces (le Launchpad re-applique quand il change)
+at_c = 200;
+at_c[0] = 1; at_c[1] = 2; at_c[2] = 3; at_c[3] = 4; at_c[4] = 5; at_c[5] = 6; at_c[6] = 7; at_c[7] = 8;
+at_c[8] = 12; at_c[9] = 16; at_c[10] = 24; at_c[11] = 32; at_c[12] = 48; at_c[13] = 64;
+at_mv = 240;
+mb_tv = 280;
 
 // Réinitialise à 100 si la valeur en mémoire est hors-bornes (notamment l'ancien 1)
 (slider5 < 25 || slider5 > 150) ? slider5 = 100;
@@ -56,6 +76,11 @@ function handle_host_sync_all() local(beats_meas, host_bpm, b_len, m_len, total_
     loop(3,
         offset = (p - 1) * 10;
         enabled = (p == 1 ? slider1 : (p == 2 ? slider2 : slider3));
+        // epoch de synchro Host (gmem[914..916]) : +1 a chaque (re)activation. Les loopers enregistres sous un epoch
+        // anterieur ne sont plus re-phases (ils n'ont plus de rapport avec la nouvelle synchro).
+        // +1 a chaque (re)prise du Host : front montant du slider OU slot repris par autre chose (looper maitre...) puis rendu
+        (enabled > 0.5 && (ep_prev[p - 1] == 0 || gmem[offset] != 2)) ? gmem[913 + p] = gmem[913 + p] + 1;
+        ep_prev[p - 1] = enabled > 0.5 ? 1 : 0;
 
         enabled ? (
             gmem[offset] = 2; 
@@ -97,10 +122,81 @@ function handle_host_sync_all() local(beats_meas, host_bpm, b_len, m_len, total_
         m_active_part < 1 ? m_active_part = 1;
         
         m_part_base = master_gmem_base + (m_active_part - 1) * 200;
-        master_bpm_val = gmem[m_part_base + 150];
+        master_bpm_val = gmem[m_part_base + 155];
     );
 
     gmem[912] = master_bpm_val;
+    gmem[99] = max(0, min(4, floor(sync_grid + 0.5)));
+    gmem[94] = sync_start > 0.5 ? 1 : 0;
+    gmem[920] = at_trust > 0.5 ? 1 : 0;   // 11 dec. : « se fier au tempo de REAPER » (pad / bouton allume)
+    gmem[93] = rephase_on > 0.5 ? 1 : 0;
+    gmem[92] = rephase_ms;
+);
+
+// score d'un nombre de temps : proche de 112 BPM, nombre entier de mesures (puissance de 2 de preference), proche du tempo courant
+function at_score(b, bpm, cur, mb) local(s, k, kk) (
+    s = 3 * abs(log(bpm / 112) / log(2));
+    k = b / mb;
+    k != floor(k) ? ( s += 4; ) : ( kk = floor(k); (kk & (kk - 1)) != 0 ? s += 1.5; );
+    (cur >= 50 && cur <= 220) ? s += 0.5 * abs(log(bpm / cur) / log(2));
+    s;
+);
+
+function at_compute() local(idx, base, part, len, hint, i, b, bpm, sc, best) (
+    at_mb = ts_num >= 1 ? floor(ts_num + 0.5) : 4;
+    len = (gmem[0] == 1 && gmem[1] > 0) ? gmem[2] : 0;
+    at_dur = len > 0 ? len / srate : 0;
+    hint = 0;
+    idx = gmem[910];
+    idx >= 0 ? (
+        base = 1000 + floor(idx + 0.5) * 600;
+        part = max(1, floor(gmem[base + 42] + 0.5));
+        hint = gmem[base + (part - 1) * 200 + 31];
+    );
+    at_hint = hint;
+    at_b = 0; at_bpm = 0;
+    at_dur > 0.001 ? (
+        slider10 >= 1 ? (
+            at_b = max(floor(slider10 + 0.5), at_mb);
+        ) : (at_trust > 0.5 && tempo >= 20) ? (
+            // 11 dec. : on se fie au tempo de REAPER (tap) : le nombre de temps dont le tempo colle le mieux
+            best = 1000000000; i = 0;
+            loop(14,
+                b = at_c[i];
+                b >= at_mb ? (
+                    sc = abs(log((b / at_dur * 60) / tempo));
+                    (b / at_mb) != floor(b / at_mb) ? sc += 0.02;
+                    sc < best ? ( best = sc; at_b = b; );
+                );
+                i += 1;
+            );
+            at_b == 0 ? at_b = at_mb;
+        ) : hint >= 1 ? (
+            at_b = max(floor(hint + 0.5), at_mb);
+        ) : (
+            best = 1000000000; i = 0;
+            loop(14,
+                b = at_c[i];
+                b >= at_mb ? (
+                    bpm = b / at_dur * 60;
+                    sc = at_score(b, bpm, tempo, at_mb);
+                    sc < best ? ( best = sc; at_b = b; );
+                );
+                i += 1;
+            );
+            at_b == 0 ? at_b = at_mb;
+        );
+        at_bpm = at_b / at_dur * 60;
+    );
+    gmem[917] = at_bpm;
+    gmem[918] = at_b;
+);
+
+function at_set(v) (
+    slider10 = v;
+    sliderchange(512);
+    slider_automate(512);
+    gmem[919] = gmem[919] + 1;
 );
 
 @slider
@@ -109,11 +205,13 @@ ui_scale = slider5 / 100.0;
 handle_host_sync_all();
 
 @block
+gmem[921] = time_precise();   // battement du MSV3 : sans lui, les loopers liberent une synchro Host restee en memoire
 handle_host_sync_all();
+at_compute();
 
 @sample
 
-@gfx 330 210
+@gfx 330 390
 gfx_clear = 35 + 12 * 256 + 15 * 65536;
 
 (slider5 < 25 || slider5 > 150) ? slider5 = 100;
@@ -201,7 +299,7 @@ mouse_click && zoom_hov ? (
 gfx_setfont(1, "Arial", f_title_sz, 'b');
 set_pos(12, 12); 
 gfx_set(1, 1, 1, 1);
-gfx_drawstr("NOWUNDO SYNC");
+gfx_drawstr("DRIPSODY SYNC");
 
 // --- SLOTS DE SYNC ---
 function draw_slot(part_name, offset, y) local(locked, mid, mlen, btn_x, hov, slot_bpm, s_idx, si, s_b, s_part, s_part_base, inst_btn_w, inst_btn_x, inst_id_val, inst_alias_val, inst_hov, btn_host_hov, s_base, mask) (
@@ -232,7 +330,7 @@ function draw_slot(part_name, offset, y) local(locked, mid, mlen, btn_x, hov, sl
             s_part = gmem[s_base + 42];
             s_part < 1 ? s_part = 1;
             s_part_base = s_base + (s_part - 1) * 200;
-            slot_bpm = gmem[s_part_base + 150];
+            slot_bpm = gmem[s_part_base + 155];
         );
     );
 
@@ -322,4 +420,161 @@ draw_slot("MAIN", 0, 40);
 draw_slot("CHORUS", 10, 95);
 draw_slot("BRIDGE", 20, 150);
 
+// --- SELECTEUR DE GRILLE DE SORTIE (sync looper : mesure / temps / croche / triolet / double) ---
+gfx_setfont(4, "Arial", f_ui_sz);
+gfx_set(0.9, 0.8, 0.2, 1);
+set_pos(12, 200);
+gfx_drawstr("Sortie Loop Sync : mesure / temps / subdivision");
+gi_ = 0;
+loop(5,
+    gx_ = 10 + gi_ * 62; gy_ = 214; gw_ = 58; gh_ = 22;
+    ghov_ = mx >= gx_ && mx <= gx_ + gw_ && my >= gy_ && my <= gy_ + gh_;
+    floor(sync_grid + 0.5) == gi_ ? gfx_set(0.55, 0.40, 0.08, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+    ghov_ ? ( floor(sync_grid + 0.5) == gi_ ? gfx_set(0.65, 0.48, 0.12, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
+    draw_rect(gx_, gy_, gw_, gh_);
+    gfx_set(1, 1, 1, 0.2); draw_frame(gx_, gy_, gw_, gh_);
+    gfx_setfont(2, "Arial", f_ui_sz, 'b');
+    gfx_set(1, 1, 1, 0.9);
+    set_pos(gx_ + 8, gy_ + 6);
+    gi_ == 0 ? gfx_drawstr("BAR") : gi_ == 1 ? gfx_drawstr("BEAT") : gi_ == 2 ? gfx_drawstr("1/8") : gi_ == 3 ? gfx_drawstr("TRIPLET") : gfx_drawstr("1/16");
+    mouse_click && ghov_ ? (
+        sync_grid = gi_;
+        sliderchange(32);
+        slider_automate(32);
+        gmem[99] = gi_;
+    );
+    gi_ += 1;
+);
+
+// --- OPTION : ATTENDRE LE POINT DE SYNCHRO AVANT D'ENTRER EN REC (meme grille que la sortie) ---
+sx_ = 10; sy_ = 242; sw_ = 310; sh_ = 22;
+shov_ = mx >= sx_ && mx <= sx_ + sw_ && my >= sy_ && my <= sy_ + sh_;
+sync_start > 0.5 ? gfx_set(0.15, 0.50, 0.30, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+shov_ ? ( sync_start > 0.5 ? gfx_set(0.20, 0.60, 0.38, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
+draw_rect(sx_, sy_, sw_, sh_);
+gfx_set(1, 1, 1, 0.2); draw_frame(sx_, sy_, sw_, sh_);
+gfx_setfont(2, "Arial", f_ui_sz, 'b');
+gfx_set(1, 1, 1, 0.9);
+set_pos(sx_ + 10, sy_ + 6);
+sync_start > 0.5 ? gfx_drawstr("START SYNC : ON  (1er REC, hors Auto-Rec)") : gfx_drawstr("START SYNC : OFF  (REC immediat)");
+mouse_click && shov_ ? (
+    sync_start = sync_start > 0.5 ? 0 : 1;
+    sliderchange(64);
+    slider_automate(64);
+    gmem[94] = sync_start;
+);
+
+// --- OPTION : RE-PHASAGE DES LOOPERS SYNCHRO HOST SUR L'HORLOGE DE REAPER ---
+rx_ = 10; ry_ = 270; rw_ = 310; rh_ = 22;
+rhov_ = mx >= rx_ && mx <= rx_ + rw_ && my >= ry_ && my <= ry_ + rh_;
+rephase_on > 0.5 ? gfx_set(0.15, 0.50, 0.30, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+rhov_ ? ( rephase_on > 0.5 ? gfx_set(0.20, 0.60, 0.38, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
+draw_rect(rx_, ry_, rw_, rh_);
+gfx_set(1, 1, 1, 0.2); draw_frame(rx_, ry_, rw_, rh_);
+gfx_setfont(2, "Arial", f_ui_sz, 'b');
+gfx_set(1, 1, 1, 0.9);
+set_pos(rx_ + 10, ry_ + 6);
+rephase_on > 0.5 ? gfx_drawstr("RE-PHASE HOST : ON  (loopers de la synchro courante)") : gfx_drawstr("RE-PHASE HOST : OFF");
+mouse_click && rhov_ ? (
+    rephase_on = rephase_on > 0.5 ? 0 : 1;
+    sliderchange(128);
+    slider_automate(128);
+    gmem[93] = rephase_on;
+);
+
+// --- REGLAGES (avant : sliders natifs, maintenant caches) : mesures du Host Sync | tolerance du Re-phase (menus) ---
+function menu_btn(x, y, w, h, txt) local(hov) (
+    hov = mx >= x && mx <= x + w && my >= y && my <= y + h;
+    hov ? gfx_set(0.28, 0.35, 0.48, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+    draw_rect(x, y, w, h);
+    gfx_set(1, 1, 1, 0.2); draw_frame(x, y, w, h);
+    gfx_setfont(2, "Arial", f_ui_sz, 'b');
+    gfx_set(1, 1, 1, 0.9);
+    set_pos(x + 8, y + 6);
+    gfx_drawstr(txt);
+    mouse_click && hov;
+);
+sprintf(#mb_t, "HOST : %d MESURE%s  v", slider4, slider4 > 1 ? "S" : "");
+menu_btn(10, 298, 150, 22, #mb_t) ? (
+    #mb_m = ""; mb_k = 1;
+    loop(16,
+        sprintf(#mb_i, "%s%s%d mesure%s", mb_k > 1 ? "|" : "", floor(slider4 + 0.5) == mb_k ? "!" : "", mb_k, mb_k > 1 ? "s" : "");
+        strcat(#mb_m, #mb_i);
+        mb_k += 1;
+    );
+    set_pos(10, 320);
+    mb_p = gfx_showmenu(#mb_m);
+    mb_p >= 1 ? ( slider4 = mb_p; sliderchange(8); slider_automate(8); );
+);
+sprintf(#mb_t, "TOLERANCE RE-PHASE : %.1f ms  v", slider9);
+menu_btn(166, 298, 154, 22, #mb_t) ? (
+    #mb_m = ""; mb_k = 0;
+    loop(10,
+        mb_v = mb_k == 0 ? 0.5 : (mb_k == 1 ? 1 : (mb_k == 2 ? 1.5 : (mb_k == 3 ? 2 : (mb_k == 4 ? 3 : (mb_k == 5 ? 4 : (mb_k == 6 ? 5 : (mb_k == 7 ? 8 : (mb_k == 8 ? 12 : 20))))))));
+        mb_tv[mb_k] = mb_v;
+        sprintf(#mb_i, "%s%s%.1f ms", mb_k > 0 ? "|" : "", abs(slider9 - mb_v) < 0.01 ? "!" : "", mb_v);
+        strcat(#mb_m, #mb_i);
+        mb_k += 1;
+    );
+    set_pos(166, 320);
+    mb_p = gfx_showmenu(#mb_m);
+    mb_p >= 1 ? ( slider9 = mb_tv[mb_p - 1]; rephase_ms = slider9; sliderchange(256); slider_automate(256); gmem[92] = slider9; );
+);
+
+// --- AUTO-TEMPO : temps de la boucle maitre (applique a REAPER par le Launchpad quand AUTO-SYNC est ON) ---
+gfx_setfont(4, "Arial", f_ui_sz);
+gfx_set(0.9, 0.8, 0.2, 1);
+set_pos(12, 330);
+gfx_drawstr("Auto-Tempo (AUTO-SYNC ON) : temps de la boucle maitre");
+at_i = 0;
+loop(5,
+    at_x = 10 + at_i * 62; at_y = 344; at_w = 58; at_h = 22;
+    at_v = at_i == 0 ? 0 : (at_i == 1 ? at_mb : (at_i == 2 ? at_mb * 2 : at_mb * 4));
+    at_other = slider10 >= 1 && slider10 != at_mb && slider10 != at_mb * 2 && slider10 != at_mb * 4;
+    at_on = at_i == 4 ? at_other : (floor(slider10 + 0.5) == at_v);
+    at_hov = mx >= at_x && mx <= at_x + at_w && my >= at_y && my <= at_y + at_h;
+    at_on ? gfx_set(0.55, 0.40, 0.08, 1) : gfx_set(0.20, 0.25, 0.35, 1);
+    at_hov ? ( at_on ? gfx_set(0.65, 0.48, 0.12, 1) : gfx_set(0.28, 0.35, 0.48, 1); );
+    draw_rect(at_x, at_y, at_w, at_h);
+    gfx_set(1, 1, 1, 0.2); draw_frame(at_x, at_y, at_w, at_h);
+    gfx_setfont(2, "Arial", f_ui_sz, 'b');
+    gfx_set(1, 1, 1, 0.9);
+    set_pos(at_x + 8, at_y + 6);
+    at_i == 0 ? gfx_drawstr("AUTO") : at_i == 4 ? (
+        at_other ? ( sprintf(#at_t, "%d v", slider10); gfx_drawstr(#at_t); ) : gfx_drawstr("... v");
+    ) : ( sprintf(#at_t, "%d", at_v); gfx_drawstr(#at_t); );
+    mouse_click && at_hov ? (
+        at_i < 4 ? ( at_v <= 64 ? at_set(at_v); ) : (
+            // menu : tous les nombres de temps possibles (>= 1 mesure) avec le tempo qu'ils donnent
+            #at_menu = slider10 < 1 ? "!Auto" : "Auto";
+            at_mv[0] = 0; at_n = 1; at_k = 0;
+            loop(14,
+                at_b2 = at_c[at_k];
+                at_b2 >= at_mb ? (
+                    at_dur > 0.001 ? sprintf(#at_t, "|%s%d temps = %.1f BPM", floor(slider10 + 0.5) == at_b2 ? "!" : "", at_b2, at_b2 / at_dur * 60)
+                                   : sprintf(#at_t, "|%s%d temps", floor(slider10 + 0.5) == at_b2 ? "!" : "", at_b2);
+                    strcat(#at_menu, #at_t);
+                    at_mv[at_n] = at_b2; at_n += 1;
+                );
+                at_k += 1;
+            );
+            set_pos(at_x, at_y + at_h);
+            at_pick = gfx_showmenu(#at_menu);
+            at_pick >= 1 && at_pick <= at_n ? at_set(at_mv[at_pick - 1]);
+        );
+    );
+    at_i += 1;
+);
+gfx_setfont(4, "Arial", f_ui_sz);
+set_pos(12, 372);
+at_dur > 0.001 ? (
+    gfx_set(0.95, 0.9, 0.4, 1);
+    sprintf(#at_t, "Boucle %.3f s -> %d temps = %.2f BPM   (REAPER %.2f)", at_dur, at_b, at_bpm, tempo);
+    gfx_drawstr(#at_t);
+) : (
+    gfx_set(0.6, 0.6, 0.65, 1);
+    gfx_drawstr("Pas de boucle maitre (MAIN) pour l'instant");
+);
+
 last_mouse_cap = mouse_cap;
+
