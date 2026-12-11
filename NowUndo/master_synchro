@@ -128,6 +128,7 @@ function handle_host_sync_all() local(beats_meas, host_bpm, b_len, m_len, total_
     gmem[912] = master_bpm_val;
     gmem[99] = max(0, min(4, floor(sync_grid + 0.5)));
     gmem[94] = sync_start > 0.5 ? 1 : 0;
+    gmem[920] = at_trust > 0.5 ? 1 : 0;   // 11 dec. : « se fier au tempo de REAPER » (pad / bouton allume)
     gmem[93] = rephase_on > 0.5 ? 1 : 0;
     gmem[92] = rephase_ms;
 );

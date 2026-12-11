@@ -440,6 +440,8 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 
 - **11 déc. (80)** : `tap` : le tempo trouvé s affiche dans la **barre d état du Launchpad** (« TAP : xx BPM », 8 s après le dernier appui ; ExtState `nowundo_vl/tap_info` écrit par le Scenario, build `11dec-tapinfo`) en plus du bandeau du Scenario. Au banc seulement.
 
+- **11 déc. (81)** : pad / bouton `rtempo` : **reste allumé tant que le MSV3 se fie au tempo de REAPER** (le MSV3 publie le réglage en gmem **920**, le Scenario le lit : sonde `H._probe`, mode Auto du Dashboard = bascule). `tap` reste un simple appui (pas d état). MSV3 : rouvrir le projet. Au banc seulement.
+
 ## Outils de test (`tools/`)
 
 - Vérifs rapides : `eelcomment.py`, `eelorder.py` (JSFX), `lualoc.py`, `luabal.py`, **`luastr.py`** (Lua : chaîne coupée par un vrai retour à la ligne).

@@ -27,7 +27,7 @@ reaper.TrackFX_GetNamedConfigParm = function() return false, "" end
 reaper.TrackFX_GetNumParams = function() return 11 end
 reaper.TrackFX_GetParamName = function(tr, f, p) return true, (p == 6) and "Start Sync (wait grid before REC)" or ((p == 9) and "Auto-Tempo : temps forces (0 = Auto)" or ((p == 10) and "Auto-Tempo : se fier au tempo de REAPER" or ("p" .. p))) end
 reaper.TrackFX_GetParam = function(tr, f, p) return PARAMS[p] or 0 end
-reaper.TrackFX_SetParam = function(tr, f, p, v) PARAMS[p] = v; GM[94] = v end
+reaper.TrackFX_SetParam = function(tr, f, p, v) PARAMS[p] = v; if p == 10 then GM[920] = v end end
 gfx = setmetatable({ w = 800, h = 600, mouse_x = 0, mouse_y = 0, mouse_cap = 0 }, { __index = function() return function() return 0 end end })
 gfx.getchar = function() return 0 end
 gfx.measurestr = function(t) return 8 * #tostring(t), 12 end
@@ -70,5 +70,6 @@ press(2); chk("tap 120 -> 120", BPM == 120)
 press(3); chk("rtempo bascule -> ON", PARAMS[10] == 1)
 press(4); chk("rtempo off -> OFF", PARAMS[10] == 0)
 press(5); chk("rtempo on -> ON", PARAMS[10] == 1)
+chk("pad rtempo allume (lit) quand actif : " .. (EXT["NowUndo_Macros/on"] or ""), (EXT["NowUndo_Macros/on"] or ""):find("3", 1, true) ~= nil or (EXT["NowUndo_Macros/lit"] or ""):find("3", 1, true) ~= nil)
 BPM = nil; press(6); chk("tap 500 refuse", BPM == nil)
 print(fails == 0 and "TOUT OK" or (fails.." echec(s)"))

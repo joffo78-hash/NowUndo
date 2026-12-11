@@ -3887,6 +3887,11 @@ local function mac_active(m, targets)
     if t[2] == "off" then return not on end
     return on
   end
+  if t[1] == "rtempo" or t[1] == "hosttempo" then     -- 11 dec. : allume = le MSV3 se fie au tempo de REAPER (gmem 920)
+    local on = rd(920) > 0.5
+    if t[2] == "off" then return not on end
+    return on
+  end
   if t[1] == "startsync" or t[1] == "syncstart" then   -- 10 dec. : allume = Start Sync actif (gmem 94 publie par le MSV3) ; « off » : allume quand il ne l'est pas
     local on = rd(94) > 0.5
     if t[2] == "off" then return not on end
@@ -3991,6 +3996,7 @@ H._probe_ok = function(m)
   if not key then return false end
   if key == "launch" then return true end                             -- 10 dec. : LAUNCH / GO : etat reel (mode Launch)
   if key == "autosync" then return true end                          -- 10 dec. : AUTO-SYNC : etat reel (gmem 95)
+  if key == "rtempo" or key == "hosttempo" then return true end       -- 11 dec. : etat reel (gmem 920)
   if key == "startsync" or key == "syncstart" then return true end     -- 10 dec. : Start Sync : etat reel (gmem 94)
   if key == "inhib" then return true end                             -- 9 dec. : pad « inhib » : suit l'etat reel (jamais de decalage pad / inhibe)
   if key == "mp" then return true end                                -- 9 dec. : pad « mp » : l'etat reel = fenetre ouverte (rallume si fermee a la main)
@@ -4032,6 +4038,7 @@ H._mirror = function(m)
   if w[1] == "inputs" then return true end            -- 27 nov. : allume = rangee du haut en mode ENTREES (gmem 6063)
   if w[1] == "launch" and (w[2] == nil or w[2] == "on") then return true end   -- 10 dec. : le pad suit le mode Launch reel
   if w[1] == "autosync" then return true end                        -- 10 dec. : le pad suit l'etat reel (gmem 95)
+  if w[1] == "rtempo" or w[1] == "hosttempo" then return true end     -- 11 dec. : le pad suit l etat reel (gmem 920)
   if w[1] == "startsync" or w[1] == "syncstart" then return true end   -- 10 dec. : le pad suit l'etat reel (gmem 94)
   if w[1] == "xgrid" and w[2] then return true end    -- 9 dec. : grille de sortie : le pad suit la grille reelle du MSV3 (exclusifs)
   if w[1] == "d" or w[1] == "d*" then return true end  -- interrupteur A / D : suit le mode reel (allume = D)
