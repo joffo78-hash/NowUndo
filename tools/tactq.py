@@ -195,4 +195,15 @@ for aq in (3, 5):
     chk('Link P/S : rien en file (act_q %d)' % aq, float(m.v_qa_n), 0.0)
     cmd(8); par(70, 4); step(2); chk('Scaler change tout de suite (act_q %d)' % aq, m.v_pitch_scale, 4.0); chk('Scaler : rien en file', float(m.v_qa_n), 0.0); par(70, 0)
 par(73, 0); step(2)
+# 13. (11 dec. 84) journal des evenements (gmem 127400 + inst * 40) : mise en file, rejeu, refus
+par(73, 0); step(2); cmd(2); step(4); cmd(1); step(int(0.5 * SR / BLK)); cmd(1); step(4); L = m.v_length
+eb = 127400 + int(m.v_inst_idx) * 40; c0 = int(GM[eb])
+par(73, 3); cmd(4); step(2)
+chk('journal : 1 evenement (mise en file)', GM[eb] - c0, 1.0)
+k = int(c0) % 12; chk('journal : code 1, cmd 4', GM[eb + 1 + k * 3] * 1000 + GM[eb + 2 + k * 3], 1004.0)
+till(lambda: int(m.v_qa_n) == 0, int(2.0 * L / BLK))
+chk('journal : le rejeu est note (code 4)', GM[eb + 1 + int(c0 + 1) % 12 * 3], 4.0)
+c1 = int(GM[eb]); m.v_state = 7.0   # etat hors 2..6 : refus note avec l etat
+cmd(4); chk('journal : refus qa_ok note (code 3)', GM[eb + 1 + int(c1) % 12 * 3], 3.0)
+m.v_state = 2.0; par(73, 0); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

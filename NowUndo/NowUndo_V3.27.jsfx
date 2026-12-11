@@ -2111,13 +2111,21 @@ function qa_cmd(c) ( c == 1 || c == 3 || c == 4 || c == 5 || c == 6 || c == 7 ||
 function qa_ok() ( act_q > 0 && length > 0 && state >= 2 && state <= 6 && !qa_replay; );
 // 10 dec. (58) : une bascule identique deja EN ATTENTE est ANNULEE par le nouvel appui (net zero : comme appuyer deux fois), au lieu de s'empiler
 function qa_tgl(c, b) ( c == 1 || c == 3 || c == 4 || c == 5 || c == 6 || c == 7 || c == 9 || c == 10 || c == 13 || c == 33 || c == 37 || c == 38 || c == 49 || (c == 39 && b == 0) || (c == 50 && b == 0); );
+// 11 dec. (84) : JOURNAL des evenements Action Quantize (diagnostic) : anneau de 12 evenements par looper en gmem 127400 + inst_idx * 40
+// (+0 compteur, puis 3 cases par evenement : code, a, b) lu par le Launchpad -> Dripsody_aq_diag.txt.
+// codes : 1 mise en file (a = cmd, b = taille apres) · 2 REFUSE file pleine · 3 REFUSE qa_ok faux (b = etat + 100 * act_q + 10000 * (boucle > 0) + 100000 * rejeu)
+//         4 rejoue (a = cmd, b = reste) · 5 chien de garde : file abandonnee (a = taille) · 6 filet de duree : echeance forcee (a = taille) · 7 annulee par un doublon (a = cmd)
+function qa_log(code, a, b) local(eb, k) (
+  eb = 127400 + inst_idx * 40; k = floor(gmem[eb]) % 12;
+  gmem[eb + 1 + k * 3] = code; gmem[eb + 2 + k * 3] = a; gmem[eb + 3 + k * 3] = b; gmem[eb] = gmem[eb] + 1;
+);
 function qa_push(kind, pp, a, b, c) local(o, i, hit, j) (
   hit = 0; i = 0;
   kind == 0 && qa_tgl(a, b) ? (
     while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[0] == 0 && o[1] == pp && o[2] == a && o[3] == b) ? ( hit = 1; ) : ( i += 1; ); );
     hit ? (
       j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
-      qa_n -= 1; qa_n == 0 ? qa_due = 0;
+      qa_n -= 1; qa_n == 0 ? qa_due = 0; qa_log(7, a, qa_n);
     );
     hit ? ( i = qa_n + 1; );   // sortie : 1 = traite (action annulee)
   );
@@ -2127,8 +2135,8 @@ function qa_push(kind, pp, a, b, c) local(o, i, hit, j) (
   hit ? 1 : (qa_n < 8 ? (
     o = qa_m + qa_n * 6; o[0] = kind; o[1] = pp; o[2] = a; o[3] = b; o[4] = c;
     qa_n == 0 ? ( qa_seg = qa_seg_now(); qa_due = 0; qa_t0 = time_precise(); );
-    qa_n += 1; 1;
-  ) : 0);
+    qa_n += 1; qa_log(1, a + (kind > 0 ? 1000 : 0) + (kind == 2 ? 1000 : 0), qa_n); 1;
+  ) : ( qa_log(2, a, qa_n); 0; ));
   );
 );
 // valeur EN ATTENTE d'un pitch / d'une vitesse (par part) : publiee a la place de la valeur reelle, pour que les controleurs (Twister...) qui relisent
@@ -2142,7 +2150,7 @@ function qa_pop(pp, base) local(i, o, j, hit) (
   hit ? (
     o = qa_m + i * 6;
     o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : (o[0] == 1 ? ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; ) : ( gmem[base + 180] = o[2]; gmem[base + 181] = o[3]; ));
-    qa_replay = 1; qa_t0 = time_precise();
+    qa_replay = 1; qa_t0 = time_precise(); qa_log(4, o[2] + (o[0] > 0 ? 1000 : 0) + (o[0] == 2 ? 1000 : 0), qa_n - 1);
     j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
     qa_n -= 1;
     qa_n == 0 ? qa_due = 0;
@@ -3442,11 +3450,12 @@ loop(3,
   (qa_n > 0 && (length <= 0 || state == 0)) ? ( qa_n = 0; qa_due = 0; );
   // 10 dec. : chien de garde : une file qui ne se vide pas (entree d'une autre part, commande bloquee...) est abandonnee au bout de 6 cycles (au moins 8 s)
   // sinon elle reste pleine : le voyant clignote pour toujours et les nouvelles actions partent en instantane
-  (qa_n > 0 && time_precise() - qa_t0 > max(8, 6 * eff_len / max(1, srate))) ? ( qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
+  (qa_n > 0 && time_precise() - qa_t0 > max(8, 6 * eff_len / max(1, srate))) ? ( qa_log(5, qa_n, floor(time_precise() - qa_t0)); qa_n = 0; qa_due = 0; );   // looper vide / arrete : les actions en attente sont abandonnees
   // 11 dec. (83) : filet independant des tours de boucle (Multiply, tete arretee, vitesse extreme...) : en 1 / 2 / 4 cycles, une file qui attend depuis plus de (cycles + 1) tours de duree part d'elle-meme
-  (qa_n > 0 && !qa_due && act_q >= 4 && time_precise() - qa_t0 > (qa_cn() + 1) * eff_len / max(1, srate * max(0.01, abs(speed)))) ? qa_due = 1;
+  (qa_n > 0 && !qa_due && act_q >= 4 && time_precise() - qa_t0 > (qa_cn() + 1) * eff_len / max(1, srate * max(0.01, abs(speed)))) ? ( qa_log(6, qa_n, qa_cyc); qa_due = 1; );
   (qa_n > 0 && (qa_due || (is_one_shot_mode && !one_shot_playing)) && gmem[gmem_base + 48] == 0 && gmem[gmem_base + 160] == 0 && gmem[gmem_base + 180] == 0) ? qa_pop(p, gmem_base);
   cmd = gmem[gmem_base + 48];
+  (cmd > 0 && act_q > 0 && qa_cmd(cmd) && !qa_ok()) ? qa_log(3, cmd, state + 100 * act_q + 10000 * (length > 0) + 100000 * qa_replay);
   (cmd > 0 && qa_cmd(cmd) && qa_ok()) ? (
     qa_push(0, p, cmd, gmem[gmem_base + 49], 0) ? ( gmem[gmem_base + 48] = 0; gmem[gmem_base + 49] = 0; gmem[951] == gmem_base + 48 ? gmem[951] = 0; cmd = 0; );
   );
@@ -3781,6 +3790,7 @@ loop(3,
       // (la valeur en attente est aussi celle que le JSFX publie en retour : un controleur qui relit n'ecrase pas la cible avec l'ancienne valeur)
       wr_qid = wr_id == 74 ? 69 : (wr_id == 75 ? 3 : wr_id);
       wr_qsame = qa_find(p, wr_qid) < 0 && (wr_qid == 3 ? abs(wr_v - speed) < 0.0001 : abs(wr_v - pitch) < 0.0001);
+      (!wr_qsame && act_q > 0 && !qa_ok()) ? qa_log(3, 2000 + wr_qid, state + 100 * act_q + 10000 * (length > 0) + 100000 * qa_replay);
       (!wr_qsame && qa_ok() && qa_push(2, p, wr_qid, wr_v, 0)) ? ( wr_id = 0; wr_nopub = 1; ) : ( wr_id = wr_qid; );
     );
     wr_id == 3  ? ( speed = max(0.01, min(100, wr_v)); wr_pubv = slider1 = speed; ) :

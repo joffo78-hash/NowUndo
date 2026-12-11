@@ -45,7 +45,52 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "11dec-tapinfo"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "11dec-aqdiag"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+
+-- 11 dec. (84) : JOURNAL ACTION QUANTIZE (diagnostic, Dripsody_aq_diag.txt, dossier de REAPER, 200 lignes) : le JSFX note chaque evenement de sa file
+-- d'actions (mise en file, refus, rejeu, abandon...) dans un anneau gmem 127400 + (looper - 1) * 40 ; on les ecrit ici, avec l'etat du looper.
+VL.AQ_NAME = { [1] = "REC/DUB", [3] = "PLAY/STOP", [4] = "REVERSE", [5] = "PING-PONG", [6] = "SLICER", [7] = "CLOUD", [9] = "REPLACE", [10] = "AUTO-REPLACE",
+  [13] = "MULTIPLY", [18] = "ONE-SHOT", [20] = "VITESSE pas", [21] = "PITCH pas", [22] = "FULL LOOP", [33] = "BEAT REPEAT", [37] = "MUTE", [38] = "WARP",
+  [39] = "DUB A/D", [49] = "AUTO", [50] = "REVERSE+", [51] = "REC LONG", [52] = "OVERDUB", [54] = "PITCH suivant", [55] = "VITESSE suivante" }
+VL.aq_seen = {}
+function VL.aq_poll(i, st, mask)
+  if VL.mirror_mode or not (reaper and reaper.gmem_read) then return end
+  local eb = 127400 + (i - 1) * 40
+  local cnt = math.floor((reaper.gmem_read(eb) or 0) + 0.5)
+  local seen = VL.aq_seen[i]
+  if seen == nil then VL.aq_seen[i] = cnt; return end            -- 1er passage : on ignore ce qui est deja arrive
+  if cnt == seen then return end
+  if cnt < seen then seen = 0 end                                 -- le JSFX a ete recharge (compteur remis a zero)
+  local out = {}
+  local aq = math.floor((reaper.gmem_read(127000 + i - 1) or 0) + 0.5)
+  for n = math.max(seen, cnt - 12), cnt - 1 do
+    local k = n % 12
+    local code = math.floor((reaper.gmem_read(eb + 1 + k * 3) or 0) + 0.5)
+    local a = math.floor((reaper.gmem_read(eb + 2 + k * 3) or 0) + 0.5)
+    local b = math.floor((reaper.gmem_read(eb + 3 + k * 3) or 0) + 0.5)
+    local nm
+    if a >= 2000 then nm = "reglage " .. (a - 2000) elseif a >= 1000 then nm = "In/Out " .. (a - 1000) else nm = VL.AQ_NAME[a] or ("cmd " .. a) end
+    local txt
+    if code == 1 then txt = string.format("MISE EN FILE %s (file : %d)", nm, b)
+    elseif code == 2 then txt = string.format("REFUSE file pleine : %s (file : %d)", nm, b)
+    elseif code == 3 then txt = string.format("REFUSE qa_ok faux : %s -> etat %d, act_q %d, boucle %s, rejeu %d", nm, b % 100, math.floor(b / 100) % 100, (math.floor(b / 10000) % 10) == 1 and "oui" or "NON", math.floor(b / 100000))
+    elseif code == 4 then txt = string.format("REJOUE %s (reste : %d)", nm, b)
+    elseif code == 5 then txt = string.format("CHIEN DE GARDE : %d action(s) abandonnee(s) apres %d s", a, b)
+    elseif code == 6 then txt = string.format("FILET DE DUREE : echeance forcee (%d action(s), cycle %d)", a, b)
+    elseif code == 7 then txt = string.format("ANNULEE par un doublon : %s (file : %d)", nm, b)
+    else txt = string.format("code %d a=%d b=%d", code, a, b) end
+    out[#out + 1] = string.format("%s L%d %s  [etat %d, act_q %d, voyants %d]", os.date("%H:%M:%S"), i, txt, st or -1, aq, mask or 0)
+  end
+  VL.aq_seen[i] = cnt
+  pcall(function()
+    local p = reaper.GetResourcePath() .. "/Dripsody_aq_diag.txt"
+    local f = io.open(p, "r"); local t = f and f:read("*a") or ""; if f then f:close() end
+    local lines = {}; for ln in t:gmatch("[^\n]+") do lines[#lines + 1] = ln end
+    for _, l in ipairs(out) do lines[#lines + 1] = l end
+    while #lines > 200 do table.remove(lines, 1) end
+    f = io.open(p, "w"); if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+  end)
+end
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
 -- (ancien build : "0.9.24-op-mute-parent+macros+RGES") -- operationnel + mute AUTOMUTE + parent bleu (depuis 0.9.20)
 VL.debug = false                  -- true : messages de diagnostic dans la console REAPER
@@ -493,6 +538,7 @@ function VL.poll_looper_feedback()
       L.multiply  = (st == 6)
       L.rev      = (reaper.gmem_read(base + 17) or 0) > 0.5
       L.qa       = math.floor((reaper.gmem_read(127100 + i - 1) or 0) + 0.5)   -- 10 dec. : actions en attente (Action Quantize) : 1 reverse / pp, 2 pitch, 4 vitesse, 8 In / Out
+      VL.aq_poll(i, st, L.qa)                  -- 11 dec. (84) : journal Action Quantize (Dripsody_aq_diag.txt)
       L.pingpong = (reaper.gmem_read(base + 18) or 0) > 0.5
       L.cloud    = (reaper.gmem_read(base + 24) or 0) > 0.5
       L.mute     = (reaper.gmem_read(base + 199) or 0) > 0.5   -- V3.25
