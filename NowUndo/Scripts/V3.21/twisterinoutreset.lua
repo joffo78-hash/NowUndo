@@ -44,6 +44,7 @@ local PAGE_COL = {
   [8] = {0.55, 0.57, 0.62},  -- Display
   [9] = {0.85, 0.85, 0.88},  -- Looper (V3.27 : reglages principaux du looper selectionne, chaque knob a sa couleur)
   [10] = {0.25, 0.80, 0.90}, -- Modulation (3 dec. : page contextuelle, appelee par go tmod)
+  [12] = {0.95, 0.80, 0.20}, -- Entree (12 dec. : reglages de l'entree selectionnee)
   [11] = {1.00, 0.55, 0.15}, -- Edition d'effet (8 dec. : page contextuelle, appui long FX SLOT / SEND du Launchpad)
 }
 -- Page 6 : couleur par colonne (slot 1..4) — teintes adoucies
@@ -65,7 +66,7 @@ function LOOPER_RGB(l)
 end
 local PAGE_NAME = {   -- 9 dec. : noms affiches a la place des numeros de page
   [1] = "IN / OUT", [2] = "PITCH / SPEED", [3] = "VOLUME / FEEDBACK",
-  [4] = "SLICER", [5] = "CLOUD", [6] = "EFFETS", [7] = "CUSTOM", [8] = "AFFICHAGE", [9] = "LOOPER", [10] = "MODULATION", [11] = "EDITION FX",
+  [4] = "SLICER", [5] = "CLOUD", [6] = "EFFETS", [7] = "CUSTOM", [8] = "AFFICHAGE", [9] = "LOOPER", [10] = "MODULATION", [11] = "EDITION FX", [12] = "ENTREE",
 }
 
 --------------------------------------------------------------------------
@@ -271,7 +272,7 @@ local PAGE_SLOT_SWAP = { [1] = 3, [3] = 1 }
 local P10_OK = function() return false end               -- 3 dec. : vrai seulement s'il y a une modulation a regler (defini avec la page 10)
 local function fighter_page()
   local p = tonumber(reaper.GetExtState(VL_SEC, "fighter_page")) or 1
-  p = math.max(1, math.min(11, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod) ; 11 = EDITION D'EFFET
+  p = math.max(1, math.min(12, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod) ; 11 = EDITION D'EFFET
   if p == 11 and reaper.GetExtState(VL_SEC, "fx_edit") == "" then p = 6 end   -- aucun effet ouvert : page Effets
   if p == 10 and not P10_OK() then                      -- rien a moduler : la page ne prend JAMAIS la main, on reste sur la page d'avant
     p = math.max(1, math.min(9, math.floor(tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9)))
@@ -1569,7 +1570,7 @@ function CU.mod_btn(bid)
     if c and c.push then c.push() end
   end
 end
-function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 elseif page == 11 then return CU.p11_cells() end return CU.P8 end
+function CU.page_cells(page) if page == 7 then return CU.cells() elseif page == 9 then return CU.P9 elseif page == 10 then return CU.P10 elseif page == 11 then return CU.p11_cells() elseif page == 12 then return CU.P12 end return CU.P8 end
 
 --------------------------------------------------------------------------
 -- 8 dec. : page 11 EDITION D'EFFET. Le Launchpad publie l'effet ouvert : nowundo_vl/fx_edit = "GUID piste|GUID effet|libelle".
@@ -1982,6 +1983,129 @@ local function fx_reset_param(s, p)
   if v ~= nil then reaper.TrackFX_SetParam(tr, ch.fx, p, v) end
 end
 
+
+--------------------------------------------------------------------------
+-- 12 dec. (96) : page 12 « ENTREE » = reglages de l'ENTREE selectionnee (s'ouvre a la selection d'une entree, comme la page 9 pour un looper).
+--   1 : Gain (push = 0 dB) | Pan (push = centre) | (vide) | Dry/Wet global des 4 effets (push = 0)
+--   2 : les 4 effets : knob = dry/wet individuel (container :wet), push = effet on / off
+--   3 : Mute (push) | MIDI / Audio (push) | (vide) | Instrument (push = l'ouvre)
+--   4 : 4 reglages « touches » dans l'instrument (les 4 derniers touches ; memorises par entree avec le projet)
+-- Gain / pan / dry-wet : ecrits directement sur la piste ; mute / mode / on-off / instrument : commandes du Launchpad (file NowUndo_VLcmd).
+--------------------------------------------------------------------------
+function CU.in_sel() return math.max(1, math.min(FX_NB_SOURCES, math.floor(tonumber(reaper.GetExtState(VL_SEC, "sel_in")) or 1))) end
+function CU.in_track(k) return reaper.GetTrack(0, FX_INPUT_FIRST_TRACK - 1 + (k or CU.in_sel()) - 1) end
+function CU.in_cmd(name)
+  local q = reaper.GetExtState("NowUndo_VLcmd", "q")
+  reaper.SetExtState("NowUndo_VLcmd", "q", q .. string.format("%s\t%.3f\n", name, reaper.time_precise()), false)
+end
+function CU.in_wet(slot)                       -- (piste, fx du container, index du parametre :wet) ou nil
+  local k = CU.in_sel()
+  local st = fx_struct(k)
+  local sl = st.tr and st.slots[slot]
+  if not (sl and sl.cidx) then return nil end
+  local pi = reaper.TrackFX_GetParamFromIdent and reaper.TrackFX_GetParamFromIdent(st.tr, sl.cidx, ":wet") or -1
+  if not pi or pi < 0 then return nil end
+  return st.tr, sl.cidx, pi, sl
+end
+function CU.in_gain_get() local tr = CU.in_track(); local v = tr and reaper.GetMediaTrackInfo_Value(tr, "D_VOL") or 1
+  if v <= 0.00001 then return 0 end return clamp((20 * math.log(v, 10) + 60) / 72, 0, 1) end
+function CU.in_gain_set(n) local tr = CU.in_track(); if not tr then return end
+  reaper.SetMediaTrackInfo_Value(tr, "D_VOL", n <= 0.001 and 0 or 10 ^ ((n * 72 - 60) / 20)) end
+function CU.p12_cell(label, fam, get, set, push, disp)
+  return { label = label, col = { fam[1], fam[2], fam[3] }, twc = fam[4], get = get, set = set or function() end,
+           to_n = function(n) return n end, from_n = function(n) return n end, push = push or function() end, disp = disp }
+end
+CU.P12K = {}                                   -- reglages touches : [entree] = { {fx, param}, ... } (4 max, le plus ancien sort)
+function CU.p12_load(k)
+  if CU.P12K[k] then return CU.P12K[k] end
+  local L = {}
+  local ok, v = reaper.GetProjExtState(0, "NowUndo_TwIn", "p" .. k)
+  if ok and ok > 0 and v then for a, b in v:gmatch("(%d+):(%d+)") do L[#L + 1] = { tonumber(a), tonumber(b) } end end
+  CU.P12K[k] = L
+  return L
+end
+function CU.p12_touch_tick()                   -- appele quand la page est affichee : un reglage touche dans l'instrument entre dans les 4
+  if not reaper.GetLastTouchedFX then return end
+  local ok, trn, fxn, prm = reaper.GetLastTouchedFX()
+  if not ok then return end
+  local k = CU.in_sel()
+  if trn ~= FX_INPUT_FIRST_TRACK + k - 1 then return end
+  local key = trn .. ":" .. fxn .. ":" .. prm
+  if key == CU.p12_lastkey then return end
+  CU.p12_lastkey = key
+  local st = fx_struct(k)
+  for _, sl in ipairs(st.slots) do                 -- pas les effets des 4 slots (seulement l'instrument)
+    if sl.cidx == fxn or (sl.child and sl.child.fx == fxn) then return end
+  end
+  local L = CU.p12_load(k)
+  for _, e in ipairs(L) do if e[1] == fxn and e[2] == prm then return end end
+  L[#L + 1] = { fxn, prm }
+  while #L > 4 do table.remove(L, 1) end
+  local t = {}; for _, e in ipairs(L) do t[#t + 1] = e[1] .. ":" .. e[2] end
+  reaper.SetProjExtState(0, "NowUndo_TwIn", "p" .. k, table.concat(t, ";"))
+  CU.p12_sig = nil
+end
+function CU.p12_build()
+  local P = {}
+  local YEL, CYA, BLU, GRN = { 0.95, 0.80, 0.20, 63 }, { 0.20, 0.80, 0.90, 22 }, { 0.30, 0.55, 0.95, 126 }, { 0.20, 0.75, 0.40, 50 }
+  P["0,0"] = CU.p12_cell("Gain", YEL, CU.in_gain_get, function(_, n) CU.in_gain_set(n) end, function() CU.in_gain_set((60) / 72) end,
+    function() local tr = CU.in_track(); local v = tr and reaper.GetMediaTrackInfo_Value(tr, "D_VOL") or 1
+      return v <= 0.00001 and "-inf" or string.format("%+.1f dB", 20 * math.log(v, 10)) end)
+  P["0,1"] = CU.p12_cell("Pan", YEL,
+    function() local tr = CU.in_track(); return tr and (reaper.GetMediaTrackInfo_Value(tr, "D_PAN") + 1) / 2 or 0.5 end,
+    function(_, n) local tr = CU.in_track(); if not tr then return end
+      local v = n * 2 - 1; if math.abs(v) < 0.03 then v = 0 end
+      reaper.SetMediaTrackInfo_Value(tr, "D_PAN", v) end,
+    function() local tr = CU.in_track(); if tr then reaper.SetMediaTrackInfo_Value(tr, "D_PAN", 0) end end,
+    function() local tr = CU.in_track(); local v = tr and reaper.GetMediaTrackInfo_Value(tr, "D_PAN") or 0
+      if math.abs(v) < 0.005 then return "C" end return string.format("%s%d", v < 0 and "L" or "R", math.floor(math.abs(v) * 100 + 0.5)) end)
+  P["0,3"] = CU.p12_cell("Dry/Wet", CYA,
+    function() local sum, n = 0, 0; for sl = 1, FX_NB_SLOTS do local tr, fx, pi = CU.in_wet(sl)
+      if tr then sum = sum + (reaper.TrackFX_GetParam(tr, fx, pi)); n = n + 1 end end return n > 0 and sum / n or 0 end,
+    function(_, n) for sl = 1, FX_NB_SLOTS do local tr, fx, pi = CU.in_wet(sl); if tr then reaper.TrackFX_SetParam(tr, fx, pi, clamp(n, 0, 1)) end end end,
+    function() for sl = 1, FX_NB_SLOTS do local tr, fx, pi = CU.in_wet(sl); if tr then reaper.TrackFX_SetParam(tr, fx, pi, 0) end end end,
+    function() local sum, n = 0, 0; for sl = 1, FX_NB_SLOTS do local tr, fx, pi = CU.in_wet(sl)
+      if tr then sum = sum + (reaper.TrackFX_GetParam(tr, fx, pi)); n = n + 1 end end return string.format("%.0f%%", (n > 0 and sum / n or 0) * 100) end)
+  for sl = 1, FX_NB_SLOTS do
+    P["1," .. (sl - 1)] = CU.p12_cell("FX " .. sl, CYA,
+      function() local tr, fx, pi = CU.in_wet(sl); return tr and clamp(reaper.TrackFX_GetParam(tr, fx, pi), 0, 1) or 0 end,
+      function(_, n) local tr, fx, pi = CU.in_wet(sl); if tr then reaper.TrackFX_SetParam(tr, fx, pi, clamp(n, 0, 1)) end end,
+      function()
+        local k = CU.in_sel()
+        local hb = tonumber(reaper.GetExtState("nowundo_vl", "heartbeat")) or 0
+        if reaper.time_precise() - hb < 2 then CU.in_cmd(string.format("fxin_%d_%d_tog", k, sl))
+        else local tr, fx, pi, slot = CU.in_wet(sl); if tr then reaper.TrackFX_SetEnabled(tr, slot.cidx, not reaper.TrackFX_GetEnabled(tr, slot.cidx)) end end
+      end,
+      function() local tr, fx, pi, slot = CU.in_wet(sl); if not tr then return "-" end
+        return (slot.inactive and "off " or "") .. string.format("%.0f%%", reaper.TrackFX_GetParam(tr, fx, pi) * 100) end)
+  end
+  P["2,0"] = CU.p12_cell("Mute", BLU,
+    function() local tr = CU.in_track(); return (tr and reaper.GetMediaTrackInfo_Value(tr, "B_MAINSEND") == 0) and 1 or 0 end, nil,
+    function() CU.in_cmd(string.format("inmute_%d_tog", CU.in_sel())) end,
+    function() local tr = CU.in_track(); return (tr and reaper.GetMediaTrackInfo_Value(tr, "B_MAINSEND") == 0) and "MUTE" or "actif" end)
+  P["2,1"] = CU.p12_cell("MIDI/Audio", BLU,
+    function() return (reaper.gmem_read(129900 + CU.in_sel()) or 0) > 0.5 and 1 or 0 end, nil,
+    function() CU.in_cmd(string.format("inmode_%d_tog", CU.in_sel())) end,
+    function() return (reaper.gmem_read(129900 + CU.in_sel()) or 0) > 0.5 and "MIDI" or "AUDIO" end)
+  P["2,3"] = CU.p12_cell("Instrument", GRN, function() return 0 end, nil,
+    function() CU.in_cmd(string.format("inst_%d", CU.in_sel())) end, function() return "ouvrir" end)
+  for i = 1, 4 do
+    local function ent() return CU.p12_load(CU.in_sel())[i] end
+    local function prm() local e = ent(); local tr = CU.in_track(); if e and tr and e[2] < reaper.TrackFX_GetNumParams(tr, e[1]) then return tr, e[1], e[2] end end
+    P["3," .. (i - 1)] = CU.p12_cell("(touche un reglage)", GRN,
+      function() local tr, fx, pi = prm(); return tr and clamp(reaper.TrackFX_GetParamNormalized(tr, fx, pi) or 0, 0, 1) or 0 end,
+      function(_, n) local tr, fx, pi = prm(); if tr then reaper.TrackFX_SetParamNormalized(tr, fx, pi, clamp(n, 0, 1)) end end,
+      nil,
+      function() local tr, fx, pi = prm(); if not tr then return "-" end
+        local ok, txt = reaper.TrackFX_GetFormattedParamValue(tr, fx, pi, "")
+        local _, nm = reaper.TrackFX_GetParamName(tr, fx, pi, "")
+        P["3," .. (i - 1)].label = (nm or ""):sub(1, 10)
+        return (ok and txt and txt ~= "") and txt:sub(1, 10) or string.format("%.0f%%", (reaper.TrackFX_GetParamNormalized(tr, fx, pi) or 0) * 100) end)
+  end
+  return P
+end
+CU.P12 = CU.p12_build()
+
 -- Cellules de la page (specs STABLES : le drag compare drag.spec == spec)
 local fx_specs = {}
 local function fx_cells()
@@ -2372,7 +2496,7 @@ local function read_knob_norm(page, idx, now_t)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     return clamp(fx_get_param_norm(s, p) or 0, 0, 1)
-  elseif page == 7 or page == 8 or page == 9 or page == 10 or page == 11 then
+  elseif page == 7 or page == 8 or page == 9 or page == 10 or page == 11 or page == 12 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if not spec then return 0 end
     local li = spec.looper or sel_looper()
@@ -2505,7 +2629,7 @@ local function twister_send_colors(page)
     log_sent(0xB0, 2, enc, CU.LINK_ANIM)
     pcall(reaper.SendMIDIMessageToHardware, midi_out_idx, string.char(0xB2, enc, CU.LINK_ANIM))
   end
-  if page == 7 or page == 8 or page == 9 or page == 10 or page == 11 then
+  if page == 7 or page == 8 or page == 9 or page == 10 or page == 11 or page == 12 then
     local cells = (page ~= 8) and CU.page_cells(page) or {}
     for enc = 0, 15 do
       local spec = cells[math.floor(enc / 4) .. "," .. (enc % 4)]
@@ -2726,7 +2850,7 @@ local function midi_apply_knob(idx, norm, page)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     fx_set_param(s, p, norm)
-  elseif page == 7 or page == 9 or page == 10 or page == 11 then
+  elseif page == 7 or page == 9 or page == 10 or page == 11 or page == 12 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if spec then spec.set(nil, norm) end
   end                                                  -- page 8 : affichage seul
@@ -2779,7 +2903,7 @@ local function midi_apply_btn(idx, page)
   elseif page == 6 then
     local s, p = fx_idx_to_slot_param(idx)
     fx_reset_param(s, p)
-  elseif page == 7 or page == 9 or page == 10 or page == 11 then
+  elseif page == 7 or page == 9 or page == 10 or page == 11 or page == 12 then
     local spec = CU.page_cells(page)[math.floor(idx / 4) .. "," .. (idx % 4)]
     if spec and spec.push then spec.push() end
   end
@@ -3205,6 +3329,7 @@ function main()
 
   local page = fighter_page()
   if page == 7 then CU.cells() end
+  if page == 12 then pcall(CU.p12_touch_tick) end   -- 12 dec. (96) : reglages touches dans l'instrument
   if page == 11 then                                   -- 8 dec. : autre effet / autre banque = renvoi complet (valeurs + couleurs)
     pcall(CU.fav_tick)                                 -- 9 dec. : mode APPRENDRE des favoris
     local k = tostring(CU.FE.sig) .. "#" .. CU.FE.bank .. "#" .. table.concat(CU.FE.favs or {}, ",")
@@ -3328,6 +3453,11 @@ function main()
     gfx.y = 16 * s
     local tg = page_targets()
     gfx.drawstr("→ L" .. table.concat(tg, ",L"))
+  elseif page == 12 then
+    gfx.setfont(1, "Arial", math.floor(9 * s))
+    gfx.set(0.7, 0.7, 0.7, 1)
+    gfx.x, gfx.y = 6 * s, 16 * s
+    gfx.drawstr("→ IN" .. CU.in_sel())
   elseif page == 10 then
     gfx.setfont(1, "Arial", math.floor(9 * s))
     gfx.set(col[1], col[2], col[3], 1)

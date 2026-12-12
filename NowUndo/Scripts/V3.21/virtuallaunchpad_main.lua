@@ -2317,9 +2317,9 @@ local function follow_group()
   S.sel_group = g
 end
 -- V3.27 : selectionner un looper amene le Twister sur sa page 9 « Looper » (reglages principaux), sauf pages verrouillees
-function VL.tw_follow_sel()
+function VL.tw_follow_sel(pg)
   if VL.mirror_mode or not VL.tw_locked or VL.tw_locked() then return end
-  VL.set_fighter_page(9)
+  VL.set_fighter_page(pg or 9)             -- 12 dec. (96) : une ENTREE choisie amene la page 12 (Entree)
 end
 function VL.select_looper(i)
   VL.sel_kind = "l"
@@ -2370,7 +2370,7 @@ function VL.set_page(p)
 end
 function VL.set_fighter_page(n)
   local prev = S.fighter_page
-  S.fighter_page = clamp(n, 1, 11)                     -- V3.27 : 9 = page Looper ; 3 dec. : 10 = page MODULATION (contextuelle, go tmod) ; 8 dec. : 11 = EDITION D'EFFET
+  S.fighter_page = clamp(n, 1, 12)                     -- V3.27 : 9 = page Looper ; 3 dec. : 10 = page MODULATION (contextuelle, go tmod) ; 8 dec. : 11 = EDITION D'EFFET
   if S.fighter_page == 10 and prev ~= 10 and reaper and reaper.SetExtState then reaper.SetExtState("nowundo_vl", "mod_prev", tostring(prev), false) end
   if S.fighter_page == 10 and VL.MOD and #VL.MOD.load() == 0 then log("warn", "page modulation : aucune modulation (touche un parametre puis rush mlfo / mside l3) : le Twister reste sur sa page") end
   VL.hooks.fighter_page(S.fighter_page)
@@ -2456,6 +2456,7 @@ function VL.select_input(k)
   S.sel_in_group = S.in_group_of[S.sel_input] or 0
   S.fx_source = S.sel_input
   VL.publish_fx_source()
+  VL.tw_follow_sel(12)
   if not VL.mirror_mode then pcall(VL.clav_follow, S.sel_input); pcall(VL.dev_follow, S.sel_input) end   -- 9 dec. : les claviers qui pilotent cette entree passent dessus
   log("info", "entree %d selectionnee", S.sel_input)
 end
@@ -4539,7 +4540,7 @@ function VL.ext_cmd_poll()
     end
     local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
-      if tw == 11 then VL.fx_editor_focus() elseif tw and tw >= 1 and tw <= 10 then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
+      if tw == 11 then VL.fx_editor_focus() elseif tw and tw >= 1 and (tw <= 10 or tw == 12) then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end
       -- V3.27 (8 Waves interactif) : sel_<i> = selectionne L i ; stap_<i> = tap du pad de la 2e rangee (statut) de L i ;
       -- ctrlgrp_<i>_1 = 1er Ctrl+clic (L i libre -> nouveau groupe, groupe -> on edite le sien) ; ctrlgrp_<i>_0 = clics
       -- suivants, Ctrl toujours tenu : L i entre / sort de ce groupe (meme geste que Ctrl + clic sur la rangee du haut)
