@@ -213,4 +213,23 @@ for _ in range(int(2.5 * L / BLK)):
     GM[b14 + 181] = 0.5; GM[b14 + 180] = 5; step(1)
 chk('boite occupee : la file se vide quand meme', float(m.v_qa_n), 0.0)
 GM[b14 + 180] = 0; step(2); par(73, 0); step(4)
+# 15. (12 dec. 87) MODULATION / automation de REAPER (slider ecrit hors du JSFX) : mise en file, appliquee a la frontiere
+par(73, 4); step(2); cmd(0) if False else None
+p0 = float(m.v_pitch); s0 = float(m.v_speed)
+m.v_pitch = p0 + 5.0; step(1)
+chk('modulation pitch : la valeur tenue reste', float(m.v_pitch), p0)
+chk('modulation pitch : en file', float(m.v_qa_n), 1.0)
+for k in range(20):
+    m.v_pitch = p0 + 5.0 + 0.1 * k; step(1)       # le LFO ecrit a chaque bloc : une seule entree (derniere valeur gagne)
+chk('modulation pitch : toujours 1 entree', float(m.v_qa_n), 1.0)
+till(lambda: int(m.v_qa_n) == 0, int(2.5 * L / BLK))
+chk('modulation pitch : appliquee a la frontiere (derniere valeur)', abs(float(m.v_pitch) - (p0 + 6.9)) < 0.2 and 1.0 or 0.0, 1.0)
+m.v_speed = 1.5; step(1)
+chk('modulation vitesse : la valeur tenue reste', float(m.v_speed), s0)
+till(lambda: int(m.v_qa_n) == 0, int(2.5 * L / BLK))
+chk('modulation vitesse : appliquee', float(m.v_speed), 1.5)
+par(73, 0); step(2); m.v_pitch = 0.0; m.v_speed = 1.0; step(4)
+par(73, 0); step(2); m.v_pitch = 3.0; step(2)
+chk('Instant : la modulation passe tout de suite', float(m.v_pitch), 3.0)
+m.v_pitch = 0.0; step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

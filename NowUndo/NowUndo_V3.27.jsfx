@@ -495,7 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -3051,6 +3051,18 @@ file_avail(0) >= 0 ? (
 @block
 // 4 dec. : MODULATION / automation REAPER du Pitch : REAPER pose slider2 hors gamme -> on le cale sur le Scaler (comme le bouton et le clavier).
 // pitch_seen = valeur en fin de bloc precedent : tout ecart vient de REAPER ; les ecritures internes (rushes absolus, boutons) ne sont pas recalees.
+// 12 dec. (87) : ACTION QUANTIZE pour la MODULATION / l'automation de REAPER (LFO, side-chain, enveloppe, souris sur le slider) : la valeur posee par REAPER sur
+// Pitch (slider 2) / Speed (slider 1) n'est pas appliquee tout de suite : elle est mise en file (derniere valeur gagne) et le slider est remis a la valeur tenue ;
+// elle part a la prochaine fraction / au prochain cycle comme un knob. Un LFO donne ainsi une valeur echantillonnee sur la grille d'Action Quantize.
+(act_q > 0 && length > 0 && state >= 2 && state <= 6) ? (
+  (abs(pitch - pitch_seen) > 0.0001) ? (
+    qa_xv = pitch_scale >= 0.5 ? sc_snap(pitch) : pitch;
+    qa_push(2, active_part - 1, 4, qa_xv, 0) ? ( pitch = pitch_seen; );
+  );
+  (speed_seen > 0 && abs(speed - speed_seen) > 0.0001) ? (
+    qa_push(2, active_part - 1, 3, speed, 0) ? ( speed = speed_seen; );
+  );
+);
 (pitch_scale >= 0.5 && abs(pitch - pitch_seen) > 0.0001) ? ( pitch = sc_snap(pitch); );
 // V3.27 (23 nov.) : MESURE DU TEMPS DE CALCUL de ce looper par bloc (@block + tous les samples du bloc) ; pire bloc gardé
 // avec ce qui tournait a ce moment-la (affiche dans le bandeau, clic = remise a zero ; publie en 112000 + i*60 + 1 / + 2)
@@ -4111,6 +4123,7 @@ loop(3,
   );
   p += 1;
 );
+speed_seen = speed;   // 12 dec. (87) : idem pour la vitesse (modulation quantisee)
 pitch_seen = pitch;   // 4 dec. : voir le debut de @block
 
 @slider
