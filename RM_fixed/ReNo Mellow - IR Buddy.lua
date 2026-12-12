@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - IR Buddy (impulse responses and NAM models for RM1982Verb, RMampsim and RMHardsim)
 -- @author ReNo Mellow
--- @version 1.5
+-- @version 1.6
 -- @about Companion scripts of RM1982Verb, RMampsim and RMHardsim (install once for all). Capture la réponse impulsionnelle (IR) des plug-ins de la piste sélectionnée (REAPER/Data/RM IR), indexe les IR et les modèles NAM A2 (REAPER/Data/RM Amp), et prépare la capture NAM d'un plug-in d'ampli pour l'entraînement sur TONE3000.
--- @changelog Add IR folder: choose IR / AMP (.nam) / HARDWARE (.nam) target; if a link is impossible (cloud virtual drive, network) it tries a symlink then offers a copy. Rescan also indexes REAPER/Data/RM Hardware (NAM models of outboard gear for the new RMHardsim). New action: Open RM Hardware folder.
+-- @changelog Add IR folder: choose IR / AMP (.nam) / HARDWARE (.nam) target; if a link is impossible (cloud virtual drive, network) the folder is registered (RMIRIndex/folders.txt) and scanned in place, nothing is copied. Rescan also indexes REAPER/Data/RM Hardware (NAM models of outboard gear for the new RMHardsim). New action: Open RM Hardware folder.
 -- @provides
 --   [main] ReNo Mellow - IR Buddy - Open RM IR folder.lua
 --   [main] ReNo Mellow - IR Buddy - Add IR folder.lua

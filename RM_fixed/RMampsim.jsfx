@@ -4021,7 +4021,7 @@ function ix_read(kind) local(h, L, c, t1, t2, t3, fd, i, k)
         c == 'D' ? (
           // baffles : seulement RM IR/Cab et ses sous-dossiers
           strcpy_substr(#ixd, #ixl, 2, L - 2);
-          (ix_nd < IX_MAXD && (kind == 0 || stricmp(#ixd, "Cab") == 0 || strnicmp(#ixd, "Cab/", 4) == 0 || strnicmp(#ixd, "Cab\\", 4) == 0)) ? (
+          (ix_nd < IX_MAXD && (kind == 0 || strncmp(#ixd, "@", 1) == 0 || stricmp(#ixd, "Cab") == 0 || strnicmp(#ixd, "Cab/", 4) == 0 || strnicmp(#ixd, "Cab\\", 4) == 0)) ? (
             IX_DO[ix_nd] = ix_put(2, L); IX_DL[ix_nd] = L - 2; IX_DN[ix_nd] = 0; IX_DF[ix_nd] = -1;
             ix_nr < 1000 ? IX_MAP[ix_nr] = ix_nd;
             ix_nd += 1;

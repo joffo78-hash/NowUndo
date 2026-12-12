@@ -1,7 +1,8 @@
 -- @noindex
 -- ReNo Mellow - IR Buddy : ajoute un dossier personnel (IR .wav, modèles NAM d'ampli ou de matériel) à REAPER/Data
--- Lien : jonction sous Windows (sinon lien symbolique, sinon COPIE), lien symbolique sous macOS / Linux.
--- Le dossier d'origine n'est ni copié ni modifié, sauf si le lien est impossible (dossier cloud / réseau) et que tu acceptes la copie.
+-- Lien : jonction sous Windows (sinon lien symbolique), lien symbolique sous macOS / Linux.
+-- Si le lien est impossible (dossier cloud / réseau), le dossier est enregistré dans RMIRIndex/folders.txt et scanné tel quel.
+-- Le dossier d'origine n'est jamais copié ni modifié.
 local r = reaper
 local TITLE = "IR Buddy - Add IR folder"
 local EXT = "ReNo_IRBuddy"
@@ -73,12 +74,13 @@ if dir_exists(link) then
   return
 end
 
--- 3. création du lien ; si impossible (dossier cloud / réseau) : lien symbolique, puis copie sur demande
-local tried, copied = {}, false
+-- 3. lien (jonction / lien symbolique) ; si impossible (dossier cloud / reseau) : le dossier est ENREGISTRE et scanne tel quel
+local sdir = script_path:match("^(.*[\\/])") or ""
+local okx, IX = pcall(dofile, sdir .. "IRBuddy_index.lua")
+local tried = {}
 local function attempt(cmd)
-  tried[#tried + 1] = cmd
   local out = r.ExecProcess(cmd, 10000) or ""
-  tried[#tried] = cmd .. "\n" .. out
+  tried[#tried + 1] = cmd .. "\n" .. out
   return dir_exists(link)
 end
 local linked
@@ -88,30 +90,21 @@ if WIN then
 else
   linked = attempt('/bin/ln -s "' .. folder .. '" "' .. link .. '"')
 end
-if not linked then
-  local ans = r.MB("A link to this folder is not possible" ..
-    (WIN and " (Windows junctions do not work with cloud virtual drives such as Google Drive, OneDrive on-demand files, or network drives)" or "") ..
-    ".\n\nCopy the " .. K[2] .. " files into REAPER/Data/" .. K[1] .. "/" .. name .. " instead?\n(The copy is not updated when the original changes: run this action again to refresh it.)", TITLE, 4)
-  if ans == 6 then
-    r.RecursiveCreateDirectory(link, 0)
-    local cmd
-    if WIN then cmd = 'cmd.exe /C robocopy "' .. folder .. '" "' .. link .. '" ' .. K[2] .. ' /E /R:1 /W:1'
-    else cmd = '/bin/cp -R "' .. folder .. '/." "' .. link .. '/"' end
-    tried[#tried + 1] = cmd .. "\n" .. (r.ExecProcess(cmd, 600000) or "")
-    copied = r.EnumerateFiles(link, 0) ~= nil or r.EnumerateSubdirectories(link, 0) ~= nil
-    linked = copied
-  end
+
+local registered = false
+if not linked and okx and IX and IX.add_extra then
+  local k = (kin == "AMP") and "AMP" or (kin == "HARDWARE") and "HW" or "IR"
+  registered = IX.add_extra(k, name, folder)
 end
 
-if linked then
-  local sdir = script_path:match("^(.*[\\/])") or ""
-  local okx, IX = pcall(dofile, sdir .. "IRBuddy_index.lua")
+if linked or registered then
   if okx and IX then IX.rescan() end
-  msg("Done: \"" .. name .. "\" " .. (copied and "was copied from\n" or "now points to\n") .. folder ..
-      "\n\nIn " .. K[3] .. ", click the IR / model name to browse them." ..
-      (copied and "" or "\n\nTo remove it later, delete the \"" .. name .. "\" shortcut in REAPER/Data/" .. K[1] .. ": only the link is removed, your files stay where they are.") ..
+  msg("Done: \"" .. name .. "\" " .. (linked and "now points to\n" or "is registered (no link needed, nothing copied):\n") .. folder ..
+      "\n\nIn " .. K[3] .. ", click the IR / model name to browse them (\"@" .. name .. "\" folder for a registered one)." ..
+      (linked and ("\n\nTo remove it later, delete the \"" .. name .. "\" shortcut in REAPER/Data/" .. K[1] .. ": only the link is removed, your files stay where they are.")
+               or "\n\nThe folder is rescanned each time you run \"IR Buddy - Rescan RM IR\". To remove it, delete its line in REAPER/Data/RMIRIndex/folders.txt, then rescan.") ..
       "\n\nTip: a file that is not found is also searched by name in the index, and you can drop a folder on the plug-in window to add a search folder.")
 else
-  msg("The link could not be created.\n\n" .. table.concat(tried, "\n\n") ..
-      (WIN and "\n\nNote: with Google Drive, use \"Available offline\" folders or a Dropbox / OneDrive local folder, or accept the copy." or ""))
+  msg("The folder could not be added.\n\n" .. table.concat(tried, "\n\n") ..
+      (okx and "" or "\n\nIRBuddy_index.lua could not be loaded: reinstall IR Buddy."))
 end
