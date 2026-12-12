@@ -2,11 +2,11 @@ desc:Dripsody Looper V3.27 (dub brut, warp, slices a l'oreille)
 // Historique : [V3.26 WARP : attaques calees sur une grille (1/4..1/32, force), original garde, ON/OFF instantane] [V3.26 detection des slices perceptive : 3 bandes, contraste avec ce qui precede, masquage, repartition sur la boucle] [Drop de groupe enregistre apres les effets ; nouveau REC = fin du REC en cours] [V3.23 compensation de latence aller-retour] [V3.22 REC cale sur l'appui : pre-roll + fin compensee] [Cloud v2 : Size / Density (overlap) / Agitation, Freeze, Diffuse] [V3.20 slicer precis + crossfade, Cloud width = Stereo, Rec Density aleatoire, Auto-Replace par comparaison de niveau] [In/Out fix r12 brf+BRmix+SLmix] Looper (beat repeat) (sync point + reference master, slicer: auto-refresh each buffer change, Rate Link grid, auto-detect leger (enveloppe+seuil+hold), gate fix, master clock, steps, presets, max slices) (full hard-resync: reverse + exit slicer + leave stop + In/Out/speed rational)
 options:gmem=nowundo_sync
 options:maxmem=128000000
-slider1:speed=1.0<0.01,100.0,0.01>-Speed
-slider2:pitch=0.0<-48,48,0.01>-Pitch (st)
-slider3:mix=1.0<0,1,0.01>-Mix
-slider4:grain_ms=80.0<20,2000,0.1:log=80>-Grain (ms)
-slider5:fade_ms=10.0<0,500,1>-Fade (ms)
+slider1:speed_m=1.0<0.01,100.0,0.01>-Speed
+slider2:pitch_m=0.0<-48,48,0.01>-Pitch (st)
+slider3:mix_m=1.0<0,1,0.01>-Mix
+slider4:grain_ms_m=80.0<20,2000,0.1:log=80>-Grain (ms)
+slider5:fade_ms_m=10.0<0,500,1>-Fade (ms)
 slider6:play_mode=0<0,2,1{Normal,Slicer,One-Shot}>-Playback Mode
 slider7:link_on=0<0,1,1{Off,On}>-Link P/S
 slider8:state_slider=2<0,8,1{Stop,Rec,Play,Dub,Replace,Auto-Rep,Multiply,Wait,Wait Sync}>-Transport State (interne)
@@ -19,29 +19,29 @@ slider14:slicer_sub=3<0,5,1{1/4 (Noire),1/8 (Croche),1/12 (Triolet),1/16 (Double
 slider15:slice_decay_pos=75<0,100,0.1>-Slice Decay (0=4ms, 50=45ms, 75=150ms, 100=Infini)
 slider16:rev_on=0<0,1,1{Off,On}>-Reverse
 slider17:pingpong_on=0<0,1,1{Off,On}>-Ping-Pong
-slider18:feedback=1.0<0,2,0.01>-Feedback
-slider19:degradation=1.0<0,1,0.01>-Degradation
-slider20:stereo_width=0.0<0,1,0.01>-Stereo Enhancer
-slider21:out_vol=1.0<0,2,0.01>-Output Volume
+slider18:feedback_m=1.0<0,2,0.01>-Feedback
+slider19:degradation_m=1.0<0,1,0.01>-Degradation
+slider20:stereo_width_m=0.0<0,1,0.01>-Stereo Enhancer
+slider21:out_vol_m=1.0<0,2,0.01>-Output Volume
 slider22:ghost_pos_pct=0.0<0,100,0.1>-Clock (%)ac
 slider23:cloud_on=0<0,1,1{Off,On}>-Cloud Mode
 slider24:loop_quant=0<0,9,1{Free,1/2,1/3,1/4,1/6,1/8,1/12,1/16,1/32,1/64}>-Loop Quantize
-slider25:cloud_density=0.5<0,1,0.01>-Cloud Density
-slider26:cloud_chaos=0.0<0,1,0.01>-Cloud Chaos
-slider27:cloud_spread=0.1<0,1,0.01>-Cloud Spread
-slider28:dens_occ=100<0,100,0.1>-Density (%)
+slider25:cloud_density_m=0.5<0,1,0.01>-Cloud Density
+slider26:cloud_chaos_m=0.0<0,1,0.01>-Cloud Chaos
+slider27:cloud_spread_m=0.1<0,1,0.01>-Cloud Spread
+slider28:dens_occ_m=100<0,100,0.1>-Density (%)
 slider29:dens_len=2<0,6,1{1/1,1/2,1/4,1/8,1/16,1/32,1/64}>-Rec Density Length
 slider30:loop_beats=0<0,2048,1>-Loop Beats (0=Auto)
 slider31:slicer_src=0<0,1,1{Transients,Grid}>-Slice Source
 slider32:grid_sub=3<0,9,1{1/4 (Noire),1/8 (Croche),1/12 (Triolet),1/16 (Double),1/24 (Triolet Double),1/32 (Triple),1/48,1/64,1/96,1/128}>-Grid Sub
-slider33:slicer_pitch_spread=0.0<0,100,0.01>-Pitch Spread (%)
-slider34:cloud_pitch_spread=0.0<0,100,0.01>-Cloud Pitch Spread (%)
-slider35:cloud_mix=1.0<0,1,0.01>-Cloud Mix
+slider33:slicer_pitch_spread_m=0.0<0,100,0.01>-Pitch Spread (%)
+slider34:cloud_pitch_spread_m=0.0<0,100,0.01>-Cloud Pitch Spread (%)
+slider35:cloud_mix_m=1.0<0,1,0.01>-Cloud Mix
 slider36:cloud_pos_mode=1<0,1,1{Linked,Free}>-Cloud Pos Mode
-slider37:cloud_pos_pct=50.0<0,100,0.1>-Cloud Pos (%)
+slider37:cloud_pos_pct_m=50.0<0,100,0.1>-Cloud Pos (%)
 slider38:cloud_lfo_shape=0<0,3,1{Sine,Saw,Inv Saw,Random}>-Cloud LFO Shape
-slider39:cloud_lfo_rate=1.0<0.1,4.0,0.01>-Cloud LFO Rate (Hz)
-slider40:cloud_lfo_depth=0.0<0,100,0.01>-Cloud LFO Depth (%)
+slider39:cloud_lfo_rate_m=1.0<0.1,4.0,0.01>-Cloud LFO Rate (Hz)
+slider40:cloud_lfo_depth_m=0.0<0,100,0.01>-Cloud LFO Depth (%)
 slider41:looper_hue=0<0,8,1{Auto,Rouge,Orange,Jaune,Vert,Cyan,Bleu,Violet,Rose}>-Panel Color
 slider42:sampler_root=48<0,127,1>-Sampler Root Note (MIDI)
 slider43:sampler_pitch_mode=0<0,1,1{Varispeed,Granular}>-Sampler Pitch Mode (Loop Keys)
@@ -60,21 +60,21 @@ slider55:slice_attack_ms=0<0,100,1>-Slice Attack (ms)
 slider56:src_auto=1<0,1,1{Off,On}>-Slicer Auto Source (Trans/Grid selon le son)
 slider57:slicer_link=0<0,1,1{Off,On}>-Slicer Rate Link (Grid : slice = subdivision musicale du tempo)
 slider58:det_strict=1<0,1,1{Off,On}>-Detect Strict (que des vraies detections : ni grille de secours, ni remplissage)
-slider59:br_mix=1<0,1,0.01>-BR Dry/Wet (0 = boucle d'origine, 1 = beat repeat)
-slider60:slx_mix=1<0,1,0.01>-Slicer Dry/Wet (0 = boucle d'origine, 1 = slicer)
-slider62:cloud_size=80<1,1000,1:log=80>-Cloud Size (ms)
+slider59:br_mix_m=1<0,1,0.01>-BR Dry/Wet (0 = boucle d'origine, 1 = beat repeat)
+slider60:slx_mix_m=1<0,1,0.01>-Slicer Dry/Wet (0 = boucle d'origine, 1 = slicer)
+slider62:cloud_size_m=80<1,1000,1:log=80>-Cloud Size (ms)
 slider63:cloud_freeze=0<0,1,1{Off,On}>-Cloud Freeze
-slider64:cloud_diffuse=0<0,1,0.01>-Cloud Diffuse
+slider64:cloud_diffuse_m=0<0,1,0.01>-Cloud Diffuse
 slider65:warp_on=0<0,1,1{Off,On}>-Warp (attaques calees sur la grille)
 slider66:warp_grid=3<0,5,1{1/4 (Noire),1/8 (Croche),1/12 (Triolet),1/16 (Double),1/24 (Triolet Double),1/32 (Triple)}>-Warp Grid
-slider67:warp_force=100<0,100,1>-Warp Force (%)
+slider67:warp_force_m=100<0,100,1>-Warp Force (%)
 slider68:dub_raw=0<0,1,1{Compense (bande),Brut (transforme comme la boucle)}>-Dub Mode (pitch/speed/reverse)
-slider69:cloud_lfo_smooth=0<0,1,0.01>-Cloud LFO Smooth (Random)
+slider69:cloud_lfo_smooth_m=0<0,1,0.01>-Cloud LFO Smooth (Random)
 slider70:lat_own=-1<-1,150,1>-Latence (ms, -1 = Auto : calibration CAL, sinon Launchpad)
 slider71:cal_sv_ms=0<0,500,0.01>-Calibration partagee : latence mesuree (ms, 0 = aucune)
 slider72:cal_sv_d=0<0,4000000000,1>-Calibration partagee : date
 slider73:pitch_scale=0<0,9,1{Free,Demi-ton,Par ton,Pentatonique,Majeure,Mineure harmonique,Mineure melodique,Diminuee,Augmentee,Octave}>-Scaler : gamme du Pitch / clavier / Pitch Spread
-slider74:slc_dens=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density = fragments enregistres)
+slider74:slc_dens_m=100<0,100,0.1>-Slice Density (%, slices jouees ; Rec Density = fragments enregistres)
 slider75:mx_on=0<0,1,1{Off,On}>-MIDI Rec (obsolete : remplace par le mode MIDI des entrees)
 slider76:io_in_pct=0<0,100,0.01>-In (% de la boucle)
 slider77:io_out_pct=100<0,100,0.01>-Out (% de la boucle)
@@ -82,6 +82,9 @@ slider78:br_sl=0<0,1,1{Off,On}>-Beat Repeat (On / Off)
 slider79:act_q=0<0,6,1{Instant,1/16,1/8,1/4,1 cycle,2 cycles,4 cycles}>-Action Quantize (reverse / pitch / speed / In-Out : prend effet sur la fraction du cycle)
 
 @init
+// 12 dec. (95) : les 26 reglages modulables ont une COPIE MOTEUR (le slider declare s'appelle name_m) : REAPER ecrit le slider, le moteur n'en prend la valeur qu'a l'echeance
+// d'Action Quantize (sans jamais ecrire le slider module : sinon REAPER en ferait la nouvelle base du LFO)
+speed = slider1; pitch = slider2; mix = slider3; grain_ms = slider4; fade_ms = slider5; feedback = slider18; degradation = slider19; stereo_width = slider20; out_vol = slider21; cloud_density = slider25; cloud_chaos = slider26; cloud_spread = slider27; dens_occ = slider28; slicer_pitch_spread = slider33; cloud_pitch_spread = slider34; cloud_mix = slider35; cloud_pos_pct = slider37; cloud_lfo_rate = slider39; cloud_lfo_depth = slider40; br_mix = slider59; slx_mix = slider60; cloud_size = slider62; cloud_diffuse = slider64; warp_force = slider67; cloud_lfo_smooth = slider69; slc_dens = slider74;
 // Decay : position 0..100 <-> ms, interpolation exponentielle entre points :
 // 0%=4ms 25%=20ms 50%=45ms 75%=150ms 90%=300ms 99%=500ms 100%=Infini (2000).
 function decay_seg(x, x0, m0, x1, m1) ( m0 * ((m1 / m0) ^ ((x - x0) / (x1 - x0))); );
@@ -495,7 +498,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0; x_force = 0; x_own = 0; x_src = 0; x_cnt0 = 0; xmarg = 0; qa_sv = qa_m + 200; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; qa_xv = 0; x_force = 0; x_own = 0; x_src = 0; x_cnt0 = 0; xmarg = 0; qa_sl = qa_m + 200; qa_en = qa_m + 300; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -2164,33 +2167,44 @@ function qa_expire() local(i, o, j, lim, t) (
 function qa_find(pp, id) local(i, o, r) ( r = -1; i = 0; while (i < qa_n && r < 0) ( o = qa_m + i * 6; (o[0] == 2 && o[1] == pp && o[2] == id) ? ( r = i; ); i += 1; ); r; );
 function qa_pub_speed(pp) local(i) ( i = qa_find(pp, 3); i >= 0 ? (qa_m + i * 6)[3] : speed; );
 function qa_pub_pitch(pp) local(i) ( i = qa_find(pp, 4); i >= 0 ? sc_snap((qa_m + i * 6)[3]) : ( i = qa_find(pp, 69); i >= 0 ? max(-48, min(48, (qa_m + i * 6)[3])) : pitch ); );
-// 12 dec. (88) : MODULATION quantisee pour tous les reglages continus (kind 3) : applique la valeur en attente et la memorise comme valeur tenue
+// 12 dec. (95) : MODULATION quantisee (kind 3) : applique la valeur en attente au MOTEUR (jamais au slider) et la memorise comme valeur moteur vue
+function qa_apv(n, v) ( n == 2 ? sc_snap(v) : v; );
 function qa_slset(n, v) (
-  n == 3 ? ( mix = v; qa_sv[3] = v; );
-  n == 4 ? ( grain_ms = v; qa_sv[4] = v; );
-  n == 5 ? ( fade_ms = v; qa_sv[5] = v; );
-  n == 18 ? ( feedback = v; qa_sv[18] = v; );
-  n == 19 ? ( degradation = v; qa_sv[19] = v; );
-  n == 20 ? ( stereo_width = v; qa_sv[20] = v; );
-  n == 21 ? ( out_vol = v; qa_sv[21] = v; );
-  n == 25 ? ( cloud_density = v; qa_sv[25] = v; );
-  n == 26 ? ( cloud_chaos = v; qa_sv[26] = v; );
-  n == 27 ? ( cloud_spread = v; qa_sv[27] = v; );
-  n == 28 ? ( dens_occ = v; qa_sv[28] = v; );
-  n == 33 ? ( slicer_pitch_spread = v; qa_sv[33] = v; );
-  n == 34 ? ( cloud_pitch_spread = v; qa_sv[34] = v; );
-  n == 35 ? ( cloud_mix = v; qa_sv[35] = v; );
-  n == 37 ? ( cloud_pos_pct = v; qa_sv[37] = v; );
-  n == 39 ? ( cloud_lfo_rate = v; qa_sv[39] = v; );
-  n == 40 ? ( cloud_lfo_depth = v; qa_sv[40] = v; );
-  n == 59 ? ( br_mix = v; qa_sv[59] = v; );
-  n == 60 ? ( slx_mix = v; qa_sv[60] = v; );
-  n == 62 ? ( cloud_size = v; qa_sv[62] = v; );
-  n == 64 ? ( cloud_diffuse = v; qa_sv[64] = v; );
-  n == 67 ? ( warp_force = v; qa_sv[67] = v; );
-  n == 69 ? ( cloud_lfo_smooth = v; qa_sv[69] = v; );
-  n == 74 ? ( slc_dens = v; qa_sv[74] = v; );
+  n == 1 ? ( speed = qa_apv(1, v); qa_en[1] = speed; );
+  n == 2 ? ( pitch = qa_apv(2, v); qa_en[2] = pitch; );
+  n == 3 ? ( mix = qa_apv(3, v); qa_en[3] = mix; );
+  n == 4 ? ( grain_ms = qa_apv(4, v); qa_en[4] = grain_ms; );
+  n == 5 ? ( fade_ms = qa_apv(5, v); qa_en[5] = fade_ms; );
+  n == 18 ? ( feedback = qa_apv(18, v); qa_en[18] = feedback; );
+  n == 19 ? ( degradation = qa_apv(19, v); qa_en[19] = degradation; );
+  n == 20 ? ( stereo_width = qa_apv(20, v); qa_en[20] = stereo_width; );
+  n == 21 ? ( out_vol = qa_apv(21, v); qa_en[21] = out_vol; );
+  n == 25 ? ( cloud_density = qa_apv(25, v); qa_en[25] = cloud_density; );
+  n == 26 ? ( cloud_chaos = qa_apv(26, v); qa_en[26] = cloud_chaos; );
+  n == 27 ? ( cloud_spread = qa_apv(27, v); qa_en[27] = cloud_spread; );
+  n == 28 ? ( dens_occ = qa_apv(28, v); qa_en[28] = dens_occ; );
+  n == 33 ? ( slicer_pitch_spread = qa_apv(33, v); qa_en[33] = slicer_pitch_spread; );
+  n == 34 ? ( cloud_pitch_spread = qa_apv(34, v); qa_en[34] = cloud_pitch_spread; );
+  n == 35 ? ( cloud_mix = qa_apv(35, v); qa_en[35] = cloud_mix; );
+  n == 37 ? ( cloud_pos_pct = qa_apv(37, v); qa_en[37] = cloud_pos_pct; );
+  n == 39 ? ( cloud_lfo_rate = qa_apv(39, v); qa_en[39] = cloud_lfo_rate; );
+  n == 40 ? ( cloud_lfo_depth = qa_apv(40, v); qa_en[40] = cloud_lfo_depth; );
+  n == 59 ? ( br_mix = qa_apv(59, v); qa_en[59] = br_mix; );
+  n == 60 ? ( slx_mix = qa_apv(60, v); qa_en[60] = slx_mix; );
+  n == 62 ? ( cloud_size = qa_apv(62, v); qa_en[62] = cloud_size; );
+  n == 64 ? ( cloud_diffuse = qa_apv(64, v); qa_en[64] = cloud_diffuse; );
+  n == 67 ? ( warp_force = qa_apv(67, v); qa_en[67] = warp_force; );
+  n == 69 ? ( cloud_lfo_smooth = qa_apv(69, v); qa_en[69] = cloud_lfo_smooth; );
+  n == 74 ? ( slc_dens = qa_apv(74, v); qa_en[74] = slc_dens; );
   0;
+);
+function qa_find3(n) local(i, o, r) ( r = -1; i = 0; while (i < qa_n && r < 0) ( o = qa_m + i * 6; (o[0] == 3 && o[2] == n) ? ( r = i; ); i += 1; ); r; );
+// un slider vient d'etre ecrit par REAPER : renvoie 1 si c'est pris en charge par la file (mis en file, ou rien a faire), 0 = a appliquer tout de suite
+function qa_ext(n, v, cur) local(vv) (
+  vv = qa_apv(n, v);
+  (act_q > 0 && length > 0 && state >= 2 && state <= 6) ? (
+    (qa_find3(n) >= 0 || abs(vv - cur) > 0.00001) ? ( qa_push(3, active_part - 1, n, v, 0) ? 1 : 0 ) : 1;
+  ) : 0;
 );
 function qa_pop(pp, base) local(i, o, j, hit, mb) (
   hit = 0; i = 0;
@@ -3086,46 +3100,36 @@ file_avail(0) >= 0 ? (
 @block
 // 4 dec. : MODULATION / automation REAPER du Pitch : REAPER pose slider2 hors gamme -> on le cale sur le Scaler (comme le bouton et le clavier).
 // pitch_seen = valeur en fin de bloc precedent : tout ecart vient de REAPER ; les ecritures internes (rushes absolus, boutons) ne sont pas recalees.
-// 12 dec. (87) : ACTION QUANTIZE pour la MODULATION / l'automation de REAPER (LFO, side-chain, enveloppe, souris sur le slider) : la valeur posee par REAPER sur
-// Pitch (slider 2) / Speed (slider 1) n'est pas appliquee tout de suite : elle est mise en file (derniere valeur gagne) et le slider est remis a la valeur tenue ;
-// elle part a la prochaine fraction / au prochain cycle comme un knob. Un LFO donne ainsi une valeur echantillonnee sur la grille d'Action Quantize.
-// 12 dec. (88) : idem pour TOUS les reglages continus (liste ci-dessous)
-(act_q > 0 && length > 0 && state >= 2 && state <= 6 && qa_sinit) ? (
-  (mix != qa_sv[3] && qa_push(3, active_part - 1, 3, mix, 0)) ? ( mix = qa_sv[3]; );
-  (grain_ms != qa_sv[4] && qa_push(3, active_part - 1, 4, grain_ms, 0)) ? ( grain_ms = qa_sv[4]; );
-  (fade_ms != qa_sv[5] && qa_push(3, active_part - 1, 5, fade_ms, 0)) ? ( fade_ms = qa_sv[5]; );
-  (feedback != qa_sv[18] && qa_push(3, active_part - 1, 18, feedback, 0)) ? ( feedback = qa_sv[18]; );
-  (degradation != qa_sv[19] && qa_push(3, active_part - 1, 19, degradation, 0)) ? ( degradation = qa_sv[19]; );
-  (stereo_width != qa_sv[20] && qa_push(3, active_part - 1, 20, stereo_width, 0)) ? ( stereo_width = qa_sv[20]; );
-  (out_vol != qa_sv[21] && qa_push(3, active_part - 1, 21, out_vol, 0)) ? ( out_vol = qa_sv[21]; );
-  (cloud_density != qa_sv[25] && qa_push(3, active_part - 1, 25, cloud_density, 0)) ? ( cloud_density = qa_sv[25]; );
-  (cloud_chaos != qa_sv[26] && qa_push(3, active_part - 1, 26, cloud_chaos, 0)) ? ( cloud_chaos = qa_sv[26]; );
-  (cloud_spread != qa_sv[27] && qa_push(3, active_part - 1, 27, cloud_spread, 0)) ? ( cloud_spread = qa_sv[27]; );
-  (dens_occ != qa_sv[28] && qa_push(3, active_part - 1, 28, dens_occ, 0)) ? ( dens_occ = qa_sv[28]; );
-  (slicer_pitch_spread != qa_sv[33] && qa_push(3, active_part - 1, 33, slicer_pitch_spread, 0)) ? ( slicer_pitch_spread = qa_sv[33]; );
-  (cloud_pitch_spread != qa_sv[34] && qa_push(3, active_part - 1, 34, cloud_pitch_spread, 0)) ? ( cloud_pitch_spread = qa_sv[34]; );
-  (cloud_mix != qa_sv[35] && qa_push(3, active_part - 1, 35, cloud_mix, 0)) ? ( cloud_mix = qa_sv[35]; );
-  (cloud_pos_pct != qa_sv[37] && qa_push(3, active_part - 1, 37, cloud_pos_pct, 0)) ? ( cloud_pos_pct = qa_sv[37]; );
-  (cloud_lfo_rate != qa_sv[39] && qa_push(3, active_part - 1, 39, cloud_lfo_rate, 0)) ? ( cloud_lfo_rate = qa_sv[39]; );
-  (cloud_lfo_depth != qa_sv[40] && qa_push(3, active_part - 1, 40, cloud_lfo_depth, 0)) ? ( cloud_lfo_depth = qa_sv[40]; );
-  (br_mix != qa_sv[59] && qa_push(3, active_part - 1, 59, br_mix, 0)) ? ( br_mix = qa_sv[59]; );
-  (slx_mix != qa_sv[60] && qa_push(3, active_part - 1, 60, slx_mix, 0)) ? ( slx_mix = qa_sv[60]; );
-  (cloud_size != qa_sv[62] && qa_push(3, active_part - 1, 62, cloud_size, 0)) ? ( cloud_size = qa_sv[62]; );
-  (cloud_diffuse != qa_sv[64] && qa_push(3, active_part - 1, 64, cloud_diffuse, 0)) ? ( cloud_diffuse = qa_sv[64]; );
-  (warp_force != qa_sv[67] && qa_push(3, active_part - 1, 67, warp_force, 0)) ? ( warp_force = qa_sv[67]; );
-  (cloud_lfo_smooth != qa_sv[69] && qa_push(3, active_part - 1, 69, cloud_lfo_smooth, 0)) ? ( cloud_lfo_smooth = qa_sv[69]; );
-  (slc_dens != qa_sv[74] && qa_push(3, active_part - 1, 74, slc_dens, 0)) ? ( slc_dens = qa_sv[74]; );
+// 12 dec. (95) : MODULATION / automation REAPER quantisee pour les 26 reglages : un slider ecrit par REAPER depuis le dernier bloc (LFO, enveloppe, side-chain, souris)
+// est mis en file par qa_ext (derniere valeur gagne) au lieu d'etre applique ; le moteur garde sa valeur, le slider n'est JAMAIS reecrit.
+qa_sinit ? (
+  (slider1 != qa_sl[1]) ? ( qa_ext(1, slider1, speed) ? 0 : ( speed = qa_apv(1, slider1); ); );
+  (slider2 != qa_sl[2]) ? ( qa_ext(2, slider2, pitch) ? 0 : ( pitch = qa_apv(2, slider2); ); );
+  (slider3 != qa_sl[3]) ? ( qa_ext(3, slider3, mix) ? 0 : ( mix = qa_apv(3, slider3); ); );
+  (slider4 != qa_sl[4]) ? ( qa_ext(4, slider4, grain_ms) ? 0 : ( grain_ms = qa_apv(4, slider4); ); );
+  (slider5 != qa_sl[5]) ? ( qa_ext(5, slider5, fade_ms) ? 0 : ( fade_ms = qa_apv(5, slider5); ); );
+  (slider18 != qa_sl[18]) ? ( qa_ext(18, slider18, feedback) ? 0 : ( feedback = qa_apv(18, slider18); ); );
+  (slider19 != qa_sl[19]) ? ( qa_ext(19, slider19, degradation) ? 0 : ( degradation = qa_apv(19, slider19); ); );
+  (slider20 != qa_sl[20]) ? ( qa_ext(20, slider20, stereo_width) ? 0 : ( stereo_width = qa_apv(20, slider20); ); );
+  (slider21 != qa_sl[21]) ? ( qa_ext(21, slider21, out_vol) ? 0 : ( out_vol = qa_apv(21, slider21); ); );
+  (slider25 != qa_sl[25]) ? ( qa_ext(25, slider25, cloud_density) ? 0 : ( cloud_density = qa_apv(25, slider25); ); );
+  (slider26 != qa_sl[26]) ? ( qa_ext(26, slider26, cloud_chaos) ? 0 : ( cloud_chaos = qa_apv(26, slider26); ); );
+  (slider27 != qa_sl[27]) ? ( qa_ext(27, slider27, cloud_spread) ? 0 : ( cloud_spread = qa_apv(27, slider27); ); );
+  (slider28 != qa_sl[28]) ? ( qa_ext(28, slider28, dens_occ) ? 0 : ( dens_occ = qa_apv(28, slider28); ); );
+  (slider33 != qa_sl[33]) ? ( qa_ext(33, slider33, slicer_pitch_spread) ? 0 : ( slicer_pitch_spread = qa_apv(33, slider33); ); );
+  (slider34 != qa_sl[34]) ? ( qa_ext(34, slider34, cloud_pitch_spread) ? 0 : ( cloud_pitch_spread = qa_apv(34, slider34); ); );
+  (slider35 != qa_sl[35]) ? ( qa_ext(35, slider35, cloud_mix) ? 0 : ( cloud_mix = qa_apv(35, slider35); ); );
+  (slider37 != qa_sl[37]) ? ( qa_ext(37, slider37, cloud_pos_pct) ? 0 : ( cloud_pos_pct = qa_apv(37, slider37); ); );
+  (slider39 != qa_sl[39]) ? ( qa_ext(39, slider39, cloud_lfo_rate) ? 0 : ( cloud_lfo_rate = qa_apv(39, slider39); ); );
+  (slider40 != qa_sl[40]) ? ( qa_ext(40, slider40, cloud_lfo_depth) ? 0 : ( cloud_lfo_depth = qa_apv(40, slider40); ); );
+  (slider59 != qa_sl[59]) ? ( qa_ext(59, slider59, br_mix) ? 0 : ( br_mix = qa_apv(59, slider59); ); );
+  (slider60 != qa_sl[60]) ? ( qa_ext(60, slider60, slx_mix) ? 0 : ( slx_mix = qa_apv(60, slider60); ); );
+  (slider62 != qa_sl[62]) ? ( qa_ext(62, slider62, cloud_size) ? 0 : ( cloud_size = qa_apv(62, slider62); ); );
+  (slider64 != qa_sl[64]) ? ( qa_ext(64, slider64, cloud_diffuse) ? 0 : ( cloud_diffuse = qa_apv(64, slider64); ); );
+  (slider67 != qa_sl[67]) ? ( qa_ext(67, slider67, warp_force) ? 0 : ( warp_force = qa_apv(67, slider67); ); );
+  (slider69 != qa_sl[69]) ? ( qa_ext(69, slider69, cloud_lfo_smooth) ? 0 : ( cloud_lfo_smooth = qa_apv(69, slider69); ); );
+  (slider74 != qa_sl[74]) ? ( qa_ext(74, slider74, slc_dens) ? 0 : ( slc_dens = qa_apv(74, slider74); ); );
 );
-(act_q > 0 && length > 0 && state >= 2 && state <= 6) ? (
-  (abs(pitch - pitch_seen) > 0.0001) ? (
-    qa_xv = pitch_scale >= 0.5 ? sc_snap(pitch) : pitch;
-    qa_push(2, active_part - 1, 4, qa_xv, 0) ? ( pitch = pitch_seen; );
-  );
-  (speed_seen > 0 && abs(speed - speed_seen) > 0.0001) ? (
-    qa_push(2, active_part - 1, 3, speed, 0) ? ( speed = speed_seen; );
-  );
-);
-(pitch_scale >= 0.5 && abs(pitch - pitch_seen) > 0.0001) ? ( pitch = sc_snap(pitch); );
 // V3.27 (23 nov.) : MESURE DU TEMPS DE CALCUL de ce looper par bloc (@block + tous les samples du bloc) ; pire bloc gardé
 // avec ce qui tournait a ce moment-la (affiche dans le bandeau, clic = remise a zero ; publie en 112000 + i*60 + 1 / + 2)
 pf_t0 = time_precise(); pf_k = 0; pf_ev = 0; pf_lb = srate > 0 ? samplesblock / srate : 0.003;   // 1er dec. : pf_ev = etape lourde lancee pendant ce bloc
@@ -3658,13 +3662,13 @@ loop(3,
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;
       speed = max(0.01, min(100, speed * (2 ^ (st / 12)))); slider1 = speed;
-      gmem[112000 + inst_idx * 60 + 15] = slider1; gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
+      gmem[112000 + inst_idx * 60 + 15] = speed; gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     cmd == 21 ? ( // relative pitch step in semitones
       st = cmd_arg;
       abs(st) < 0.0001 ? st = 12;
       pitch = sc_step(pitch, st); slider2 = pitch;   // V3.27 : suit la gamme du Scaler
-      gmem[112000 + inst_idx * 60 + 15] = slider2; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
+      gmem[112000 + inst_idx * 60 + 15] = pitch; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     // 10 dec. : PITCH pas SUIVANT (arg > 0) / PRECEDENT (arg < 0) = degre suivant de la gamme du Scaler ; en Free = l'octave (+-12).
     cmd == 54 ? (
@@ -3677,7 +3681,7 @@ loop(3,
         (pst_c > 48 || pst_c < -48 || !sc_in(pst_c)) ? pst_c = pst_c0;
       );
       pitch = pst_c; slider2 = pitch;
-      gmem[112000 + inst_idx * 60 + 15] = slider2; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
+      gmem[112000 + inst_idx * 60 + 15] = pitch; gmem[112000 + inst_idx * 60 + 13] = 4; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     // 10 dec. : SPEED pas SUIVANT / PRECEDENT sur l'echelle de pas x0,25  x0,5  x1  x2  x4 (le palier juste au-dessus / en dessous ; ne sort pas de l'echelle).
     cmd == 55 ? (
@@ -3687,7 +3691,7 @@ loop(3,
         speed = speed < 0.2498 ? 0.25 : (speed < 0.4995 ? 0.5 : (speed < 0.999 ? 1 : (speed < 1.999 ? 2 : (speed < 3.999 ? 4 : speed))));
       );
       slider1 = speed;
-      gmem[112000 + inst_idx * 60 + 15] = slider1; gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
+      gmem[112000 + inst_idx * 60 + 15] = speed; gmem[112000 + inst_idx * 60 + 13] = 3; gmem[112000 + inst_idx * 60 + 14] += 1;
     ) :
     cmd == 22 ? ( // Full Loop
       length > 0 ? ( loop_start = 0; loop_width = length; sync_hard_resync = 1; ) : ( pre_s = 0; pre_e = 1; );
@@ -4192,9 +4196,34 @@ loop(3,
   );
   p += 1;
 );
-qa_sv[3] = mix; qa_sv[4] = grain_ms; qa_sv[5] = fade_ms; qa_sv[18] = feedback; qa_sv[19] = degradation; qa_sv[20] = stereo_width; qa_sv[21] = out_vol; qa_sv[25] = cloud_density; qa_sv[26] = cloud_chaos; qa_sv[27] = cloud_spread; qa_sv[28] = dens_occ; qa_sv[33] = slicer_pitch_spread; qa_sv[34] = cloud_pitch_spread; qa_sv[35] = cloud_mix; qa_sv[37] = cloud_pos_pct; qa_sv[39] = cloud_lfo_rate; qa_sv[40] = cloud_lfo_depth; qa_sv[59] = br_mix; qa_sv[60] = slx_mix; qa_sv[62] = cloud_size; qa_sv[64] = cloud_diffuse; qa_sv[67] = warp_force; qa_sv[69] = cloud_lfo_smooth; qa_sv[74] = slc_dens; qa_sinit = 1;   // 12 dec. (88) : valeurs tenues
-speed_seen = speed;   // 12 dec. (87) : idem pour la vitesse (modulation quantisee)
-pitch_seen = pitch;   // 4 dec. : voir le debut de @block
+// 12 dec. (95) : fin de bloc : une ecriture INTERNE du moteur (bouton, gmem, rush, reset) est recopiee dans le slider ; la valeur appliquee a l'echeance d'Action Quantize ne l'est jamais
+(speed != qa_en[1]) ? ( slider1 = speed; );  qa_en[1] = speed; qa_sl[1] = slider1;
+(pitch != qa_en[2]) ? ( slider2 = pitch; );  qa_en[2] = pitch; qa_sl[2] = slider2;
+(mix != qa_en[3]) ? ( slider3 = mix; );  qa_en[3] = mix; qa_sl[3] = slider3;
+(grain_ms != qa_en[4]) ? ( slider4 = grain_ms; );  qa_en[4] = grain_ms; qa_sl[4] = slider4;
+(fade_ms != qa_en[5]) ? ( slider5 = fade_ms; );  qa_en[5] = fade_ms; qa_sl[5] = slider5;
+(feedback != qa_en[18]) ? ( slider18 = feedback; );  qa_en[18] = feedback; qa_sl[18] = slider18;
+(degradation != qa_en[19]) ? ( slider19 = degradation; );  qa_en[19] = degradation; qa_sl[19] = slider19;
+(stereo_width != qa_en[20]) ? ( slider20 = stereo_width; );  qa_en[20] = stereo_width; qa_sl[20] = slider20;
+(out_vol != qa_en[21]) ? ( slider21 = out_vol; );  qa_en[21] = out_vol; qa_sl[21] = slider21;
+(cloud_density != qa_en[25]) ? ( slider25 = cloud_density; );  qa_en[25] = cloud_density; qa_sl[25] = slider25;
+(cloud_chaos != qa_en[26]) ? ( slider26 = cloud_chaos; );  qa_en[26] = cloud_chaos; qa_sl[26] = slider26;
+(cloud_spread != qa_en[27]) ? ( slider27 = cloud_spread; );  qa_en[27] = cloud_spread; qa_sl[27] = slider27;
+(dens_occ != qa_en[28]) ? ( slider28 = dens_occ; );  qa_en[28] = dens_occ; qa_sl[28] = slider28;
+(slicer_pitch_spread != qa_en[33]) ? ( slider33 = slicer_pitch_spread; );  qa_en[33] = slicer_pitch_spread; qa_sl[33] = slider33;
+(cloud_pitch_spread != qa_en[34]) ? ( slider34 = cloud_pitch_spread; );  qa_en[34] = cloud_pitch_spread; qa_sl[34] = slider34;
+(cloud_mix != qa_en[35]) ? ( slider35 = cloud_mix; );  qa_en[35] = cloud_mix; qa_sl[35] = slider35;
+(cloud_pos_pct != qa_en[37]) ? ( slider37 = cloud_pos_pct; );  qa_en[37] = cloud_pos_pct; qa_sl[37] = slider37;
+(cloud_lfo_rate != qa_en[39]) ? ( slider39 = cloud_lfo_rate; );  qa_en[39] = cloud_lfo_rate; qa_sl[39] = slider39;
+(cloud_lfo_depth != qa_en[40]) ? ( slider40 = cloud_lfo_depth; );  qa_en[40] = cloud_lfo_depth; qa_sl[40] = slider40;
+(br_mix != qa_en[59]) ? ( slider59 = br_mix; );  qa_en[59] = br_mix; qa_sl[59] = slider59;
+(slx_mix != qa_en[60]) ? ( slider60 = slx_mix; );  qa_en[60] = slx_mix; qa_sl[60] = slider60;
+(cloud_size != qa_en[62]) ? ( slider62 = cloud_size; );  qa_en[62] = cloud_size; qa_sl[62] = slider62;
+(cloud_diffuse != qa_en[64]) ? ( slider64 = cloud_diffuse; );  qa_en[64] = cloud_diffuse; qa_sl[64] = slider64;
+(warp_force != qa_en[67]) ? ( slider67 = warp_force; );  qa_en[67] = warp_force; qa_sl[67] = slider67;
+(cloud_lfo_smooth != qa_en[69]) ? ( slider69 = cloud_lfo_smooth; );  qa_en[69] = cloud_lfo_smooth; qa_sl[69] = slider69;
+(slc_dens != qa_en[74]) ? ( slider74 = slc_dens; );  qa_en[74] = slc_dens; qa_sl[74] = slider74;
+qa_sinit = 1;
 
 @slider
 abs(slice_decay_pos - decay_ms_to_pos(slice_decay_ms)) > 0.06 ? ( slice_decay_ms = decay_pos_to_ms(slice_decay_pos); slice_decay_ms < 1950 ? slice_decay_ms = max(4, floor(slice_decay_ms + 0.5)); );
@@ -4204,7 +4233,7 @@ loop_pos_pct != last_slider9 ? ( length > 0 ? ( req_p = (loop_pos_pct * 0.01) * 
 slicer_pitch_spread != last_pitch_spread ? ( last_pitch_spread = slicer_pitch_spread; update_slicer_pitches(get_slicer_len()); );
 cloud_on = slider23; loop_quant = slider24; act_q = slider79; (act_q == 0 && qa_n > 0) ? qa_due = 1;   // 10 dec. (52) : repasse en Instant = tout part tout de suite
   (last_loop_quant >= 0 && loop_quant != last_loop_quant && br_on) ? br_refresh();
-  last_loop_quant = loop_quant; cloud_density = slider25; cloud_chaos = slider26; cloud_spread = slider27; cloud_pitch_spread = slider34; cloud_mix = slider35; cloud_pos_mode = slider36; cloud_pos_pct = slider37; cloud_lfo_shape = slider38; cloud_lfo_rate = slider39; cloud_lfo_depth = slider40; grid_sub = slider32; looper_hue = slider41;
+  last_loop_quant = loop_quant; cloud_pos_mode = slider36; cloud_lfo_shape = slider38; grid_sub = slider32; looper_hue = slider41;
 loop_start != prev_loop_start || loop_width != prev_loop_width ? sync_hard_resync = 1;
 
 @sample

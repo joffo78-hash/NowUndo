@@ -23,10 +23,10 @@ def ck(c, m):
     print(('OK   ' if c else 'ECHEC') + ' ' + m)
     if not c: fails += 1
 step(3)
-A.v_pitch = 1.4; step(2); ck(abs(A.v_pitch - 1.4) < 1e-6, 'Free : le pitch module reste tel quel (%.3f)' % A.v_pitch)
+A.v_pitch_m = 1.4; step(2); ck(abs(A.v_pitch - 1.4) < 1e-6, 'Free : le pitch module reste tel quel (%.3f)' % A.v_pitch)
 A.v_pitch_scale = 4.0; A.v_pitch = 0.0; step(2)
 for want_in, want_out in ((1.4, 2.0), (3.2, 4.0), (-0.9, -1.0), (5.4, 5.0)):
-    A.v_pitch = want_in; step(1); ck(abs(A.v_pitch - want_out) < 1e-6, 'Majeure : REAPER pose %.1f -> pitch %.1f (attendu %.1f)' % (want_in, A.v_pitch, want_out))
+    A.v_pitch_m = want_in; step(1); ck(abs(A.v_pitch - want_out) < 1e-6, 'Majeure : REAPER pose %.1f -> pitch %.1f (attendu %.1f)' % (want_in, A.v_pitch, want_out))
 # un pitch ABSOLU pose par un rush n'est pas recale
 b = 1000 + int(A.v_inst_idx) * 600 + (int(A.v_active_part) - 1) * 200
 GM[b + 181] = 1.0; GM[b + 180] = 69; step(2)

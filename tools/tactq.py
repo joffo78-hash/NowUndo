@@ -213,40 +213,35 @@ for _ in range(int(2.5 * L / BLK)):
     GM[b14 + 181] = 0.5; GM[b14 + 180] = 5; step(1)
 chk('boite occupee : la file se vide quand meme', float(m.v_qa_n), 0.0)
 GM[b14 + 180] = 0; step(2); par(73, 0); step(4)
-# 15. (12 dec. 87) MODULATION / automation de REAPER (slider ecrit hors du JSFX) : mise en file, appliquee a la frontiere
-par(73, 4); step(2); cmd(0) if False else None
-p0 = float(m.v_pitch); s0 = float(m.v_speed)
-m.v_pitch = p0 + 5.0; step(1)
-chk('modulation pitch : la valeur tenue reste', float(m.v_pitch), p0)
-chk('modulation pitch : en file', float(m.v_qa_n), 1.0)
-for k in range(20):
-    m.v_pitch = p0 + 5.0 + 0.1 * k; step(1)       # le LFO ecrit a chaque bloc : une seule entree (derniere valeur gagne)
-chk('modulation pitch : toujours 1 entree', float(m.v_qa_n), 1.0)
-till(lambda: int(m.v_qa_n) == 0, int(2.5 * L / BLK))
-chk('modulation pitch : appliquee a la frontiere (derniere valeur)', abs(float(m.v_pitch) - (p0 + 6.9)) < 0.2 and 1.0 or 0.0, 1.0)
-m.v_speed = 1.5; step(1)
-chk('modulation vitesse : la valeur tenue reste', float(m.v_speed), s0)
-till(lambda: int(m.v_qa_n) == 0, int(2.5 * L / BLK))
-chk('modulation vitesse : appliquee', float(m.v_speed), 1.5)
-par(73, 0); step(2); m.v_pitch = 0.0; m.v_speed = 1.0; step(4)
-par(73, 0); step(2); m.v_pitch = 3.0; step(2)
-chk('Instant : la modulation passe tout de suite', float(m.v_pitch), 3.0)
-m.v_pitch = 0.0; step(4)
-# 16. (12 dec. 88) modulation de TOUS les reglages continus (mix, feedback, cloud, out vol...) : en file, appliquee a la frontiere
+# 15-16. (12 dec. 87 / 95) MODULATION de REAPER (slider ecrit hors du JSFX = variable name_m) : le MOTEUR garde sa valeur, le slider n'est JAMAIS reecrit
+#        (sinon REAPER en fait la nouvelle base du LFO) ; la valeur en attente est appliquee au moteur a la frontiere
+def nsl(nm): return 'v_' + nm + '_m'
+def neng(nm): return 'v_' + nm
 par(73, 4); step(2)
-for nm, val in (('mix', 0.3), ('feedback', 0.5), ('cloud_density', 0.9), ('out_vol', 0.4), ('br_mix', 0.2)):
-    h = float(getattr(m, 'v_' + nm)); setattr(m, 'v_' + nm, val); step(1)
-    chk('modulation %s : la valeur tenue reste' % nm, float(getattr(m, 'v_' + nm)), h)
-chk('modulation : 5 reglages en file', float(m.v_qa_n), 5.0)
+for nm, val in (('pitch', 5.0), ('speed', 1.5), ('mix', 0.3), ('feedback', 0.5), ('cloud_density', 0.9), ('out_vol', 0.4), ('br_mix', 0.2)):
+    h = float(getattr(m, neng(nm))); setattr(m, nsl(nm), val); step(1)
+    chk('modulation %s : le moteur garde la valeur tenue' % nm, float(getattr(m, neng(nm))), h)
+    chk('modulation %s : le slider module n est PAS reecrit (base du LFO intacte)' % nm, float(getattr(m, nsl(nm))), val)
+chk('modulation : 7 reglages en file', float(m.v_qa_n), 7.0)
 for k in range(10):
-    m.v_feedback = 0.5 + 0.01 * k; step(1)
-chk('modulation : une entree par reglage (feedback fusionne)', float(m.v_qa_n), 5.0)
+    m.v_feedback_m = 0.5 + 0.01 * k; step(1)
+chk('modulation : une entree par reglage (feedback fusionne)', float(m.v_qa_n), 7.0)
+chk('modulation : slider feedback toujours non reecrit', float(m.v_feedback_m), 0.59)
 till(lambda: int(m.v_qa_n) == 0, int(2.5 * L / BLK))
-for nm, val in (('mix', 0.3), ('feedback', 0.59), ('cloud_density', 0.9), ('out_vol', 0.4), ('br_mix', 0.2)):
-    chk('modulation %s : appliquee' % nm, float(getattr(m, 'v_' + nm)), val)
-par(73, 0); step(2); m.v_mix = 0.7; step(2)
+for nm, val in (('pitch', 5.0), ('speed', 1.5), ('mix', 0.3), ('feedback', 0.59), ('cloud_density', 0.9), ('out_vol', 0.4), ('br_mix', 0.2)):
+    chk('modulation %s : appliquee au moteur a la frontiere' % nm, float(getattr(m, neng(nm))), val)
+    chk('modulation %s : slider toujours intact apres application' % nm, float(getattr(m, nsl(nm))), val)
+par(73, 0); step(2); m.v_mix_m = 0.7; step(2)
 chk('Instant : la modulation de mix passe tout de suite', float(m.v_mix), 0.7)
-m.v_mix = 1.0; m.v_feedback = 1.0; m.v_cloud_density = 0.5; m.v_out_vol = 1.0; m.v_br_mix = 1.0; step(4)
+# retour a la normale : le moteur et le slider repartent de 0 / 1
+for nm, v0 in (('pitch', 0.0), ('speed', 1.0), ('mix', 1.0), ('feedback', 1.0), ('cloud_density', 0.5), ('out_vol', 1.0), ('br_mix', 1.0)):
+    setattr(m, nsl(nm), v0); step(1)
+step(4)
+# une ecriture INTERNE (bouton / gmem) recopie le slider (le slider suit le moteur)
+par(5, 0.25); step(2)
+chk('ecriture interne (mix 0.25) : le moteur', float(m.v_mix), 0.25)
+chk('ecriture interne (mix 0.25) : le slider suit', float(m.v_mix_m), 0.25)
+par(5, 1.0); step(2)
 # 17. (12 dec. 89) cmd 56 / 57 : retour immediat sur un looper ARRETE (EXCLU), depuis le DEBUT (et non en phase avec l'horloge)
 for c17, st17 in ((56, 2.0), (57, 3.0)):
     par(73, 0); step(2); cmd(2); step(4); cmd(1); step(int(0.5 * SR / BLK)); cmd(1); step(4)

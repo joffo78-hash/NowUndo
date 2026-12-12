@@ -7,7 +7,7 @@ from bench import SR, BLK
 path = sys.argv[2]
 # midirecv simule : file d'evenements en 13 900 000 (status / d1 / d2)
 MQ = 13900000
-pat = [("mem_budget = 120000000;", "mem_budget = 12000000;"), ("cl_mem = 120000500;", "cl_mem = 11700000;"),
+pat = [("mem_budget = 120000000;", "mem_budget = 12000000;"), ("qa_m = 127900000;", "qa_m = 13950000;"), ("cl_mem = 120000500;", "cl_mem = 11700000;"),
        ("frz_l = 120100000; frz_max = 3600000;", "frz_l = 11800000; frz_max = 1000000;"),
        ("while (midirecv(mo_off, mo_m1, mo_m2, mo_m3)) (",
         "while (mq_i < mq_n ? ( mo_off = 0; mo_m1 = %d[mq_i * 3]; mo_m2 = %d[mq_i * 3 + 1]; mo_m3 = %d[mq_i * 3 + 2]; mq_i += 1; 1; ) : 0) (" % (MQ, MQ, MQ))]
