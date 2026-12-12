@@ -972,10 +972,15 @@ H._go = function(a)
     if H._omode then return "twpage_back" end                            -- relachement (gate) : retour a la page d'avant
     return tmode and "twpage_10t" or "twpage_10"                         -- TOGGLE : 2e appui = retour a la page d'avant
   end
+  local fcm = r:match("^focus(%a*)$")                                      -- 12 dec. (97) : go focus (bascule) / go focus on / go focus off
+  if fcm then
+    if fcm == "" then return "twfocus_tog" elseif fcm == "on" or fcm == "off" then return "twfocus_" .. fcm end
+    return nil, "go focus | go focus on | go focus off attendu"
+  end
   local tw, tws = r:match("^t(%d+)([a-d]?)$")
   if tw then
     tw = tonumber(tw)
-    if tw < 1 or tw > 11 then return nil, "page du Twister 1-11 (tmod = modulation, t11 = edition d'effet)" end
+    if tw < 1 or tw > 12 then return nil, "page du Twister 1-12 (tmod = modulation, t11 = edition d'effet, t12 = entree)" end
     if tws ~= "" then
       if tw ~= 7 then return nil, "sous-pages a-d : seulement t7 (Custom)" end
       return "twpage_7_" .. (tws:byte() - 96)

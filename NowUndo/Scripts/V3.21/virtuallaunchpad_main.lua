@@ -3515,7 +3515,23 @@ VL.AUTO_TW = { slicer = 4, cloud = 5, speed_step = 2, pitch_step = 2, reset_pitc
                rec_overdub = 9, rerec = 9, clear_all = 9, clear_all_full = 9, quantise_inout = 3 }               -- (avant : 1 = Volume)
 -- Verrou des pages (ExtState nowundo_vl/tw_lock = "1") : plus de navigation automatique, seuls les rappels manuels
 -- (boutons de page du Launchpad / du Twister, MIDI Learn, web) changent la page
-function VL.tw_locked() return reaper and reaper.GetExtState and reaper.GetExtState("nowundo_vl", "tw_lock") == "1" end
+function VL.tw_locked() return reaper and reaper.GetExtState and (reaper.GetExtState("nowundo_vl", "tw_lock") == "1" or reaper.GetExtState("nowundo_vl", "tw_focus") ~= "") end
+-- 12 dec. (97) : FOCUS (rush "go focus" / "go focus on" / "go focus off") : verrou TOTAL du Twister = la page ET la cible (looper ou entree)
+-- restent figees, quelle que soit la selection faite ensuite (ExtState nowundo_vl/tw_focus = "l4" / "i2" / ""). Fin du focus : le Twister suit a nouveau la selection.
+function VL.tw_focus_set(mode)
+  if VL.mirror_mode or not (reaper and reaper.SetExtState) then return end
+  local cur = reaper.GetExtState("nowundo_vl", "tw_focus")
+  local on = (mode == "on") or (mode == "tog" and cur == "")
+  if on then
+    local tgt = (VL.sel_kind == "in") and ("i" .. VL.sel_in()) or ("l" .. (S.sel_looper or 1))
+    reaper.SetExtState("nowundo_vl", "tw_focus", tgt, false)
+    log("info", "focus Twister : %s", tgt)
+  elseif cur ~= "" then
+    reaper.SetExtState("nowundo_vl", "tw_focus", "", false)
+    log("info", "focus Twister termine")
+    VL.tw_follow_sel((VL.sel_kind == "in") and 12 or 9)
+  end
+end
 function VL.auto_twister(action, targets, args)
   local pg = VL.AUTO_TW[action]
   if not pg or VL.tw_locked() then return end                      -- (le miroir interactif navigue aussi : son etat est synchronise)
@@ -4538,6 +4554,8 @@ function VL.ext_cmd_poll()
       if S.fighter_page == 10 then VL.set_fighter_page(tonumber(reaper.GetExtState("nowundo_vl", "mod_prev")) or 9)
       elseif name == "twpage_10t" then VL.set_fighter_page(10) end
     end
+    local fm = name:match("^twfocus_(%a+)$")
+    if fm then VL.tw_focus_set(fm) end
     local tw, tws = name:match("^twpage_(%d+)_?(%d*)$")                  -- twpage_7_2 = page 7, sous-page b (rush "go t7b")
       tw = tonumber(tw)
       if tw == 11 then VL.fx_editor_focus() elseif tw and tw >= 1 and (tw <= 10 or tw == 12) then if tw == 7 and tonumber(tws) then VL.tw_cu_sub(tonumber(tws)) end VL.set_fighter_page(tw) end

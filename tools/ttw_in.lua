@@ -66,3 +66,26 @@ TOUCH = { true, 101, 0 }; CU.p12_touch_tick(); ck(#CU.p12_load(1) == 4 and L[4][
 P["3,1"].set(nil, 0.77); ck(math.abs(PARAM[4] - 0.77) < 1e-9, "knob 2 touche -> reglage")
 ck(PEXT["NowUndo_TwIn" .. "p1"] ~= nil, "memorise avec le projet")
 print(fails == 0 and "TOUT OK" or ("ECHECS : " .. fails))
+
+-- 12 dec. (97) : FOCUS (verrou total : page + cible)
+do
+  local f2 = 0
+  local function ck2(c, m) print((c and "OK   " or "ECHEC") .. " " .. m); if not c then f2 = f2 + 1 end end
+  EXT["nowundo_vl/sel_in"] = "5"; EXT["nowundo_vl/tw_focus"] = ""
+  ck2(CU.in_sel() == 5, "sans focus : l'entree selectionnee")
+  EXT["nowundo_vl/tw_focus"] = "i2"; ck2(CU.in_sel() == 2, "focus entree 2 : la page reste sur IN2 meme si IN5 est choisie")
+  -- sel_looper (extrait)
+  local a = src:find("local function sel_looper()", 1, true); local b = select(2, src:find("\nend\n", a, true))
+  local sl = load(src:sub(a, b) .. " return sel_looper")()
+  EXT["nowundo_vl/sel_looper"] = "2"; EXT["nowundo_vl/tw_focus"] = "l4"; ck2(sl() == 4, "focus looper 4 : on reste sur L4 alors que L2 est choisi")
+  EXT["nowundo_vl/tw_focus"] = "i1"; ck2(sl() == 2, "focus sur une entree : les pages looper suivent la selection")
+  EXT["nowundo_vl/tw_focus"] = ""; ck2(sl() == 2, "focus termine : la selection")
+  -- rush
+  local sc = io.open("NowUndo_Scenario.lua"):read("*a")
+  local a2 = sc:find("H._go = function(a)", 1, true); local b2 = select(2, sc:find("\nend\n", a2, true))
+  H = {}; load(sc:sub(a2, b2) .. "")()
+  ck2(H._go("go focus") == "twfocus_tog" and H._go("go focus on") == "twfocus_on" and H._go("go focus off") == "twfocus_off", "rush go focus / on / off")
+  ck2(H._go("go t12") == "twpage_12", "rush go t12")
+  local r, e = H._go("go focus zz"); ck2(r == nil and e ~= nil, "focus zz refuse")
+  print(f2 == 0 and "FOCUS OK" or "FOCUS ECHECS")
+end

@@ -281,7 +281,8 @@ local function fighter_page()
 end
 
 local function sel_looper()
-  local s = tonumber(reaper.GetExtState(VL_SEC, "sel_looper")) or 1
+  local fo = reaper.GetExtState(VL_SEC, "tw_focus")                  -- 12 dec. (97) : FOCUS = le Twister reste sur le looper fige, quelle que soit la selection
+  local s = tonumber(fo:match("^l(%d)$")) or tonumber(reaper.GetExtState(VL_SEC, "sel_looper")) or 1
   return math.max(1, math.min(8, math.floor(s)))
 end
 
@@ -1992,7 +1993,7 @@ end
 --   4 : 4 reglages « touches » dans l'instrument (les 4 derniers touches ; memorises par entree avec le projet)
 -- Gain / pan / dry-wet : ecrits directement sur la piste ; mute / mode / on-off / instrument : commandes du Launchpad (file NowUndo_VLcmd).
 --------------------------------------------------------------------------
-function CU.in_sel() return math.max(1, math.min(FX_NB_SOURCES, math.floor(tonumber(reaper.GetExtState(VL_SEC, "sel_in")) or 1))) end
+function CU.in_sel() return math.max(1, math.min(FX_NB_SOURCES, math.floor(tonumber(reaper.GetExtState(VL_SEC, "tw_focus"):match("^i(%d)$")) or tonumber(reaper.GetExtState(VL_SEC, "sel_in")) or 1))) end   -- FOCUS : l'entree figee
 function CU.in_track(k) return reaper.GetTrack(0, FX_INPUT_FIRST_TRACK - 1 + (k or CU.in_sel()) - 1) end
 function CU.in_cmd(name)
   local q = reaper.GetExtState("NowUndo_VLcmd", "q")
@@ -3409,7 +3410,9 @@ function main()
   if fb:find("pas de MIDI OUT", 1, true) or fb:find("aucun", 1, true) then gfx.set(1, 0.45, 0.35, 1); gfx.drawstr(fb) end
   -- verrou des pages (nowundo_vl/tw_lock) : les actions ne changent plus la page, seuls les rappels manuels
   local lk_on = reaper.GetExtState(VL_SEC, "tw_lock") == "1"
+  local fo_txt = reaper.GetExtState(VL_SEC, "tw_focus")             -- 12 dec. (97) : FOCUS l4 / i2
   local lk_txt = lk_on and "VERROU" or "verrou"
+  if fo_txt ~= "" then lk_txt = "FOCUS " .. (fo_txt:sub(1, 1) == "l" and "L" or "IN") .. fo_txt:sub(2); lk_on = true end
   gfx.setfont(1, "Arial", math.floor(8 * s), lk_on and "b" or "")
   local lk_w = gfx.measurestr(lk_txt) + 8 * s
   local lk_x, lk_y = w - lk_w - 4 * s, 15 * s
