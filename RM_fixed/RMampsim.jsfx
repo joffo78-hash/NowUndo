@@ -3859,7 +3859,7 @@ function sm_tab(p, L) local(i, r)
 // cherche un fichier par son nom dans un index IR Buddy ; trouve -> 1, #sm_p = chemin absolu, #sm_r = relatif, #sm_n = nom
 function sm_idx(sl, nm) local(h, L, t1, t2, t3, f)
 (
-  f = 0; h = strlen(nm) > 0 ? file_open(sl) : -1;
+  f = 0; h = strlen(nm) > 0 ? ( sl == 16 ? file_open(slider16) : file_open(slider17) ) : -1;   // sliders cités en toutes lettres
   h >= 0 ? (
     file_text(h);
     file_string(h, #sm_l);
@@ -3928,8 +3928,8 @@ function nam_read() local(h, nch, sr, n, k, off)
 (
   nam_err = 0; nam_nsub = 0; nam_cab = 0;
   sm_base(#sm_n0, #nampath);
-  h = sm_open(#nampath, #sm_n0, slider16, "RM Amp", "");
-  (h < 0 && strlen(#namname) > 0 && sm_idx(slider16, #namname)) ? h = sm_t(#sm_p);
+  h = sm_open(#nampath, #sm_n0, 16, "RM Amp", "");
+  (h < 0 && strlen(#namname) > 0 && sm_idx(16, #namname)) ? h = sm_t(#sm_p);
   h >= 0 ? strcpy(#nampath, #sm_res);
   h < 0 ? ( nam_err = 1; ) : (
     nch = 0; sr = 0; file_riff(h, nch, sr);
@@ -4107,7 +4107,7 @@ function load_step() local(n, k, k1, t, acc, u, ui, c, nn, bud, y, e, pk, i, las
   ) :
   ld_st == 1 ? (
     ld_err = 0; capped = 0;
-    ir_src == 1 ? ( sm_base(#sm_n0, #irpath); fh = sm_open(#irpath, #sm_n0, slider17, "RM IR/Cab", "RM IR"); fh >= 0 ? strcpy(#irpath, #sm_res); basename(); ) : ( fh = file_open(slider14); strcpy_fromslider(#irname, slider14);
+    ir_src == 1 ? ( sm_base(#sm_n0, #irpath); fh = sm_open(#irpath, #sm_n0, 17, "RM IR/Cab", "RM IR"); fh >= 0 ? strcpy(#irpath, #sm_res); basename(); ) : ( fh = file_open(slider14); strcpy_fromslider(#irname, slider14);
       (!strncmp(#irname, "RM IR/", 6) || !strncmp(#irname, "RM IR\\", 6)) ? str_delsub(#irname, 0, 6); );
     fh < 0 ? (
       ld_err = (ir_src == 0 && (strlen(#irname) == 0 || stricmp(#irname, "none") == 0)) ? 4 : 1; ld_st = 0;
@@ -4261,7 +4261,7 @@ ah_t2 > 0 ? (
 );
 sm_pend ? (
   sm_pend = 0;
-  sm_idx(slider16, #sm_dn) ? (
+  sm_idx(16, #sm_dn) ? (
     strcpy(#nampath, #sm_p); strlen(#sm_n) > 0 ? strcpy(#namname, #sm_n) : strcpy(#namname, #sm_dn);
     ix_cur = -1; amp_pick = 1;
   ) : ( drop_msg = time_precise() + 8; );

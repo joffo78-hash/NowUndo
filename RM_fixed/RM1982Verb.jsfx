@@ -354,7 +354,7 @@ function sm_tab(p, L) local(i, r)
 // cherche un fichier par son nom dans un index IR Buddy ; trouve -> 1, #sm_p = chemin absolu, #sm_r = relatif, #sm_n = nom
 function sm_idx(sl, nm) local(h, L, t1, t2, t3, f)
 (
-  f = 0; h = strlen(nm) > 0 ? file_open(sl) : -1;
+  f = 0; h = strlen(nm) > 0 ? file_open(slider17) : -1;   // slider cité en toutes lettres (sl ignoré)
   h >= 0 ? (
     file_text(h);
     file_string(h, #sm_l);
