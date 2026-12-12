@@ -232,4 +232,28 @@ par(73, 0); step(2); m.v_pitch = 0.0; m.v_speed = 1.0; step(4)
 par(73, 0); step(2); m.v_pitch = 3.0; step(2)
 chk('Instant : la modulation passe tout de suite', float(m.v_pitch), 3.0)
 m.v_pitch = 0.0; step(4)
+# 16. (12 dec. 88) modulation de TOUS les reglages continus (mix, feedback, cloud, out vol...) : en file, appliquee a la frontiere
+par(73, 4); step(2)
+for nm, val in (('mix', 0.3), ('feedback', 0.5), ('cloud_density', 0.9), ('out_vol', 0.4), ('br_mix', 0.2)):
+    h = float(getattr(m, 'v_' + nm)); setattr(m, 'v_' + nm, val); step(1)
+    chk('modulation %s : la valeur tenue reste' % nm, float(getattr(m, 'v_' + nm)), h)
+chk('modulation : 5 reglages en file', float(m.v_qa_n), 5.0)
+for k in range(10):
+    m.v_feedback = 0.5 + 0.01 * k; step(1)
+chk('modulation : une entree par reglage (feedback fusionne)', float(m.v_qa_n), 5.0)
+till(lambda: int(m.v_qa_n) == 0, int(2.5 * L / BLK))
+for nm, val in (('mix', 0.3), ('feedback', 0.59), ('cloud_density', 0.9), ('out_vol', 0.4), ('br_mix', 0.2)):
+    chk('modulation %s : appliquee' % nm, float(getattr(m, 'v_' + nm)), val)
+par(73, 0); step(2); m.v_mix = 0.7; step(2)
+chk('Instant : la modulation de mix passe tout de suite', float(m.v_mix), 0.7)
+m.v_mix = 1.0; m.v_feedback = 1.0; m.v_cloud_density = 0.5; m.v_out_vol = 1.0; m.v_br_mix = 1.0; step(4)
+# 17. (12 dec. 89) cmd 56 / 57 : retour immediat sur un looper ARRETE (EXCLU), depuis le DEBUT (et non en phase avec l'horloge)
+for c17, st17 in ((56, 2.0), (57, 3.0)):
+    par(73, 0); step(2); cmd(2); step(4); cmd(1); step(int(0.5 * SR / BLK)); cmd(1); step(4)
+    step(37); cmd(3); step(2)
+    b17 = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+    GM[b17 + 48] = c17; step(2)
+    chk('cmd %d : etat voulu' % c17, float(m.v_state), st17)
+    chk('cmd %d : repart du debut' % c17, 1.0 if float(m.v_pos) < 1500 else 0.0, 1.0)
+    cmd(2); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

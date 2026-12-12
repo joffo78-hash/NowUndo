@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "11dec-aqdiag2"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "12dec-excltop"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 
 -- 11 dec. (84) : JOURNAL ACTION QUANTIZE (diagnostic, Dripsody_aq_diag.txt, dossier de REAPER, 200 lignes) : le JSFX note chaque evenement de sa file
 -- d'actions (mise en file, refus, rejeu, abandon...) dans un anneau gmem 127400 + (looper - 1) * 40 ; on les ecrit ici, avec l'etat du looper.
@@ -3217,9 +3217,18 @@ function VL.excl_before_rec(targets, play)    -- play = vrai : bouton PLAY/STOP 
   local ss = sync_state(p)
   elog("info", "EXCLU REC : groupe %d | vides=%d avec_boucle=%d | autres groupes en lecture=%d | synchro part %d = %s",
       g, #fresh, #loops, #running, p, ss == 1 and "looper maitre" or (ss == 2 and "Host" or "aucune"))
+  -- 12 dec. : retour IMMEDIAT sur un looper ARRETE avec boucle (cmd JSFX 56 = lecture / 57 = overdub, depuis le DEBUT) : sinon il repartait de la ou la tete s'etait arretee
+  local function start_from_top()
+    local did = false
+    for _, t in ipairs(loops) do
+      if (S.loopers[t].state or 0) == 0 then gmem_write_cmd(t, play and 56 or 57); S.loopers[t].playing = true; did = true end
+    end
+    return did
+  end
   if #running == 0 then                                        -- personne d'autre ne joue : rien a attendre
     EXCL.note = "IMMEDIAT (aucun autre groupe en lecture)"
     if #fresh > 0 then start_free_job(false) end
+    if #fresh == 0 and start_from_top() then EXCL.note = "IMMEDIAT depuis le debut"; return true end
     return false
   end
   if ss == 0 then
@@ -3234,6 +3243,7 @@ function VL.excl_before_rec(targets, play)    -- play = vrai : bouton PLAY/STOP 
     EXCL.note = "IMMEDIAT (aucune synchro)"
     stop_now()
     if #fresh > 0 then start_free_job(false) end
+    if #fresh == 0 and start_from_top() then return true end
     return false
   end
   LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync, play)

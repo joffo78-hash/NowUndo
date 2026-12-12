@@ -495,7 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0; x_force = 0; qa_sv = qa_m + 200; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -2158,20 +2158,49 @@ function qa_expire() local(i, o, j, lim, t) (
 function qa_find(pp, id) local(i, o, r) ( r = -1; i = 0; while (i < qa_n && r < 0) ( o = qa_m + i * 6; (o[0] == 2 && o[1] == pp && o[2] == id) ? ( r = i; ); i += 1; ); r; );
 function qa_pub_speed(pp) local(i) ( i = qa_find(pp, 3); i >= 0 ? (qa_m + i * 6)[3] : speed; );
 function qa_pub_pitch(pp) local(i) ( i = qa_find(pp, 4); i >= 0 ? sc_snap((qa_m + i * 6)[3]) : ( i = qa_find(pp, 69); i >= 0 ? max(-48, min(48, (qa_m + i * 6)[3])) : pitch ); );
+// 12 dec. (88) : MODULATION quantisee pour tous les reglages continus (kind 3) : applique la valeur en attente et la memorise comme valeur tenue
+function qa_slset(n, v) (
+  n == 3 ? ( mix = v; qa_sv[3] = v; );
+  n == 4 ? ( grain_ms = v; qa_sv[4] = v; );
+  n == 5 ? ( fade_ms = v; qa_sv[5] = v; );
+  n == 18 ? ( feedback = v; qa_sv[18] = v; );
+  n == 19 ? ( degradation = v; qa_sv[19] = v; );
+  n == 20 ? ( stereo_width = v; qa_sv[20] = v; );
+  n == 21 ? ( out_vol = v; qa_sv[21] = v; );
+  n == 25 ? ( cloud_density = v; qa_sv[25] = v; );
+  n == 26 ? ( cloud_chaos = v; qa_sv[26] = v; );
+  n == 27 ? ( cloud_spread = v; qa_sv[27] = v; );
+  n == 28 ? ( dens_occ = v; qa_sv[28] = v; );
+  n == 33 ? ( slicer_pitch_spread = v; qa_sv[33] = v; );
+  n == 34 ? ( cloud_pitch_spread = v; qa_sv[34] = v; );
+  n == 35 ? ( cloud_mix = v; qa_sv[35] = v; );
+  n == 37 ? ( cloud_pos_pct = v; qa_sv[37] = v; );
+  n == 39 ? ( cloud_lfo_rate = v; qa_sv[39] = v; );
+  n == 40 ? ( cloud_lfo_depth = v; qa_sv[40] = v; );
+  n == 59 ? ( br_mix = v; qa_sv[59] = v; );
+  n == 60 ? ( slx_mix = v; qa_sv[60] = v; );
+  n == 62 ? ( cloud_size = v; qa_sv[62] = v; );
+  n == 64 ? ( cloud_diffuse = v; qa_sv[64] = v; );
+  n == 67 ? ( warp_force = v; qa_sv[67] = v; );
+  n == 69 ? ( cloud_lfo_smooth = v; qa_sv[69] = v; );
+  n == 74 ? ( slc_dens = v; qa_sv[74] = v; );
+  0;
+);
 function qa_pop(pp, base) local(i, o, j, hit, mb) (
   hit = 0; i = 0;
   while (i < qa_n && !hit) ( o = qa_m + i * 6; (o[1] == pp) ? ( hit = 1; ) : ( i += 1; ); );
   // 11 dec. (85) : avant, il fallait +48, +160 ET +180 vides ; un ecrivain qui garde une boite occupee (knob du Dashboard) bloquait toute la file.
   // Maintenant seule la boite dont CETTE entree a besoin doit etre libre (reglage : la 1re libre des 3 boites).
   hit ? ( o = qa_m + i * 6; mb = -1;
-    o[0] == 0 ? ( gmem[base + 48] == 0 ? mb = 0; ) :
+    o[0] == 3 ? ( mb = 0; ) :
+    (o[0] == 0 ? ( gmem[base + 48] == 0 ? mb = 0; ) :
     (o[0] == 1 ? ( gmem[base + 160] == 0 ? mb = 0; ) :
-      ( gmem[base + 180] == 0 ? mb = 180 : (gmem[base + 195] == 0 ? mb = 195 : (gmem[base + 197] == 0 ? mb = 197; )); ));
+      ( gmem[base + 180] == 0 ? mb = 180 : (gmem[base + 195] == 0 ? mb = 195 : (gmem[base + 197] == 0 ? mb = 197; )); )));
     mb < 0 ? hit = 0;
   );
   hit ? (
     o = qa_m + i * 6;
-    o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : (o[0] == 1 ? ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; ) : ( gmem[base + mb] = o[2]; gmem[base + mb + 1] = o[3]; ));
+    o[0] == 3 ? ( qa_slset(o[2], o[3]); ) : (o[0] == 0 ? ( gmem[base + 48] = o[2]; gmem[base + 49] = o[3]; ) : (o[0] == 1 ? ( gmem[base + 160] = o[2]; gmem[base + 161] = o[3]; gmem[base + 162] = o[4]; ) : ( gmem[base + mb] = o[2]; gmem[base + mb + 1] = o[3]; )));
     qa_replay = 1; qa_t0 = time_precise(); qa_log(4, o[2] + (o[0] > 0 ? 1000 : 0) + (o[0] == 2 ? 1000 : 0), qa_n - 1);
     j = i; while (j < qa_n - 1) ( memcpy(qa_m + j * 6, qa_m + (j + 1) * 6, 6); j += 1; );
     qa_n -= 1;
@@ -2191,7 +2220,7 @@ function qa_obit(c) local(b) (
 function qa_mask() local(i, o, mk, c) (
   mk = 0; i = 0;
   while (i < qa_n) ( o = qa_m + i * 6; c = o[2];
-    mk |= o[0] == 1 ? 8 : (o[0] == 2 ? (c == 3 ? 4 : 2) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : ((c == 20 || c == 55) ? 4 : qa_obit(c)))));
+    mk |= o[0] == 3 ? 1048576 : o[0] == 1 ? 8 : (o[0] == 2 ? (c == 3 ? 4 : 2) : ((c == 4 || c == 5 || c == 50) ? 1 : ((c == 21 || c == 54) ? 2 : ((c == 20 || c == 55) ? 4 : qa_obit(c)))));
     i += 1; );
   // depart / arret ARME en attente du point de synchro (bascule EXCLU) : le bouton REC (16) ou PLAY/STOP (32) clignote
   (xarm == 3 || xarm == 4) ? mk |= 16;
@@ -3054,6 +3083,33 @@ file_avail(0) >= 0 ? (
 // 12 dec. (87) : ACTION QUANTIZE pour la MODULATION / l'automation de REAPER (LFO, side-chain, enveloppe, souris sur le slider) : la valeur posee par REAPER sur
 // Pitch (slider 2) / Speed (slider 1) n'est pas appliquee tout de suite : elle est mise en file (derniere valeur gagne) et le slider est remis a la valeur tenue ;
 // elle part a la prochaine fraction / au prochain cycle comme un knob. Un LFO donne ainsi une valeur echantillonnee sur la grille d'Action Quantize.
+// 12 dec. (88) : idem pour TOUS les reglages continus (liste ci-dessous)
+(act_q > 0 && length > 0 && state >= 2 && state <= 6 && qa_sinit) ? (
+  (mix != qa_sv[3] && qa_push(3, active_part - 1, 3, mix, 0)) ? ( mix = qa_sv[3]; );
+  (grain_ms != qa_sv[4] && qa_push(3, active_part - 1, 4, grain_ms, 0)) ? ( grain_ms = qa_sv[4]; );
+  (fade_ms != qa_sv[5] && qa_push(3, active_part - 1, 5, fade_ms, 0)) ? ( fade_ms = qa_sv[5]; );
+  (feedback != qa_sv[18] && qa_push(3, active_part - 1, 18, feedback, 0)) ? ( feedback = qa_sv[18]; );
+  (degradation != qa_sv[19] && qa_push(3, active_part - 1, 19, degradation, 0)) ? ( degradation = qa_sv[19]; );
+  (stereo_width != qa_sv[20] && qa_push(3, active_part - 1, 20, stereo_width, 0)) ? ( stereo_width = qa_sv[20]; );
+  (out_vol != qa_sv[21] && qa_push(3, active_part - 1, 21, out_vol, 0)) ? ( out_vol = qa_sv[21]; );
+  (cloud_density != qa_sv[25] && qa_push(3, active_part - 1, 25, cloud_density, 0)) ? ( cloud_density = qa_sv[25]; );
+  (cloud_chaos != qa_sv[26] && qa_push(3, active_part - 1, 26, cloud_chaos, 0)) ? ( cloud_chaos = qa_sv[26]; );
+  (cloud_spread != qa_sv[27] && qa_push(3, active_part - 1, 27, cloud_spread, 0)) ? ( cloud_spread = qa_sv[27]; );
+  (dens_occ != qa_sv[28] && qa_push(3, active_part - 1, 28, dens_occ, 0)) ? ( dens_occ = qa_sv[28]; );
+  (slicer_pitch_spread != qa_sv[33] && qa_push(3, active_part - 1, 33, slicer_pitch_spread, 0)) ? ( slicer_pitch_spread = qa_sv[33]; );
+  (cloud_pitch_spread != qa_sv[34] && qa_push(3, active_part - 1, 34, cloud_pitch_spread, 0)) ? ( cloud_pitch_spread = qa_sv[34]; );
+  (cloud_mix != qa_sv[35] && qa_push(3, active_part - 1, 35, cloud_mix, 0)) ? ( cloud_mix = qa_sv[35]; );
+  (cloud_pos_pct != qa_sv[37] && qa_push(3, active_part - 1, 37, cloud_pos_pct, 0)) ? ( cloud_pos_pct = qa_sv[37]; );
+  (cloud_lfo_rate != qa_sv[39] && qa_push(3, active_part - 1, 39, cloud_lfo_rate, 0)) ? ( cloud_lfo_rate = qa_sv[39]; );
+  (cloud_lfo_depth != qa_sv[40] && qa_push(3, active_part - 1, 40, cloud_lfo_depth, 0)) ? ( cloud_lfo_depth = qa_sv[40]; );
+  (br_mix != qa_sv[59] && qa_push(3, active_part - 1, 59, br_mix, 0)) ? ( br_mix = qa_sv[59]; );
+  (slx_mix != qa_sv[60] && qa_push(3, active_part - 1, 60, slx_mix, 0)) ? ( slx_mix = qa_sv[60]; );
+  (cloud_size != qa_sv[62] && qa_push(3, active_part - 1, 62, cloud_size, 0)) ? ( cloud_size = qa_sv[62]; );
+  (cloud_diffuse != qa_sv[64] && qa_push(3, active_part - 1, 64, cloud_diffuse, 0)) ? ( cloud_diffuse = qa_sv[64]; );
+  (warp_force != qa_sv[67] && qa_push(3, active_part - 1, 67, warp_force, 0)) ? ( warp_force = qa_sv[67]; );
+  (cloud_lfo_smooth != qa_sv[69] && qa_push(3, active_part - 1, 69, cloud_lfo_smooth, 0)) ? ( cloud_lfo_smooth = qa_sv[69]; );
+  (slc_dens != qa_sv[74] && qa_push(3, active_part - 1, 74, slc_dens, 0)) ? ( slc_dens = qa_sv[74]; );
+);
 (act_q > 0 && length > 0 && state >= 2 && state <= 6) ? (
   (abs(pitch - pitch_seen) > 0.0001) ? (
     qa_xv = pitch_scale >= 0.5 ? sc_snap(pitch) : pitch;
@@ -3640,6 +3696,9 @@ loop(3,
     cmd == 27 ? x_arm(0) :
     cmd == 28 ? x_adopt(cmd_arg) :
     cmd == 29 ? x_arm(3) :
+    // 12 dec. (89) : EXCLU / SUPER EXCLU, retour IMMEDIAT sur un looper arrete avec boucle (l'autre unite vient de sortir du REC et de s'arreter, rien a attendre) :
+    // 56 = lecture, 57 = overdub, depuis le DEBUT (meme remise a zero que le depart arme 26 / 29 au synchro point)
+    (cmd == 56 || cmd == 57) ? ( x_arm(cmd == 57 ? 3 : 2); xarm != 0 ? x_force = 1; ) :   // depart arme + evenement force : meme chemin que 26 / 29 (bloc xarm), sans attendre le synchro point
     cmd == 31 ? ld_begin() :
     cmd == 32 ? ld_query() :
     cmd == 33 ? do_beat_repeat(!br_on) :
@@ -4123,6 +4182,7 @@ loop(3,
   );
   p += 1;
 );
+qa_sv[3] = mix; qa_sv[4] = grain_ms; qa_sv[5] = fade_ms; qa_sv[18] = feedback; qa_sv[19] = degradation; qa_sv[20] = stereo_width; qa_sv[21] = out_vol; qa_sv[25] = cloud_density; qa_sv[26] = cloud_chaos; qa_sv[27] = cloud_spread; qa_sv[28] = dens_occ; qa_sv[33] = slicer_pitch_spread; qa_sv[34] = cloud_pitch_spread; qa_sv[35] = cloud_mix; qa_sv[37] = cloud_pos_pct; qa_sv[39] = cloud_lfo_rate; qa_sv[40] = cloud_lfo_depth; qa_sv[59] = br_mix; qa_sv[60] = slx_mix; qa_sv[62] = cloud_size; qa_sv[64] = cloud_diffuse; qa_sv[67] = warp_force; qa_sv[69] = cloud_lfo_smooth; qa_sv[74] = slc_dens; qa_sinit = 1;   // 12 dec. (88) : valeurs tenues
 speed_seen = speed;   // 12 dec. (87) : idem pour la vitesse (modulation quantisee)
 pitch_seen = pitch;   // 4 dec. : voir le debut de @block
 
@@ -4313,6 +4373,7 @@ xarm != 0 ? (
       x_ph_prev = xph;
     );
   );
+  x_force ? ( x_event = 1; x_force = 0; );   // 12 dec. (89) : cmd 56 / 57
   x_event ? (
     xarm == 1 ? ( state_target = 0; ) : xarm == 4 ? (
       x_free ? rec_force_free = 1;        // REC libre : sans reference (le groupe cree la sienne)

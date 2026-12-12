@@ -63,7 +63,16 @@ for k = 1, 6 do tick() end
 VL.select_looper(5); dashplay(5)
 for k = 1, 6 do tick() end
 ck(GM[B(2) + 48] == 1, "PLAY sur L5 pendant le 1er REC de L2 : L2 sort du REC (" .. tostring(GM[B(2) + 48]) .. ")")
-ck(GM[B(5) + 48] == 3, "L5 se met en lecture tout de suite (cmd 3) (" .. tostring(GM[B(5) + 48]) .. ")")
+ck(GM[B(5) + 48] == 56, "L5 repart tout de suite DEPUIS LE DEBUT en lecture (cmd 56) (" .. tostring(GM[B(5) + 48]) .. ")")
+GM[B(2) + 48] = 0; GM[B(5) + 48] = 0
+-- 12 dec. : meme retour avec REC (looper 5 arrete, ecrit) pendant le 1er REC de L2 : overdub depuis le debut (cmd 57)
+for i = 1, 8 do GM[B(i) + 48] = 0; GM[B(i) + 2] = 0; GM[B(i) + 46] = 0 end
+GM[B(2) + 2] = 1
+GM[B(5) + 2] = 0; GM[B(5) + 46] = 96000
+for k = 1, 6 do tick() end
+VL.select_looper(5); EXT["NowUndo_VLcmd/q"] = (EXT["NowUndo_VLcmd/q"] or "") .. "dashrec_5\t" .. string.format("%.3f", CLOCK) .. "\n"
+for k = 1, 6 do tick() end
+ck(GM[B(5) + 48] == 57, "REC sur L5 arrete : overdub depuis le debut (cmd 57) (" .. tostring(GM[B(5) + 48]) .. ")")
 GM[B(2) + 48] = 0; GM[B(5) + 48] = 0
 -- L1 joue (synchro maitre engagee) : PLAY sur L5 = armer (L1 stop arme, L5 depart arme en LECTURE)
 for i = 1, 8 do GM[B(i) + 48] = 0; GM[B(i) + 2] = 0; GM[B(i) + 46] = 0 end
