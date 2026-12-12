@@ -104,6 +104,18 @@ Modulation : `Dripsody_Mod` (registre), `nowundo_vl/mod_target`, `mod_sel`, `mod
 - **Aucun message qui interrompt le jeu** (live) : diagnostics dans des fichiers `Dripsody_*_diag.txt` (dossier de REAPER) ou le bandeau.
 - Groupes : un looper groupé fait suivre son groupe (mêmes règles partout : Launchpad, web, MIDI Learn, Twister, rushes).
 
+## Comportements attendus (principes dits par l'utilisateur : la RÉFÉRENCE, à relire avant de toucher au code concerné)
+
+Méthode : partir du comportement normal ci-dessous, pas du code. Une règle dite pour un réglage / une action vaut pour toute la famille, sauf exception dite (ex. Link P/S jamais quantisé). Dire en 2-3 lignes le principe compris avant de coder ; ne poser une question que si deux lectures donnent des comportements vraiment différents.
+
+**EXCLU / SUPER EXCLU** (12 déc.) : **un seul looper (SUPER : chaque looper individuel ; EXCLU : chaque groupe) joue à la fois : quand un autre démarre, celui qui jouait s'arrête.**
+- Le looper qu'on QUITTE est **vide / dans son 1er enregistrement** (pas encore de cycle) → basculement **instantané** : il sort du REC et s'arrête tout de suite, le nouveau démarre tout de suite.
+- Le looper qu'on quitte **a une boucle qui joue** → on **attend la fin de son cycle** : il s'arrête, le nouveau démarre (voie armée `excl_arm_switch`, synchro du maître).
+- Le looper qu'on rejoint (arrêté, avec boucle) **repart DEPUIS LE DÉBUT** (lecture ou overdub selon PLAY / REC), jamais en phase avec l'horloge.
+- 2e appui pendant l'attente = annule. REC sur looper vide = REC normal du groupe. *(Lecture « vide » = celui qu'on quitte ; à confirmer si c'est plutôt le looper visé qui est vide.)*
+
+**ACTION QUANTIZE** : toute action de jeu sur un looper qui joue (états 2..6) est **retardée à la prochaine fraction / au prochain cycle** choisi, **en gardant la dernière valeur**, y compris la **modulation REAPER de tous les réglages continus** (LFO = valeur échantillonnée sur la grille). **Instantanés** : Instant (0), looper vide / arrêté / en REC, clear / undo / redo / restart / part / reset, **interrupteurs de mode (Link P/S)**, Scaler. Un 2e appui identique sur une bascule en attente l'annule. La file ne doit **jamais** rester bloquée (sinon tout part en instantané) : entrée coincée > 8 s = abandonnée. Voyants : seul le bouton de l'action en attente clignote.
+
 ## Pièges de code
 
 - **EEL2** : noms insensibles à la casse (`cl_W` = `cl_w`) ; `min` / `max` = 2 arguments ; pas d'écriture scientifique (`1e12` interdit) ;
