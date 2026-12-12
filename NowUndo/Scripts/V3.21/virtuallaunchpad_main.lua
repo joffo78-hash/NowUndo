@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "12dec-excltop"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "12dec-exclown"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 
 -- 11 dec. (84) : JOURNAL ACTION QUANTIZE (diagnostic, Dripsody_aq_diag.txt, dossier de REAPER, 200 lignes) : le JSFX note chaque evenement de sa file
 -- d'actions (mise en file, refus, rejeu, abandon...) dans un anneau gmem 127400 + (looper - 1) * 40 ; on les ecrit ici, avec l'etat du looper.
@@ -3124,7 +3124,10 @@ end
 -- arme le basculement differe : le groupe actif s'arrete a son synchro point, le groupe selectionne passe en REC a cet instant
 function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync, play)
   reaper.gmem_attach(GMEM_NAME)
-  for _, j in ipairs(running) do gmem_write_cmd(j, 25) end
+  -- 12 dec. : looper(s) AVEC boucle : c'est l'horloge du looper (ou groupe) EN ROUTE qui fait foi : il s'arrete a la fin de SON cycle (25 + arg 1) et
+  -- le looper vise part (depuis le debut) quand lui s'arrete (26 / 29 + numero du looper en route). Looper vide (REC arme) : ancien comportement (synchro maitre).
+  local own = (#fresh == 0 and #running > 0)
+  for _, j in ipairs(running) do gmem_write_cmd(j, 25, own and 1 or 0) end
   if #fresh > 0 then
     for _, t in ipairs(fresh) do gmem_write_cmd(t, 30, solo_sync and 0 or 1) end    -- REC arme sur looper vide
     for _, t in ipairs(loops) do gmem_write_cmd(t, 29) end
@@ -3135,7 +3138,7 @@ function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync, play)
     end
     elog("info", "EXCLU : groupe %d (vide) en REC au prochain synchro point du groupe actif", g)
   else
-    for _, t in ipairs(loops) do gmem_write_cmd(t, play and 26 or 29) end      -- 26 = depart en LECTURE au point de synchro, 29 = depart en OVERDUB
+    for _, t in ipairs(loops) do gmem_write_cmd(t, play and 26 or 29, own and running[1] or 0) end      -- 26 = depart en LECTURE au point de synchro, 29 = depart en OVERDUB ; arg = looper en route dont on suit la fin de cycle
     EXCL.job = { group = g, members = loops, p = p, phase = "switch", t0 = now(), keep = solo_sync, play = play }
     elog("info", "EXCLU : groupe %d en REC au prochain synchro point du groupe actif", g)
   end

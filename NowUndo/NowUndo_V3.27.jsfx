@@ -495,7 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0; x_force = 0; qa_sv = qa_m + 200; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0; x_force = 0; x_own = 0; x_src = 0; x_cnt0 = 0; qa_sv = qa_m + 200; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -1052,9 +1052,15 @@ function x_select_mode() local(xi_b, xmb) (
   ) : (gmem[(active_part - 1) * 10] == 2 && (play_state & 1)) ? (
     x_mode = 3; x_ms = 0; x_per = host_measure_len();       // synchro Host : debut de mesure
   );
+  x_own ? x_mode = 0;   // 12 dec. (90) : s'arrete sur SON cycle
+);
+// 12 dec. (90) : le depart arme suit le looper src (1..8) : il part quand le compteur d'arret de src change (src s'est arrete a la fin de son cycle)
+function x_follow(src) (
+  src = floor(src + 0.5);
+  (xarm != 0 && src >= 1 && src <= 8 && src != inst_idx + 1) ? ( x_src = src; x_cnt0 = gmem[128000 + (src - 1) * 3 + active_part - 1]; );
 );
 function x_arm(mode) (
-  x_part = active_part; x_ph_prev = -1; x_event = 0;
+  x_part = active_part; x_ph_prev = -1; x_event = 0; x_own = 0; x_src = 0;
   mode == 1 ? ( xarm = (length > 0 && state != 0 && state != 7) ? 1 : 0; ) :
   mode == 2 ? ( xarm = (length > 0 && (state == 0 || state == 7)) ? 2 : 0; ) :
   mode == 3 ? ( xarm = (length > 0 && (state == 0 || state == 7)) ? 3 : 0; ) :   // depart en OVERDUB a son synchro point
@@ -3691,11 +3697,14 @@ loop(3,
       br_on ? br_refresh();   // 30 nov. : In / Out ne bougent pas, la fraction s'applique au prochain reglage
     ) :
     cmd == 24 ? reset_all_params() :
-    cmd == 25 ? x_arm(1) :
-    cmd == 26 ? x_arm(2) :
+    // 12 dec. (90) : EXCLU / SUPER EXCLU : c'est l'horloge du looper (ou du groupe) EN ROUTE qui fait foi, pas celle du maitre de synchro.
+    // 25 + arg 1 = s'arreter a la fin de SON PROPRE cycle (et le publier : gmem 128000 + looper * 3 + part, compteur) ;
+    // 26 / 29 + arg = numero (1..8) du looper en route : partir (lecture / overdub, depuis le debut) quand CE looper s'arrete. Sans arg : ancien comportement (maitre).
+    cmd == 25 ? ( x_arm(1); (xarm != 0 && cmd_arg == 1) ? x_own = 1; ) :
+    cmd == 26 ? ( x_arm(2); x_follow(cmd_arg); ) :
     cmd == 27 ? x_arm(0) :
     cmd == 28 ? x_adopt(cmd_arg) :
-    cmd == 29 ? x_arm(3) :
+    cmd == 29 ? ( x_arm(3); x_follow(cmd_arg); ) :
     // 12 dec. (89) : EXCLU / SUPER EXCLU, retour IMMEDIAT sur un looper arrete avec boucle (l'autre unite vient de sortir du REC et de s'arreter, rien a attendre) :
     // 56 = lecture, 57 = overdub, depuis le DEBUT (meme remise a zero que le depart arme 26 / 29 au synchro point)
     (cmd == 56 || cmd == 57) ? ( x_arm(cmd == 57 ? 3 : 2); xarm != 0 ? x_force = 1; ) :   // depart arme + evenement force : meme chemin que 26 / 29 (bloc xarm), sans attendre le synchro point
@@ -4366,6 +4375,7 @@ xarm != 0 ? (
   x_mode == 3 ? ( xph = ref_host_phase() - x_ms; xper = x_per; ) :
   ( xph = pos - part_sp[xi_s]; xper = length; );
   x_event = 0;
+  x_src > 0 ? ( x_event = (gmem[128000 + (x_src - 1) * 3 + xi_s] != x_cnt0); ) :
   (x_mode == 0 && part_sp[xi_s] < 0) ? ( x_event = 1; ) : (   // aucun repere de synchro : on agit tout de suite
     (xper > 1 && (length > 0 || xarm == 4)) ? (
       xph -= xper * floor(xph / xper);
@@ -4375,7 +4385,7 @@ xarm != 0 ? (
   );
   x_force ? ( x_event = 1; x_force = 0; );   // 12 dec. (89) : cmd 56 / 57
   x_event ? (
-    xarm == 1 ? ( state_target = 0; ) : xarm == 4 ? (
+    xarm == 1 ? ( state_target = 0; x_own ? gmem[128000 + inst_idx * 3 + xi_s] += 1; ) : xarm == 4 ? (
       x_free ? rec_force_free = 1;        // REC libre : sans reference (le groupe cree la sienne)
       state_target = auto_on ? 7 : 1; last_state_target = -1;
     ) : (

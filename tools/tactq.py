@@ -256,4 +256,21 @@ for c17, st17 in ((56, 2.0), (57, 3.0)):
     chk('cmd %d : etat voulu' % c17, float(m.v_state), st17)
     chk('cmd %d : repart du debut' % c17, 1.0 if float(m.v_pos) < 1500 else 0.0, 1.0)
     cmd(2); step(4)
+# 18. (12 dec. 90) EXCLU : le moment de bascule = fin de cycle du looper EN ROUTE (son propre cycle, pas le maitre)
+par(73, 0); step(2); cmd(2); step(4); cmd(1); step(int(0.5 * SR / BLK)); cmd(1); step(4); L18 = m.v_length
+b18 = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+cnt = 128000 + int(m.v_inst_idx) * 3 + (int(m.v_active_part) - 1); c0 = GM[cnt]
+GM[b18 + 49] = 1; GM[b18 + 48] = 25; step(2)
+chk('cmd 25 arg 1 : toujours en route (arme)', float(m.v_state), 2.0)
+till(lambda: float(m.v_state) == 0.0, int(1.5 * L18 / BLK))
+chk('cmd 25 arg 1 : arrete sur SON cycle (moins d une boucle)', float(m.v_state), 0.0)
+chk('cmd 25 arg 1 : arret publie (compteur)', GM[cnt] - c0, 1.0)
+# looper qui suit un autre : part quand le compteur du looper 2 (index 1) change, depuis le debut
+src_cnt = 128000 + 1 * 3 + (int(m.v_active_part) - 1)
+GM[b18 + 49] = 2; GM[b18 + 48] = 26; step(2)
+step(30); chk('cmd 26 arg 2 : attend (looper 2 toujours en route)', float(m.v_state), 0.0)
+GM[src_cnt] += 1; step(3)
+chk('cmd 26 arg 2 : part quand le looper 2 s arrete', float(m.v_state), 2.0)
+chk('cmd 26 arg 2 : depuis le debut', 1.0 if float(m.v_pos) < 2000 else 0.0, 1.0)
+cmd(2); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)
