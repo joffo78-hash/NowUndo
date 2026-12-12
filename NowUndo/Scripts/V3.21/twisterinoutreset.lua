@@ -2349,7 +2349,7 @@ local ui_open = true
 function init()
   reaper.gmem_attach(GMEM)
   local w = math.floor((COLS * 58 + 16) * SCALE)
-  local h = math.floor((ROWS * 72 + 40) * SCALE)
+  local h = math.floor((ROWS * 72 + 52) * SCALE)
   NDDOCK.init("Dripsody Twister  v" .. SCRIPT_VERSION, "NowUndo_Twister", w, h)
   gfx.clear = 0x0C0C0F
 end
@@ -3370,7 +3370,7 @@ function main()
 
   local col = PAGE_COL[page] or PAGE_COL[1]
   local w, h = gfx.w, gfx.h
-  local s = SCALE * math.min(w / 250, h / 320)
+  local s = SCALE * math.min(w / 250, h / 332)
   local mouse_down = (gfx.mouse_cap & 1) == 1
   local mouse_click = mouse_down and not last_mouse_down
   last_mouse_down = mouse_down
@@ -3412,9 +3412,7 @@ function main()
   if fb:find("pas de MIDI OUT", 1, true) or fb:find("aucun", 1, true) then gfx.set(1, 0.45, 0.35, 1); gfx.drawstr(fb) end
   -- verrou des pages (nowundo_vl/tw_lock) : les actions ne changent plus la page, seuls les rappels manuels
   local lk_on = reaper.GetExtState(VL_SEC, "tw_lock") == "1"
-  local fo_txt = reaper.GetExtState(VL_SEC, "tw_focus")             -- 12 dec. (97) : FOCUS l4 / i2
   local lk_txt = lk_on and "VERROU" or "verrou"
-  if fo_txt ~= "" then lk_txt = "FOCUS " .. (fo_txt:sub(1, 1) == "l" and "L" or "IN") .. fo_txt:sub(2); lk_on = true end
   gfx.setfont(1, "Arial", math.floor(8 * s), lk_on and "b" or "")
   local lk_w = gfx.measurestr(lk_txt) + 8 * s
   local lk_x, lk_y = w - lk_w - 4 * s, 15 * s
@@ -3424,7 +3422,24 @@ function main()
   gfx.x, gfx.y = lk_x + 4 * s, lk_y + 1 * s
   gfx.drawstr(lk_txt)
   local lk_hov = gfx.mouse_x >= lk_x and gfx.mouse_y >= lk_y and gfx.mouse_y <= lk_y + 11 * s
-  if mouse_click and lk_hov then
+  -- 12 dec. (99) : bouton FOCUS sous VERROU (meme effet que le rush "go focus") : la page ET la cible (looper / entree) restent figees
+  local fo = reaper.GetExtState(VL_SEC, "tw_focus")
+  local fo_txt = (fo ~= "") and ("FOCUS " .. (fo:sub(1, 1) == "l" and "L" or "IN") .. fo:sub(2)) or "focus"
+  gfx.setfont(1, "Arial", math.floor(8 * s), fo ~= "" and "b" or "")
+  local fo_w = gfx.measurestr(fo_txt) + 8 * s
+  local fo_x, fo_y = w - fo_w - 4 * s, 27 * s
+  if fo ~= "" then gfx.set(0.95, 0.55, 0.1, 1) else gfx.set(0.25, 0.25, 0.3, 1) end
+  gfx.rect(fo_x, fo_y, fo_w, 11 * s, 1)
+  gfx.set(fo ~= "" and 0 or 0.8, fo ~= "" and 0 or 0.8, fo ~= "" and 0 or 0.85, 1)
+  gfx.x, gfx.y = fo_x + 4 * s, fo_y + 1 * s
+  gfx.drawstr(fo_txt)
+  local fo_hov = gfx.mouse_x >= fo_x and gfx.mouse_y >= fo_y and gfx.mouse_y <= fo_y + 11 * s
+  if mouse_click and fo_hov then
+    local hb = tonumber(reaper.GetExtState("nowundo_vl", "heartbeat")) or 0
+    if reaper.time_precise() - hb < 2 then CU.in_cmd("twfocus_tog")           -- le Launchpad fige la cible choisie (et rend la page a la fin)
+    elseif fo ~= "" then reaper.SetExtState(VL_SEC, "tw_focus", "", false)
+    else reaper.SetExtState(VL_SEC, "tw_focus", (reaper.GetExtState(VL_SEC, "sel_kind") == "in") and ("i" .. CU.in_sel()) or ("l" .. sel_looper()), false) end
+  elseif mouse_click and lk_hov then
     reaper.SetExtState(VL_SEC, "tw_lock", lk_on and "0" or "1", true)
   elseif mouse_click and gfx.mouse_y < 26 * s and not (page == 7 and CU.sub_hov) and not (page == 11 and CU.FE.bank_hov) then
     pick_midi_out()
@@ -3538,7 +3553,7 @@ function main()
 
   local cell_w, cell_h = 58 * s, 72 * s
   local start_x = (w - COLS * cell_w) * 0.5
-  local start_y = 28 * s
+  local start_y = 40 * s
   local kr = KNOB_R * s
   CU.drop_poll(page, start_x, start_y, cell_w, cell_h)
   local tw_id = 0
