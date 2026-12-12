@@ -2317,6 +2317,10 @@ local function follow_group()
   S.sel_group = g
 end
 -- V3.27 : selectionner un looper amene le Twister sur sa page 9 « Looper » (reglages principaux), sauf pages verrouillees
+-- 12 dec. (98) : page de « retour automatique » du Twister : la page Entree (12) si c'est une entree qui est choisie, sinon la page Looper (9).
+-- Une page memorisee qui etait l'une de ces deux pages de selection (9 / 12) est remplacee par celle de la selection du moment.
+function VL.tw_home() return (VL.sel_kind == "in") and 12 or 9 end
+function VL.tw_back_page(p) p = tonumber(p); if not p or p == 9 or p == 12 then return VL.tw_home() end return p end
 function VL.tw_follow_sel(pg)
   if VL.mirror_mode or not VL.tw_locked or VL.tw_locked() then return end
   VL.set_fighter_page(pg or 9)             -- 12 dec. (96) : une ENTREE choisie amene la page 12 (Entree)
@@ -3657,7 +3661,7 @@ function VL.fx_nav(kind, id, slot)
     VL.set_fx_slot(on_slot)
     if not VL.tw_locked() then VL.set_fighter_page(6) end
   elseif not VL.tw_locked() then
-    VL.set_fighter_page(9)                                 -- V3.27 : plus d'effet actif -> page Looper (avant : Volume)
+    VL.set_fighter_page(VL.tw_home())                      -- V3.27 : plus d'effet actif -> page Looper (12 dec. : page Entree si une entree est choisie)
   end
 end
 
@@ -4551,7 +4555,7 @@ function VL.ext_cmd_poll()
       end
       if name and name:match("^mod_") and ts and t - tonumber(ts) < 2 then VL.mod_cmd(name) end
     if name == "twpage_10t" or name == "twpage_back" then                -- 3 dec. : go tmod en TOGGLE / relache : retour a la page d'avant
-      if S.fighter_page == 10 then VL.set_fighter_page(tonumber(reaper.GetExtState("nowundo_vl", "mod_prev")) or 9)
+      if S.fighter_page == 10 then VL.set_fighter_page(VL.tw_back_page(reaper.GetExtState("nowundo_vl", "mod_prev")))
       elseif name == "twpage_10t" then VL.set_fighter_page(10) end
     end
     local fm = name:match("^twfocus_(%a+)$")
@@ -6813,7 +6817,7 @@ function VL.fx_editor_close(restore)
   E.tr, E.addr, E.guid, E.prev = nil, nil, nil, nil
   reaper.SetExtState("nowundo_vl", "fx_edit", "", false)
   -- la page n'est rendue que si le Twister est encore sur la page d'edition (l'utilisateur a pu en changer)
-  if restore ~= false and prev and S.fighter_page == VL.FX_EDIT_PAGE then VL.set_fighter_page(prev) end
+  if restore ~= false and prev and S.fighter_page == VL.FX_EDIT_PAGE then VL.set_fighter_page(VL.tw_back_page(prev)) end
   if was then log("info", "editeur d'effet ferme") end
 end
 
@@ -8504,7 +8508,7 @@ function VL.run_gfx_test()
     if VL.FXED.guid then                           -- 8 dec. : editeur d'effet en cours : le Twister retrouve sa page
       reaper.SetExtState("nowundo_vl", "fx_edit", "", false)
       if VL.FXED.prev and S.fighter_page == VL.FX_EDIT_PAGE then
-        reaper.SetExtState("nowundo_vl", "fighter_page", tostring(VL.FXED.prev), false)
+        reaper.SetExtState("nowundo_vl", "fighter_page", tostring(VL.tw_back_page(VL.FXED.prev)), false)
       end
     end
   end)

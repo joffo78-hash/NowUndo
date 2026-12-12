@@ -275,7 +275,8 @@ local function fighter_page()
   p = math.max(1, math.min(12, math.floor(p)))          -- 10 = page contextuelle MODULATION (go tmod) ; 11 = EDITION D'EFFET
   if p == 11 and reaper.GetExtState(VL_SEC, "fx_edit") == "" then p = 6 end   -- aucun effet ouvert : page Effets
   if p == 10 and not P10_OK() then                      -- rien a moduler : la page ne prend JAMAIS la main, on reste sur la page d'avant
-    p = math.max(1, math.min(9, math.floor(tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9)))
+    p = math.max(1, math.min(12, math.floor(tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9)))
+    if p == 9 or p == 12 then p = (reaper.GetExtState(VL_SEC, "sel_kind") == "in") and 12 or 9 end   -- 12 dec. (98) : retour = page de la selection (looper / entree)
   end
   return PAGE_SLOT_SWAP[p] or p
 end
@@ -1510,6 +1511,7 @@ function CU.p10_build()
     set = function(e, n) M.set(e, "acs.dbhi", n * 60 - 60) end, disp = function(e) return string.format("%.0f dB", CU.mod_num(e, "acs.dbhi", -6)) end })
   P["3,0"] = CU.p10_cell("Retour", C_OTHER, nil, { always = true, get = function() return 0 end, set = function() end,
     push = function() local prev = tonumber(reaper.GetExtState(VL_SEC, "mod_prev")) or 9
+      if prev == 9 or prev == 12 then prev = (reaper.GetExtState(VL_SEC, "sel_kind") == "in") and 12 or 9 end
       reaper.SetExtState("NowUndo_VLcmd", "q", reaper.GetExtState("NowUndo_VLcmd", "q") .. string.format("twpage_%d\t%.3f\n", prev, reaper.time_precise()), false) end,
     disp = function() return "page d'avant" end })
   P["3,1"] = CU.p10_cell("Tout stop", C_OTHER, nil, { always = true, get = function() return 0 end, set = function() end,
