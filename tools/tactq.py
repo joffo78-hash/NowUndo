@@ -282,4 +282,13 @@ step(30); chk('cmd 58 : attend (looper 2 toujours en route)', float(m.v_state), 
 GM[src19] += 1; step(3)
 chk('cmd 58 : REC demarre quand le looper 2 s arrete', 1.0 if float(m.v_state) in (1.0, 7.0, 8.0) else 0.0, 1.0)
 cmd(2); step(4)
+# 20. (12 dec. 93) depart depuis le debut (56 / 57 et departs armes) : l'horloge VIVANTE master_pos1 repart a 0 et reste coherente avec la tete
+for c20 in (56, 57):
+    par(73, 0); step(2); cmd(2); step(4); cmd(1); step(int(0.5 * SR / BLK)); cmd(1); step(4)
+    step(37); cmd(3); step(2)
+    b20 = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+    GM[b20 + 48] = c20; step(2)
+    chk('cmd %d : horloge vivante (master_pos1) repartie de 0' % c20, 1.0 if float(m.v_master_pos1) < 2000 else 0.0, 1.0)
+    chk('cmd %d : horloge et tete coherentes (ecart < 1 bloc)' % c20, 1.0 if abs(float(m.v_master_pos1) - float(m.v_pos)) < 1024 else 0.0, 1.0)
+    cmd(2); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

@@ -4393,6 +4393,9 @@ xarm != 0 ? (
       // 10 dec. : bascule EXCLU / SUPER EXCLU : le looper repart de son DEBUT et son horloge interne est REINITIALISEE (point de synchro = debut de boucle,
       // compteur de cycles a 0) : il ne se cale plus sur une ancienne phase ailleurs que sur son debut
       part_sp[xi_s] = 0; clk_cyc = 0; master_pos = 0;
+      // 12 dec. (93) : l'horloge VIVANTE est master_posN (recopiee dans master_pos a chaque echantillon) : la remettre a zero SEULE ne servait a rien, le looper se recalait
+      // ensuite sur l'ancienne phase (et la publiait comme maitre). On remet a zero celle de la part active.
+      active_part == 1 ? ( master_pos1 = 0; clk_cyc1 = 0; ) : (active_part == 2 ? ( master_pos2 = 0; clk_cyc2 = 0; ) : ( master_pos3 = 0; clk_cyc3 = 0; ));
       trigger_pos_jump(rev_on ? (eff_end - 0.0001) : eff_start);
       state_target = (xarm == 3) ? 3 : 2;
     );
