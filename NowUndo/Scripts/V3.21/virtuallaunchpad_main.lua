@@ -84,13 +84,21 @@ function VL.aq_poll(i, st, mask)
     out[#out + 1] = string.format("%s L%d %s  [etat %d, act_q %d, voyants %d]", os.date("%H:%M:%S"), i, txt, st or -1, aq, mask or 0)
   end
   VL.aq_seen[i] = cnt
+  if #out == 0 then return end
+  -- 12 dec. (95) : ECRITURE EN AJOUT seulement (avant : relecture + reecriture du fichier entier a chaque evenement, sur un disque lent) ;
+  -- un evenement de modulation (LFO) peut en produire des dizaines par seconde. Reduction a 200 lignes tous les 50 ajouts seulement.
   pcall(function()
     local p = reaper.GetResourcePath() .. "/Dripsody_aq_diag.txt"
-    local f = io.open(p, "r"); local t = f and f:read("*a") or ""; if f then f:close() end
-    local lines = {}; for ln in t:gmatch("[^\n]+") do lines[#lines + 1] = ln end
-    for _, l in ipairs(out) do lines[#lines + 1] = l end
-    while #lines > 200 do table.remove(lines, 1) end
-    f = io.open(p, "w"); if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+    local f = io.open(p, "a"); if f then f:write(table.concat(out, "\n") .. "\n"); f:close() end
+    VL.aq_nw = (VL.aq_nw or 0) + 1
+    if VL.aq_nw % 50 == 0 then
+      f = io.open(p, "r"); local t = f and f:read("*a") or ""; if f then f:close() end
+      local lines = {}; for ln in t:gmatch("[^\n]+") do lines[#lines + 1] = ln end
+      if #lines > 200 then
+        while #lines > 200 do table.remove(lines, 1) end
+        f = io.open(p, "w"); if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+      end
+    end
   end)
 end
 VL.VERSION = "0.9.0"            -- NE PAS CHANGER : le miroir / la remote web refusent l'etat synchronise si la version differe
