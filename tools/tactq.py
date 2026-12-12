@@ -291,4 +291,18 @@ for c20 in (56, 57):
     chk('cmd %d : horloge vivante (master_pos1) repartie de 0' % c20, 1.0 if float(m.v_master_pos1) < 2000 else 0.0, 1.0)
     chk('cmd %d : horloge et tete coherentes (ecart < 1 bloc)' % c20, 1.0 if abs(float(m.v_master_pos1) - float(m.v_pos)) < 1024 else 0.0, 1.0)
     cmd(2); step(4)
+# 21. (12 dec. 94) arret sur SON cycle : coupe AVANT le bouclage (pas d amorce du debut de boucle)
+par(73, 0); step(2); cmd(2); step(4); cmd(1); step(int(0.5 * SR / BLK)); cmd(1); step(4); L21 = m.v_length
+b21 = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+GM[b21 + 49] = 1; GM[b21 + 48] = 25
+wrapped_playing = 0; pprev = float(m.v_pos); stopped21 = 0; last_pos = pprev
+for _ in range(int(2.2 * L21 / BLK)):
+    step(1)
+    if float(m.v_state) == 0.0: stopped21 = 1; break
+    if float(m.v_pos) < pprev - L21 * 0.5: wrapped_playing = 1
+    pprev = float(m.v_pos); last_pos = pprev
+chk('arret propre : il s arrete', float(stopped21), 1.0)
+chk('arret propre : jamais bouclé en lecture avant l arret (pas d amorce)', float(wrapped_playing), 0.0)
+chk('arret propre : coupe dans le dernier bloc du cycle', 1.0 if last_pos > L21 - 3 * BLK else 0.0, 1.0)
+cmd(2); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

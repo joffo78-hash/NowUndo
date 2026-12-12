@@ -495,7 +495,7 @@ sync_hard_resync = 0;
 loop_edit_mode = 0; io_w_lock = 0; io_e_lock = 0;
 br_on = 0; br_pub = 0; br_real = 0; io_real_in = 0; io_real_out = 100; io_lua_in = -1; io_lua_out = -1; br_lua = -1; br_saved_start = 0; br_saved_width = 0; br_mix_s = br_mix; slx_mix_s = slx_mix; slx_pos = 0; slx_prev = 0; br_bg_pos = 0; br_bg_s = 0; br_bg_e = 0; last_loop_quant = -1; br_suppress_an = 0;
 rec_start_time = 0;
-wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0; x_force = 0; x_own = 0; x_src = 0; x_cnt0 = 0; qa_sv = qa_m + 200; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
+wr_qid = 0; wr_qsame = 0; act_q = 0; qa_n = 0; qa_t0 = 0; qa_cyc = 0; qa_seg = -1; qa_due = 0; qa_replay = 0; qa_m = 127900000; speed_seen = 0; qa_xv = 0; x_force = 0; x_own = 0; x_src = 0; x_cnt0 = 0; xmarg = 0; qa_sv = qa_m + 200; qa_sinit = 0;   // 10 dec. (52) : ACTION QUANTIZE
 
 function slicer_beats() ( slicer_sub == 0 ? 1.0 : (slicer_sub == 1 ? 0.5 : (slicer_sub == 2 ? 1.0/3.0 : (slicer_sub == 3 ? 0.25 : (slicer_sub == 4 ? 1.0/6.0 : 0.125)))); );
 function grid_beats() ( grid_sub == 0 ? 1.0 : (grid_sub == 1 ? 0.5 : (grid_sub == 2 ? 1.0/3.0 : (grid_sub == 3 ? 0.25 : (grid_sub == 4 ? 1.0/6.0 : (grid_sub == 5 ? 0.125 : (grid_sub == 6 ? 1.0/12.0 : (grid_sub == 7 ? 0.0625 : (grid_sub == 8 ? 1.0/24.0 : 0.03125)))))))); );
@@ -4381,6 +4381,12 @@ xarm != 0 ? (
     (xper > 1 && (length > 0 || xarm == 4)) ? (
       xph -= xper * floor(xph / xper);
       (x_ph_prev >= 0 && abs(xph - x_ph_prev) > xper * 0.5) ? x_event = 1;
+      // 12 dec. (94) : arret sur SON cycle (x_own) : le bloc qui contient la fin de cycle est coupe AVANT le bouclage (sinon on entendait l'amorce du debut de
+      // boucle, jusqu'a un bloc de long, avant l'arret). Marge = un bloc a la vitesse de lecture.
+      (x_own && xarm == 1 && x_mode == 0) ? (
+        xmarg = samplesblock * max(1, abs(speed * (link_on ? 2 ^ (pitch / 12) : 1)));
+        ((rev_on ? xph <= xmarg : xph >= xper - xmarg) && x_ph_prev >= 0) ? x_event = 1;
+      );
       x_ph_prev = xph;
     );
   );
