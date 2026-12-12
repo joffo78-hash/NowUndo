@@ -273,4 +273,13 @@ GM[src_cnt] += 1; step(3)
 chk('cmd 26 arg 2 : part quand le looper 2 s arrete', float(m.v_state), 2.0)
 chk('cmd 26 arg 2 : depuis le debut', 1.0 if float(m.v_pos) < 2000 else 0.0, 1.0)
 cmd(2); step(4)
+# 19. (12 dec. 91) cmd 58 : REC arme sur looper VIDE, part quand le looper en route (2) s arrete a la fin de son cycle
+par(73, 0); step(2); cmd(2); step(4)
+b19 = 1000 + int(m.v_inst_idx) * 600 + (int(m.v_active_part) - 1) * 200
+src19 = 128000 + 1 * 3 + (int(m.v_active_part) - 1)
+GM[b19 + 49] = 2; GM[b19 + 48] = 58; step(2)
+step(30); chk('cmd 58 : attend (looper 2 toujours en route)', float(m.v_state), 0.0)
+GM[src19] += 1; step(3)
+chk('cmd 58 : REC demarre quand le looper 2 s arrete', 1.0 if float(m.v_state) in (1.0, 7.0, 8.0) else 0.0, 1.0)
+cmd(2); step(4)
 print('TOUT OK' if fails == 0 else '%d ECHEC(S)' % fails)

@@ -3729,6 +3729,7 @@ loop(3,
     cmd == 35 ? dr_arm_source(cmd_arg) :
     cmd == 36 ? dr_commit_begin(cmd_arg) :
     cmd == 30 ? ( x_free = (cmd_arg > 0); x_arm(4); ) :
+    cmd == 58 ? ( x_free = 1; x_arm(4); x_follow(cmd_arg); ) :   // 12 dec. (91) : REC arme sur looper VIDE qui part quand le looper en route (arg = numero) s'arrete a la fin de SON cycle
     0;
     );
     gmem[gmem_base + 48] = 0;

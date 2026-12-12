@@ -45,7 +45,7 @@ pcall(dofile, (debug.getinfo(1, "S").source:match("^@(.*[\\/])") or "") .. "nowu
 ]]
 
 local VL = {}
-VL.BUILD = "12dec-exclown"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
+VL.BUILD = "12dec-exclown3"        -- affiche en tete de la barre d'etat : verifie quelle copie du script tourne vraiment
 
 -- 11 dec. (84) : JOURNAL ACTION QUANTIZE (diagnostic, Dripsody_aq_diag.txt, dossier de REAPER, 200 lignes) : le JSFX note chaque evenement de sa file
 -- d'actions (mise en file, refus, rejeu, abandon...) dans un anneau gmem 127400 + (looper - 1) * 40 ; on les ecrit ici, avec l'etat du looper.
@@ -3126,11 +3126,13 @@ function LPF.excl_arm_switch(g, p, running, fresh, loops, solo_sync, play)
   reaper.gmem_attach(GMEM_NAME)
   -- 12 dec. : looper(s) AVEC boucle : c'est l'horloge du looper (ou groupe) EN ROUTE qui fait foi : il s'arrete a la fin de SON cycle (25 + arg 1) et
   -- le looper vise part (depuis le debut) quand lui s'arrete (26 / 29 + numero du looper en route). Looper vide (REC arme) : ancien comportement (synchro maitre).
-  local own = (#fresh == 0 and #running > 0)
+  local own = (#running > 0 and (#fresh == 0 or not solo_sync))      -- looper vide aussi (12 dec. : couplet / refrain : le 2 demarre quand le cycle du 1 finit)
   for _, j in ipairs(running) do gmem_write_cmd(j, 25, own and 1 or 0) end
   if #fresh > 0 then
-    for _, t in ipairs(fresh) do gmem_write_cmd(t, 30, solo_sync and 0 or 1) end    -- REC arme sur looper vide
-    for _, t in ipairs(loops) do gmem_write_cmd(t, 29) end
+    for _, t in ipairs(fresh) do
+      if own then gmem_write_cmd(t, 58, running[1]) else gmem_write_cmd(t, 30, solo_sync and 0 or 1) end    -- REC arme sur looper vide (58 = part quand le looper en route s'arrete)
+    end
+    for _, t in ipairs(loops) do gmem_write_cmd(t, 29, own and running[1] or 0) end
     if solo_sync then
       EXCL.job = nil
     else
@@ -3226,6 +3228,8 @@ function VL.excl_before_rec(targets, play)    -- play = vrai : bouton PLAY/STOP 
     for _, t in ipairs(loops) do
       if (S.loopers[t].state or 0) == 0 then gmem_write_cmd(t, play and 56 or 57); S.loopers[t].playing = true; did = true end
     end
+    -- 12 dec. : le looper qui repart devient SON PROPRE maitre (comme apres un depart arme) : sinon il se recale sur l'ancienne horloge du maitre plus tard
+    if did then EXCL.job = { group = g, members = loops, p = p, phase = "lockstart", t0 = now(), keep = solo_sync, play = play } end   -- "lockstart" : pas annulable par un appui, abandon apres 5 s
     return did
   end
   if #running == 0 then                                        -- personne d'autre ne joue : rien a attendre
@@ -3301,7 +3305,7 @@ function VL.excl_job_tick(t)
       EXCL.job = nil
       LPF.excl_arm_switch(job.g, job.p, job.running, job.fresh, job.loops, job.solo_sync, job.play)
     end
-  elseif job.phase == "switch" then
+  elseif job.phase == "switch" or job.phase == "lockstart" then
     local all_dub = true
     for _, m in ipairs(job.members) do if (S.loopers[m].state or 0) ~= (job.play and 2 or 3) then all_dub = false end end
     if all_dub then
@@ -3311,7 +3315,9 @@ function VL.excl_job_tick(t)
         end
       end
       EXCL.job = nil
-    elseif t - job.t0 > 120 then
+    elseif job.phase == "lockstart" and t - job.t0 > 5 then
+      EXCL.job = nil
+    elseif job.phase == "switch" and t - job.t0 > 120 then
       LPF.excl_cancel_armed(); EXCL.job = nil
     end
   elseif job.phase == "adopt" then
