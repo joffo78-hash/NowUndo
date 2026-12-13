@@ -9,7 +9,7 @@
 local fx_index =0
 
 -- ⚠️ MODIFICATION : piste 2 au lieu de la piste sélectionnée
-local track = reaper.GetTrack(1, 9)   -- index 1 = piste 2
+local track = reaper.GetTrack(0, 1)   -- projet courant (0), index 1 = piste 2
 if not track then
     reaper.ShowMessageBox("La piste 2 n'existe pas", "Erreur", 0)
     return
@@ -36,7 +36,7 @@ if is_open then
     reaper.TrackFX_SetOpen(track, fx_index, false)
     
     -- Vérifier si c'est vraiment fermé, sinon essayer Show(...,2)
-    if reaper.TrackFX_GAetFloatingWindow(track, fx_index) then
+    if reaper.TrackFX_GetFloatingWindow(track, fx_index) then
         reaper.TrackFX_Show(track, fx_index, 2)
     end
     

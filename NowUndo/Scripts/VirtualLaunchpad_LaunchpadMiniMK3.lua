@@ -2002,7 +2002,7 @@ local function track_looper_index(name)
 end
 
 local function find_nowundo_fx(tr)
-  for fx = 0, reaper.TrackFX_GetFXCount(tr) - 1 do
+  for fx = 0, reaper.TrackFX_GetCount(tr) - 1 do
     local _, nm = reaper.TrackFX_GetFXName(tr, fx, "")
     nm = (nm or ""):lower()
     for _, pat in ipairs(VL.config.fx_patterns) do
