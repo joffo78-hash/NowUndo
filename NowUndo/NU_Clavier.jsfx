@@ -1,0 +1,26 @@
+desc:Dripsody Clavier (marque le MIDI d'un clavier pour les entrees)
+// 30 nov. 2026 (soir) : pose par le Launchpad sur chaque piste « Clavier n » (une par clavier coche, en fin de projet).
+// 9 dec. : le MIDI du clavier n'est plus envoye par les envois de la piste (REAPER pouvait perdre le numero de bus : le clavier
+// suivait alors l'entree SELECTIONNEE au lieu de son entree fixe). Il est publie dans gmem avec le numero du clavier :
+// anneau 147000 = compteur, puis 512 x 5 : heure du bloc, offset, status, d1, d2 ; gmem 147999 = numero de version.
+// Chaque tap (NU_MidiTap) lit cet anneau et ne joue que les claviers qui le visent (entree fixe, ou entree selectionnee).
+slider1:kb=1<1,15,1>Clavier n (pose par Dripsody)
+options:gmem=nowundo_sync
+in_pin:none
+out_pin:none
+
+@init
+ext_midi_bus = 1;
+KR = 147000;
+
+@block
+bt = time_precise();
+n = max(1, min(15, floor(kb + 0.5)));
+while (midirecv(o, m1, m2, m3)) (
+  (m1 >= 128 && m1 < 240) ? (
+    c = gmem[KR]; e = KR + 1 + (c & 511) * 5;
+    gmem[e] = bt; gmem[e + 1] = o; gmem[e + 2] = m1; gmem[e + 3] = m2 + m3 * 256; gmem[e + 4] = n;
+    gmem[KR] = c + 1;
+  );
+);
+gmem[147999] = 2;
