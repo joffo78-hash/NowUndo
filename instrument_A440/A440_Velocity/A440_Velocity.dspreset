@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<DecentSampler minVersion="1.0.0">
+  <ui width="640" height="300" bgColor="FF1E1E24">
+    <tab name="main">
+      <label x="20" y="10" width="600" height="40" text="A440 Velocity Instrument" textColor="FFFFFFFF" textSize="26" />
+      <labeled-knob x="30" y="70" width="100" height="110" label="Attack" type="float" minValue="0" maxValue="10" value="0.001" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" skew="3" tooltip="Attack (s)">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_ATTACK" />
+      </labeled-knob>
+      <labeled-knob x="140" y="70" width="100" height="110" label="Decay" type="float" minValue="0" maxValue="10" value="1.0" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" skew="3" tooltip="Decay (s)">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_DECAY" />
+      </labeled-knob>
+      <labeled-knob x="250" y="70" width="100" height="110" label="Sustain" type="float" minValue="0" maxValue="1" value="1.0" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" skew="1" tooltip="Sustain (0-1)">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_SUSTAIN" />
+      </labeled-knob>
+      <labeled-knob x="360" y="70" width="100" height="110" label="Release" type="float" minValue="0" maxValue="10" value="0.6" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" skew="3" tooltip="Release (s)">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_RELEASE" />
+      </labeled-knob>
+      <labeled-knob x="490" y="70" width="100" height="110" label="Volume" type="float" minValue="0" maxValue="1" value="0.8" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FF7FD1AE" trackBackgroundColor="FF555560">
+        <binding type="amp" level="instrument" position="0" parameter="AMP_VOLUME" />
+      </labeled-knob>
+      <label x="30" y="200" width="590" height="80" textColor="FFBBBBBB" textSize="13" text="Racine : La (MIDI 81, 890 Hz). 4 couches de velocite : doux 1-32 | moyen 33-64 | fort 65-96 | tres fort 97-127. Clavier etendu sur toute la tessiture." />
+    </tab>
+    <keyboard />
+  </ui>
+  <groups attack="0.001" decay="1.0" sustain="1.0" release="0.6">
+    <group name="A440" ampVelTrack="0.3">
+      <sample path="Samples/A440_4eme_doux.wav" rootNote="81" loNote="0" hiNote="127" loVel="1" hiVel="32" tuning="-0.124" />
+      <sample path="Samples/A440_4_eme_moyen.wav" rootNote="81" loNote="0" hiNote="127" loVel="33" hiVel="64" tuning="-0.162" />
+      <sample path="Samples/A440_2eme_fort.wav" rootNote="81" loNote="0" hiNote="127" loVel="65" hiVel="96" tuning="-0.197" />
+      <sample path="Samples/A440_3_eme_tres_fort.wav" rootNote="81" loNote="0" hiNote="127" loVel="97" hiVel="127" tuning="-0.214" />
+    </group>
+  </groups>
+</DecentSampler>
