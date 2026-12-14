@@ -1,0 +1,40 @@
+desc:Dripsody S&H (interne)
+// 5 dec. 2026 : SAMPLE & HOLD RAPIDE, pose et retire tout seul par nowundo_mod.lua (ne pas l'ajouter a la main).
+// Un script Lua n'avance qu'au rythme de REAPER (~33 ms, pas irreguliers) : au-dessus de 4 Hz, le S&H d'un reglage est joue ICI,
+// au rythme de l'audio (un pas peut tomber a chaque bloc, ~3 ms a 128 samples), et le reglage est LIE a slider1 (lien de parametre
+// natif de REAPER : base 0, echelle 100 % -> le reglage = la sortie). Le script ne fait que recopier les reglages (vitesse, base,
+// profondeur, direction, pause) dans les sliders 2..8.
+// L'audio et le MIDI passent sans changement.
+
+slider1:sh_out=0.5<0,1,0.0001>Sortie (liee au reglage)
+slider2:sh_hz=4<0.01,50,0.01>Vitesse (Hz)
+slider3:sh_sync=0<0,1,1{Libre,Tempo}>Sync
+slider4:sh_beats=1<0.01,64,0.001>Temps par pas (sync)
+slider5:sh_base=0.5<0,1,0.0001>Base
+slider6:sh_depth=0.4<0,1,0.0001>Profondeur
+slider7:sh_dir=0<-1,1,1>Direction (-1 bas, 0 autour, 1 haut)
+slider8:sh_run=1<0,1,1{Pause,Marche}>Marche
+
+@init
+sh_ph = 1;          // >= 1 : un pas tout de suite
+sh_last = -1;
+
+@block
+sh_per = sh_sync >= 0.5 ? sh_beats * 60 / max(tempo, 20) : 1 / max(sh_hz, 0.01);
+sh_per = max(sh_per, 0.002);
+sh_run >= 0.5 ? (
+  sh_ph += samplesblock / srate / sh_per;
+  sh_ph >= 1 ? (
+    sh_ph -= floor(sh_ph);
+    sh_r = rand(1);
+    sh_v = sh_dir == 0 ? sh_base + (sh_r * 2 - 1) * sh_depth * 0.5 : (sh_dir > 0 ? sh_base + sh_r * sh_depth : sh_base - sh_r * sh_depth);
+    sh_out = min(1, max(0, sh_v));
+  );
+) : (
+  sh_out = min(1, max(0, sh_base));
+  sh_ph = 1;
+);
+sh_out != sh_last ? (
+  sliderchange(slider1);
+  sh_last = sh_out;
+);

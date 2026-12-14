@@ -1,0 +1,163 @@
+desc:NU Spectral (freeze spectral, decalage des aigus)
+author: joffo78
+version: 1.0
+changelog:
+  Premiere version dans le pack Dripsody.
+//tags: spectral fft freeze
+// Ecrit pour Dripsody (11 dec. 2026), code original. Analyse / synthese FFT (fenetre de Hann 2048, recouvrement 75 %).
+// - FREEZE : fige les amplitudes de chaque bande de frequences (phases tirees au hasard a chaque image) = nappe lisse, sans grain.
+//   "Freeze au-dessus de" = ne fige que les aigus (20 = tout le son) : les graves continuent de tourner.
+// - DECALAGE : deplace tout ce qui est au-dessus de "a partir de" de N Hz (decalage de frequence, pas de hauteur : timbre inharmonique).
+//   Le decalage est quantise par pas de srate / 2048 (23 Hz a 48 kHz).
+// Retard annonce a REAPER (compensation) : 2048 echantillons. Sans freeze ni decalage, aucune FFT n'est calculee (son inchange).
+// Les 4 premiers reglages = ceux de la page d'edition du Twister.
+
+slider1:frz=0<0,1,1{Off,On}>Freeze (fige le son)
+slider2:frzf=20<20,12000,1:log>Freeze au-dessus de (Hz) (20 = tout)
+slider3:shf=0<-2000,2000,1>Decalage (Hz)
+slider4:shfrom=1000<100,12000,1:log>Decalage a partir de (Hz)
+slider5:mix=100<0,100,0.1>Mix (%)
+slider6:fsm=60<0,2000,1>Freeze lissage (ms)
+
+in_pin:L in
+in_pin:R in
+out_pin:L out
+out_pin:R out
+
+@init
+ext_noinit = 1;
+fsz = 2048; hop = 512; half = 1024; nm = fsz - 1;
+norm = 1 / (fsz * 1.5);      // Hann analyse + synthese, recouvrement 75 % (ifft non normalisee)
+pdc_delay = fsz; pdc_bot_ch = 0; pdc_top_ch = 2;
+inL = 0; inR = 2048;         // anneaux d'entree (le plus ancien = le son retarde de fsz)
+olaL = 4096; olaR = 6144;    // recouvrement-addition
+fftb = 8192;                 // 2 * fsz flottants (complexes entrelaces)
+winb = 12288;                // fenetre de Hann
+magL = 14336; magR = 15400;  // amplitudes figees
+memset(0, 0, 16500);
+idx = 0;
+loop(fsz,
+  winb[idx] = 0.5 - 0.5 * cos(2 * $pi * idx / fsz);
+  idx += 1;
+);
+wp = 0; cnt = 0; fa = 0; capflag = 0; frzprev = 0; shph = 0; shc = 1; shs = 0;
+
+function procch(inb, olab, magb, ip0, cap)
+  local(j, k, re, im, m, r, a, src)
+  global(fsz, nm, half, fftb, winb, norm, kf, kfrom, dsh, fa, shc, shs) (
+  fa < 0.0001 && !cap && dsh == 0 ? (
+    // rien a faire : son inchange (equivalent exact de fft -> ifft), sans FFT
+    j = 0;
+    loop(fsz,
+      olab[(ip0 + j) & nm] += inb[(ip0 + j) & nm] * winb[j] * winb[j] * 0.6666667;
+      j += 1;
+    );
+  ) : (
+    j = 0;
+    loop(fsz,
+      fftb[2 * j] = inb[(ip0 + j) & nm] * winb[j];
+      fftb[2 * j + 1] = 0;
+      j += 1;
+    );
+    fft(fftb, fsz);
+    fft_permute(fftb, fsz);
+
+    cap ? (
+      k = 0;
+      loop(half + 1,
+        re = fftb[2 * k]; im = fftb[2 * k + 1];
+        magb[k] = sqrt(re * re + im * im);
+        k += 1;
+      );
+    );
+
+    // freeze : au-dessus de kf, melange son vivant / amplitudes figees a phase aleatoire
+    fa > 0.0001 ? (
+      k = max(kf, 1);
+      loop(half + 1 - k,
+        r = rand(6.2831853);
+        m = magb[k] * fa;
+        fftb[2 * k] = fftb[2 * k] * (1 - fa) + m * cos(r);
+        fftb[2 * k + 1] = fftb[2 * k + 1] * (1 - fa) + m * sin(r);
+        k += 1;
+      );
+    );
+
+    // decalage de frequence au-dessus de kfrom (shc / shs : rotation de phase d'une image a l'autre, sinon les images
+    // se contrarient au recouvrement et le niveau tombe de 3 dB)
+    dsh != 0 ? (
+      dsh > 0 ? (
+        k = half;
+        loop(max(0, half + 1 - kfrom),
+          src = k - dsh;
+          src >= 0 ? (
+            re = fftb[2 * src]; im = fftb[2 * src + 1];
+            fftb[2 * k] = re * shc - im * shs; fftb[2 * k + 1] = re * shs + im * shc;
+          ) : (
+            fftb[2 * k] = 0; fftb[2 * k + 1] = 0;
+          );
+          k -= 1;
+        );
+      ) : (
+        k = kfrom;
+        loop(max(0, half + 1 - kfrom),
+          src = k - dsh;
+          src <= half ? (
+            re = fftb[2 * src]; im = fftb[2 * src + 1];
+            fftb[2 * k] = re * shc - im * shs; fftb[2 * k + 1] = re * shs + im * shc;
+          ) : (
+            fftb[2 * k] = 0; fftb[2 * k + 1] = 0;
+          );
+          k += 1;
+        );
+      );
+    );
+
+    // symetrie conjuguee (sortie reelle)
+    fftb[1] = 0; fftb[2 * half + 1] = 0;
+    k = 1;
+    loop(half - 1,
+      fftb[2 * (fsz - k)] = fftb[2 * k];
+      fftb[2 * (fsz - k) + 1] = -fftb[2 * k + 1];
+      k += 1;
+    );
+
+    fft_ipermute(fftb, fsz);
+    ifft(fftb, fsz);
+    j = 0;
+    loop(fsz,
+      olab[(ip0 + j) & nm] += fftb[2 * j] * winb[j] * norm;
+      j += 1;
+    );
+  );
+);
+
+@slider
+binhz = srate / fsz;
+kf = frzf <= 20.5 ? 0 : floor(frzf / binhz + 0.5);
+kfrom = max(1, floor(shfrom / binhz + 0.5));
+dsh = floor(shf / binhz + 0.5);
+mixv = mix * 0.01;
+fstep = fsm < 1 ? 1 : min(1, hop / (srate * fsm * 0.001));
+(frz > 0.5 && !frzprev) ? (capflag = 1);
+frzprev = frz > 0.5;
+
+@sample
+dl = inL[wp]; dr = inR[wp];
+wl = olaL[wp]; wr = olaR[wp];
+olaL[wp] = 0; olaR[wp] = 0;
+inL[wp] = spl0; inR[wp] = spl1;
+spl0 = dl * (1 - mixv) + wl * mixv;
+spl1 = dr * (1 - mixv) + wr * mixv;
+wp = (wp + 1) & nm;
+cnt += 1;
+cnt >= hop ? (
+  cnt = 0;
+  frz > 0.5 ? (fa = min(1, fa + fstep)) : (fa = max(0, fa - fstep));
+  cp = capflag; capflag = 0;
+  shph += 6.2831853 * dsh * hop / fsz;
+  shph -= 6.2831853 * floor(shph / 6.2831853);
+  shc = cos(shph); shs = sin(shph);
+  procch(inL, olaL, magL, wp, cp);
+  procch(inR, olaR, magR, wp, cp);
+);
