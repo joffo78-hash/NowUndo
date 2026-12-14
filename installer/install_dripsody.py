@@ -69,6 +69,8 @@ def is_resource(path):
     return bool(path) and os.path.isfile(os.path.join(path, "reaper.ini"))
 
 
+COFFEE_URL = "https://buymeacoffee.com/joffo"
+TIP_MSG = "Dripsody est gratuit. S'il te sert, un petit tip sur Buy Me a Coffee fait plaisir : " + COFFEE_URL
 REATEAM_URL = "https://raw.githubusercontent.com/ReaTeam/Extensions/master/index.xml"
 REAPACK_URL = "https://reapack.com/"
 EXT_WANTED = {"js_ReaScriptAPI.ext": ("js_ReaScriptAPI", "reaper_js_ReaScriptAPI"),
@@ -177,6 +179,35 @@ def dep_steps(miss):
             "Puis redemarre REAPER."]
 
 
+def find_reaper():
+    """Chemin de l'application REAPER (ou None)."""
+    if sys.platform.startswith("win"):
+        cands = []
+        for env in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            base = os.environ.get(env)
+            if base:
+                cands += [os.path.join(base, "REAPER (x64)", "reaper.exe"), os.path.join(base, "REAPER", "reaper.exe")]
+    elif sys.platform == "darwin":
+        cands = ["/Applications/REAPER.app", "/Applications/REAPER64.app",
+                 os.path.expanduser("~/Applications/REAPER.app")]
+    else:
+        cands = [shutil.which("reaper") or "", "/opt/REAPER/reaper"]
+    return next((c for c in cands if c and os.path.exists(c)), None)
+
+
+def launch_reaper():
+    """Lance REAPER (les scripts Dripsody demarrent avec lui). Renvoie True si lance."""
+    import subprocess
+    exe = find_reaper()
+    if not exe:
+        return False
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", exe])
+    else:
+        subprocess.Popen([exe])
+    return True
+
+
 def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -255,6 +286,8 @@ def install(res, auto_files, log=print, extensions=True):
     else:
         log("Extensions SWS, js_ReaScriptAPI et ReaImGui : presentes.")
     log("Termine. Redemarre REAPER pour charger Dripsody.")
+    log("")
+    log(TIP_MSG)
     return n
 
 
@@ -311,6 +344,14 @@ def run_gui():
             log("ERREUR : " + str(e))
             messagebox.showerror("Dripsody", "Installation interrompue :\n" + str(e))
     tk.Button(frm, text="INSTALLER", font=("Arial", 12, "bold"), height=2, command=go).pack(fill="x")
+    def launch():
+        if launch_reaper():
+            log("REAPER est lance : Dripsody demarre avec lui.")
+        else:
+            log("REAPER est introuvable : lance-le a la main.")
+    top = tk.Frame(frm); top.pack(fill="x", pady=(6, 0))
+    tk.Button(top, text="LANCER DRIPSODY (ouvre REAPER)", font=("Arial", 11, "bold"), command=launch).pack(side="left", fill="x", expand=True)
+    tk.Button(top, text="\u2615 Offrir un cafe", command=lambda: webbrowser.open(COFFEE_URL)).pack(side="left", padx=(6, 0))
     def copy_url():
         root.clipboard_clear(); root.clipboard_append(REATEAM_URL)
         log_box.insert("end", "Adresse copiee : colle-la dans ReaPack (Import repositories).\n")
