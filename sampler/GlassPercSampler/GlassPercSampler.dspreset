@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <DecentSampler minVersion="1.0.0">
-  <ui width="900" height="560" bgColor="FF1E1E24">
+  <ui width="900" height="590" bgColor="FF1E1E24">
     <tab name="main">
       <label x="20" y="10" width="860" height="40" text="Glass &amp; Perc Sampler" textColor="FFFFFFFF" textSize="28" />
       <labeled-knob x="40" y="60" width="100" height="110" label="Attack" type="float" minValue="0.0" maxValue="10" value="0.001" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" tooltip="Attack (s)" skew="3">
@@ -19,30 +19,48 @@
         <binding type="amp" level="instrument" position="0" parameter="AMP_VOLUME" />
       </labeled-knob>
       <label x="640" y="80" width="240" height="80" text="Chaque touche joue son echantillon a sa hauteur d'origine (pas de transposition)." textColor="FFBBBBBB" textSize="13" />
-      <label x="20" y="200" width="280" height="26" text="C3  (60)  A440  [A5+24c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="228" width="280" height="26" text="C#3  (61)  A 440 2eme  [A5+19c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="256" width="280" height="26" text="D3  (62)  A 440 3 eme  [A5+19c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="284" width="280" height="26" text="D#3  (63)  A 440 4eme  [A5+11c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="312" width="280" height="26" text="E3  (64)  A 440 4 eme  [A5+14c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="340" width="280" height="26" text="F3  (65)  sib  [A#5+28c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="368" width="280" height="26" text="F#3  (66)  sib plus cour  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="20" y="396" width="280" height="26" text="G3  (67)  sib plus tendu  [A#5+35c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="200" width="280" height="26" text="G#3  (68)  sib liong one shot  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="228" width="280" height="26" text="A3  (69)  04  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="256" width="280" height="26" text="A#3  (70)  encore sib  [A#5-4c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="284" width="280" height="26" text="B3  (71)  2 verres La SI B  [A5/A#5]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="312" width="280" height="26" text="C4  (72)  double notes  [A#5-22c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="340" width="280" height="26" text="C#4  (73)  percu 1 entre fa et fa diese  [~F#5-40c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="368" width="280" height="26" text="D4  (74)  percu 2 entre fa et fa diese  [F#5-22c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="310" y="396" width="280" height="26" text="D#4  (75)  percu 3 entre fa et fa diese  [F5+46c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="200" width="280" height="26" text="E4  (76)  percu 4 instable  [instable]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="228" width="280" height="26" text="F4  (77)  percu 5 instable  [F#5-38c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="256" width="280" height="26" text="F#4  (78)  percu B1  [A5+40c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="284" width="280" height="26" text="G4  (79)  percu B2  [A5+21c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="312" width="280" height="26" text="G#4  (80)  percu b3  [A5+21c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="340" width="280" height="26" text="A4  (81)  plusieurs percus  [E5-35c]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="368" width="280" height="26" text="A#4  (82)  rythmique  [rythme]" textColor="FFE8E8E8" textSize="13" />
-      <label x="600" y="396" width="280" height="26" text="B4  (83)  verse eau  [D#5]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="195" width="280" height="25" text="C3  (60)  A440  [A5+24c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="222" width="280" height="25" text="C#3  (61)  A 440 2eme  [A5+19c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="249" width="280" height="25" text="D3  (62)  A 440 3 eme  [A5+19c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="276" width="280" height="25" text="D#3  (63)  A 440 4eme  [A5+11c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="303" width="280" height="25" text="E3  (64)  A 440 4 eme  [A5+14c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="330" width="280" height="25" text="F3  (65)  sib  [A#5+28c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="357" width="280" height="25" text="F#3  (66)  sib plus cour  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="384" width="280" height="25" text="G3  (67)  sib plus tendu  [A#5+35c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="411" width="280" height="25" text="G#3  (68)  sib liong one shot  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="438" width="280" height="25" text="A3  (69)  04  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="465" width="280" height="25" text="A#3  (70)  encore sib  [A#5-4c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="492" width="280" height="25" text="B3  (71)  2 verres La SI B  [A5/A#5]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="519" width="280" height="25" text="C4  (72)  double notes  [A#5-22c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="546" width="280" height="25" text="C#4  (73)  percu 1 entre fa et fa diese  [~F#5-40c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="195" width="280" height="25" text="D4  (74)  percu 2 entre fa et fa diese  [F#5-22c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="222" width="280" height="25" text="D#4  (75)  percu 3 entre fa et fa diese  [F5+46c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="249" width="280" height="25" text="E4  (76)  percu 4 instable  [instable]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="276" width="280" height="25" text="F4  (77)  percu 5 instable  [F#5-38c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="303" width="280" height="25" text="F#4  (78)  percu B1  [A5+40c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="330" width="280" height="25" text="G4  (79)  percu B2  [A5+21c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="357" width="280" height="25" text="G#4  (80)  percu b3  [A5+21c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="384" width="280" height="25" text="A4  (81)  plusieurs percus  [E5-35c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="411" width="280" height="25" text="A#4  (82)  rythmique  [rythme]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="438" width="280" height="25" text="B4  (83)  verse eau  [D#5]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="465" width="280" height="25" text="C5  (84)  glass double smooth  [A4-5c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="492" width="280" height="25" text="C#5  (85)  glass double  [A4-5c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="519" width="280" height="25" text="D5  (86)  glass low smooth  [A4-5c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="546" width="280" height="25" text="D#5  (87)  glass low smooth 1  [A4-5c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="195" width="280" height="25" text="E5  (88)  glass low smoother  [A4-5c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="222" width="280" height="25" text="F5  (89)  glass low  [A4-5c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="249" width="280" height="25" text="F#5  (90)  glass middle smooth  [A5-40c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="276" width="280" height="25" text="G5  (91)  glass middle  [A5-40c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="303" width="280" height="25" text="G#5  (92)  glass high smooth  [F6+20c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="330" width="280" height="25" text="A5  (93)  glass high  [F6+20c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="357" width="280" height="25" text="A#5  (94)  crystal long stem  [G#5+21c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="384" width="280" height="25" text="B5  (95)  crystal goblet  [C6-8c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="411" width="280" height="25" text="C6  (96)  wine glass rough tones  [C6+45c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="438" width="280" height="25" text="C#6  (97)  wine glass long mix  [C6+49c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="465" width="280" height="25" text="D6  (98)  glass spinning 02  [C#4+34c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="492" width="280" height="25" text="D#6  (99)  glass spinning 01  [G#4+30c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="519" width="280" height="25" text="E6  (100)  glass spinning 04  [B4-19c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="546" width="280" height="25" text="F6  (101)  glass spinning 03  [B4-9c]" textColor="FFE8E8E8" textSize="13" />
     </tab>
     <keyboard>
       <color loNote="60" hiNote="64" color="FF3B82C4" />
@@ -50,6 +68,9 @@
       <color loNote="73" hiNote="77" color="FFC4573B" />
       <color loNote="78" hiNote="80" color="FFC49A3B" />
       <color loNote="81" hiNote="83" color="FF8E5BB5" />
+      <color loNote="84" hiNote="93" color="FF3BA7C4" />
+      <color loNote="94" hiNote="97" color="FF5BB59E" />
+      <color loNote="98" hiNote="101" color="FFB5A05B" />
     </keyboard>
   </ui>
   <groups attack="0.001" decay="1.0" sustain="1.0" release="0.5">
@@ -78,6 +99,24 @@
       <sample path="Samples/081_A4_plusieurs_percus.wav" rootNote="81" loNote="81" hiNote="81" pitchKeyTrack="0" />
       <sample path="Samples/082_As4_rythmique.wav" rootNote="82" loNote="82" hiNote="82" pitchKeyTrack="0" />
       <sample path="Samples/083_B4_verse_eau.wav" rootNote="83" loNote="83" hiNote="83" pitchKeyTrack="0" />
+      <sample path="Samples/084_C5_glass_double_smooth.wav" rootNote="84" loNote="84" hiNote="84" pitchKeyTrack="0" />
+      <sample path="Samples/085_Cs5_glass_double.wav" rootNote="85" loNote="85" hiNote="85" pitchKeyTrack="0" />
+      <sample path="Samples/086_D5_glass_low_smooth.wav" rootNote="86" loNote="86" hiNote="86" pitchKeyTrack="0" />
+      <sample path="Samples/087_Ds5_glass_low_smooth_1.wav" rootNote="87" loNote="87" hiNote="87" pitchKeyTrack="0" />
+      <sample path="Samples/088_E5_glass_low_smoother.wav" rootNote="88" loNote="88" hiNote="88" pitchKeyTrack="0" />
+      <sample path="Samples/089_F5_glass_low.wav" rootNote="89" loNote="89" hiNote="89" pitchKeyTrack="0" />
+      <sample path="Samples/090_Fs5_glass_middle_smooth.wav" rootNote="90" loNote="90" hiNote="90" pitchKeyTrack="0" />
+      <sample path="Samples/091_G5_glass_middle.wav" rootNote="91" loNote="91" hiNote="91" pitchKeyTrack="0" />
+      <sample path="Samples/092_Gs5_glass_high_smooth.wav" rootNote="92" loNote="92" hiNote="92" pitchKeyTrack="0" />
+      <sample path="Samples/093_A5_glass_high.wav" rootNote="93" loNote="93" hiNote="93" pitchKeyTrack="0" />
+      <sample path="Samples/094_As5_crystal_long_stem.wav" rootNote="94" loNote="94" hiNote="94" pitchKeyTrack="0" />
+      <sample path="Samples/095_B5_crystal_goblet.wav" rootNote="95" loNote="95" hiNote="95" pitchKeyTrack="0" />
+      <sample path="Samples/096_C6_wine_glass_rough_tones.wav" rootNote="96" loNote="96" hiNote="96" pitchKeyTrack="0" />
+      <sample path="Samples/097_Cs6_wine_glass_long_mix.wav" rootNote="97" loNote="97" hiNote="97" pitchKeyTrack="0" />
+      <sample path="Samples/098_D6_glass_spinning_02.wav" rootNote="98" loNote="98" hiNote="98" pitchKeyTrack="0" />
+      <sample path="Samples/099_Ds6_glass_spinning_01.wav" rootNote="99" loNote="99" hiNote="99" pitchKeyTrack="0" />
+      <sample path="Samples/100_E6_glass_spinning_04.wav" rootNote="100" loNote="100" hiNote="100" pitchKeyTrack="0" />
+      <sample path="Samples/101_F6_glass_spinning_03.wav" rootNote="101" loNote="101" hiNote="101" pitchKeyTrack="0" />
     </group>
   </groups>
 </DecentSampler>

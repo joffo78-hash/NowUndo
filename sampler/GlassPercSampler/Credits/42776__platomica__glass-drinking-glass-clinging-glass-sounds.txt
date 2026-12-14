@@ -1,0 +1,58 @@
+Pack downloaded from Freesound
+----------------------------------------
+
+"glass, drinking glass, clinging glass sounds"
+
+This Pack of sounds contains sounds by the following user:
+ - platomica ( https://freesound.org/people/platomica/ )
+
+You can find this pack online at: https://freesound.org/people/platomica/packs/42776/
+
+
+Pack description
+----------------
+
+a collection of sounds produces by clinging to different sized wine glasses with a wooden (drum) stick. some of these sounds have been altered in post production by smoothing out the initial click sound. there are high, medium and low glass sounds. the sounds are reverberating to 0 db.
+
+
+Licenses in this Pack (see below for individual sound licenses)
+---------------------------------------------------------------
+
+Creative Commons 0: http://creativecommons.org/publicdomain/zero/1.0/
+
+
+Sounds in this Pack
+-------------------
+
+  * 787905__platomica__glass-middle.wav.wav
+    * url: https://freesound.org/s/787905/
+    * license: Creative Commons 0
+  * 787904__platomica__glass-middle-smooth.wav.wav
+    * url: https://freesound.org/s/787904/
+    * license: Creative Commons 0
+  * 787903__platomica__glass-low.wav.wav
+    * url: https://freesound.org/s/787903/
+    * license: Creative Commons 0
+  * 787902__platomica__glass-low-smoother.wav.wav
+    * url: https://freesound.org/s/787902/
+    * license: Creative Commons 0
+  * 787901__platomica__glass-low-smooth_1.wav.wav
+    * url: https://freesound.org/s/787901/
+    * license: Creative Commons 0
+  * 787900__platomica__glass-low-smooth.wav.wav
+    * url: https://freesound.org/s/787900/
+    * license: Creative Commons 0
+  * 787899__platomica__glass-high.wav.wav
+    * url: https://freesound.org/s/787899/
+    * license: Creative Commons 0
+  * 787898__platomica__glass-high-smooth.wav.wav
+    * url: https://freesound.org/s/787898/
+    * license: Creative Commons 0
+  * 787897__platomica__glass-double.wav.wav
+    * url: https://freesound.org/s/787897/
+    * license: Creative Commons 0
+  * 787896__platomica__glass-double-smooth.wav.wav
+    * url: https://freesound.org/s/787896/
+    * license: Creative Commons 0
+
+
