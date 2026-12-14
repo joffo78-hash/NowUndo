@@ -1,0 +1,83 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<DecentSampler minVersion="1.0.0">
+  <ui width="900" height="560" bgColor="FF1E1E24">
+    <tab name="main">
+      <label x="20" y="10" width="860" height="40" text="Glass &amp; Perc Sampler" textColor="FFFFFFFF" textSize="28" />
+      <labeled-knob x="40" y="60" width="100" height="110" label="Attack" type="float" minValue="0.0" maxValue="10" value="0.001" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" tooltip="Attack (s)" skew="3">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_ATTACK" />
+      </labeled-knob>
+      <labeled-knob x="150" y="60" width="100" height="110" label="Decay" type="float" minValue="0.0" maxValue="10" value="1.0" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" tooltip="Decay (s)" skew="3">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_DECAY" />
+      </labeled-knob>
+      <labeled-knob x="260" y="60" width="100" height="110" label="Sustain" type="float" minValue="0" maxValue="1" value="1.0" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" tooltip="Sustain (0-1)" skew="1">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_SUSTAIN" />
+      </labeled-knob>
+      <labeled-knob x="370" y="60" width="100" height="110" label="Release" type="float" minValue="0" maxValue="10" value="0.5" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FFFFB347" trackBackgroundColor="FF555560" tooltip="Release (s)" skew="3">
+        <binding type="amp" level="instrument" position="0" parameter="ENV_RELEASE" />
+      </labeled-knob>
+      <labeled-knob x="520" y="60" width="100" height="110" label="Volume" type="float" minValue="0" maxValue="1" value="0.8" textColor="FFFFFFFF" textSize="13" trackForegroundColor="FF7FD1AE" trackBackgroundColor="FF555560">
+        <binding type="amp" level="instrument" position="0" parameter="AMP_VOLUME" />
+      </labeled-knob>
+      <label x="640" y="80" width="240" height="80" text="Chaque touche joue son echantillon a sa hauteur d'origine (pas de transposition)." textColor="FFBBBBBB" textSize="13" />
+      <label x="20" y="200" width="280" height="26" text="C3  (60)  A440  [A5+24c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="228" width="280" height="26" text="C#3  (61)  A 440 2eme  [A5+19c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="256" width="280" height="26" text="D3  (62)  A 440 3 eme  [A5+19c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="284" width="280" height="26" text="D#3  (63)  A 440 4eme  [A5+11c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="312" width="280" height="26" text="E3  (64)  A 440 4 eme  [A5+14c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="340" width="280" height="26" text="F3  (65)  sib  [A#5+28c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="368" width="280" height="26" text="F#3  (66)  sib plus cour  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="20" y="396" width="280" height="26" text="G3  (67)  sib plus tendu  [A#5+35c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="200" width="280" height="26" text="G#3  (68)  sib liong one shot  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="228" width="280" height="26" text="A3  (69)  04  [A#5+25c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="256" width="280" height="26" text="A#3  (70)  encore sib  [A#5-4c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="284" width="280" height="26" text="B3  (71)  2 verres La SI B  [A5/A#5]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="312" width="280" height="26" text="C4  (72)  double notes  [A#5-22c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="340" width="280" height="26" text="C#4  (73)  percu 1 entre fa et fa diese  [~F#5-40c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="368" width="280" height="26" text="D4  (74)  percu 2 entre fa et fa diese  [F#5-22c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="310" y="396" width="280" height="26" text="D#4  (75)  percu 3 entre fa et fa diese  [F5+46c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="200" width="280" height="26" text="E4  (76)  percu 4 instable  [instable]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="228" width="280" height="26" text="F4  (77)  percu 5 instable  [F#5-38c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="256" width="280" height="26" text="F#4  (78)  percu B1  [A5+40c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="284" width="280" height="26" text="G4  (79)  percu B2  [A5+21c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="312" width="280" height="26" text="G#4  (80)  percu b3  [A5+21c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="340" width="280" height="26" text="A4  (81)  plusieurs percus  [E5-35c]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="368" width="280" height="26" text="A#4  (82)  rythmique  [rythme]" textColor="FFE8E8E8" textSize="13" />
+      <label x="600" y="396" width="280" height="26" text="B4  (83)  verse eau  [D#5]" textColor="FFE8E8E8" textSize="13" />
+    </tab>
+    <keyboard>
+      <color loNote="60" hiNote="64" color="FF3B82C4" />
+      <color loNote="65" hiNote="72" color="FF2E9E6B" />
+      <color loNote="73" hiNote="77" color="FFC4573B" />
+      <color loNote="78" hiNote="80" color="FFC49A3B" />
+      <color loNote="81" hiNote="83" color="FF8E5BB5" />
+    </keyboard>
+  </ui>
+  <groups attack="0.001" decay="1.0" sustain="1.0" release="0.5">
+    <group name="All" ampVelTrack="0.5">
+      <sample path="Samples/060_C3_A440.wav" rootNote="60" loNote="60" hiNote="60" pitchKeyTrack="0" />
+      <sample path="Samples/061_Cs3_A_440_2eme.wav" rootNote="61" loNote="61" hiNote="61" pitchKeyTrack="0" />
+      <sample path="Samples/062_D3_A_440_3_eme.wav" rootNote="62" loNote="62" hiNote="62" pitchKeyTrack="0" />
+      <sample path="Samples/063_Ds3_A_440_4eme.wav" rootNote="63" loNote="63" hiNote="63" pitchKeyTrack="0" />
+      <sample path="Samples/064_E3_A_440_4_eme.wav" rootNote="64" loNote="64" hiNote="64" pitchKeyTrack="0" />
+      <sample path="Samples/065_F3_sib.wav" rootNote="65" loNote="65" hiNote="65" pitchKeyTrack="0" />
+      <sample path="Samples/066_Fs3_sib_plus_cour.wav" rootNote="66" loNote="66" hiNote="66" pitchKeyTrack="0" />
+      <sample path="Samples/067_G3_sib_plus_tendu.wav" rootNote="67" loNote="67" hiNote="67" pitchKeyTrack="0" />
+      <sample path="Samples/068_Gs3_sib_liong_one_shot.wav" rootNote="68" loNote="68" hiNote="68" pitchKeyTrack="0" />
+      <sample path="Samples/069_A3_04.wav" rootNote="69" loNote="69" hiNote="69" pitchKeyTrack="0" />
+      <sample path="Samples/070_As3_encore_sib.wav" rootNote="70" loNote="70" hiNote="70" pitchKeyTrack="0" />
+      <sample path="Samples/071_B3_2_verres_La_SI_B.wav" rootNote="71" loNote="71" hiNote="71" pitchKeyTrack="0" />
+      <sample path="Samples/072_C4_double_notes.wav" rootNote="72" loNote="72" hiNote="72" pitchKeyTrack="0" />
+      <sample path="Samples/073_Cs4_percu_1_entre_fa_et_fa_diese.wav" rootNote="73" loNote="73" hiNote="73" pitchKeyTrack="0" />
+      <sample path="Samples/074_D4_percu_2_entre_fa_et_fa_diese.wav" rootNote="74" loNote="74" hiNote="74" pitchKeyTrack="0" />
+      <sample path="Samples/075_Ds4_percu_3_entre_fa_et_fa_diese.wav" rootNote="75" loNote="75" hiNote="75" pitchKeyTrack="0" />
+      <sample path="Samples/076_E4_percu_4_instable.wav" rootNote="76" loNote="76" hiNote="76" pitchKeyTrack="0" />
+      <sample path="Samples/077_F4_percu_5_instable.wav" rootNote="77" loNote="77" hiNote="77" pitchKeyTrack="0" />
+      <sample path="Samples/078_Fs4_percu_B1.wav" rootNote="78" loNote="78" hiNote="78" pitchKeyTrack="0" />
+      <sample path="Samples/079_G4_percu_B2.wav" rootNote="79" loNote="79" hiNote="79" pitchKeyTrack="0" />
+      <sample path="Samples/080_Gs4_percu_b3.wav" rootNote="80" loNote="80" hiNote="80" pitchKeyTrack="0" />
+      <sample path="Samples/081_A4_plusieurs_percus.wav" rootNote="81" loNote="81" hiNote="81" pitchKeyTrack="0" />
+      <sample path="Samples/082_As4_rythmique.wav" rootNote="82" loNote="82" hiNote="82" pitchKeyTrack="0" />
+      <sample path="Samples/083_B4_verse_eau.wav" rootNote="83" loNote="83" hiNote="83" pitchKeyTrack="0" />
+    </group>
+  </groups>
+</DecentSampler>
