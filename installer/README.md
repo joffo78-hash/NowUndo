@@ -15,3 +15,7 @@ Ce que fait l'installeur :
 4. Dit quelles extensions manquent (SWS, js_ReaScriptAPI, ReaImGui) : elles ne sont pas installées automatiquement.
 
 La liste des fichiers vient du `@provides` de `Scripts/V3.21/NowUndo_Setup.lua` (une seule source).
+
+## Dripsody est gratuit
+
+Si Dripsody te sert, tu peux m'offrir un café : https://buymeacoffee.com/joffo

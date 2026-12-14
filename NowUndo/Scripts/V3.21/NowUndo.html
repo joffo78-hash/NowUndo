@@ -42,6 +42,8 @@ html, body {
 .tab:hover { color: var(--text); background: #1e1e24; }
 .tab.active { color: #fff; background: var(--bg); border: 1px solid var(--border); border-bottom-color: var(--bg); }
 .tab.sub { font-size: 11px; padding: 6px 10px; }
+.tab.bmc { margin-left: auto; text-decoration: none; color: #ffdd00; align-self: center; }
+.tab.bmc:hover { color: #000; background: #ffdd00; }
 
 #views { flex: 1; min-height: 0; position: relative; }
 .view { display: none; height: 100%; overflow: auto; padding: 8px; padding-bottom: calc(8px + var(--safe)); }
@@ -321,7 +323,8 @@ body.dash-wide #nav2 { display: none; }
     <button class="tab" data-view="loopers">Loopers</button>
     <button class="tab" data-view="dash">Dashboard</button>
     <button class="tab" data-view="slicer">Slicer</button>
-    <span style="margin-left:auto;align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.16 · 9/12 allumage par règle</span>
+    <a class="tab bmc" href="https://buymeacoffee.com/joffo" target="_blank" rel="noopener" title="Dripsody est gratuit : un petit tip fait plaisir">☕ Offrir un café</a>
+    <span style="align-self:center;font-size:10px;color:#6c9;padding:0 8px">web v4.16 · 9/12 allumage par règle</span>
   </nav>
   <div id="nav2"><div id="nav-tw"></div><div id="lv-sel"></div></div>
 
@@ -460,7 +463,7 @@ body.dash-wide #nav2 { display: none; }
   // ═══════════════════════════════════════════
   // NAVIGATION ONGLETS
   // ═══════════════════════════════════════════
-  const tabs = document.querySelectorAll(".tab");
+  const tabs = document.querySelectorAll(".tab:not(.bmc)");
   const views = document.querySelectorAll(".view");
   function showView(id) {
     tabs.forEach(t => t.classList.toggle("active", t.dataset.view === id));

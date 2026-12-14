@@ -4,7 +4,7 @@
 -- @about
 --   # Dripsody
 --   Looper a 8 instances synchronisees pour REAPER : le looper (JSFX), le Launchpad, le Twister, le MIDI Learn, les
---   Rushes / Scenario, les 8 Waves (avec import de fichiers audio), le FX Router, le pedalier virtuel et la page web.
+--   Rushes / Scenario, les 8 Waves (avec import de fichiers audio), le FX Router et la page web.
 --
 --   Apres l'installation par ReaPack, lance l'action **Dripsody : installation et demarrage automatique** :
 --   elle verifie les extensions necessaires (SWS, js_ReaScriptAPI, ReaImGui), te laisse choisir les scripts a lancer
@@ -23,7 +23,6 @@
 --   [main] NowUndo_SL25.lua
 --   [main] NowUndo_Twister_Web.lua
 --   [main] NowUndo_Latency.lua
---   [main] NowUndo_VirtualPedalBoard.lua
 --   [main] FX_Router_v2.lua
 --   [main] NowUndo_Performance.lua
 --   [nomain] nowundo_mod.lua
@@ -55,7 +54,6 @@ local SCRIPTS = {
   { "NowUndo_SL25.lua",           "Station Novation SL MkII",                false },
   { "NowUndo_Scenario.lua",       "Rushes / Scenario (sans fenetre)",        true  },   -- 7 dec. : rushes actifs des le demarrage
   { "FX_Router_v2.lua",           "FX Router",                               false },
-  { "NowUndo_VirtualPedalBoard.lua", "Pedalier virtuel",                     false },
   { "NowUndo_Performance.lua",    "Performance (enregistrement du concert)", false },
 }
 

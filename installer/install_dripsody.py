@@ -292,7 +292,6 @@ def run_gui():
                         ("NowUndo_8Waves.lua", "8 Waves (formes d'onde)"),
                         ("NowUndo_Scenario.lua", "Rushes / Scenario"),
                         ("FX_Router_v2.lua", "FX Router"),
-                        ("NowUndo_VirtualPedalBoard.lua", "Pedalier virtuel"),
                         ("NowUndo_Performance.lua", "Performance (enregistrement du concert)")]:
         v = tk.BooleanVar(value=name in AUTO_DEFAULT)
         tk.Checkbutton(frm, text=label, variable=v).pack(anchor="w")

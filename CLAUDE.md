@@ -48,7 +48,7 @@ Renommé « **Dripsody** » le 24 nov. : seuls les textes **affichés** changent
   | `NowUndo_Twister_Web.lua` | Pont web : onglets Twister / Loopers / **Dashboard** / **Slicer**. |
   | `NowUndo_SL25.lua` | Station Novation SL MkII. |
   | `NowUndo_Performance.lua` | Enregistrement d'un concert + découpe par cycle + grille alignée (après coup). |
-  | `NowUndo_VirtualPedalBoard.lua`, `NowUndo_Latency.lua`, `FX_Router_v2.lua`, `NowUndo_Setup.lua` (paquet ReaPack) | |
+  | `NowUndo_Latency.lua`, `FX_Router_v2.lua`, `NowUndo_Setup.lua` (paquet ReaPack) | |
   | `NowUndo.html` | Télécommande web (va dans `reaper_www_root`). |
 - `tools/` : bancs de test (voir en bas). `docs/HISTORIQUE.md` : tout le détail.
 
