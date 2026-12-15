@@ -153,10 +153,60 @@ def check_file(data, dest):
         raise RuntimeError("fichier telecharge invalide : " + os.path.basename(dest))
 
 
+REAPACK_API = "https://api.github.com/repos/cfillion/reapack/releases/latest"
+
+
+def reapack_missing(res):
+    return not glob.glob(os.path.join(res, "UserPlugins", "reaper_reapack*"))
+
+
+def reapack_asset(assets, key):
+    """Choisit le bon fichier ReaPack dans la derniere version selon le systeme."""
+    want = {"win64": ("x64", ".dll"), "win32": ("x86", ".dll"),
+            "darwin-arm64": ("arm64", ".dylib"), "darwin64": ("x86_64", ".dylib")}.get(key)
+    if not want:
+        return None
+    for a in assets:
+        n = a.get("name", "")
+        if n.startswith("reaper_reapack") and want[0] in n and n.endswith(want[1]):
+            return a
+    return None
+
+
+def download_reapack(res, log=print):
+    """Installe ReaPack (derniere version officielle) dans UserPlugins si absent. Renvoie True si installe."""
+    import json
+    if not reapack_missing(res):
+        return False
+    key = platform_key()
+    if key is None:
+        raise RuntimeError("systeme non pris en charge pour ReaPack")
+    log("Telechargement : ReaPack ...")
+    rel = json.loads(fetch(REAPACK_API).decode("utf-8"))
+    a = reapack_asset(rel.get("assets", []), key)
+    if not a:
+        raise RuntimeError("fichier ReaPack introuvable pour ce systeme")
+    data = fetch(a["browser_download_url"])
+    dest = os.path.join(res, "UserPlugins", a["name"])
+    check_file(data, dest)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".part"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, dest)
+    log("  -> " + os.path.relpath(dest, res) + "  (version " + str(rel.get("tag_name", "?")) + ")")
+    return True
+
+
 def download_extensions(res, log=print):
     """Telecharge et copie les extensions manquantes. Renvoie la liste des noms installes."""
-    plan = plan_downloads(res, log)
     done = []
+    try:
+        if download_reapack(res, log):
+            done.append("ReaPack")
+    except Exception as e:                                     # ReaPack en echec ne doit pas bloquer les extensions
+        log("ReaPack : telechargement impossible (" + str(e) + "). Voir " + REAPACK_URL)
+    plan = plan_downloads(res, log)
     for name, url, dest in plan:
         log("Telechargement : " + name + " ...")
         data = fetch(url)
@@ -259,7 +309,7 @@ def install(res, auto_files, log=print, extensions=True):
     """Installe tout. auto_files = noms de scripts lances au demarrage. Renvoie le nombre de fichiers copies."""
     if not is_resource(res):
         raise SystemExit("Dossier REAPER introuvable (pas de reaper.ini) : " + res)
-    if extensions and extensions_missing(res):
+    if extensions and (extensions_missing(res) or reapack_missing(res)):
         try:
             download_extensions(res, log)
         except Exception as e:                                 # pas de reseau : on guide au lieu de bloquer
