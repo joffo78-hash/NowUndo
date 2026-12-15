@@ -1,0 +1,48 @@
+name: Build Dripsody installer
+
+# Compile l'installeur Dripsody (Windows .exe et Mac .app) : rien a installer chez l'utilisateur.
+# Resultat : onglet Actions > l'execution > "Artifacts" (Dripsody_Installer_Windows / _Mac).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "installer/**"
+      - "NowUndo/**"
+      - ".github/workflows/build-installer.yml"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build .exe
+        shell: cmd
+        run: |
+          pip install pyinstaller
+          cd installer
+          pyinstaller --noconfirm --onefile --windowed --name Dripsody_Installer --add-data "..\NowUndo;NowUndo" install_dripsody.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dripsody_Installer_Windows
+          path: installer/dist/Dripsody_Installer.exe
+
+  mac:
+    runs-on: macos-latest      # Apple Silicon (M1 et plus recents)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build .app
+        run: |
+          pip install pyinstaller
+          cd installer
+          pyinstaller --noconfirm --windowed --name Dripsody_Installer --add-data "../NowUndo:NowUndo" install_dripsody.py
+          ditto -c -k --keepParent dist/Dripsody_Installer.app dist/Dripsody_Installer_Mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dripsody_Installer_Mac
+          path: installer/dist/Dripsody_Installer_Mac.zip
