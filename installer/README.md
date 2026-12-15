@@ -19,3 +19,5 @@ La liste des fichiers vient du `@provides` de `Scripts/V3.21/NowUndo_Setup.lua` 
 ## Dripsody est gratuit
 
 Si Dripsody te sert, tu peux m'offrir un café : https://buymeacoffee.com/joffo
+
+Credits : développement joffo78 ; idée de départ et retours utilisateur : Lucid Brain.

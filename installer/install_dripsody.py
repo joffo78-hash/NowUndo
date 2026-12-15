@@ -70,6 +70,7 @@ def is_resource(path):
 
 
 COFFEE_URL = "https://buymeacoffee.com/joffo"
+CREDITS = "Dripsody : developpement joffo78 - idee de depart et retours utilisateur : Lucid Brain."
 TIP_MSG = "Dripsody est gratuit. S'il te sert, un petit tip sur Buy Me a Coffee fait plaisir : " + COFFEE_URL
 REATEAM_URL = "https://raw.githubusercontent.com/ReaTeam/Extensions/master/index.xml"
 REAPACK_URL = "https://reapack.com/"
@@ -287,6 +288,7 @@ def install(res, auto_files, log=print, extensions=True):
         log("Extensions SWS, js_ReaScriptAPI et ReaImGui : presentes.")
     log("Termine. Redemarre REAPER pour charger Dripsody.")
     log("")
+    log(CREDITS)
     log(TIP_MSG)
     return n
 

@@ -37,3 +37,9 @@ The index is generated from the metadata headers in the Lua and JSFX files by th
 - The web interface needs REAPER's Web Browser Interface enabled. The HTML page and its Lua backend must be installed together; verify the package's included files before relying on remote control.
 - The existing startup script contains REAPER action command IDs from the development installation. Those IDs may not match on another REAPER installation, so the startup launcher may need local action-ID setup.
 
+## Credits
+
+- **joffo78**: development.
+- **Lucid Brain**: original idea and user feedback.
+
+Dripsody is free. If it is useful to you, a small tip is always welcome: https://buymeacoffee.com/joffo
